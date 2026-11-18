@@ -72,6 +72,7 @@ class MainActivity : Activity() {
 
     private lateinit var root: FrameLayout
     private var web: WebView? = null
+    private var sharp: SharpScreen? = null
     private var fallback: View? = null
     private var pageReady = false
         set(value) {
@@ -150,7 +151,10 @@ class MainActivity : Activity() {
             setContentView(root, android.view.ViewGroup.LayoutParams(Math.round(screenSize.x / k), renderH))
             root.pivotX = 0f; root.pivotY = 0f; root.scaleX = k; root.scaleY = k
             root.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        } else setContentView(root)
+        } else {
+            setContentView(root)
+            sharp = SharpScreen.open(this, root, GROUND)
+        }
         hideSystemBars()
         // smart home (app.couchtv.ha): a new or removed doorbell restarts its watch; a phone that signed
         // in or saved (HaPhone.kt) makes the page read what is set up again, at once
@@ -280,6 +284,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        sharp?.close()
         if (SpotifyMediaListener.onStateChangedListener === spotifyPush) SpotifyMediaListener.onStateChangedListener = null
         spotifyPush = null
         runCatching { unregisterReceiver(packageChanged) }
@@ -395,6 +400,8 @@ class MainActivity : Activity() {
             else if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0 && pageReady) js("window.CouchDesign && CouchDesign.backHeld && CouchDesign.backHeld()")
             return true
         }
+        val page = web
+        if (sharp != null && page != null && sharp?.typingTakes(event) != true) return page.dispatchKeyEvent(event)
         return super.dispatchKeyEvent(event)
     }
 
@@ -607,13 +614,15 @@ class MainActivity : Activity() {
 
     /** The page's WebView, or null while the TV's WebView cannot start (then the app grid shows). */
     private fun webView(): WebView? = web ?: try {
-        makeWebView().also { web = it; root.addView(it, 0, MATCH); CrashGuard.install(this) }
+        makeWebView().also { web = it; pageParent().addView(it, 0, MATCH); sharp?.use(it); CrashGuard.install(this) }
     } catch (e: Throwable) {
         android.util.Log.w("couchtv", "WebView not ready, showing the app grid: ${e.message}")
         showFallback()
         later(RETRY_MS)
         null
     }
+
+    private fun pageParent(): FrameLayout = sharp?.pageHost ?: root
 
     private fun showWeb(base: String) {
         val w = webView() ?: return
@@ -631,7 +640,7 @@ class MainActivity : Activity() {
         main.postDelayed({ if (!pageReady) showFallback() }, SLOW_MS)
     }
 
-    private fun makeWebView(): WebView = WebView(this).apply {
+    private fun makeWebView(): WebView = WebView(sharp?.pageContext ?: this).apply {
         setBackgroundColor(GROUND)
         if (resumed) resumeTimers()   // a WebView made while the last one's pause is still in force (a renderer crash while covered)
         isFocusable = true
@@ -654,6 +663,7 @@ class MainActivity : Activity() {
         addJavascriptInterface(HaPage(this@MainActivity, this), "TVHA")   // smart home, see HaPage.kt
         addJavascriptInterface(MatterPage(this@MainActivity, this), "TVMATTER")   // Matter devices, see MatterPage.kt
         addJavascriptInterface(Updater.Page(this@MainActivity, this), "TVUP")   // updates from GitHub releases, see Updater.kt
+        sharp?.let { addJavascriptInterface(it.keyboardBridge, SharpScreen.KEYBOARD_NAME) }
         webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (!loadFailed && url.startsWith("http")) {
@@ -662,6 +672,7 @@ class MainActivity : Activity() {
                     view.visibility = View.VISIBLE
                     view.requestFocus()
                     WakeMask.homeChanged()
+                    sharp?.hookKeyboard(view)
                     // the live page is up: bring the saved copy up to date if the page changed
                     if (!offline) prefs.getString("bridge", null)?.let { b -> io.execute { syncOffline(b) } }
                 }
@@ -731,7 +742,7 @@ class MainActivity : Activity() {
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 // The page crashed or was killed for memory. Drop it and start again.
-                root.removeView(view)
+                pageParent().removeView(view)
                 view.destroy()
                 web = null
                 pageReady = false
@@ -757,7 +768,7 @@ class MainActivity : Activity() {
      */
     private fun restartPage() {
         main.removeCallbacks(retry)
-        web?.let { root.removeView(it); it.clearCache(true); it.destroy() }
+        web?.let { pageParent().removeView(it); it.clearCache(true); it.destroy() }
         web = null
         pageReady = false
         loadFailed = false
