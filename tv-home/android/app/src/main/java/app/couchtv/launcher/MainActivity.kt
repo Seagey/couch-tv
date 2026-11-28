@@ -1787,7 +1787,9 @@ class MainActivity : Activity() {
     // provider id, which does not change with the TV's language. Stremio (com.stremio.one) keeps a
     // "Continue Watching" channel. Read the same way as Watch Next: the TV provider, READ_TV_LISTINGS,
     // read only, no account. Their cards have ids "ch:<the app's own id for the item>".
-    private val CONTINUE_CHANNELS = mapOf("com.stremio.one" to "continue_watching_channel")
+    // Stremio's other builds (com.stremio.one.hdr, the HDR build) keep the same channel: any com.stremio.one*
+    // package's channel whose id mentions "continue" counts too (continueChannels).
+    private val CONTINUE_CHANNELS = mapOf("com.stremio.one" to "continue_watching_channel", "com.stremio.one.hdr" to "continue_watching_channel")
     private val TV_CHANNELS = android.net.Uri.parse("content://android.media.tv/channel")
     private val PREVIEW_PROGRAMS = android.net.Uri.parse("content://android.media.tv/preview_program")
     private val CHANNEL_CARD = "ch:"
@@ -1884,7 +1886,8 @@ class MainActivity : Activity() {
         contentResolver.query(TV_CHANNELS, arrayOf("_id", "package_name", "internal_provider_id"), null, null, null)?.use { c ->
             while (c.moveToNext()) {
                 val pkg = c.getString(1) ?: continue
-                if (CONTINUE_CHANNELS[pkg] == c.getString(2)) out[c.getLong(0)] = pkg
+                val id = c.getString(2)
+                if (CONTINUE_CHANNELS[pkg] == id || (pkg.startsWith("com.stremio.one") && id?.contains("continue", ignoreCase = true) == true)) out[c.getLong(0)] = pkg
             }
         }
         return out
