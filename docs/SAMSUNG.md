@@ -371,6 +371,20 @@ the TV off and on comes back to couch-tv when Autorun Last App is on, because co
 last app. Without `sky_hdmi` there is no tile. Tested on a 2023 CU8500 (Tizen 9.0) with a Sky Q Mini
 on HDMI 2, reported by philehaynes.
 
+## A games console (or anything else) on an HDMI input
+
+`home.inputs` (or this TV's own `tvs[].inputs`, docs/CONFIG.md) gives the input its own tile with
+its own name and icon, then rebuild and reinstall the app:
+
+```json
+"home": { "inputs": [{ "port": 3, "label": "PlayStation", "icon": "ps5" }] }
+```
+
+OK shows that input full screen in front of couch-tv, the same way as the Sky tile, and Back on the
+Samsung remote returns to couch-tv. It needs no bridge. The tile sits at the end of the dock until
+it is moved (hold OK). Tested on a 2024 Crystal UHD (UA55DU7000, Tizen 9.0, app only) with a
+PlayStation on HDMI 3, 28 November 2026.
+
 ## Your own name for an app
 
 `"app_names"` in the TV's entry renames an app's tile, for a household that knows it by another

@@ -233,4 +233,26 @@ function updater(version, mem, xhr) {
   assert.strictEqual(b.TVOS.iconUrl("WSRedi0001.WorkspaceRedi"), "logos/Workspace.png", "an own logo, by the TV's app name, before the look-up");
 }
 
+// ---- tizen.js: an input tile from home.inputs opens that HDMI port ----
+{
+  const shown = [], sources = [{ type: "TV", number: 1 }, { type: "HDMI", number: 1 }, { type: "HDMI", number: 3 }];
+  const s = {
+    location: { search: "" }, COUCH_TIZEN: {}, COUCH_TIZEN_APPS: {}, localStorage: storage({}),
+    setTimeout() { return 0; }, clearTimeout() {}, JSON,
+    tizen: {
+      application: { getAppsInfo() {} }, tvinputdevice: { registerKey() { throw new Error("no"); } },
+      systeminfo: { getPropertyValue(name, ok) { assert.strictEqual(name, "VIDEOSOURCE"); ok({ connected: sources }); } },
+      tvwindow: { setSource(src, ok) { shown.push(src.type + " " + src.number); ok(); }, show(ok) { ok(); }, hide(ok) { ok(); } }
+    },
+    document: { hidden: false, addEventListener() {} },
+    addEventListener() {}
+  };
+  s.window = s;
+  run("tizen.js", s);
+  assert.strictEqual(s.TVOS.openInput("HDMI_3"), true);
+  assert.deepStrictEqual(shown, ["HDMI 3"]);
+  for (const other of ["HDMI_5", "input_PlayStation", "", null]) assert.strictEqual(s.TVOS.openInput(other), false, String(other));
+  assert.deepStrictEqual(shown, ["HDMI 3"], "nothing else opens a window");
+}
+
 console.log("Samsung app tests passed.");
