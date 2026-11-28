@@ -101,6 +101,7 @@ BRIDGE_PID=$!
 # started again after a pause that grows to 30 seconds; the bridge carries on either way. A couch-tv
 # without the HTTP mode does not start it.
 if [ "$(opt allow_power_off)" = "true" ]; then export COUCH_MCP_ALLOW_POWER_OFF=1; fi
+if [ "$(opt allow_settings)" = "true" ]; then export COUCH_MCP_ALLOW_SETTINGS=1; fi
 mcp_loop() {
   delay=2
   trap 'kill "$P" 2>/dev/null; exit 0' TERM

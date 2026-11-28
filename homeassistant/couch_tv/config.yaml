@@ -22,8 +22,10 @@ options:
   ask_engine: "off"
   ask_agent_id: ""
   allow_power_off: false
+  allow_settings: false
 schema:
   pairing_key: password?
   ask_engine: list(home_assistant|off)
   ask_agent_id: str?
   allow_power_off: bool
+  allow_settings: bool

@@ -44,6 +44,7 @@ parts are about filling it in.
 | Ask assistant | `off`, or `home_assistant` to let a Home Assistant conversation agent answer when someone asks the TV in plain words. | `off` |
 | Conversation agent | Which Home Assistant agent answers, for `home_assistant`. Must be set when Ask is `home_assistant`: an empty one does not fall back to a default, and Ask stays unavailable. | empty |
 | Let Home Assistant's assistant turn the TV off | Whether the MCP server (below) offers "turn the TV off". | off |
+| Let Home Assistant's assistant open the TV's settings | Whether the MCP server (below) opens the TV's own settings, Bluetooth and network screens. The arrow keys still work, so this guards against mistakes; it is not a lock. | off |
 
 Do not also set `bridge.pairing_key` in `config.json`. The app refuses to start if both are set, so
 the key lives in one place.
@@ -113,7 +114,7 @@ The app also starts couch-tv's tools (play, find, volume, keys, what is on) as a
 `http://127.0.0.1:5401/mcp`. In Home Assistant, add the **Model Context Protocol** integration and
 use that address. It is **this computer only**: it listens on the loopback address and has no sign
 in, so nothing else on your network can reach it, and Home Assistant itself can. "Turn the TV off"
-is left out unless you switch on the last option above.
+and opening the TV's settings are left out unless you switch on the last two options above.
 
 This needs a couch-tv version that has the MCP HTTP mode. On one without it the MCP server simply
 does not start and the rest of the app works the same.

@@ -46,7 +46,7 @@ jobs:
       - name: Start it like Home Assistant does (a key in the options)
         run: |
           mkdir -p "$RUNNER_TEMP/config" "$RUNNER_TEMP/data"
-          echo '{"pairing_key":"ci-test-key-123456","ask_engine":"off","ask_agent_id":"","allow_power_off":false}' > "$RUNNER_TEMP/data/options.json"
+          echo '{"pairing_key":"ci-test-key-123456","ask_engine":"off","ask_agent_id":"","allow_power_off":false,"allow_settings":false}' > "$RUNNER_TEMP/data/options.json"
           docker run -d --name app --network host \
             -v "$RUNNER_TEMP/config:/config" -v "$RUNNER_TEMP/data:/data" couch-tv-app:ci
 
@@ -82,7 +82,7 @@ jobs:
         run: |
           docker rm -f app
           rm -rf "$RUNNER_TEMP/config"; mkdir -p "$RUNNER_TEMP/config"
-          echo '{"pairing_key":"","ask_engine":"off","ask_agent_id":"","allow_power_off":false}' > "$RUNNER_TEMP/data/options.json"
+          echo '{"pairing_key":"","ask_engine":"off","ask_agent_id":"","allow_power_off":false,"allow_settings":false}' > "$RUNNER_TEMP/data/options.json"
           docker run -d --name app --network host \
             -v "$RUNNER_TEMP/config:/config" -v "$RUNNER_TEMP/data:/data" couch-tv-app:ci
           # root-owned and mode 600, as in the app

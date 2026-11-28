@@ -21,3 +21,9 @@ configuration:
     description: >-
       Home Assistant's MCP integration can reach couch-tv's tools. Off keeps "turn the TV off"
       out of them, so a chat assistant cannot do it by mistake.
+  allow_settings:
+    name: Let Home Assistant's assistant open the TV's settings
+    description: >-
+      Off keeps the TV's own settings (and its Bluetooth and network screens) out of couch-tv's
+      tools, so a chat assistant cannot open them by mistake. The arrow keys still work, so it
+      is a guard against mistakes, not a lock.
