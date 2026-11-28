@@ -4981,7 +4981,11 @@
     var it = LIVE[li];
     if (!it) return;
     status(t("opening", { title: it.name || it.login }), true);
-    var ok = TV && TV.openLink && TV.openLink("s0undtv://stream/" + it.login, LIVE_APP);
+    // S0undTV reads the channel from its link only when its player starts: a link that reaches a player
+    // already open (the last stream, still running behind the home) is ignored and the old stream comes
+    // back. So the link starts S0undTV afresh (NEW_TASK | CLEAR_TASK), and the player always starts.
+    var link = "intent://stream/" + it.login + "#Intent;scheme=s0undtv;package=" + LIVE_APP + ";launchFlags=0x10008000;end";
+    var ok = TV && TV.openLink && TV.openLink(link, LIVE_APP);
     if (!ok && TV && TV.launch) tvLaunch(LIVE_APP);
     setTimeout(function () { status(""); }, 2500);
   }
