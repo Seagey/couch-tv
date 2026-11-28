@@ -199,12 +199,12 @@ assert(/JSON\.stringify\(\{ showsBy: data\.showsBy, videosBy: data\.videosBy,/.t
 assert(/if \(arg\("follow"\)\) cfg\.home\.shelf_follows_app/.test(mock), 'mock.js has the follow preset');
 assert(/videos: videos/.test(mock), 'mock.js sends videos with /api/continue');
 
-// all 16 languages have the strings, and every recently_on keeps its {app}
+// all 17 languages have the strings, and every recently_on keeps its {app}
 ['shelf_follow', 'shelf_follow_sub', 'recently_on', 'video_card'].forEach(function (k) {
   const count = (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length;
-  assert.strictEqual(count, 16, `${k} must exist in all 16 languages (found ${count})`);
+  assert.strictEqual(count, 17, `${k} must exist in all 17 languages (found ${count})`);
 });
 const ro = i18n.match(/recently_on: "[^"]*"/g) || [];
-assert.strictEqual(ro.length, 16, 'recently_on in 16 languages');
+assert.strictEqual(ro.length, 17, 'recently_on in 17 languages');
 ro.forEach(function (l) { assert(l.includes('{app}'), 'recently_on keeps {app}: ' + l); });
 console.log('Keep watching follows the app tests passed.');
