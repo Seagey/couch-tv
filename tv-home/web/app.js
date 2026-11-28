@@ -4983,9 +4983,11 @@
     status(t("opening", { title: it.name || it.login }), true);
     // S0undTV reads the channel from its link only when its player starts: a link that reaches a player
     // already open (the last stream, still running behind the home) is ignored and the old stream comes
-    // back. So the link starts S0undTV afresh (NEW_TASK | CLEAR_TASK), and the player always starts.
-    var link = "intent://stream/" + it.login + "#Intent;scheme=s0undtv;package=" + LIVE_APP + ";launchFlags=0x10008000;end";
-    var ok = TV && TV.openLink && TV.openLink(link, LIVE_APP);
+    // back. So S0undTV is started afresh, its own home first and the stream on top (Back from the stream
+    // lands on S0undTV's home). An app built before openLinkOverApp starts just the stream afresh.
+    var url = "s0undtv://stream/" + it.login, ok = false;
+    if (TV && TV.openLinkOverApp) ok = TV.openLinkOverApp(url, LIVE_APP);
+    else if (TV && TV.openLink) ok = TV.openLink("intent://stream/" + it.login + "#Intent;scheme=s0undtv;package=" + LIVE_APP + ";launchFlags=0x10008000;end", LIVE_APP);
     if (!ok && TV && TV.launch) tvLaunch(LIVE_APP);
     setTimeout(function () { status(""); }, 2500);
   }
