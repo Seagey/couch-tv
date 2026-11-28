@@ -996,7 +996,9 @@ read (some players never go idle). A home screen drawn in a web view shows only 
 
 ### `POST /api/tap`
 `{"label": "Install"}` (or `{"x": 204, "y": 780}`): presses that label with `input tap`.
-Refuses buy, subscribe, sign in and price buttons (`403`).
+Refuses buy, subscribe, sign in and price buttons (`403`, `err_not_pressing_sensitive`), and buttons that reset,
+erase or remove something on the TV: factory reset, clear data, uninstall, disable, developer options and the like
+(`403`, `err_not_pressing_harmful`). Arrow keys and OK still reach them: this guards against a slip, it is not a lock.
 
 ### `GET /api/screen-small`
 The screen as a 960 wide JPEG for Claude (the PNG from `/api/screenshot` is about 1.3 MB).
