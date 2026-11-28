@@ -70,9 +70,9 @@ for (const [where, S] of [["TV", TV], ["phone", R]]) {
   ok(left.length === 0, where + ": couch-tv only as a name of a link, file or Couch TV Studio: " + left.slice(0, 6).join(", "));
 }
 
-// 6. today's TV words: every tw_ word in all 16 TV blocks (es-MX through es)
+// 6. today's TV words: every tw_ word in all 17 TV blocks (es-MX through ko)
 const tvLangs = ctx.window.I18N.langs.map((x) => x.id);
-ok(tvLangs.length === 16, "16 TV languages");
+ok(tvLangs.length === 17, "17 TV languages");
 const tw = Object.keys(TV.en).filter((k) => k.indexOf("tw_") === 0);
 ok(tw.length >= 85, "TV words: " + tw.length);
 for (const l of tvLangs) {

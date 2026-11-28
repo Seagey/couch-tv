@@ -12,10 +12,10 @@ const assert = require('assert');
 console.log('Running Loop look tests...');
 const web = path.join(__dirname, '../tv-home/web');
 const source = fs.readFileSync(path.join(web, 'app.js'), 'utf8').replace(/\r\n/g, '\n');
-const css = fs.readFileSync(path.join(web, 'app.css'), 'utf8');
-const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
-const i18n = fs.readFileSync(path.join(web, 'i18n.js'), 'utf8');
-const mock = fs.readFileSync(path.join(web, 'mock.js'), 'utf8');
+const css = fs.readFileSync(path.join(web, 'app.css'), 'utf8').replace(/\r\n/g, '\n');
+const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
+const i18n = fs.readFileSync(path.join(web, 'i18n.js'), 'utf8').replace(/\r\n/g, '\n');
+const mock = fs.readFileSync(path.join(web, 'mock.js'), 'utf8').replace(/\r\n/g, '\n');
 
 // ---------------- a stand in for the page ----------------
 function classes() {
@@ -509,8 +509,10 @@ const tick = () => new Promise((r) => setImmediate(r));
   assert(/function updateAmbientWeather\(\) \{\n\s*if \(LOOP\) \{ loopTick\(\); return; \}/.test(source), 'the clock tick and a new weather reading check the phase and the accent');
   assert(/if \(LOOP\) document\.querySelector\("\.top-left"\)\.appendChild\(\$\("np"\)\);[^\n]*\n\s*else if \(NIGHT\) \$\("np-slot"\)\.appendChild\(\$\("np"\)\);/.test(source), 'Now playing is a line at the top left; Night keeps its card');
   assert(/var anyone = rowHasCards\(\);\n\s*\$\("shelf-section"\)\.classList\.toggle\("empty", !anyone && !on\);/.test(source), 'renderNp (Night look) as it was');
-  // app.css: the look's section, no filter in it, the scrim, the ring, the clock, the Lighter durations
-  const sec = css.slice(css.indexOf('/* ================= The Loop look'));
+  // app.css: the look's section (up to the Shabbat look), no filter in it, the scrim, the ring, the clock, the Lighter durations
+  const loopStart = css.indexOf('/* ================= The Loop look');
+  const loopEnd = css.indexOf('/* ---------------- Shabbat look', loopStart);
+  const sec = css.slice(loopStart, loopEnd > loopStart ? loopEnd : css.length);
   assert(sec.length > 1000, 'app.css has the Loop section');
   assert(!/(?<!backdrop-)filter:(?! none)/.test(sec), 'no filter in the Loop look');
   assert(/html\.theme-loop \*, html\.theme-loop \*::before, html\.theme-loop \*::after \{ -webkit-backdrop-filter: none !important; backdrop-filter: none !important; \}/.test(sec));
@@ -591,9 +593,9 @@ const tick = () => new Promise((r) => setImmediate(r));
   assert(/no scrim\n[^\n]*baked in, so it looks brighter than the TV's/.test(mock), 'mock.js says its cut-out has no scrim');
   ['look_loop', 'live_card', 'video_card'].forEach(function (k) {
     const count = (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length;
-    assert.strictEqual(count, 16, `${k} must exist in all 16 languages (found ${count})`);
+    assert.strictEqual(count, 17, `${k} must exist in all 17 languages (found ${count})`);
   });
-  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 16, 'Loop is a name, the same everywhere');
+  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 17, 'Loop is a name, the same everywhere');
 
   // ---------------- depth: the moving cut-out over the clock (docs/LOOP.md, the depth effect) ----------------
   const META = { still: true, seconds: 34, fps: 30, zoom: 0.06, sway: 0.3, fg: { x: 480, y: 162, w: 960, h: 318 } };
