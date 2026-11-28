@@ -78,6 +78,7 @@ router port to it.
 | `COUCH_MCP_HTTP=1` | Run as an HTTP server. Left out, the server is the stdio one above, unchanged. |
 | `COUCH_MCP_PORT` | The port. 5401 if left out. |
 | `COUCH_MCP_ALLOW_POWER_OFF=1` | Let the tools turn the TV off. Off by default. |
+| `COUCH_MCP_ALLOW_SETTINGS=1` | Let the tools open the TV's own settings. Off by default. |
 | `COUCH_MCP_WAIT` | Seconds to wait for the TV before answering "pending". 24 if left out. |
 
 The tool set differs from stdio on purpose:
@@ -87,7 +88,8 @@ The tool set differs from stdio on purpose:
 - No `uninstall_app`. A voice assistant should not remove apps.
 - Turning the TV off (`tv_power` with `off` or `toggle`, the `power` and `sleep` keys of `tv_key`, and `tv_off_after_episode`) is refused unless `COUCH_MCP_ALLOW_POWER_OFF=1`. Turning it on always works.
 - `tv_key` takes only the keys its description names, not raw key names: every kind of TV has a raw name that turns it off (`KEYCODE_POWER`, `KEY_POWER`, `PowerOff`), so raw names are refused whatever the settings say. A key a household needs gets a name.
-- `tv_launch` takes app ids and package names, not links: a link can open any screen inside any app. The TV's Settings can still be opened (`settings`).
+- `tv_launch` takes app ids and package names, not links: a link can open any screen inside any app.
+- Opening the TV's own settings (`tv_launch` with `settings`, `bluetooth`, `network` or a settings app's package, and the `settings` key of `tv_key`) is refused unless `COUCH_MCP_ALLOW_SETTINGS=1`. It is a speed bump, not a wall: the arrow keys and OK still move around the TV, so a model that tries hard can reach Settings from the home screen. It stops a misheard "open settings" and the quick way in.
 - Home Assistant stops a tool after 30 seconds. A tool that is not done in 24 answers `pending` and carries on in the background (installing an app, restarting an app). Ask `tv_now` a little later.
 
 ## The tools for the TV home

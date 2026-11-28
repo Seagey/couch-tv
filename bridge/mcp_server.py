@@ -25,6 +25,7 @@ TV_ID = os.environ.get("TV_ID")  # set by /api/ask: the TV the person asked from
 # a per-question stdio child (ASK_ID, from /api/ask) is never the HTTP server, even if the variable leaks in
 HTTP = os.environ.get("COUCH_MCP_HTTP") == "1" and not ASK_ID
 ALLOW_POWER_OFF = os.environ.get("COUCH_MCP_ALLOW_POWER_OFF") == "1"   # HTTP only
+ALLOW_SETTINGS = os.environ.get("COUCH_MCP_ALLOW_SETTINGS") == "1"     # HTTP only
 try:   # the bridge's pairing key (bridge.pairing_key in config.json, or BRIDGE_KEY), if it has one
     import config
     KEY = config.PAIRING_KEY
@@ -45,6 +46,17 @@ HTTP_KEYS = set("""up down left right ok select enter back home play_pause play 
     fast_forward volume_up volume_down mute settings menu info guide input search captions channel_up channel_down
     0 1 2 3 4 5 6 7 8 9""".split())
 NO_RAW_KEY = {"ok": False, "error": "Only the keys named in tv_key work from here: " + " ".join(sorted(HTTP_KEYS)) + "."}
+def _settings_targets():
+    """Every name tv_launch takes for the TV's own settings: the ids, and each kind of TV's package or app id."""
+    import apps
+    pkgs = {apps.BY_ID["settings"]["package"], *apps.BY_ID["settings"].get("packages", [])}
+    own = {k for t in (apps.TIZEN_TO_PACKAGE, apps.WEBOS_TO_PACKAGE, apps.ROKU_TO_PACKAGE) for k, v in t.items() if v in pkgs}
+    return {"settings", "bluetooth", "network"} | pkgs | own
+
+
+SETTINGS_TARGETS = _settings_targets()
+NO_SETTINGS = {"ok": False, "error": "Opening the TV's settings from here is switched off. The person can use the TV remote, "
+               "or switch it on in the bridge's settings (COUCH_MCP_ALLOW_SETTINGS=1)."}
 NO_LINKS = {"ok": False, "error": "Links can't be opened from here. Use an app id from tv_apps or a package name, "
             "or tv_play to put a show on."}
 
@@ -127,6 +139,9 @@ def key(key: str, hold: bool = False, tv: str | None = None) -> dict:
         if k in ("power", "sleep"):
             if not ALLOW_POWER_OFF:
                 return NO_POWER_OFF
+        elif k == "settings":
+            if not ALLOW_SETTINGS:
+                return NO_SETTINGS
         elif k not in HTTP_KEYS:
             return NO_RAW_KEY
     return call("POST", "/api/key", {"key": key, "hold": hold}, tv=tv)
@@ -145,6 +160,8 @@ def launch(app: str, tv: str | None = None) -> dict:
     hbo-max, spotify, home, settings), by Android package name, or by link."""
     if HTTP and "://" in app:   # a link can open any screen of any app, the TV's own settings included
         return NO_LINKS
+    if HTTP and not ALLOW_SETTINGS and app.strip() in SETTINGS_TARGETS:
+        return NO_SETTINGS
     return call("POST", "/api/launch", {"app": app}, tv=tv)
 
 

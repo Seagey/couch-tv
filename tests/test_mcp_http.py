@@ -67,7 +67,7 @@ class HttpMode(unittest.TestCase):
         cls.log = tempfile.TemporaryFile()
         cls.proc, cls.port = cls.start("1.5", cls.log)
         cls.proc2, cls.port2 = cls.start("12", subprocess.DEVNULL)
-        cls.proc3, cls.port3 = cls.start("12", subprocess.DEVNULL, COUCH_MCP_ALLOW_POWER_OFF="1")
+        cls.proc3, cls.port3 = cls.start("12", subprocess.DEVNULL, COUCH_MCP_ALLOW_POWER_OFF="1", COUCH_MCP_ALLOW_SETTINGS="1")
 
     @classmethod
     def start(cls, wait, log, **extra):
@@ -76,6 +76,7 @@ class HttpMode(unittest.TestCase):
                    BRIDGE_URL="http://127.0.0.1:%d" % cls.bridge.server_address[1], BRIDGE_KEY=KEY,
                    COUCH_CONFIG=os.path.join(HERE, "no-such-config.json"))
         env.pop("COUCH_MCP_ALLOW_POWER_OFF", None)
+        env.pop("COUCH_MCP_ALLOW_SETTINGS", None)
         env.update(extra)
         proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "bridge", "mcp_server.py")], env=env,
                                 stdout=subprocess.DEVNULL, stderr=log)
@@ -150,6 +151,18 @@ class HttpMode(unittest.TestCase):
         r = self.run_tools(lambda s: s.call_tool("tv_key", {"key": "KEY_POWER"}), self.port3)
         self.assertIn("Only the keys named", r.content[0].text)
         self.assertEqual(len(SEEN), 2)
+
+    def test_settings_are_refused_unless_allowed(self):
+        for app in ("settings", "bluetooth", "network", "com.android.tv.settings", "com.amazon.tv.settings.v2",
+                    "com.palm.app.settings", " settings "):
+            r = self.run_tools(lambda s: s.call_tool("tv_launch", {"app": app}))
+            self.assertIn("settings from here is switched off", r.content[0].text)
+        r = self.run_tools(lambda s: s.call_tool("tv_key", {"key": "Settings"}))
+        self.assertIn("settings from here is switched off", r.content[0].text)
+        self.assertEqual(SEEN, [])
+        self.run_tools(lambda s: s.call_tool("tv_launch", {"app": "settings"}), self.port3)
+        self.run_tools(lambda s: s.call_tool("tv_key", {"key": "settings"}), self.port3)
+        self.assertEqual([x[1] for x in SEEN], ["/api/launch", "/api/key"])
 
     def test_power_on_works(self):
         self.run_tools(lambda s: s.call_tool("tv_power", {"state": "on"}))
