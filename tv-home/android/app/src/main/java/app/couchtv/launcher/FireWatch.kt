@@ -161,7 +161,9 @@ class FireWatch : AccessibilityService() {
     }
 
     private fun startHome() {
-        runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        // a short fade in (220 ms) rather than Android's own task switch, which on a Shield is no animation at all
+        val fade = runCatching { android.app.ActivityOptions.makeCustomAnimation(this, R.anim.home_fade_in, R.anim.home_hold).toBundle() }.getOrNull()
+        runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), fade) }
     }
 
     /**
@@ -263,7 +265,9 @@ class FireWatch : AccessibilityService() {
         private fun isHisense() = Build.MANUFACTURER.equals("Hisense", ignoreCase = true)
         /** Panasonic Android TV 10 (Vestel board, #202): the move to front is refused and the backup start waits out the 5 s app-switch delay. */
         private fun isPanasonic() = Build.MANUFACTURER.equals("Panasonic", ignoreCase = true)
-        private fun catchesHomeKey() = isXiaomi() || isKtc() || isSony() || isNokiaMy() || isSkyworth() || isHisense() || isPanasonic()
+        /** NVIDIA Shield (Android TV 11): the system starts tvlauncher by name on Home, so the stock home flashed up for about a second before the watch brought couch-tv back. */
+        private fun isNvidia() = Build.MANUFACTURER.equals("NVIDIA", ignoreCase = true)
+        private fun catchesHomeKey() = isXiaomi() || isKtc() || isSony() || isNokiaMy() || isSkyworth() || isHisense() || isPanasonic() || isNvidia()
         const val GOOGLE_TV_HOME = "com.google.android.apps.tv.launcherx"
         const val ANDROID_TV_HOME = "com.google.android.tvlauncher"
         /** Bell's Fibe TV app (Bell Streamer, Canada): its MainTvActivity is the box's HOME, and also its live TV. */
