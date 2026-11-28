@@ -70,7 +70,7 @@ for (const [where, S] of [["TV", TV], ["phone", R]]) {
   ok(left.length === 0, where + ": couch-tv only as a name of a link, file or Couch TV Studio: " + left.slice(0, 6).join(", "));
 }
 
-// 6. today's TV words: every tw_ word in all 17 TV blocks (es-MX through es, and ko)
+// 6. today's TV words: every tw_ word in all 17 TV blocks (es-MX through ko)
 const tvLangs = ctx.window.I18N.langs.map((x) => x.id);
 ok(tvLangs.length === 17, "17 TV languages");
 const tw = Object.keys(TV.en).filter((k) => k.indexOf("tw_") === 0);
@@ -83,10 +83,9 @@ for (const l of tvLangs) {
   const copied = tw.filter((k) => blk[k] === TV.en[k] && !/^(Designs|Widgets on this home)$/.test(TV.en[k]) && !(l === "pt" && /^Designs/.test(blk[k])));
   ok(copied.length <= 2, l + ": translated, not English copied: " + copied.slice(0, 4).join(", "));
 }
-// (the tw_sec_ section names were replaced by sec_ words, which secName() draws; they stay for every language)
 // each English tw_ word is a line app.js, design.js or design-code.js (the phone inbox's messages) draws
 const src = read("tv-home/web/app.js") + read("tv-home/web/design.js") + read("tv-home/web/design-code.js");
-const notDrawn = tw.filter((k) => !/^tw_sec_/.test(k) && !src.includes(JSON.stringify(TV.en[k])) && !src.includes('"' + TV.en[k].split("{")[0]));
+const notDrawn = tw.filter((k) => !src.includes(JSON.stringify(TV.en[k])) && !src.includes('"' + TV.en[k].split("{")[0]));
 ok(notDrawn.length === 0, "every TV word is drawn by app.js, design.js or design-code.js: " + notDrawn.join(", "));
 ok(/<script src="i18n\.js"><\/script>\s*<script src="caps-words\.js"><\/script>\s*<script src="tv-words\.js"><\/script>/.test(read("tv-home/web/index.html")), "caps-words.js and tv-words.js load right after i18n.js");
 
