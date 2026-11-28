@@ -67,14 +67,16 @@ class HttpMode(unittest.TestCase):
         cls.log = tempfile.TemporaryFile()
         cls.proc, cls.port = cls.start("1.5", cls.log)
         cls.proc2, cls.port2 = cls.start("12", subprocess.DEVNULL)
+        cls.proc3, cls.port3 = cls.start("12", subprocess.DEVNULL, COUCH_MCP_ALLOW_POWER_OFF="1")
 
     @classmethod
-    def start(cls, wait, log):
+    def start(cls, wait, log, **extra):
         port = free_port()
         env = dict(os.environ, COUCH_MCP_HTTP="1", COUCH_MCP_PORT=str(port), COUCH_MCP_WAIT=wait,
                    BRIDGE_URL="http://127.0.0.1:%d" % cls.bridge.server_address[1], BRIDGE_KEY=KEY,
                    COUCH_CONFIG=os.path.join(HERE, "no-such-config.json"))
         env.pop("COUCH_MCP_ALLOW_POWER_OFF", None)
+        env.update(extra)
         proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "bridge", "mcp_server.py")], env=env,
                                 stdout=subprocess.DEVNULL, stderr=log)
         for _ in range(100):
@@ -86,7 +88,7 @@ class HttpMode(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        for p in (cls.proc, cls.proc2):
+        for p in (cls.proc, cls.proc2, cls.proc3):
             p.terminate()
             p.wait(timeout=10)
         cls.bridge.shutdown()
@@ -140,6 +142,14 @@ class HttpMode(unittest.TestCase):
         for app in ("netflix", "com.netflix.ninja"):
             self.run_tools(lambda s: s.call_tool("tv_launch", {"app": app}))
         self.assertEqual([x[2] for x in SEEN], [{"app": "netflix"}, {"app": "com.netflix.ninja"}])
+
+    def test_allowing_power_off_allows_only_power_off(self):
+        for k in ("power", "sleep"):
+            self.run_tools(lambda s: s.call_tool("tv_key", {"key": k}), self.port3)
+        self.assertEqual([x[2]["key"] for x in SEEN], ["power", "sleep"])
+        r = self.run_tools(lambda s: s.call_tool("tv_key", {"key": "KEY_POWER"}), self.port3)
+        self.assertIn("Only the keys named", r.content[0].text)
+        self.assertEqual(len(SEEN), 2)
 
     def test_power_on_works(self):
         self.run_tools(lambda s: s.call_tool("tv_power", {"state": "on"}))

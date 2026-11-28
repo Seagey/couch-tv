@@ -86,7 +86,7 @@ The tool set differs from stdio on purpose:
 - No `screenshot`: Home Assistant hands the model only text, so a picture would arrive as a wall of letters. `tv_ui` gives the screen as text.
 - No `uninstall_app`. A voice assistant should not remove apps.
 - Turning the TV off (`tv_power` with `off` or `toggle`, the `power` and `sleep` keys of `tv_key`, and `tv_off_after_episode`) is refused unless `COUCH_MCP_ALLOW_POWER_OFF=1`. Turning it on always works.
-- `tv_key` takes only the keys its description names, not raw key names: every kind of TV has a raw name that turns it off (`KEYCODE_POWER`, `KEY_POWER`, `PowerOff`). `COUCH_MCP_ALLOW_POWER_OFF=1` lets raw names through too.
+- `tv_key` takes only the keys its description names, not raw key names: every kind of TV has a raw name that turns it off (`KEYCODE_POWER`, `KEY_POWER`, `PowerOff`), so raw names are refused whatever the settings say. A key a household needs gets a name.
 - `tv_launch` takes app ids and package names, not links: a link can open any screen inside any app. The TV's Settings can still be opened (`settings`).
 - Home Assistant stops a tool after 30 seconds. A tool that is not done in 24 answers `pending` and carries on in the background (installing an app, restarting an app). Ask `tv_now` a little later.
 

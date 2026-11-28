@@ -122,8 +122,13 @@ def key(key: str, hold: bool = False, tv: str | None = None) -> dict:
     input search captions channel_up channel_down 0-9. hold=true for a long press."""
     # Over HTTP only the named keys: every TV maker's own raw names include one that turns it off
     # (KEYCODE_POWER, KEY_POWER, PowerOff, power_toggle), so a list of the bad ones would miss one.
-    if HTTP and not ALLOW_POWER_OFF and key.strip().lower() not in HTTP_KEYS:
-        return NO_POWER_OFF if key.strip().lower() in ("power", "sleep") else NO_RAW_KEY
+    if HTTP:
+        k = key.strip().lower()
+        if k in ("power", "sleep"):
+            if not ALLOW_POWER_OFF:
+                return NO_POWER_OFF
+        elif k not in HTTP_KEYS:
+            return NO_RAW_KEY
     return call("POST", "/api/key", {"key": key, "hold": hold}, tv=tv)
 
 
