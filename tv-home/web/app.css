@@ -394,6 +394,7 @@ html.still .tile.focus .face, html.still .tile.focus .face::after { animation: n
 .s-water .gclock.under .rim { -webkit-text-stroke-color: rgba(170, 240, 255, 0.5); }
 /* 3 Fog: a big dark clock on the left, sinking into the misty hills */
 .s-fog .gclock { left: 6rem; right: auto; top: 10.75rem; font-size: 29.375rem; text-align: left; filter: none; }
+.s-fog .clock-seconds { vertical-align: 0.72em; }
 .s-fog .gclock .fill { filter: brightness(0.46) saturate(0.8) contrast(1.1); opacity: 0.8; }
 .s-fog .gclock .rim { color: transparent; -webkit-text-stroke-color: rgba(255, 255, 255, 0.6); }
 .s-fog .gclock .sheen { display: none; }
