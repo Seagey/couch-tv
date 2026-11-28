@@ -119,12 +119,27 @@ class HttpMode(unittest.TestCase):
         self.assertIn("switched off", r.content[0].text)
         r = self.run_tools(lambda s: s.call_tool("tv_off_after_episode", {}))
         self.assertIn("switched off", r.content[0].text)
-        for k in ("power", "sleep", "POWER"):
+        for k in ("power", "sleep", "POWER", " SLEEP "):
             r = self.run_tools(lambda s: s.call_tool("tv_key", {"key": k}))
             self.assertIn("switched off", r.content[0].text)
+        # each TV maker's raw name for off (Android, Samsung, Roku, VIZIO, TiVo): no raw names at all
+        for k in ("KEYCODE_POWER", "keycode_sleep", "KEY_POWER", "PowerOff", "power_toggle", "1012"):
+            r = self.run_tools(lambda s: s.call_tool("tv_key", {"key": k}))
+            self.assertIn("Only the keys named", r.content[0].text)
         r = self.run_tools(lambda s: s.call_tool("tv_power", {"state": "toggle"}))
         self.assertIn("switched off", r.content[0].text)
         self.assertEqual(SEEN, [])
+
+    def test_launch_refuses_links(self):
+        for link in ("intent://#Intent;action=android.settings.SETTINGS;end", "https://example.com"):
+            r = self.run_tools(lambda s: s.call_tool("tv_launch", {"app": link}))
+            self.assertIn("Links can't be opened", r.content[0].text)
+        tools = {t.name: t for t in self.run_tools(lambda s: s.list_tools()).tools}
+        self.assertNotIn("by link", tools["tv_launch"].description)
+        self.assertEqual(SEEN, [])
+        for app in ("netflix", "com.netflix.ninja"):
+            self.run_tools(lambda s: s.call_tool("tv_launch", {"app": app}))
+        self.assertEqual([x[2] for x in SEEN], [{"app": "netflix"}, {"app": "com.netflix.ninja"}])
 
     def test_power_on_works(self):
         self.run_tools(lambda s: s.call_tool("tv_power", {"state": "on"}))
@@ -198,7 +213,8 @@ class StdioMode(unittest.TestCase):
         with patch.object(mcp_server, "call", lambda *a, **k: seen.append(a) or {"ok": True}):
             mcp_server.power("off")
             mcp_server.key("power")
-        self.assertEqual([a[1] for a in seen], ["/api/power", "/api/key"])
+            mcp_server.launch("intent://x#Intent;end")
+        self.assertEqual([a[1] for a in seen], ["/api/power", "/api/key", "/api/launch"])
 
 
 if __name__ == "__main__":
