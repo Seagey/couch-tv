@@ -4883,7 +4883,7 @@
   // look), the favourites first and then the most watched. OK opens the stream in the Twitch app named in
   // the settings (S0undTV by default) through its own link. Asked of the app every 20 seconds; the app asks
   // Twitch at most every 90.
-  var LIVE = [], liveEls = [], li = 0, liveKey = "", LIVE_ARG = "";
+  var LIVE = [], liveEls = [], li = 0, liveKey = "", LIVE_ARG = "", LIVE_SOON = 0;
   var LIVE_APP = "com.s0und.s0undtv";
   function liveSettings() {
     var c = HOME.twitch_live;
@@ -4910,7 +4910,11 @@
     if (typeof c.app === "string" && /^[A-Za-z0-9_.]{3,200}$/.test(c.app)) LIVE_APP = c.app;
     var res;
     try { res = JSON.parse(TV.twitchLive(LIVE_ARG)); } catch (e) { return; }
-    if (!res || res.state !== "ok" || !Array.isArray(res.live)) return;   // keep the last good row
+    if (!res || res.state !== "ok" || !Array.isArray(res.live)) {   // keep the last good row
+      // the first answer is still on its way: ask again soon rather than at the next 20 second tick
+      if (res && res.state === "loading" && !LIVE_SOON) { LIVE_SOON = setTimeout(function () { LIVE_SOON = 0; refreshLive(); }, 2500); }
+      return;
+    }
     var fav = liveFavs(), max = Math.max(1, Math.min(20, parseInt(c.max, 10) || 12));
     LIVE = res.live.filter(function (x) { return x && /^[a-z0-9_]{1,25}$/.test(x.login); }).sort(function (a, b) {
       var fa = fav.indexOf(a.login), fb = fav.indexOf(b.login);
@@ -4972,7 +4976,7 @@
     els.forEach(function (el, i) { var b = el.getBoundingClientRect(), d = Math.abs(b.left + b.width / 2 - x); if (d < bestD) { bestD = d; best = i; } });
     return best;
   }
-  function midX(el) { var b = el ? el.getBoundingClientRect() : null; return b ? b.left + b.width / 2 : 0; }
+  function cardMidX(el) { var b = el ? el.getBoundingClientRect() : null; return b ? b.left + b.width / 2 : 0; }
   function openLive() {
     var it = LIVE[li];
     if (!it) return;
@@ -6188,7 +6192,7 @@
       else if (dx) qi = Math.max(0, Math.min(nq - 1, qi + dx));
       else if (dy > 0) {
         if (!NIGHT && npReach()) zone = "np";
-        else if (liveReach()) { zone = "live"; li = nearestEl(liveEls, midX(quickEls[qi])); }
+        else if (liveReach()) { zone = "live"; li = nearestEl(liveEls, cardMidX(quickEls[qi])); }
         else if (peopleOn()) toPeople();
         else if (cards.length) zone = "shelf";
         else { zone = "grid"; g = Math.min(GRID_COLS, gridEls.length) - 1; }
@@ -6210,7 +6214,7 @@
       if (dx) li = Math.max(0, Math.min(liveEls.length - 1, li + dx));
       else if (dy < 0) { if (peopleOn()) toPeople(); else if (hasQuick()) { zone = "quick"; qi = 0; } }
       else if (dy > 0) {
-        var lx = midX(liveEls[li]);
+        var lx = cardMidX(liveEls[li]);
         if (NIGHT && npReach() && !LOCAL_SPOTIFY && $("np") && lx < $("np").getBoundingClientRect().right) zone = "np";
         else if (cards.length) { zone = "shelf"; s = nearestEl(cards, lx); }
         else if (gridEls.length) { zone = "grid"; g = nearestInRow(0, lx); }
@@ -6224,7 +6228,7 @@
       else if (dx < 0 && s === 0 && !expanded && GRID_COLS === 1 && gridEls.length > 1) { zone = "grid"; g = 0; }
       else if (dx) s = Math.max(0, Math.min(shelfEls.length - 1, s + dx));
       // Loop: Now playing sits straight above the row, under the people
-      else if (dy < 0 && liveReach() && !((LOOP || LOCAL_SPOTIFY) && npReach())) { zone = "live"; li = nearestEl(liveEls, midX(shelfEls[s])); }
+      else if (dy < 0 && liveReach() && !((LOOP || LOCAL_SPOTIFY) && npReach())) { zone = "live"; li = nearestEl(liveEls, cardMidX(shelfEls[s])); }
       else if (dy < 0) { if ((LOOP || LOCAL_SPOTIFY) && npReach()) zone = "np"; else if (peopleOn()) toPeople(); else if (!NIGHT && npReach()) zone = "np"; else if (hasQuick()) { zone = "quick"; qi = 0; } }
       else if (dy > 0 && gridEls.length) {
         // land on the app under the show
@@ -6285,7 +6289,7 @@
         } else if (footballEnabled && NIGHT && !LOOP && npReach() && gridEls[g] && gridEls[g].getBoundingClientRect().left < $("np").getBoundingClientRect().right) zone = "np";
         else if (footballEnabled && NIGHT && !LOOP && (!cards.length || (gridEls[g] && gridEls[g].getBoundingClientRect().left < $("football-scores").getBoundingClientRect().right))) zone = "football";
         else if (cards.length) zone = "shelf";
-        else if (liveReach()) { zone = "live"; li = nearestEl(liveEls, midX(gridEls[g])); }
+        else if (liveReach()) { zone = "live"; li = nearestEl(liveEls, cardMidX(gridEls[g])); }
         else if (npReach()) {
           if (AMBIENT_MUSIC && music) {
             ambientOpen = true;
