@@ -587,7 +587,30 @@ def _home(h):
     out["smart_idle"] = _smart_idle(h.get("smart_idle"))
     if "inputs" in h:
         out["inputs"] = _inputs(h.get("inputs"))
+    tl = _twitch_live(h.get("twitch_live"))
+    if tl:
+        out["twitch_live"] = tl
     return out
+
+
+def _twitch_live(t):
+    """Live now (home.twitch_live): the household's own Twitch app key and channels, checked. None when off."""
+    if not isinstance(t, dict) or t.get("enabled") is False:
+        return None
+    key = re.compile(r"[A-Za-z0-9]{10,64}")
+    cid, secret = str(t.get("client_id") or "").strip(), str(t.get("client_secret") or "").strip()
+    if not key.fullmatch(cid) or not key.fullmatch(secret):
+        return None
+    login = re.compile(r"[a-z0-9_]{1,25}")
+    def names(v, most):
+        v = v if isinstance(v, list) else []
+        return [x for x in dict.fromkeys(str(n).strip().lower() for n in v) if login.fullmatch(x)][:most]
+    channels = names(t.get("channels"), 500)
+    if not channels:
+        return None
+    app = t.get("app") if isinstance(t.get("app"), str) and re.fullmatch(r"[A-Za-z0-9_.]{3,200}", t.get("app")) else "com.s0und.s0undtv"
+    return {"client_id": cid, "client_secret": secret, "channels": channels,
+            "favourites": names(t.get("favourites"), 20), "app": app, "max": _int(t.get("max"), 12, 1, 20)}
 
 
 def _inputs(raw_list):

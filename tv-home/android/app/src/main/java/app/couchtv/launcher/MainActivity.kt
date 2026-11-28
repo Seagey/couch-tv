@@ -96,6 +96,7 @@ class MainActivity : Activity() {
     private var spotifyPush: ((org.json.JSONObject) -> Unit)? = null   // this activity's SpotifyMediaListener callback
     private var savedMusicVolume: Int? = null
     private val fotMobScores by lazy { FotMobScores(io) }
+    private val twitchLive by lazy { TwitchLive(Executors.newSingleThreadExecutor()) }
 
     /**
      * `home.render_height` (config.json): draw the home this many pixels high in its own hardware layer and
@@ -886,6 +887,9 @@ class MainActivity : Activity() {
     inner class Native {
         @JavascriptInterface
         fun fotmobScores(): String = fotMobScores.current()
+        /** Live now (home.twitch_live): which of the household's Twitch channels are streaming. */
+        @JavascriptInterface
+        fun twitchLive(settings: String): String = twitchLive.current(settings)
         @JavascriptInterface
         fun spotifyMusic(): String = spotifyPlayer.current()
 

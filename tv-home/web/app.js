@@ -530,7 +530,7 @@
   // rows without activating the focused app.
   function idlePhotoAllowed() {
     return IDLE_PHOTO_SECONDS > 0 && !kidsOn() && !document.hidden && !screenOffActive && !expanded && !lift &&
-      ["grid", "shelf", "people", "quick", "np"].indexOf(zone) >= 0;
+      ["grid", "shelf", "live", "people", "quick", "np"].indexOf(zone) >= 0;
   }
   function resetIdlePhoto() {
     clearTimeout(idlePhotoTimer);
@@ -3815,7 +3815,7 @@
           lastTrackKey = trackKey;
           ambientDismissed = false;
           // only take the screen from the home itself: never from Home settings, a menu or a pop-up
-          if ((zone === "grid" || zone === "shelf" || zone === "np") && !kidsOn()) {
+          if ((zone === "grid" || zone === "shelf" || zone === "live" || zone === "np") && !kidsOn()) {
             ambientOpen = true;
             zone = "ambient";
             ambI = 1;
@@ -4050,7 +4050,7 @@
     if (!devDue()) return;
     var asked = parseInt(kept("tvhome.devmode.asked"), 10) || 0;
     if (Date.now() - asked < 24 * 3600 * 1000) return;
-    if (zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") return;
+    if (zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") return;
     askKind = "dev";
     ai = 0;
     zone = "updask";
@@ -4508,10 +4508,10 @@
       // a due reminder pops up only over the plain home, never over Settings, a menu or kids mode
       canAlert: function () {
         return NIGHT && !document.hidden && !lift && !expanded && !kidsOn() && !idleAmbientActive && !screenOffActive &&
-          ["grid", "shelf", "quick", "people"].indexOf(zone) >= 0;
+          ["grid", "shelf", "live", "quick", "people"].indexOf(zone) >= 0;
       },
       takeKeys: function () { remPrev = zone; zone = "remind"; clearFocus(); },
-      done: function () { zone = ["grid", "shelf", "quick", "people"].indexOf(remPrev) >= 0 ? remPrev : "grid"; paintFocus(); }
+      done: function () { zone = ["grid", "shelf", "live", "quick", "people"].indexOf(remPrev) >= 0 ? remPrev : "grid"; paintFocus(); }
     });
   }
   // Headphones: the TV's own Bluetooth screen. The launcher opens it itself, the on-TV app through
@@ -4876,6 +4876,110 @@
     }).join("");
     shelfEls = Array.prototype.slice.call(track.children);
     addCards(track);
+  }
+
+  // ---------------- Live now (home.twitch_live, TwitchLive.kt) ----------------
+  // The household's Twitch channels that are streaming, in a row of their own above Keep watching (Night
+  // look), the favourites first and then the most watched. OK opens the stream in the Twitch app named in
+  // the settings (S0undTV by default) through its own link. Asked of the app every 20 seconds; the app asks
+  // Twitch at most every 90.
+  var LIVE = [], liveEls = [], li = 0, liveKey = "", LIVE_ARG = "";
+  var LIVE_APP = "com.s0und.s0undtv";
+  function liveSettings() {
+    var c = HOME.twitch_live;
+    return c && typeof c === "object" && c.enabled !== false && TV && TV.twitchLive ? c : null;
+  }
+  function liveReach() { return NIGHT && !LOOP && !expanded && !kidsOn() && liveEls.length > 0; }
+  function liveFavs() { var c = liveSettings(); return c && Array.isArray(c.favourites) ? c.favourites.map(function (x) { return String(x).toLowerCase(); }) : []; }
+  function liveCount(n) {
+    n = Math.max(0, +n || 0);
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, "") + "K";
+    return String(n);
+  }
+  function liveFor(iso) {
+    var t = Date.parse(iso || "");
+    if (!t) return "";
+    var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    return m < 60 ? m + "m" : Math.floor(m / 60) + "h " + (m % 60 < 10 ? "0" : "") + (m % 60) + "m";
+  }
+  function refreshLive() {
+    var c = liveSettings();
+    if (!c) { if (LIVE.length) { LIVE = []; renderLive(); } return; }
+    if (!LIVE_ARG) LIVE_ARG = JSON.stringify({ client_id: c.client_id || "", client_secret: c.client_secret || "", channels: Array.isArray(c.channels) ? c.channels : [] });
+    if (typeof c.app === "string" && /^[A-Za-z0-9_.]{3,200}$/.test(c.app)) LIVE_APP = c.app;
+    var res;
+    try { res = JSON.parse(TV.twitchLive(LIVE_ARG)); } catch (e) { return; }
+    if (!res || res.state !== "ok" || !Array.isArray(res.live)) return;   // keep the last good row
+    var fav = liveFavs(), max = Math.max(1, Math.min(20, parseInt(c.max, 10) || 12));
+    LIVE = res.live.filter(function (x) { return x && /^[a-z0-9_]{1,25}$/.test(x.login); }).sort(function (a, b) {
+      var fa = fav.indexOf(a.login), fb = fav.indexOf(b.login);
+      if (fa < 0) fa = 999;
+      if (fb < 0) fb = 999;
+      return fa !== fb ? fa - fb : (b.viewers || 0) - (a.viewers || 0);
+    }).slice(0, max);
+    renderLive();
+  }
+  function renderLive() {
+    var sec = $("live-section"), track = $("live");
+    if (!sec || !track) return;
+    var show = NIGHT && !LOOP && !kidsOn() && LIVE.length > 0;
+    sec.classList.toggle("empty", !show);
+    document.documentElement.classList.toggle("live-on", show);
+    if (!show) {
+      liveKey = "";
+      track.innerHTML = "";
+      liveEls = [];
+      if (zone === "live") { zone = shelfReach() ? "shelf" : "grid"; paintFocus(); }
+      return;
+    }
+    var bust = Math.floor(Date.now() / 300000);   // Twitch makes a new preview picture every few minutes
+    var key = bust + "|" + LIVE.map(function (it) { return [it.login, it.game, liveCount(it.viewers), liveFor(it.started)].join("/"); }).join("|");
+    if (key === liveKey) return;
+    var keep = liveEls[li] ? liveEls[li].getAttribute("data-login") : "";
+    liveKey = key;
+    var fav = liveFavs();
+    track.innerHTML = LIVE.map(function (it) {
+      var th = String(it.thumb || "").replace("{width}", "320").replace("{height}", "180");
+      if (!/^https:\/\//.test(th)) th = "";
+      else th += (th.indexOf("?") < 0 ? "?" : "&") + "b=" + bust;
+      var av = /^https:\/\//.test(it.avatar || "") ? it.avatar : "";
+      var line = [it.game || "", liveFor(it.started)].filter(Boolean).join(" · ");
+      return '<div class="tile ncard live-card' + (fav.indexOf(it.login) >= 0 ? " fav" : "") + '" data-login="' + esc(it.login) + '">' +
+        '<span class="lthumb">' + (th ? '<img class="thumb" src="' + esc(th) + '" alt="" decoding="async" data-err="remove">' : '<span class="thumb none"></span>') +
+        '<span class="livechip">LIVE</span></span>' +
+        '<div class="t"><div class="nap">' + (av ? '<img class="lav" src="' + esc(av) + '" alt="" data-err="remove">' : "") +
+        esc(liveCount(it.viewers)) + " watching</div><b>" + esc(it.name || it.login) + "</b>" + (line ? "<i>" + esc(line) + "</i>" : "") + "</div></div>";
+    }).join("");
+    liveEls = Array.prototype.slice.call(track.children);
+    // the remote stays on the same streamer when the row is drawn again
+    var at = keep ? LIVE.map(function (x) { return x.login; }).indexOf(keep) : -1;
+    li = Math.max(0, Math.min(at >= 0 ? at : li, liveEls.length - 1));
+    if (zone === "live") { liveEls[li].classList.add("focus"); scrollLive(); }
+  }
+  function scrollLive() {
+    var track = $("live"), el = liveEls[li];
+    if (!track) return;
+    if (!el) { track.style.transform = ""; return; }
+    var step = el.offsetWidth + parseFloat(getComputedStyle(track).columnGap || 0);
+    var fit = Math.max(1, Math.floor((track.parentNode.clientWidth + step - el.offsetWidth) / step));
+    var first = Math.max(0, Math.min(li - fit + 1, liveEls.length - fit));
+    var rtl = document.documentElement.dir === "rtl";
+    track.style.transform = "translateX(" + (rtl ? first * step : -first * step) + "px)";
+  }
+  function nearestEl(els, x) {
+    var best = 0, bestD = Infinity;
+    els.forEach(function (el, i) { var b = el.getBoundingClientRect(), d = Math.abs(b.left + b.width / 2 - x); if (d < bestD) { bestD = d; best = i; } });
+    return best;
+  }
+  function midX(el) { var b = el ? el.getBoundingClientRect() : null; return b ? b.left + b.width / 2 : 0; }
+  function openLive() {
+    var it = LIVE[li];
+    if (!it) return;
+    status(t("opening", { title: it.name || it.login }), true);
+    var ok = TV && TV.openLink && TV.openLink("s0undtv://stream/" + it.login, LIVE_APP);
+    if (!ok && TV && TV.launch) tvLaunch(LIVE_APP);
+    setTimeout(function () { status(""); }, 2500);
   }
 
   // ---------------- custom cards (home.custom_cards, cards.js; idea from geissmannz on Instagram) ----------------
@@ -5742,7 +5846,7 @@
 
   // ---------------- focus ----------------
   function clearFocus() {
-    shelfEls.concat(gridEls, quickEls).forEach(function (el) { if (el) el.classList.remove("focus"); });
+    shelfEls.concat(gridEls, quickEls, liveEls).forEach(function (el) { if (el) el.classList.remove("focus"); });
     $("people").classList.remove("focus");
     if ($("football-scores")) $("football-scores").classList.remove("focus");
     Array.prototype.forEach.call($("people").children, function (el) { el.classList.remove("focus"); });
@@ -5873,6 +5977,14 @@
       hero(null);
       $("place").style.visibility = "";
       showPhoto();
+      return;
+    }
+    if (zone === "live") {
+      if (!liveReach()) { zone = shelfReach() ? "shelf" : "grid"; paintFocus(); return; }
+      li = Math.max(0, Math.min(li, liveEls.length - 1));
+      liveEls[li].classList.add("focus");
+      scrollLive();
+      renderHint();
       return;
     }
     if (zone === "shelf" && shelfEls[s]) {
@@ -6039,7 +6151,8 @@
             npSub = "bar";
             npScrubPos = getPlaybackPosition();
           } else {
-            if (peopleOn()) toPeople();
+            if (liveReach()) { zone = "live"; li = 0; }
+            else if (peopleOn()) toPeople();
             else if (hasQuick()) { zone = "quick"; qi = 0; }
           }
         } else if (dy > 0) {
@@ -6075,6 +6188,7 @@
       else if (dx) qi = Math.max(0, Math.min(nq - 1, qi + dx));
       else if (dy > 0) {
         if (!NIGHT && npReach()) zone = "np";
+        else if (liveReach()) { zone = "live"; li = nearestEl(liveEls, midX(quickEls[qi])); }
         else if (peopleOn()) toPeople();
         else if (cards.length) zone = "shelf";
         else { zone = "grid"; g = Math.min(GRID_COLS, gridEls.length) - 1; }
@@ -6087,7 +6201,20 @@
       else if (dx && !isHead()) {
         // moving across the names only moves the outline; OK picks (you have to click to select), so passing a name on the way to Sleep timer changes nothing
         pi = Math.max(0, Math.min(PEOPLE.length - 1, pi + dx));
-      } else if (dy > 0) zone = NIGHT && npReach() ? "np" : cards.length ? "shelf" : "grid";
+      } else if (dy > 0) {
+        if (liveReach()) { zone = "live"; li = 0; }
+        else zone = NIGHT && npReach() ? "np" : cards.length ? "shelf" : "grid";
+      }
+    } else if (zone === "live") {
+      // Live now: its own row above Keep watching; Up goes on to the people or the quick buttons
+      if (dx) li = Math.max(0, Math.min(liveEls.length - 1, li + dx));
+      else if (dy < 0) { if (peopleOn()) toPeople(); else if (hasQuick()) { zone = "quick"; qi = 0; } }
+      else if (dy > 0) {
+        var lx = midX(liveEls[li]);
+        if (NIGHT && npReach() && !LOCAL_SPOTIFY && $("np") && lx < $("np").getBoundingClientRect().right) zone = "np";
+        else if (cards.length) { zone = "shelf"; s = nearestEl(cards, lx); }
+        else if (gridEls.length) { zone = "grid"; g = nearestInRow(0, lx); }
+      }
     } else if (zone === "shelf") {
       if (dx < 0 && s === 0 && footballEnabled && NIGHT && !LOOP) zone = "football";
       else if (dx < 0 && s === 0 && NIGHT && !LOOP && npReach() && !LOCAL_SPOTIFY) {   // the TV's Spotify row: Now playing is above, not beside
@@ -6097,6 +6224,7 @@
       else if (dx < 0 && s === 0 && !expanded && GRID_COLS === 1 && gridEls.length > 1) { zone = "grid"; g = 0; }
       else if (dx) s = Math.max(0, Math.min(shelfEls.length - 1, s + dx));
       // Loop: Now playing sits straight above the row, under the people
+      else if (dy < 0 && liveReach() && !((LOOP || LOCAL_SPOTIFY) && npReach())) { zone = "live"; li = nearestEl(liveEls, midX(shelfEls[s])); }
       else if (dy < 0) { if ((LOOP || LOCAL_SPOTIFY) && npReach()) zone = "np"; else if (peopleOn()) toPeople(); else if (!NIGHT && npReach()) zone = "np"; else if (hasQuick()) { zone = "quick"; qi = 0; } }
       else if (dy > 0 && gridEls.length) {
         // land on the app under the show
@@ -6157,6 +6285,7 @@
         } else if (footballEnabled && NIGHT && !LOOP && npReach() && gridEls[g] && gridEls[g].getBoundingClientRect().left < $("np").getBoundingClientRect().right) zone = "np";
         else if (footballEnabled && NIGHT && !LOOP && (!cards.length || (gridEls[g] && gridEls[g].getBoundingClientRect().left < $("football-scores").getBoundingClientRect().right))) zone = "football";
         else if (cards.length) zone = "shelf";
+        else if (liveReach()) { zone = "live"; li = nearestEl(liveEls, midX(gridEls[g])); }
         else if (npReach()) {
           if (AMBIENT_MUSIC && music) {
             ambientOpen = true;
@@ -6194,7 +6323,7 @@
   // is this key down the arrow of the press still going (held), rather than a new press?
   function arrowAgain(p, dir, now, repeat) { return !!(repeat || (p && p.dir === dir && now - p.last < 1000)); }
   function navState() {
-    return [zone, g, s, pi, qi, npI, menuI, pmi, gi, amI, smI, ai, inI, ambI, expanded, !!lift, plift,
+    return [zone, g, s, li, pi, qi, npI, menuI, pmi, gi, amI, smI, ai, inI, ambI, expanded, !!lift, plift,
       SET.col, SET.sec, SET.ri, !!SET.lift, !!SET.sub, SET.peeks || 0].join("|");   // peeks: a scroll with no row to move to is a move, not an end
   }
   // where a list of n entries goes round to: forwards to the first, backwards to the last
@@ -6235,6 +6364,8 @@
         else if (shelfReach() && !(NIGHT && expanded)) { zone = "shelf"; s = 0; }
         else g = g % GRID_COLS;
       }
+    } else if (zone === "live") {
+      if (dx) li = wrapIndex(liveEls.length, dx);
     } else if (zone === "shelf") {
       if (dx) s = wrapIndex(shelfEls.length, dx);
       else if (dy < 0 && gridEls.length) { zone = "grid"; g = 0; }   // nothing above the cards: round to the apps
@@ -6410,6 +6541,7 @@
       paintFocus();
       return;
     }
+    if (zone === "live") { openLive(); return; }
     if (zone === "shelf") {
       if (cardAt(s)) { openCard(cardAt(s)); return; }
       var it = data.shows[s];
@@ -8481,7 +8613,7 @@
     if (!UPD || !UPD.supported || UPD.answered || kidsOn()) return;
     if (HOME.updates === "notify" || HOME.updates === "manual") { upd().auto(HOME.updates === "notify"); return; }
     if (welcomeSeen || zone === "welcome" || kept(WELCOME_KEY) === "ask" || welcomeJustAnswered()) { updLater = true; return; }
-    if (zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") return;
+    if (zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") return;
     // never behind "Use this design?" or any other sheet on the home: it waits for the sheet to go
     if (updSheetUp()) { updLater = true; updFront(); return; }
     askKind = "upd";
@@ -8509,7 +8641,7 @@
   function updAskLater() {
     updWait = 0;
     if (!updLater || document.hidden || PAGE_PAUSED || kept(WELCOME_KEY) === "ask") return;
-    if ((zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") || updSheetUp()) {
+    if ((zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") || updSheetUp()) {
       updWait = setTimeout(updAskLater, 3000);   // still waiting: asked once the home is clear
       return;
     }
@@ -8594,7 +8726,7 @@
   }
   function homeAsk() {
     if (kept("tvhome.home.asked") || kidsOn()) return;
-    if (zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") return;
+    if (zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") return;
     if (homeState() !== "ask") return;
     askKind = "home"; zone = "updask"; ai = 0;
     clearFocus();
@@ -8804,7 +8936,7 @@
     if (kidsOn() || guestOn()) return;   // asked again if the profile changes and the home comes to the front
     if (document.hidden || PAGE_PAUSED || screenOffActive || idleAmbientActive) return;   // the front again: makeitSchedule
     // not on the home yet (a question, a sheet, Home settings, setup): look again soon
-    if ((zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") || updSheetUp() ||
+    if ((zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") || updSheetUp() ||
       (homeState() === "ask" && !kept("tvhome.home.asked"))) { makeitSchedule(10000); return; }
     makeitOpen(false);
   }
@@ -11470,7 +11602,7 @@
       // wherever that page exists (as Change this on your phone in Home settings: phoneLinkFn)
       get phoneLink() { return phoneLinkKnown() ? function () { return phoneLinkFn()().then(function (j) { return j && j.url; }); } : null; },
       // widget mode: whether the home itself has the remote (no menu, settings or pop up open)
-      free: function () { return !screenOffActive && !idleAmbientActive && !kidsOn() && !expanded && !lift && ["grid", "shelf", "np", "people", "quick"].indexOf(zone) >= 0; },
+      free: function () { return !screenOffActive && !idleAmbientActive && !kidsOn() && !expanded && !lift && ["grid", "shelf", "live", "np", "people", "quick"].indexOf(zone) >= 0; },
       // what the widgets show: only what this TV already has
       data: function () {
         return { weather: WX_SHOW ? data.weather : null, wxOff: !WX_SHOW, place: { name: String((WXCFG && WXCFG.place) || "").split(",")[0], lat: WXCFG && WXCFG.lat, lon: WXCFG && WXCFG.lon },
@@ -11622,6 +11754,11 @@
     if (SHAB_ON) setTimeout(startShabbat, 1800);
     // custom cards (home.custom_cards): every 10 minutes, and never before the home is drawn
     // (or the account's link, which may arrive later in a pack: the timer always runs and reads nothing until there is a link)
+    // Live now (home.twitch_live): every 20 seconds while set up; the app asks Twitch at most every 90
+    if (liveSettings()) {
+      setTimeout(refreshLive, 1200);
+      setInterval(refreshLive, 20000);
+    }
     if (window.CustomCards) {
       setTimeout(refreshCards, 1500);
       setInterval(refreshCards, window.CustomCards.EVERY_MIN * 60000);

@@ -3008,3 +3008,29 @@ html.shabbat-mode .date { color: #fff1d6; }
 html.lighter .sg-c::before { animation: none; }
 html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.shabbat-mode .bgvid { filter: none; }
 @media (prefers-reduced-motion: reduce) { .sg-c::before { animation: none; } }
+
+/* ---------------- Live now (home.twitch_live) ----------------
+   A row of its own above Keep watching on the Night look: the same glass cards, a little smaller, so
+   it sits between the clock and Keep watching. The household's favourites come first (app.js). */
+#live-section { display: none; }
+.theme-night #live-section { display: block; top: 29.5rem; margin-top: 0; }
+.theme-night #live-section.empty, .theme-night.expanded #live-section { display: none; }
+#live-section .shelf-head { height: 1.875rem; margin-bottom: 0.75rem; }
+#live-section .shelf-head h2 { display: flex; align-items: center; gap: 0.625rem; font-size: 1.375rem; line-height: 1.875rem; }
+.live-dot { flex: none; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: #ff3b30; animation: livepulse 2.4s ease-out infinite; }
+@keyframes livepulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.55); }
+  70% { box-shadow: 0 0 0 0.5rem rgba(255, 59, 48, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); }
+}
+#live-section .ncard { width: 26rem; padding: 0.75rem; gap: 1rem; border-radius: 1.5rem; }
+#live-section .lthumb { position: relative; flex: none; display: block; }
+#live-section .ncard .thumb { display: block; width: 8.5rem; height: 4.78rem; border-radius: 0.875rem; }
+#live-section .livechip { position: absolute; left: 0.375rem; top: 0.375rem; padding: 0 0.375rem; border-radius: 0.3125rem;
+  background: #e91916; color: #fff; font-size: 0.75rem; line-height: 1.125rem; font-weight: 700; letter-spacing: 0.06em; }
+#live-section .ncard .nap { font-size: 1rem; line-height: 1.375rem; letter-spacing: 0.04em; }
+#live-section .ncard .nap .lav { width: 1.375rem; height: 1.375rem; border-radius: 50%; }
+#live-section .ncard.fav .nap .lav { box-shadow: 0 0 0 0.125rem #a970ff; }
+#live-section .ncard b { margin-top: 0.25rem; font-size: 1.5rem; line-height: 1.875rem; }
+#live-section .ncard i { font-size: 1.125rem; line-height: 1.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
