@@ -2325,6 +2325,7 @@
       AER.cur = AER.next; AER.next = null;
       root.classList.add("has-video");
       v.classList.add("on");
+      frostStart();
       aerialCaption(clip.title);
       if (old) setTimeout(function () { if (!AER.cur || AER.cur.v !== old.v) aerialFree(old.v); }, 3200);   // after the fade
     };
@@ -2364,7 +2365,7 @@
     root.classList.add("aerial-mode");
     root.style.setProperty("--aerial-dim", String(typeof c.dim === "number" ? c.dim : 0.18));
     // back from an app: the clip that was playing goes on from where it stopped
-    if (AER.cur && AER.cur.v.getAttribute("src")) { var p = AER.cur.v.play(); if (p && p.catch) p.catch(function () {}); return true; }
+    if (AER.cur && AER.cur.v.getAttribute("src")) { var p = AER.cur.v.play(); if (p && p.catch) p.catch(function () {}); frostStart(); return true; }
     if (AER.cur && AER.cur.resume) { var r = AER.cur.resume; AER.cur = null; AER.queue.unshift(r.clip); AER.resumeAt = r.at; aerialPlay(); return true; }
     if (!AER.next) aerialPlay();
     return true;
@@ -2374,12 +2375,55 @@
     if (!AER.cur && !AER.next) return;
     var keep = AER.cur ? { clip: AER.cur.clip, at: AER.cur.v.currentTime || 0 } : null;
     aerialEls().forEach(aerialFree);
+    frostStop();
     AER.next = null;
     AER.cur = keep ? { v: aerialEls()[0], clip: keep.clip, resume: keep } : null;
     document.documentElement.classList.remove("has-video");
     var cap = $("aerial-cap"); if (cap) cap.classList.remove("on");
   }
+  // The frost over the aerials: one layer that blurs the clip, cut to the outline of every glass panel
+  // (the cards, the dock, the people, the buttons) with a single clip-path. Each panel blurring the clip
+  // for itself, about ten blurs a frame, dropped frames on a Shield (45 fps, 400 missed deadlines in 30 s);
+  // one shaped layer holds 60 fps like no blur at all. The outline follows the panels every frame while
+  // the clip plays, so a card growing on focus or a row sliding along stays frosted exactly.
+  var FROST = { raf: 0, last: "", radius: {} };
+  var FROST_SEL = ".ncard, .grid, .people, .qbtn";
+  function frostRect(b, r) {
+    var x = Math.round(b.left), y = Math.round(b.top), w = Math.round(b.width), h = Math.round(b.height);
+    r = Math.min(r, w / 2, h / 2);
+    return "M" + (x + r) + " " + y + "H" + (x + w - r) + "A" + r + " " + r + " 0 0 1 " + (x + w) + " " + (y + r) + "V" + (y + h - r) +
+      "A" + r + " " + r + " 0 0 1 " + (x + w - r) + " " + (y + h) + "H" + (x + r) + "A" + r + " " + r + " 0 0 1 " + x + " " + (y + h - r) +
+      "V" + (y + r) + "A" + r + " " + r + " 0 0 1 " + (x + r) + " " + y + "Z";
+  }
+  function frostTick() {
+    var f = $("aerial-frost"), root = document.documentElement;
+    if (!f || !root.classList.contains("aerial-mode") || !root.classList.contains("has-video") || document.hidden) { FROST.raf = 0; return; }
+    var p = "", W = innerWidth, H = innerHeight, cl = root.classList;
+    // the states that fade the rows out (a menu, the gear, an app being moved): their cards go unfrosted.
+    // Checked on the page's own classes, never by reading every parent's style each frame: that alone
+    // cost a fifth of the frames while the focus moved.
+    var rowsOff = cl.contains("gearing") || cl.contains("apping") || cl.contains("lifting") || cl.contains("hinting") || cl.contains("dock-down");
+    var els = document.querySelectorAll(FROST_SEL);
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], b = el.getBoundingClientRect();
+      if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > H || b.right < 0 || b.left > W) continue;
+      if (rowsOff && el.closest(".shelf")) continue;
+      var cs = getComputedStyle(el);
+      if (cs.visibility === "hidden" || +cs.opacity < 0.05) continue;
+      p += frostRect(b, parseFloat(cs.borderTopLeftRadius) || 0);
+    }
+    if (p !== FROST.last) { FROST.last = p; f.style.clipPath = p ? "path('" + p + "')" : "inset(100%)"; }
+    FROST.raf = requestAnimationFrame(frostTick);
+  }
+  function frostStart() { if (!FROST.raf) FROST.raf = requestAnimationFrame(frostTick); }
+  function frostStop() {
+    if (FROST.raf) cancelAnimationFrame(FROST.raf);
+    FROST.raf = 0; FROST.last = "";
+    var f = $("aerial-frost"); if (f) f.style.clipPath = "inset(100%)";
+  }
+
   function aerialStop() {
+    frostStop();
     aerialEls().forEach(aerialFree);
     AER.cur = AER.next = null;
     document.documentElement.classList.remove("aerial-mode", "has-video");

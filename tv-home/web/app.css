@@ -3076,11 +3076,15 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
    (moving footage under a blur reads as a soft colour anyway), and the edges and shadows stay. */
 html.aerial-mode.has-video *, html.aerial-mode.has-video *::before, html.aerial-mode.has-video *::after {
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* the panels keep the Night look's own tint; the frost under them is the one shaped layer below */
 html.aerial-mode.has-video.theme-night .people, html.aerial-mode.has-video.theme-night .qbtn,
 html.aerial-mode.has-video.theme-night .grid, html.aerial-mode.has-video.theme-night .ncard,
 html.aerial-mode.has-video.glass.theme-night .ncard:not(.focus), html.aerial-mode.has-video.glass.theme-night .ncard.focus {
-  background: rgba(16, 16, 22, 0.58); }
-html.aerial-mode.has-video.theme-night .ncard.focus { background: rgba(28, 28, 36, 0.72); }
+  background: rgba(30, 20, 28, 0.32); }
+/* the one frost layer (app.js frostTick cuts it to the panels' outlines): it is the only thing that blurs */
+.aerial-frost { position: fixed; inset: 0; pointer-events: none; clip-path: inset(100%); display: none; }
+html.aerial-mode.has-video .aerial-frost { display: block;
+  -webkit-backdrop-filter: blur(1.75rem) saturate(170%) !important; backdrop-filter: blur(1.75rem) saturate(170%) !important; }
 /* Lighter than at first: over dark footage (the Earth at night) the bottom of the scrim read as a black band,
    and the cards' big soft shadows, once softened by the blur, showed as dark patches beside the rows and the
    dock. The bottom now only deepens a little, and the panels keep their edge with a small, faint shadow. */
