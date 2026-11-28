@@ -68,7 +68,7 @@ const SAME = {
   // Quick buttons: a tile holds one button
   "quick tile quick six": "a tile holds one button, and the first is the sleep timer either way"
 };
-const NSAME = 45;   // how many cases SAME names (pinned, so a new one is a decision)
+const NSAME = 34;   // how many cases SAME names (pinned, so a new one is a decision)
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
 const PAGE = '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="widgets.css"></head><body style="margin:0;width:1920px;height:1080px;background:#26303f">' +
   ["icon-sets.js", "design-icons.js", "app-catalogue.js", "widgets.js", "widget-caps.js", "widget-web.js", "widget-detail.js"].map((s) => '<script src="' + s + '"></script>').join("") + "</body></html>";

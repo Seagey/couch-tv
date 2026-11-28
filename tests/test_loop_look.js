@@ -95,7 +95,7 @@ const context = {
   esc: (v) => String(v == null ? '' : v), slim: (u) => u, iconUrl: (pkg) => (pkg ? 'icon:' + pkg : null),
   renderPeople() {}, addCards() {}, kids: false, kidsOn: () => context.kids, idleAmbientActive: false, npVisible: () => false, gridKey: (a) => 'app:' + a.package,
   whoIndex: () => 0, peopleCount: () => 1, scrollShelf() {},
-  API: '', HOME: {}, ST: {}, TV: null, MOCK: false, LIGHTER: false, SUN_SYNC: false, LOOP: false, NIGHT: true, KW_POSTER: false, LOCAL_SPOTIFY: false, SPOTIFY: {}, appLogo: () => null, OLED: false, THEME: 'night',
+  API: '', HOME: {}, ST: {}, TV: null, MOCK: false, LIGHTER: false, SUN_SYNC: false, LOOP: false, NIGHT: true, KW_POSTER: false, LOCAL_SPOTIFY: false, SPOTIFY: {}, appLogo: () => null, logoMark: (pkg, cls, h, w, err) => (pkg ? '<img class="' + cls + '" src="icon:' + pkg + '" alt="" data-err="' + err + '">' : ''), OLED: false, THEME: 'night',
   KEEP_MAX: 10, KW_ON: true, CARDS: [], SHELF_FOLLOW: false, lift: null, touched: true,
   PEOPLE: [{ id: 'p1', name: 'Person 1' }], who: 'p1',
   data: { shows: [], showsBy: { p1: [] }, videosBy: { p1: [] }, apps: [], weather: null },
@@ -510,7 +510,7 @@ const tick = () => new Promise((r) => setImmediate(r));
   assert(/if \(LOOP\) document\.querySelector\("\.top-left"\)\.appendChild\(\$\("np"\)\);[^\n]*\n\s*else if \(NIGHT\) \$\("np-slot"\)\.appendChild\(\$\("np"\)\);/.test(source), 'Now playing is a line at the top left; Night keeps its card');
   assert(/var anyone = rowHasCards\(\);\n\s*\$\("shelf-section"\)\.classList\.toggle\("empty", !anyone && !on\);/.test(source), 'renderNp (Night look) as it was');
   // app.css: the look's section, no filter in it, the scrim, the ring, the clock, the Lighter durations
-  const sec = css.slice(css.indexOf('/* ================= The Loop look'));
+  const secStart = css.indexOf('/* ================= The Loop look'), sec = css.slice(secStart, css.indexOf('html.shabbat-mode', secStart));   // the Shabbat rules after it are not the Loop look's
   assert(sec.length > 1000, 'app.css has the Loop section');
   assert(!/(?<!backdrop-)filter:(?! none)/.test(sec), 'no filter in the Loop look');
   assert(/html\.theme-loop \*, html\.theme-loop \*::before, html\.theme-loop \*::after \{ -webkit-backdrop-filter: none !important; backdrop-filter: none !important; \}/.test(sec));
@@ -591,9 +591,9 @@ const tick = () => new Promise((r) => setImmediate(r));
   assert(/no scrim\n[^\n]*baked in, so it looks brighter than the TV's/.test(mock), 'mock.js says its cut-out has no scrim');
   ['look_loop', 'live_card', 'video_card'].forEach(function (k) {
     const count = (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length;
-    assert.strictEqual(count, 16, `${k} must exist in all 16 languages (found ${count})`);
+    assert.strictEqual(count, 17, `${k} must exist in all 17 languages (found ${count})`);
   });
-  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 16, 'Loop is a name, the same everywhere');
+  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 17, 'Loop is a name, the same everywhere');
 
   // ---------------- depth: the moving cut-out over the clock (docs/LOOP.md, the depth effect) ----------------
   const META = { still: true, seconds: 34, fps: 30, zoom: 0.06, sway: 0.3, fg: { x: 480, y: 162, w: 960, h: 318 } };

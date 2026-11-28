@@ -3007,3 +3007,9 @@ html.shabbat-mode .date { color: #fff1d6; }
 html.lighter .sg-c::before { animation: none; }
 html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.shabbat-mode .bgvid { filter: none; }
 @media (prefers-reduced-motion: reduce) { .sg-c::before { animation: none; } }
+
+/* fix-1129: sharp vector logos (app-logos.js) on Classic's badge, and the Loop look's corner badge and plate icon, in place of the small PNG */
+.show .badge.vl { display: flex; align-items: center; justify-content: center; background: rgba(18, 18, 24, 0.86); }
+.show .badge.vl .alogo, .lcard .vl .alogo { display: block; flex: none; color: #fff; }
+.lcard .lbadge.vl { display: flex; align-items: center; justify-content: center; background: rgba(18, 18, 24, 0.86); object-fit: initial; }
+.lcard .picon.vl { display: flex; align-items: center; justify-content: center; width: auto; height: auto; border-radius: 0; }

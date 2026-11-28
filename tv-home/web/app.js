@@ -132,7 +132,7 @@
   var IDLE_PHOTO_SECONDS = 0, idlePhotoTimer = null, idlePhotoActive = false;
   var WX_AMBIENT = true, WX_SUN_GRADE = true;
   // Now playing (#31), on unless switched off; the navigation sound: system, soft or off (#32)
-  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "people",
+  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "keep_watching",
     SPOTIFY = {
       enabled: false, show_card: true, controls: true, seek_seconds: 10, hide_idle: false,
       title_mode: "pingpong", show_app: true, align: "classic", mini_align: "classic", mini_art: "wide",
@@ -1099,7 +1099,7 @@
     document.documentElement.classList.toggle("glass-icons", GLASS_ICONS);
     GLASS_AMT = glassAmount();
     CLOCK_LIQUID = (ST.clock_style || HOME.clock_style) === "liquid";
-    START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "people";
+    START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "keep_watching";   // main content first (emu-send 1128 finding 5); people stays a choice in Home settings
     glassClasses();
     // a link set in Home settings wins over home.video_url; one from config.json alone means on
     VIDEO_URL = typeof ST.video_url === "string" ? ST.video_url : typeof HOME.video_url === "string" ? HOME.video_url : "";
@@ -1361,6 +1361,14 @@
     if (!id || !window.APP_LOGOS.has(id)) return null;
     var word = LOGO_ONLY && window.APP_LOGOS.word(id);
     return { html: window.APP_LOGOS.svg(id, word ? 2.75 : 1.75, word ? 7.5 : 6), word: word };
+  }
+
+  // The same vector logo as a small mark on a card: a span of class `cls` holding the logo (white) within maxH x maxW rem, or the
+  // app's picture where the app has no vector logo (fix-1129: the Loop look's plate icon and corner badge, and Classic's badge).
+  function logoMark(pkg, cls, maxH, maxW, imgErr) {
+    var ic = pkg ? iconUrl(pkg) : null, id = pkg && window.COUCHTV_APP_LOGOS !== false && window.APP_LOGOS && window.CouchApps ? window.CouchApps.idOf(pkg) : null;
+    if (id && window.APP_LOGOS.has(id)) return '<span class="' + cls + ' vl">' + window.APP_LOGOS.svg(id, maxH, maxW) + "</span>";
+    return ic ? '<img class="' + cls + '" src="' + esc(ic) + '" alt="" data-err="' + imgErr + '">' : "";
   }
 
   // ---------------- the photo, the clock and the big title ----------------
@@ -4838,8 +4846,8 @@
         var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package, ic = pkg ? iconUrl(pkg) : null;
         // a picture that fails is asked for again (#274), through data-err as in the other looks, never inline onerror
         var inner = art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry">' +
-            (ic ? '<img class="lbadge" src="' + esc(ic) + '" alt="" data-err="remove">' : "")
-          : (ic ? '<img class="picon" src="' + esc(ic) + '" alt="" data-err="remove">' : "");
+            logoMark(pkg, "lbadge", 0.85, 1.05, "remove")
+          : logoMark(pkg, "picon", 1.7, 2.2, "remove");
         return '<div class="tile lcard"><div class="lthumb' + (art ? "" : " plate") + '">' + inner +
           (it.progress ? '<span class="lbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "") +
           "</div><b>" + esc(it.title) + "</b><i>" + esc(loopSub(it)) + "</i></div>";
@@ -4868,7 +4876,7 @@
     track.innerHTML = data.shows.map(function (it) {
       var art = slim(it.backdrop || it.poster);
       var pkg = it.app && it.app.package;
-      var badge = pkg && iconUrl(pkg) ? '<span class="badge"><img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="parent"></span>' : "";
+      var vlogo = logoMark(pkg, "badge", 1.6, 2.3, "parent"), badge = vlogo.indexOf("<span") === 0 ? vlogo : pkg && iconUrl(pkg) ? '<span class="badge"><img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="parent"></span>' : "";
       var bar = it.progress ? '<span class="bar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "";
       return '<div class="tile show"><div class="face">' +
         (art ? '<img src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '" data-title="' + esc(it.title) + '">' : '<span class="no-art">' + esc(it.title) + "</span>") +
@@ -6862,7 +6870,8 @@
     }
     // the line that says so, at the top of the first section and of Couch TV Studio
     var first = secsNow()[0] && secsNow()[0][0];
-    if (id === first || id === "designer") rows = designBanner().concat(rows);
+    // a linked TV: Get my new design stays the first row, above the banner's own buttons (emu-send 1128 finding 5), so Settings, Right, OK asks for the design
+    if (id === first || id === "designer") { var ib = rows.length && /^top-inbox-now$/.test(rows[0].key || "") ? rows.shift() : null; rows = (ib ? [ib] : []).concat(designBanner(), rows); }
     return rows;
   }
 
