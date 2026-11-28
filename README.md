@@ -250,7 +250,7 @@ look and scenes, your apps and their order, the people and the quick buttons, wi
 
 ## couch-tv Studio (optional)
 
-[couch-tv Studio](https://tvdesigner.sites.underseage.studio) is a website for designing your TV
+[couch-tv Studio](https://couchtv.joshuaseage.com) is a website for designing your TV
 home: place the clock, the dock and widgets where you like, then send the design to your TV with a
 short code. It also has a gallery of designs other people made.
 
