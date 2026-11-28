@@ -590,7 +590,24 @@ def _home(h):
     tl = _twitch_live(h.get("twitch_live"))
     if tl:
         out["twitch_live"] = tl
+    ae = _aerials(h.get("aerials"))
+    if ae:
+        out["aerials"] = ae
     return out
+
+
+def _aerials(a):
+    """Aerial backgrounds (home.aerials): a folder of video clips on the TV played as the background. None when off."""
+    if not isinstance(a, dict) or a.get("enabled") is False:
+        return None
+    folder = str(a.get("folder") or "").strip()
+    if not folder.startswith("/") or ".." in folder or len(folder) > 300:
+        return None
+    hour = lambda v, d: v if isinstance(v, int) and 0 <= v <= 23 else d
+    return {"enabled": True, "folder": folder,
+            # clips named Night or Aurora play from night_from until day_from (hours, the TV's own clock)
+            "night_from": hour(a.get("night_from"), 19), "day_from": hour(a.get("day_from"), 6),
+            "caption": a.get("caption") is not False, "dim": max(0.0, min(0.6, float(a.get("dim", 0.18))))}
 
 
 def _twitch_live(t):

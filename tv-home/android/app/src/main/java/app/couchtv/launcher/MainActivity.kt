@@ -97,6 +97,7 @@ class MainActivity : Activity() {
     private var savedMusicVolume: Int? = null
     private val fotMobScores by lazy { FotMobScores(io) }
     private val twitchLive by lazy { TwitchLive(Executors.newSingleThreadExecutor()) }
+    private val aerialServer by lazy { AerialServer { aerialFolder() } }
 
     /**
      * `home.render_height` (config.json): draw the home this many pixels high in its own hardware layer and
@@ -683,6 +684,12 @@ class MainActivity : Activity() {
                     return WebResourceResponse("application/json", "utf-8", code, if (code == 200) "OK" else "Error",
                         mapOf("Cache-Control" to "no-store", "Access-Control-Allow-Origin" to "*"), ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)))
                 }
+                if (u.pathSegments.firstOrNull() == "aerial") {
+                    // Aerial backgrounds (Aerials.kt): a clip from the folder home.aerials names, with byte ranges
+                    val folder = aerialFolder() ?: return null
+                    val range = req.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value
+                    return Aerials.serve(folder, u.lastPathSegment ?: "", range)
+                }
                 if (u.pathSegments.firstOrNull() == "photo") {
                     // the household's own photos (Home settings), copied in by the file picker
                     val f = photoFile(u.lastPathSegment ?: "") ?: return null
@@ -890,6 +897,12 @@ class MainActivity : Activity() {
         /** Live now (home.twitch_live): which of the household's Twitch channels are streaming. */
         @JavascriptInterface
         fun twitchLive(settings: String): String = twitchLive.current(settings)
+        /** Aerial backgrounds (home.aerials): the clips in the folder the settings name, as JSON ([] when off or unreadable). */
+        @JavascriptInterface
+        fun aerials(): String = aerialFolder()?.let { Aerials.list(it) } ?: "[]"
+        /** Aerial backgrounds: where the page reads the clips (AerialServer, this TV only), or "" when off. */
+        @JavascriptInterface
+        fun aerialBase(): String = if (aerialFolder() == null) "" else aerialServer.base() ?: ""
         /** Live now: open a link in an app started afresh on its own home, so Back from the stream lands there. */
         @JavascriptInterface
         fun openLinkOverApp(uri: String, pkg: String): Boolean = openOverApp(uri, pkg)
@@ -2095,6 +2108,14 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             false
         }
+    }
+
+    /** The folder of aerial clips from the settings apply.sh handed over (home.aerials.folder), or null when off. */
+    private fun aerialFolder(): String? = try {
+        val a = prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optJSONObject("aerials") }
+        a?.takeIf { it.optBoolean("enabled", true) }?.optString("folder")?.takeIf { it.startsWith("/") && !it.contains("..") }
+    } catch (_: Exception) {
+        null
     }
 
     // The app's own home first, then the link on top, in a task of their own started afresh: the link

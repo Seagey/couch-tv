@@ -2269,9 +2269,121 @@
   // home is not on screen (the launcher calls tv.pause, and the page's own visibility).
   var vidTimer = null;
   function greenTv() { return !!(window.CouchVideo && CouchVideo.greenMarked && CouchVideo.greenMarked()); }
+
+  // ---------------- Aerial backgrounds (home.aerials, Aerials.kt) ----------------
+  // The household's own aerial clips from a folder on the TV, played in place of the photos: a shuffled
+  // run of the day clips by day and the night ones (Night, Aurora) by night, each to its end, the next
+  // fading in over the last for three seconds on the second player. Only one player holds the TV's
+  // decoder except during that fade. Stops while the home is away, like the single clip above.
+  var AER = { list: null, cfg: null, cur: null, next: null, queue: [], capTimer: null, failed: 0, resumeAt: 0 };
+  function aerialCfg() { var a = HOME.aerials; return a && typeof a === "object" && a.enabled !== false && TV && TV.aerials && !LOOP ? a : null; }
+  function aerialNight() {
+    var c = AER.cfg || {}, h = new Date().getHours(), from = c.night_from == null ? 19 : c.night_from, to = c.day_from == null ? 6 : c.day_from;
+    return from > to ? (h >= from || h < to) : (h >= from && h < to);
+  }
+  function aerialPick() {
+    var night = aerialNight(), list = AER.list || [];
+    var pool = list.filter(function (c) { return !!c.night === night; });
+    if (!pool.length) pool = list;   // no clip for this time of day: any
+    if (!AER.queue.length || AER.queue.night !== night) {
+      AER.queue = pool.slice();
+      for (var i = AER.queue.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t2 = AER.queue[i]; AER.queue[i] = AER.queue[j]; AER.queue[j] = t2; }
+      AER.queue.night = night;
+      // never the same clip twice in a row across a reshuffle
+      if (AER.cur && AER.queue.length > 1 && AER.queue[0].name === AER.cur.clip.name) AER.queue.push(AER.queue.shift());
+    }
+    return AER.queue.shift();
+  }
+  function aerialEls() { return [$("aerial-a"), $("aerial-b")]; }
+  function aerialCaption(title) {
+    var cap = $("aerial-cap");
+    if (!cap || (AER.cfg && AER.cfg.caption === false)) return;
+    clearTimeout(AER.capTimer);
+    cap.textContent = title;
+    cap.classList.add("on");
+    AER.capTimer = setTimeout(function () { cap.classList.remove("on"); }, 9000);
+  }
+  // let a player go of its clip and the decoder
+  function aerialFree(v) {
+    if (!v) return;
+    v.onplaying = v.onerror = v.ontimeupdate = v.onended = v.onloadedmetadata = null;
+    v.classList.remove("on");
+    v.pause();
+    v.removeAttribute("src");
+    try { v.load(); } catch (e) {}
+  }
+  // play a clip on the player that is free, fading it in over the one playing
+  function aerialPlay() {
+    var clip = aerialPick();
+    if (!clip) return;
+    var els = aerialEls(), v = AER.cur && AER.cur.v === els[0] ? els[1] : els[0], old = AER.cur, root = document.documentElement;
+    aerialFree(v);
+    AER.next = { v: v, clip: clip };
+    v.onplaying = function () {
+      if (!AER.next || AER.next.v !== v) return;
+      AER.failed = 0;
+      AER.cur = AER.next; AER.next = null;
+      root.classList.add("has-video");
+      v.classList.add("on");
+      aerialCaption(clip.title);
+      if (old) setTimeout(function () { if (!AER.cur || AER.cur.v !== old.v) aerialFree(old.v); }, 3200);   // after the fade
+    };
+    v.onerror = function () {
+      aerialFree(v); AER.next = null;
+      // a clip that will not play is skipped; after five in a row the photos come back
+      if (++AER.failed < 5) aerialPlay(); else if (!AER.cur) aerialStop();
+    };
+    // three seconds before the end, the next clip starts fading in on the other player
+    v.ontimeupdate = function () {
+      if (AER.cur && AER.cur.v === v && !AER.next && v.duration && v.duration - v.currentTime < 3.4) aerialPlay();
+    };
+    v.onended = function () { if (AER.cur && AER.cur.v === v && !AER.next) aerialPlay(); };
+    // back from an app: on from where the clip was (if it is not nearly over)
+    var at = AER.resumeAt || 0; AER.resumeAt = 0;
+    v.onloadedmetadata = at ? function () { try { if (v.duration && at < v.duration - 8) v.currentTime = at; } catch (e) {} } : null;
+    v.src = (AER.base || "http://tvos.invalid/aerial/") + encodeURIComponent(clip.name);
+    var p = v.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+  function aerialStart() {
+    var c = aerialCfg();
+    if (!c) return false;
+    AER.cfg = c;
+    if (!AER.list) {
+      try { AER.list = JSON.parse(TV.aerials()) || []; } catch (e) { AER.list = []; }
+      // the app's own little server on this TV (AerialServer.kt), which the video player reads reliably
+      try { AER.base = TV.aerialBase ? TV.aerialBase() : ""; } catch (e) { AER.base = ""; }
+    }
+    if (!AER.list.length) return false;
+    var root = document.documentElement;
+    root.classList.add("aerial-mode");
+    root.style.setProperty("--aerial-dim", String(typeof c.dim === "number" ? c.dim : 0.18));
+    // back from an app: the clip that was playing goes on from where it stopped
+    if (AER.cur && AER.cur.v.getAttribute("src")) { var p = AER.cur.v.play(); if (p && p.catch) p.catch(function () {}); return true; }
+    if (AER.cur && AER.cur.resume) { var r = AER.cur.resume; AER.cur = null; AER.queue.unshift(r.clip); AER.resumeAt = r.at; aerialPlay(); return true; }
+    if (!AER.next) aerialPlay();
+    return true;
+  }
+  // the home went away: both players let go of the decoder, remembering where the clip was
+  function aerialRelease() {
+    if (!AER.cur && !AER.next) return;
+    var keep = AER.cur ? { clip: AER.cur.clip, at: AER.cur.v.currentTime || 0 } : null;
+    aerialEls().forEach(aerialFree);
+    AER.next = null;
+    AER.cur = keep ? { v: aerialEls()[0], clip: keep.clip, resume: keep } : null;
+    document.documentElement.classList.remove("has-video");
+    var cap = $("aerial-cap"); if (cap) cap.classList.remove("on");
+  }
+  function aerialStop() {
+    aerialEls().forEach(aerialFree);
+    AER.cur = AER.next = null;
+    document.documentElement.classList.remove("aerial-mode", "has-video");
+  }
+
   function startVideo() {
     var v = $("bgvid"), root = document.documentElement;
     if (LOOP) loopResume();
+    if (aerialStart()) return;   // aerial backgrounds win over a single clip
     if (!VIDEO_ON) return;
     if (greenTv()) { stopVideo(); return; }   // this TV showed a clip as green this week: the photo (g33)
     if (v.getAttribute("src") !== VIDEO_URL) {
@@ -2302,6 +2414,7 @@
   // of the decoder while the home is away, and the photo shows again until the clip really plays.
   function releaseBgVideo() {
     var v = $("bgvid");
+    aerialRelease();
     clearTimeout(vidTimer);
     document.documentElement.classList.remove("has-video");
     if (!v.getAttribute("src")) return;

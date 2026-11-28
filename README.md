@@ -317,6 +317,7 @@ gains a permission these tables do not explain.
 | `INTERNET` | On install | The home's own page: your bridge on the home network (option B), the weather, posters, the update check and the widgets you add |
 | `ACCESS_NETWORK_STATE` | On install | To tell whether the TV is online before it asks for anything |
 | `READ_TV_LISTINGS` | By `apply.sh` | Keep watching: reads Android's Watch Next list (what each app says you are part way through). Read only |
+| `READ_EXTERNAL_STORAGE` (Android 12 and older), `READ_MEDIA_VIDEO` (13 and newer) | By `apply.sh`, only when `config.json` has `home.aerials` | Aerial backgrounds: reads the video clips in the one folder you name (Apple's aerial screen savers, say) to play them behind the home. Read only, that folder only. A later `apply.sh` run without `aerials` takes it back |
 | `PACKAGE_USAGE_STATS` | Only with `SCREEN_TIME=1`, or when you switch Home on in the TV's Usage access screen | The Screen time widget: today's time in each app. Off unless you ask for it |
 | `SYSTEM_ALERT_WINDOW` | By `apply.sh`, only when `config.json` has a doorbell | The doorbell card over whatever is playing. A later `apply.sh` run without a doorbell takes it back |
 | `BLUETOOTH_CONNECT` | Android 12 and newer: only when you press OK on a Batteries widget and pick Allow on Android's question | The Batteries widget: the charge left in remotes and controllers paired with the TV. Only their names and levels, kept on the TV |
