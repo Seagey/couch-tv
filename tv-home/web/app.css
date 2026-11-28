@@ -3062,3 +3062,12 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
 /* More apps, Home settings or a menu over the home: the caption steps aside */
 .expanded .aerial-cap, .gearing .aerial-cap, .apping .aerial-cap { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .bgvid.aerial, .aerial-cap { transition: none; } }
+/* One layout over the aerials, whatever scene was last on: the date centred and white, the clock centred
+   and a little smaller than over the photos, so it ends well above the Live now row (which starts at
+   29.5rem) instead of running down behind it. The scene holds while the clips play (app.js), this is the
+   safety net if the plain night scene is switched off. */
+.aerial-mode.theme-night .date, .aerial-mode.scene-fog .date {
+  left: 0; right: 0; top: 6rem; text-align: center; color: #fff; text-shadow: 0 0.125rem 1.125rem rgba(0, 0, 0, 0.45); }
+.aerial-mode.scene-fog .date .wx { color: rgba(255, 255, 255, 0.78); }
+.aerial-mode .scene .gclock { left: 0; right: 0; top: 9.25rem; font-size: 19.5rem; text-align: center; }
+.aerial-mode.live-on .scene .gclock { font-size: 18.5rem; }

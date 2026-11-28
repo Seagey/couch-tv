@@ -2356,6 +2356,11 @@
     }
     if (!AER.list.length) return false;
     var root = document.documentElement;
+    // hold the plain night scene (centred clock, white date) under the clips
+    if (!root.classList.contains("aerial-mode") && NIGHT && !LOOP) {
+      var ni = SCENES.map(function (x) { return x.id; }).indexOf("night");
+      if (ni >= 0 && ni !== scene) showScene(ni);
+    }
     root.classList.add("aerial-mode");
     root.style.setProperty("--aerial-dim", String(typeof c.dim === "number" ? c.dim : 0.18));
     // back from an app: the clip that was playing goes on from where it stopped
@@ -2836,6 +2841,9 @@
   // and the clock tick (sun_sync) both ask again on their next turn.
   var sceneHeldSince = 0;
   function sceneMayChange() {
+    // Aerial backgrounds: one scene holds while the clips play, so the clock and date keep the layout
+    // made for the video instead of each photo's own (the fog scene's dark date, its left-hand clock)
+    if (document.documentElement.classList.contains("aerial-mode")) return false;
     var now = Date.now();
     if (now - lastKeyAt < 4000) {
       sceneHeldSince = sceneHeldSince || now;
