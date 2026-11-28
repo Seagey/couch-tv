@@ -3071,3 +3071,24 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
 .aerial-mode.scene-fog .date .wx { color: rgba(255, 255, 255, 0.78); }
 .aerial-mode .scene .gclock { left: 0; right: 0; top: 9.25rem; font-size: 19.5rem; text-align: center; }
 .aerial-mode.live-on .scene .gclock { font-size: 18.5rem; }
+/* Over the aerials no panel blurs what is behind it: a live blur re-blurs every 4K frame behind each card,
+   the dock and the buttons, and the clip dropped frames. A slightly darker tint stands in for the frost
+   (moving footage under a blur reads as a soft colour anyway), and the edges and shadows stay. */
+html.aerial-mode.has-video *, html.aerial-mode.has-video *::before, html.aerial-mode.has-video *::after {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.aerial-mode.has-video.theme-night .people, html.aerial-mode.has-video.theme-night .qbtn,
+html.aerial-mode.has-video.theme-night .grid, html.aerial-mode.has-video.theme-night .ncard,
+html.aerial-mode.has-video.glass.theme-night .ncard:not(.focus), html.aerial-mode.has-video.glass.theme-night .ncard.focus {
+  background: rgba(16, 16, 22, 0.58); }
+html.aerial-mode.has-video.theme-night .ncard.focus { background: rgba(28, 28, 36, 0.72); }
+/* Lighter than at first: over dark footage (the Earth at night) the bottom of the scrim read as a black band,
+   and the cards' big soft shadows, once softened by the blur, showed as dark patches beside the rows and the
+   dock. The bottom now only deepens a little, and the panels keep their edge with a small, faint shadow. */
+.aerial-mode .aerial-scrim {
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.12) 22%, rgba(0, 0, 0, 0) 40%,
+      rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.1) 78%, rgba(0, 0, 0, 0.26) 100%),
+    rgba(0, 0, 0, var(--aerial-dim, 0.18)); }
+html.aerial-mode.has-video.theme-night .people, html.aerial-mode.has-video.theme-night .qbtn,
+html.aerial-mode.has-video.theme-night .grid, html.aerial-mode.has-video.theme-night .ncard {
+  box-shadow: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.12), inset 0 0.0625rem 0 rgba(255, 255, 255, 0.1), 0 0.5rem 1.25rem rgba(0, 0, 0, 0.14); }
