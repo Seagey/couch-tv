@@ -36,7 +36,7 @@ kinds.forEach((k) => ok(!!CAPS.get(k), "a record for " + k));
 CAPS.kinds().forEach((k) => ok(kinds.indexOf(k) >= 0, k + " is a kind the TV accepts"));
 
 // 2. every field filled
-const WHERE = ["nothing", "tv", "phone", "computer", "designer"];
+const WHERE = ["nothing", "tv", "phone", "computer", "designer", "studio"];
 CAPS.kinds().forEach((k) => {
   const c = CAPS.get(k);
   ["name", "what", "until", "ok"].forEach((f) => ok(filled(c[f]), k + ": " + f + " is filled"));
@@ -94,12 +94,18 @@ ok(/once a minute/.test(CAPS.get("stack").platforms["Roku OS"].note), "a stack o
 ["clock", "weather", "note", "list", "quote", "welcome", "stack", "people", "card", "app", "dock", "appgrid"].forEach((k) => ["Tizen", "webOS"].forEach((p) => ok(CAPS.need(k, p) !== "computer" && !/home computer is on|has to be on/.test(CAPS.get(k).platforms[p].note), k + " on " + p + ": works in the app without a home computer")));
 ["news", "stocks", "aircon", "agenda", "keep", "agent"].forEach((k) => ["Tizen", "webOS"].forEach((p) => ok(CAPS.need(k, p) === "computer", k + " on " + p + ": still needs the home computer")));
 ["Saphi", "TiVo OS", "My Home Screen"].forEach((p) => ok(CAPS.need("clock", p) === "computer", "the clock on " + p + ": the computer opens the home there"));
-ok(CAPS.need("agent", "Google TV") === "setup" && CAPS.need("agent", "Fire OS") === "setup" && CAPS.get("agent").setup.where === "tv", "From your AI on an Android TV: set up, no computer needed");
+ok(CAPS.need("agent", "Google TV") === "setup" && CAPS.need("agent", "Fire OS") === "setup" && CAPS.get("agent").setup.where === "studio", "From your AI on an Android TV: set up, no computer needed");
 // Keep watching and the rest on an Android TV: Couch TV's home reads Android's own Continue watching list,
 // the on-TV app or a computer adds each person's: set up on the TV, never "Needs a computer at home" there
-["keep", "keeprow", "upnext", "picks", "nowplaying"].forEach((k) => ok(CAPS.get(k).setup.where === "tv" && CAPS.need(k, "Google TV") === "setup" && CAPS.need(k, "Fire OS") === "setup" && !/^Needs /.test(CAPS.steps(k, "Google TV")[0]), k + ": set up on an Android TV, no computer badge"));
+["keep", "keeprow", "upnext", "picks", "nowplaying"].forEach((k) => ok(CAPS.get(k).setup.where === "studio" && CAPS.need(k, "Google TV") === "setup" && CAPS.need(k, "Fire OS") === "setup" && !/^Needs /.test(CAPS.steps(k, "Google TV")[0]), k + ": set up on an Android TV, no computer badge"));
 ok(/Continue watching/.test(CAPS.steps("keep", "Android TV")[0]) && CAPS.need("keep", "Tizen") === "computer", "Keep watching: Android's own list on the home, the computer on a Samsung");
 ok(CAPS.need("battery", "Tizen") === "no" && CAPS.need("nowplaying", "webOS") === "no" && CAPS.need("screentime", "Tizen") === "no", "Batteries, Now playing and Screen time stay off a Samsung and LG");
+// fix-1129: a widget set up in Studio has a computer route in plain words, never "on the TV"
+CAPS.kinds().forEach((k) => {
+  const c = CAPS.get(k);
+  if (c.setup.where === "studio") ok(c.route && filled(c.route.how) && c.route.needs.length > 0, k + ": Studio route is filled");
+  if (c.route) ok(!/(set up|set|typed|picked|added) on (the|this) TV|on the TV or in/i.test(c.route.needs.concat(c.route.how).join(" | ")), k + ": the route never says set up on the TV");
+});
 ["Roku OS", "tvOS"].forEach((p) => ["clock", "weather", "welcome"].forEach((k) => { const s = CAPS.steps(k, p); ok(/Couch TV Studio and send the design again/.test(s[s.length - 1]), k + " on " + p + ": says where to change it"); }));
 ok(CAPS.need("clock", "Vega OS") === "no" && /not possible/i.test(CAPS.steps("clock", "Vega OS")[0]), "a Fire TV on Vega OS: not possible, and says so");
 

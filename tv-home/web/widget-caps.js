@@ -834,6 +834,65 @@
   Object.keys(HOME_SET).forEach(function (k) { SETTINGS[k] = HOME_SET[k]; });
   Object.keys(SETTINGS).forEach(function (k) { if (C[k]) C[k].settings = SETTINGS[k]; });
 
+  // The computer route (fix-1129, 29 Nov 2026). Every widget that used to say "set up on the TV" now has a way to be
+  // set up from a computer or phone: Couch TV Studio (Your details), the account page, or Couch TV Setup. `route` is
+  // that in plain words: route.needs for the Studio's tips and the gallery listing, route.how as one line. The TV-menu
+  // steps stay in setup.steps (the setup card on the TV and a person who is standing at the TV still read them), and
+  // `needs` is untouched because the TV's own card is keyed by it (SHORT above). setup.where becomes "studio".
+  var YD = "Couch TV Studio (Your details) or your account page";
+  var ROUTE = {};
+  function route(kinds, needs, how) { kinds.forEach(function (k) { ROUTE[k] = { needs: needs, how: how }; }); }
+  var TOWN_WHERE = " A place for just one widget is in Your details too.";
+  route(["solar", "weather", "bigtemp", "hourly", "week", "rain", "uv", "sun", "air"], ["Your town, set in " + YD],
+    "In Couch TV Studio, tap the widget, open Your details and pick your town. Or pick it on your account page." + TOWN_WHERE);
+  route(["surf"], ["Your beach, picked in " + YD + ": the beach town nearest you", "A town near the coast: inland there is no swell"],
+    "In Couch TV Studio, tap the widget, open Your details and pick the beach town nearest you. Or pick it on your account page.");
+  route(["photo", "slideshow", "mosaic", "artframe"], ["Your photos, added in " + YD + ", or one photo put in the widget"],
+    "In Couch TV Studio, tap the widget, open Your details and add your photos. Or put one photo in the widget itself.");
+  route(["memory"], ["Your photos with the day each was taken, added in " + YD, "Photos taken on this day in another year"],
+    "In Couch TV Studio, tap the widget, open Your details and add your photos. Each one keeps the day it was taken.");
+  route(["keep", "keeprow", "upnext", "picks"], ["Who is watching, set in " + YD + ". The shows come from the Couch TV app on the TV or from Couch TV Setup on a home computer that stays on"],
+    "Pick who is watching in Couch TV Studio (Your details). The shows come from the Couch TV app on your TV, or from the Helper in Couch TV Setup on a home computer that stays on.");
+  route(["app"], ["An app picked in Couch TV Studio, from the apps installed on your TV"],
+    "In Couch TV Studio, tap the widget and pick the app. It lists the apps your TV has.");
+  route(["quick"], ["Nothing: buttons this TV cannot do are left out"], "Pick the buttons in Couch TV Studio. A button your TV cannot do is left out.");
+  route(["nowplaying"], ["Now playing switched on from Couch TV Setup on your computer"],
+    "Open Couch TV Setup on your computer and turn on Live from this TV. Switch it on or off any time on your account page.");
+  route(["speakers"], ["Home Assistant (a smart home app) running at home, or AirPlay 2 speakers and a Mac at home that stays on, running Couch TV", "Your speakers, picked in " + YD],
+    "Connect Home Assistant or your AirPlay 2 speakers in Couch TV Setup on your computer. Then pick the speakers in Couch TV Studio (Your details).");
+  [["aircon", "aircon rooms"], ["scenes", "scenes"], ["controls", "lights and switches"], ["camera", "cameras"], ["doorbell", "doorbell"], ["energy", "solar or energy sensor"], ["sensor", "sensors"]].forEach(function (p) {
+    route([p[0]], [HA_NEED, "Your " + p[1] + ", picked in " + YD],
+      "Connect Home Assistant in Couch TV Setup on your computer. Then pick your " + p[1] + " in Couch TV Studio (Your details).");
+  });
+  route(["pool"], ["Home Assistant (a smart home app) running at home, or an AstralPool Connect 10 approved for home automation", "Your pool's parts, picked in " + YD],
+    "Connect Home Assistant in Couch TV Setup on your computer, or add the Connect 10's approval code in Couch TV Studio (Your details). Then pick the pool's parts there.");
+  route(["battery"], ["A Google TV, Android TV or Fire TV, with Bluetooth remotes or controllers that report their charge"],
+    "Couch TV Setup on your computer gives the Nearby devices permission over your Wi-Fi. Nothing to tap on the TV.");
+  route(["bins"], ["Your bin night and bins, set in " + YD], "In Couch TV Studio, tap the widget, open Your details and pick the bin night, the bins and their lid colours.");
+  route(["people"], ["The people who watch, added in " + YD], "In Couch TV Studio, tap the widget, open Your details and add each person. Or add them on your account page.");
+  route(["agenda"], ["Your calendar's private address, pasted in " + YD, "Something to read the calendar: the Couch TV app on your TV, or a home computer"],
+    "In Couch TV Studio, tap the widget, open Your details and paste the calendar's private address. For Google Calendar it is the calendar's Settings, Secret address.");
+  route(["note"], ["A note, written in " + YD], "In Couch TV Studio, tap the widget, open Your details and write the note.");
+  route(["list"], ["A list, written in " + YD], "In Couch TV Studio, tap the widget, open Your details and add the list.");
+  route(["wifi"], ["The guest Wi-Fi's name and password, typed in " + YD], "In Couch TV Studio, tap the widget, open Your details and type the network name and password. The password stays in your account, never in a design.");
+  route(["guide"], ["The house guide, written in " + YD], "In Couch TV Studio, tap the widget, open Your details and write the guide.");
+  route(["commute"], ["Your town, and where you drive to, set in " + YD + " (never in the design)"],
+    "In Couch TV Studio, tap the widget, open Your details and pick where you drive from and to. Your town is there too.");
+  route(["welcome"], ["The words, typed in Couch TV Studio or on your phone", "For guest names: your Airbnb, Booking.com or VRBO calendar link, pasted in " + YD],
+    "In Couch TV Studio, tap the widget and type the words. For guest names, open Your details and paste the booking calendar's link.");
+  route(["screentime"], ["A Google TV, Android TV or Fire TV that allows screen time"],
+    "Set the daily goal in Couch TV Studio (Your details). Couch TV Setup on your computer allows the one Android permission it needs over your Wi-Fi.");
+  route(["ask"], ["The AI you choose: Claude, OpenAI, Google Gemini or another service, a model at home, or Couch TV at home", "Your own key for that service, kept in your account (a model on a home computer needs none)"],
+    "In Couch TV Studio, tap the widget, open Your details and pick who answers. Paste your key there, or send it from Couch TV Setup on your computer.");
+  route(["agent"], ["The Couch TV app on your TV or a home computer running Couch TV, for your agent to reach the TV", "An AI app that can use tools (MCP), such as Claude Desktop, Claude Code or Cursor, or any program on your network"],
+    "Open Couch TV Setup on your computer: it prints the lines to copy into your AI app.");
+  Object.keys(ROUTE).forEach(function (k) {
+    if (!C[k]) return;
+    C[k].route = ROUTE[k];
+    // "designer" (set here, in the editor) stays as it is; a record that said "tv" now says it is set up in Studio
+    if (C[k].setup.where === "tv") C[k].setup.where = k === "quick" ? "designer" : "studio";
+  });
+
   // A widget couch-tv cannot fill yet always shows the same card on a TV (widgets.js soon()), so its
   // `until` says exactly that, rather than each record wording it its own way
   Object.keys(C).forEach(function (k) {
@@ -886,7 +945,7 @@
 
   // the setup card a TV shows for a widget that has nothing real to show yet: the first line says what
   // is missing, the second where to go. Built only from this file, never from a design.
-  var WHERE = { tv: "OK here shows the steps", phone: "Set up from the phone remote", computer: "OK here shows how to set it up", designer: "Set up in Couch TV Studio", nothing: "" };
+  var WHERE = { tv: "OK here shows the steps", studio: "Set up in Couch TV Studio", phone: "Set up from the phone remote", computer: "OK here shows how to set it up", designer: "Set up in Couch TV Studio", nothing: "" };
   var SHORT = {};
   // [the line, where to go, the line for a tile (two short lines at most)]
   SHORT[TOWN_NEED] = ["Set your town", "Home settings, Location", "Set your town"];
