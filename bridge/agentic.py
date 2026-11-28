@@ -48,6 +48,11 @@ UI_DUMP = ("uiautomator dump /sdcard/couch-ui.xml >/dev/null 2>&1; cat /sdcard/c
 STOP_WORDS = re.compile(
     r"\b(sign in|sign-in|log in|login|password|create account|sign up|subscribe|start (?:your )?free trial|"
     r"buy|purchase|payment|add payment|credit card|redeem|verify it'?s you)\b", re.I)
+# Buttons that undo or remove things on the TV itself (Settings, an app's info page). Not part of
+# STOP_WORDS: a job does not stop at a screen with them, only tap will not press them.
+HARM_WORDS = re.compile(
+    r"\b(factory (?:data )?reset|reset|erase|wipe|format|clear (?:data|storage|cache)|uninstall|disable|"
+    r"developer options|delete (?:account|profile|all|everything))\b", re.I)
 PRICE = re.compile(r"^(?:A\$|US\$|\$|£|€)\s?\d|^\d+[.,]\d\d\s?(?:\$|€|£)?$")
 
 
@@ -160,6 +165,14 @@ async def h_tap(request):
             f"not pressing {target['label']}: paying, signing up and signing in "
             "are for the person to do on the TV",
             key="err_not_pressing_sensitive",
+            vars={"label": target["label"]},
+        )
+    if target["label"] and HARM_WORDS.search(target["label"]):
+        raise S.ApiError(
+            403,
+            f"not pressing {target['label']}: resetting, erasing and removing things "
+            "are for the person to do on the TV",
+            key="err_not_pressing_harmful",
             vars={"label": target["label"]},
         )
     await S.tv.adb("shell", f"input tap {target['x']} {target['y']}", timeout=8)
