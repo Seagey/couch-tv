@@ -890,6 +890,9 @@ class MainActivity : Activity() {
         /** Live now (home.twitch_live): which of the household's Twitch channels are streaming. */
         @JavascriptInterface
         fun twitchLive(settings: String): String = twitchLive.current(settings)
+        /** Live now: open a link in an app started afresh on its own home, so Back from the stream lands there. */
+        @JavascriptInterface
+        fun openLinkOverApp(uri: String, pkg: String): Boolean = openOverApp(uri, pkg)
         @JavascriptInterface
         fun spotifyMusic(): String = spotifyPlayer.current()
 
@@ -2087,6 +2090,31 @@ class MainActivity : Activity() {
             i.selector = null
             if (i.resolveActivity(packageManager) == null) false else start(i)
         } catch (e: Exception) {
+            false
+        }
+    }
+
+    // The app's own home first, then the link on top, in a task of their own started afresh: the link
+    // always reaches a new screen (S0undTV ignores one sent to a player already open), and Back from it
+    // goes to the app's home rather than straight out to ours.
+    private fun openOverApp(uri: String, pkg: String): Boolean {
+        if (pkg.isBlank() || pkg == packageName || uri.length > 2000 || uri.startsWith("intent:")) return false
+        return try {
+            packageManager.getPackageInfo(pkg, 0)
+            val home = packageManager.getLeanbackLaunchIntentForPackage(pkg)
+                ?: packageManager.getLaunchIntentForPackage(pkg)
+                ?: return openShowLink(uri, pkg)
+            home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg)
+            if (view.resolveActivity(packageManager) == null) return false
+            main.post {
+                try {
+                    startActivities(arrayOf(home, view))
+                } catch (_: Exception) {
+                }
+            }
+            true
+        } catch (_: Exception) {
             false
         }
     }
