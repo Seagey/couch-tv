@@ -19,7 +19,8 @@ Ollama and other agents have not been tried: tell us how they do.
    ```
 
    Home Assistant is found from the `home_assistant` section's `url` and `HOME_ASSISTANT_TOKEN` in `.env`
-   ([CONFIG.md](CONFIG.md), Smart home), or, when couch-tv runs as a Home Assistant app, by itself.
+   ([CONFIG.md](CONFIG.md), Smart home), or, when couch-tv runs as a Home Assistant app, by itself. That
+   section must not say `"enabled": false` (`config.example.json` does): remove the line or set it to `true`.
    The settings are in [CONFIG.md](CONFIG.md) (`ask.engine`, `ask.agent_id`).
 
 Pointing `agent_id` at your whole house agent also works, but then anyone on the Wi-Fi can control the

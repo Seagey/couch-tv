@@ -778,12 +778,15 @@ def _claude_present():
 
 def ha_location(env=None):
     """(api root, token) of the Home Assistant the Ask uses, or None. As a Home Assistant app:
-    the supervisor's. Otherwise the smart home section's url and HOME_ASSISTANT_TOKEN (or its token)."""
+    the supervisor's, whatever the smart home section says. Otherwise the smart home section's url and
+    HOME_ASSISTANT_TOKEN (or its token), unless that section has "enabled": false."""
     env = os.environ if env is None else env
     if env.get("SUPERVISOR_TOKEN"):
         return "http://supervisor/core/api", env["SUPERVISOR_TOKEN"]
     import smarthome
     sec = CONFIG.get("home_assistant") if isinstance(CONFIG.get("home_assistant"), dict) else {}
+    if sec.get("enabled", True) is False:   # the household switched the section off: Ask leaves it too
+        return None
     base = smarthome.clean_base(sec.get("url"))
     token = str(sec.get("token") or env.get("HOME_ASSISTANT_TOKEN") or "").strip()
     return (base + "/api", token) if base and token else None

@@ -31,6 +31,11 @@ class FakeHA(BaseHTTPRequestHandler):
         FakeHA.posted.append(body)
         if body.get("agent_id") != AGENT:
             return self.send(404, {"message": "not found"})
+        if FakeHA.mode == "redirect":   # a followed redirect would post a second time
+            self.send_response(307)
+            self.send_header("Location", "/api/conversation/process?again")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
         if FakeHA.mode == "slow":
             threading.Event().wait(1.5)
         if FakeHA.mode == "html":
@@ -107,6 +112,10 @@ class HAEngine(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(asks, {})
         FakeHA.mode = "error"
         self.assertIn("problem talking", await self.say())
+        FakeHA.mode = "redirect"
+        FakeHA.posted = []
+        self.assertIn("sent Ask somewhere else", await self.say())
+        self.assertEqual(len(FakeHA.posted), 1)   # not followed
         FakeHA.mode = "slow"
         with self.assertRaises(RuntimeError) as cm:
             await claude.run_ha("x", timeout=0.3)
@@ -144,6 +153,9 @@ class Settings(unittest.TestCase):
         with patch.object(config, "CONFIG", {"home_assistant": {"url": "http://ha.example:8123/"}}):
             self.assertEqual(config.ha_location({"HOME_ASSISTANT_TOKEN": "t"}), ("http://ha.example:8123/api", "t"))
             self.assertIsNone(config.ha_location({}))
+        with patch.object(config, "CONFIG", {"home_assistant": {"url": "http://ha.example:8123/", "enabled": False}}):
+            self.assertIsNone(config.ha_location({"HOME_ASSISTANT_TOKEN": "t"}))
+            self.assertEqual(config.ha_location({"SUPERVISOR_TOKEN": "s"}), ("http://supervisor/core/api", "s"))
 
 
 if __name__ == "__main__":

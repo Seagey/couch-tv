@@ -219,14 +219,15 @@ async def run_ha(prompt, lang=None, timeout=ASK_TIMEOUT):
     """The Home Assistant engine: the household's own conversation agent answers (docs/HOME-ASSISTANT-ASSIST.md)."""
     where = config.ha_location()
     if not where or not config.ASK_AGENT_ID:
-        raise RuntimeError("Home Assistant is not set up for Ask (ask.agent_id and a Home Assistant address and token)")
+        raise RuntimeError("Home Assistant is not set up for Ask (ask.agent_id and a Home Assistant address and token,"
+                           " with home_assistant.enabled not false)")
     root, token = where
     body = {"text": prompt, "agent_id": config.ASK_AGENT_ID}
     if lang:
         body["language"] = lang
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout, connect=5)) as s:
-            async with s.post(root + "/conversation/process", json=body,
+            async with s.post(root + "/conversation/process", json=body, allow_redirects=False,
                               headers={"Authorization": "Bearer " + token}) as r:
                 status = r.status
                 data = await r.json(content_type=None) if status == 200 else None
@@ -239,6 +240,8 @@ async def run_ha(prompt, lang=None, timeout=ASK_TIMEOUT):
         raise RuntimeError("Home Assistant did not answer the way it should")
     if status == 401:
         raise RuntimeError("Home Assistant did not accept the token")
+    if 300 <= status < 400:   # never followed: the token stays with the address in config.json
+        raise RuntimeError("Home Assistant sent Ask somewhere else: check home_assistant.url in config.json (http or https)")
     if status in (404, 500):  # an unknown agent is a 404 or a 500, depending on the Home Assistant version
         raise RuntimeError(f"Home Assistant has no conversation agent {config.ASK_AGENT_ID}, or it failed: check ask.agent_id")
     if status != 200 or not isinstance(data, dict):
