@@ -10,7 +10,7 @@
 (function () {
   var N = 192;               // working size, px
   var T0 = 16, T1 = 42;      // Lab distance: under T0 is background, over T1 is fully glyph
-  var VER = "clearicon.v2:";
+  var VER = "clearicon.v3:";
   var mem = {}, waiting = {};
 
   function lab(r, g, b) {
@@ -109,7 +109,7 @@
 
     // alpha: which side a pixel is nearer, the background or the glyph (soft at the edges), so a
     // hole cut in the glyph in a colour close to the background (Twitch's eyes) stays a hole
-    var out = x.createImageData(N, N), o = out.data, sum = 0, cnt = 0, edgeHits = 0, edgeN = 0, memo2 = {};
+    var out = x.createImageData(N, N), o = out.data, sum = 0, cnt = 0, lit = 0, maxA = 0, edgeHits = 0, edgeN = 0, memo2 = {};
     for (j = 0; j < N * N; j++) {
       q = j * 4;
       var a = 0, db0 = dbg[j];
@@ -134,12 +134,12 @@
       o[q] = o[q + 1] = o[q + 2] = 255;
       o[q + 3] = Math.round(a * 255);
       var jx = j % N, jy = (j / N) | 0, ee = Math.min(jx - x0, x1 - jx, jy - y0, y1 - jy);
-      if (ee >= inner) { sum += a; cnt++; }
+      if (ee >= inner) { sum += a; cnt++; if (a > 0.05) lit++; if (a > maxA) maxA = a; }
       else if (ee >= 0 && ee < band) { edgeN++; if (a > 0.5) edgeHits++; }
     }
     var cover = cnt ? sum / cnt : 0;
-    // a glyph is neither a speck nor the whole icon, and the outer edge is background
-    if (cover < 0.006 || cover > 0.62 || (edgeN && edgeHits / edgeN > 0.25)) return "";
+    // a glyph is neither a speck nor the whole icon, not too faint to recognise, and the outer edge is background
+    if (cover < 0.02 || cover > 0.62 || maxA < 0.55 || (lit && sum / lit < 0.42) || (edgeN && edgeHits / edgeN > 0.25)) return "";
     x.putImageData(out, 0, 0);
     return c.toDataURL("image/png");
   }
@@ -166,7 +166,7 @@
     }
     if (!best) return "";
     var bp = best.split(","), D = lab(bp[0] * 16 + 8, bp[1] * 16 + 8, bp[2] * 16 + 8);
-    var out = x.createImageData(N, N), o = out.data, memo = {}, sum = 0;
+    var out = x.createImageData(N, N), o = out.data, memo = {}, sum = 0, lit = 0, maxA = 0;
     for (j = 0; j < N * N; j++) {
       q = j * 4;
       var key = (d[q] >> 2) + "," + (d[q + 1] >> 2) + "," + (d[q + 2] >> 2), dd = memo[key];
@@ -175,9 +175,11 @@
       o[q] = o[q + 1] = o[q + 2] = 255;
       o[q + 3] = Math.round(a * 255);
       sum += a;
+      if (a > 0.05) lit++;
+      if (a > maxA) maxA = a;
     }
     var cover = sum / (N * N);
-    if (cover < 0.05 || cover > 0.95) return "";
+    if (cover < 0.05 || cover > 0.95 || maxA < 0.55 || (lit && sum / lit < 0.42)) return "";
     x.putImageData(out, 0, 0);
     return x.canvas.toDataURL("image/png");
   }
