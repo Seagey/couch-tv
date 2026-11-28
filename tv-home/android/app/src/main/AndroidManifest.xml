@@ -29,6 +29,10 @@
          apply.sh grants once over ADB. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Aerial backgrounds (home.aerials, Aerials.kt): read the household's own video files from a
+         folder on the TV, read only. Granted only by the computer for that feature. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <!-- couch-tv Studio's Batteries widget (Batteries.kt): the charge left in the remotes and controllers
          paired with this TV. Android 12 and newer ask "Nearby devices" first (OK on the widget asks once,
          or pm grant over ADB); older Android needs BLUETOOTH to list paired devices. -->

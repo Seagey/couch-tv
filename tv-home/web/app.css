@@ -3034,3 +3034,31 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
 #live-section .ncard b { margin-top: 0.25rem; font-size: 1.5rem; line-height: 1.875rem; }
 #live-section .ncard i { font-size: 1.125rem; line-height: 1.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+
+/* ---------------- Aerial backgrounds (home.aerials) ----------------
+   The household's own aerial clips (Apple's screen savers, say) in place of the photos. Two players take
+   turns: the next clip fades in over three seconds while the last one fades out, so there is never a cut
+   or a black gap. No filter on the video itself (a filter on a 4K frame costs the TV every frame): a
+   scrim does the work instead, darker at the top behind the date and clock and at the bottom behind the
+   rows and the dock, almost clear across the middle where the footage is, plus a light overall dim
+   (home.aerials.dim) so a bright sky never glares in a dark room. The place's name shows in the corner for
+   a few seconds when a clip starts, then fades away. */
+.bgvid.aerial { opacity: 0; transition: opacity 3000ms ease-in-out; filter: none; }
+.aerial-mode .bgvid.aerial.on { opacity: 1; }
+.aerial-mode #bgvid { display: none; }
+.aerial-scrim { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1600ms ease-in-out;
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.16) 22%, rgba(0, 0, 0, 0) 40%,
+      rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.22) 66%, rgba(0, 0, 0, 0.58) 100%),
+    rgba(0, 0, 0, var(--aerial-dim, 0.18)); }
+.aerial-mode.has-video .aerial-scrim { opacity: 1; }
+.aerial-cap { position: fixed; right: var(--safe-x); bottom: 2.5rem; pointer-events: none; opacity: 0;
+  transition: opacity 2400ms ease-in-out; font-size: 1.125rem; line-height: 1.5rem; font-weight: 500;
+  letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.62);
+  text-shadow: 0 0.0625rem 0.75rem rgba(0, 0, 0, 0.5); }
+.aerial-cap.on { opacity: 1; }
+.aerial-cap::before { content: ""; display: inline-block; width: 1.25rem; height: 1px; margin: 0 0.75rem 0.3rem 0;
+  vertical-align: middle; background: rgba(255, 255, 255, 0.45); }
+/* More apps, Home settings or a menu over the home: the caption steps aside */
+.expanded .aerial-cap, .gearing .aerial-cap, .apping .aerial-cap { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .bgvid.aerial, .aerial-cap { transition: none; } }

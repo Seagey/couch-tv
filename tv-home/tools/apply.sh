@@ -263,6 +263,16 @@ if echo "$SMART" | grep -qx doorbell; then
 elif "$PY" "$T" shell "appops get app.couchtv.launcher SYSTEM_ALERT_WINDOW" 2> /dev/null | grep -q allow; then
   "$PY" "$T" shell "appops set app.couchtv.launcher SYSTEM_ALERT_WINDOW default"
 fi
+# Aerial backgrounds (home.aerials, Aerials.kt): reading the clip folder needs storage read access, granted
+# only while the feature is set up and taken back when it is not (READ_MEDIA_VIDEO from Android 13).
+if "$PY" -c "import sys; sys.path.insert(0, '$ROOT/bridge'); import config; sys.exit(0 if config._home(config.CONFIG.get('home') or {}).get('aerials') else 1)" 2>/dev/null; then
+  "$PY" "$T" shell "pm grant app.couchtv.launcher android.permission.READ_EXTERNAL_STORAGE" > /dev/null 2>&1 || true
+  "$PY" "$T" shell "pm grant app.couchtv.launcher android.permission.READ_MEDIA_VIDEO" > /dev/null 2>&1 || true
+  echo "     aerial backgrounds: on (storage read access granted)"
+else
+  "$PY" "$T" shell "pm revoke app.couchtv.launcher android.permission.READ_EXTERNAL_STORAGE" > /dev/null 2>&1 || true
+  "$PY" "$T" shell "pm revoke app.couchtv.launcher android.permission.READ_MEDIA_VIDEO" > /dev/null 2>&1 || true
+fi
 SETS="--es bridge ${BRIDGE_URL:-none} --es config_b64 $CFG64 --es ha_b64 $HA64 ${TV_ID:+--es tv $TV_ID} --es key \"${PAIRING_KEY:-}\""
 # FromComputer only answers a computer over ADB (0.13.15). An older app has no such screen: then the old way.
 STARTED=$("$PY" "$T" shell "am force-stop app.couchtv.launcher; am start -n app.couchtv.launcher/.FromComputer $SETS" 2>&1) || true

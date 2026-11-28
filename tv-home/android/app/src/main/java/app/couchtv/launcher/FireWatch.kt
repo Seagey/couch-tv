@@ -161,9 +161,8 @@ class FireWatch : AccessibilityService() {
     }
 
     private fun startHome() {
-        // a short fade in (220 ms) rather than Android's own task switch, which on a Shield is no animation at all
-        val fade = runCatching { android.app.ActivityOptions.makeCustomAnimation(this, R.anim.home_fade_in, R.anim.home_hold).toBundle() }.getOrNull()
-        runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), fade) }
+        // No custom fade: one (220 ms, from transparent) left a black screen on a Shield while the page woke up.
+        runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /**
