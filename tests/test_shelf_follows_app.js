@@ -37,7 +37,7 @@ const context = {
   document: { documentElement: el(), createElement: el },
   $: (id) => els[id],
   t: (k, v) => (k === 'recently_on' ? 'Recently on ' + v.app : k),
-  esc: (v) => String(v == null ? '' : v), slim: (u) => u, iconUrl: () => '',
+  esc: (v) => String(v == null ? '' : v), slim: (u) => u, iconUrl: () => '', logoMark: () => '',
   renderPeople() {}, addCards() {}, kidsOn: () => false, npVisible: () => false, gridKey: (a) => 'app:' + a.package,
   whoIndex: () => 0, peopleCount: () => 1,
   scrollCalls: 0, scrollShelf() { context.scrollCalls++; },

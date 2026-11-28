@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.18**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.19**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## November 2026
+
+### 29 November 2026: release 0.13.19, space inside widgets, a clearer computer route, sharper logos
+
+Each widget can be Snug, Normal or Airy inside. The 45 widgets that said "set up on the TV" now say where to set them up on a computer. The Classic badge and the Loop look have sharp vector logos, the Apple TV icon is redrawn, and the TV settings start on the main content with Get my new design first. The AI help pages and rules point at the couch-tv files on GitHub only. Also the phone remote keeps its TV, the fog scene clock and glass icons are fixed, and Samsung opens Home inputs tiles in the app.
 
 ### 28 November 2026: release 0.13.18, the Windows download of Couch TV Setup is back
 
