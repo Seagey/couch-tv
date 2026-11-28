@@ -550,6 +550,12 @@
     if (panel === "paper" && st.texture === "paper") delete st.texture;
     return Object.keys(st).length ? st : undefined;
   }
+  // "Space inside" (fix-1129, Phase 3 item 11b): Snug (the content fills its box edge to edge), Normal (the default, never
+  // written) or Airy (space left on purpose, as a look). Every kind that draws content in a box takes it; a stack
+  // draws its own widgets and the photo kinds fill their box, so they do not.
+  OPT.space = function (v) { return SAN.pick(v, ["snug", "airy"]); };   // "normal" is the default, so it is never kept
+  var NO_SPACE = ["stack", "photo", "slideshow", "mosaic", "artframe"];
+  WKINDS.forEach(function (k) { if (NO_SPACE.indexOf(k) < 0 && String(WOPT[k] || "").split(" ").indexOf("space") < 0) WOPT[k] = (String(WOPT[k] || "") + " space").trim(); });
   function sanWOpts(kind, src) {
     src = obj(src);
     var out = {};

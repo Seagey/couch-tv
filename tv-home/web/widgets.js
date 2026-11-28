@@ -3762,12 +3762,23 @@
     CTX = { icons: st.icons || (env.look && env.look.icons) || "line" };
     // any size (owner, 28 Nov 2026): a kind whose full layout needs more height draws its small one below that height, and
     // a box under 300 wide (one tile across, however tall) draws the small one too
-    var draw = ((b.h < (CR_UNDER[o.kind] || 200) || b.w < 300) && CR[o.kind]) || R[o.kind];
+    // "Space inside" (fix-1129): Snug draws the content for a box 28 px bigger each way with the edge cut to 10 px, so it fills
+    // edge to edge; Airy draws it for a box 14% smaller each way (at least 16 px, at most 80 px), so it sits in the middle
+    // with room around it, as a look. Normal (the default) is untouched. The box itself, its panel and its edge stay the
+    // size the grid gave it; only what is drawn inside changes.
+    var spc = op(o).space, bd = b;
+    if ((spc === "snug" || spc === "airy") && !root.classList.contains("cw-bare") && !root.classList.contains("cw-photo") && o.kind !== "stack") {
+      bd = {}; for (var sk in b) if (Object.prototype.hasOwnProperty.call(b, sk)) bd[sk] = b[sk];
+      if (spc === "snug") { bd.w = b.w + 28; bd.h = b.h + 28; root.style.setProperty("--pad", "10px"); }
+      else { bd.w = Math.max(120, b.w - clamp(Math.round(b.w * 0.14), 16, 80) * 2); bd.h = Math.max(80, b.h - clamp(Math.round(b.h * 0.14), 16, 80) * 2); }
+      root.setAttribute("data-space", spc);
+    }
+    var draw = ((bd.h < (CR_UNDER[o.kind] || 200) || bd.w < 300) && CR[o.kind]) || R[o.kind];
     // seagey, 18 Nov 2026: "all icons etc are default centre align unless it's changed in the designer".
     // Words and icons sit in the middle unless the design sets opts.align (widgets.css .cw-mid); a
     // renderer that places something itself still does
     if (!op(o).align) root.classList.add("cw-mid");
-    try { (draw || function (r) { empty(r, b, "info", "This widget needs a newer Couch TV", ""); })(root, o, b, env, sh); }
+    try { (draw || function (r) { empty(r, bd, "info", "This widget needs a newer Couch TV", ""); })(root, o, bd, env, sh); }
     catch (e) { empty(root, b, "info", "This widget could not be drawn", ""); }
     // something private to set up: the widget's own face with "Set up on your phone" (never in a demo)
     if (root.getAttribute("data-empty") && !env.demo) { var need = needFor(o, env, root); if (need) setupFace(root, b, o, env, need); }

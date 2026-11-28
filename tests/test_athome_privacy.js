@@ -65,7 +65,7 @@ Object.keys(SAFE_OPTS).forEach((o) => {
   ok(seen.every((v) => allowed.indexOf(v) >= 0), k + "." + o + ": the gate keeps only " + JSON.stringify(allowed) + ", got " + JSON.stringify(seen));
   ok(!seen.some((v) => typeof v === "string" && /Dinner|swell|Granny|Milk/.test(v)) && seen.indexOf(95) < 0 && seen.indexOf(120) < 0 && seen.indexOf(4471) < 0, k + "." + o + ": no household words or numbers get through");
 });
-KINDS.forEach((k) => ok(String(WOPT[k] || "").split(" ").filter(Boolean).every((o) => ["label", "icon", "align", "days"].concat(Object.keys(SAFE_OPTS)).indexOf(o) >= 0), k + ": the gate allows no option that could hold its data (" + (WOPT[k] || "none") + ")"));
+KINDS.forEach((k) => ok(String(WOPT[k] || "").split(" ").filter(Boolean).every((o) => ["label", "icon", "align", "days", "space"].concat(Object.keys(SAFE_OPTS)).indexOf(o) >= 0), k + ": the gate allows no option that could hold its data (" + (WOPT[k] || "none") + ")"));
 
 // 2. Share this home
 const snap = { scenes: ["night"], builtIn: ["night"], clock24: false, dock: ["com.netflix.ninja"], design: { v: 1, objects: widgets } };
