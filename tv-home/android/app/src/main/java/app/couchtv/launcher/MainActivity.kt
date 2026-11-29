@@ -240,6 +240,8 @@ class MainActivity : Activity() {
             main.postDelayed({ js("window.tv && tv.settingsKey && tv.settingsKey()") }, 250)
             return
         }
+        // HOME pressed in an app (FireWatch): the home as it was left, the outline on what was opened
+        if (!resumed && intent.getBooleanExtra(EXTRA_ANIMATED, false)) { js("window.tv && (tv.fromApp ? tv.fromApp() : tv.home())"); return }
         // HOME pressed while we are already in front: back to the first tile.
         js("window.tv && tv.home()")
     }

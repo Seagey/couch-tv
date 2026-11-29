@@ -5257,7 +5257,17 @@
   function postersFit() { return NIGHT && !LOOP && !LOCAL_SPOTIFY && !(typeof CouchDesign !== "undefined" && CouchDesign.on()); }
   function nightPosters() { return postersFit() && KW_POSTER; }
 
-  function renderShelf() {
+  // Back from an app the outline stays on what was opened (tv.fromApp): a card that moved in its row (Keep watching
+  // puts what was just watched first; Live now sorts by viewers) is followed there. The next key press lets it go.
+  var OPENED = null;
+  function followOpened() {
+    var o = OPENED, i, n;
+    if (!o || zone !== o.zone) return;
+    if (o.zone === "shelf") { n = -1; for (i = 0; i < data.shows.length; i++) if (data.shows[i].id === o.id) { n = i; break; } if (n >= 0 && n !== s && n < shelfEls.length) { s = n; scrollShelf(); paintFocus(); } }
+    else if (o.zone === "live") { n = -1; for (i = 0; i < LIVE.length; i++) if (LIVE[i].login === o.login) { n = i; break; } if (n >= 0 && n !== li) { li = n; paintFocus(); } }
+  }
+  function renderShelf() { renderShelfCards(); followOpened(); }
+  function renderShelfCards() {
     var track = $("shelf");
     if (document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // new cards: the frost finds them again
     document.documentElement.classList.toggle("kw-poster", nightPosters());
@@ -5383,7 +5393,8 @@
     }).slice(0, max);
     renderLive();
   }
-  function renderLive() {
+  function renderLive() { renderLiveCards(); followOpened(); }
+  function renderLiveCards() {
     var sec = $("live-section"), track = $("live");
     if (!sec || !track) return;
     var show = NIGHT && !LOOP && !kidsOn() && LIVE.length > 0;
@@ -5457,6 +5468,7 @@
   function openLive() {
     var it = LIVE[li];
     if (!it) return;
+    OPENED = { zone: "live", login: it.login };
     status(t("opening", { title: it.name || it.login }), true);
     // S0undTV reads the channel from its link only when its player starts: a link that reaches a player
     // already open (the last stream, still running behind the home) is ignored and the old stream comes
@@ -7040,6 +7052,7 @@
       if (cardAt(s)) { openCard(cardAt(s)); return; }
       var it = data.shows[s];
       if (!it) return;
+      OPENED = { zone: "shelf", id: it.id };
       status(it.app ? t("opening_in", { title: it.title, app: it.app.name }) : t("opening", { title: it.title }), true);
       if (it.upnext && it.link && it.app && TV && TV.openLink) {
         aerialLeave();
@@ -10201,6 +10214,7 @@
 
   document.addEventListener("keydown", function (e) {
     lastKeyAt = Date.now();
+    OPENED = null;
     clipWake();
     resetSmartIdle();
     if (screenOffActive) {
@@ -11320,6 +11334,13 @@
     home: function () { forgetFocus(); updFront(); if (zone === "welcome") return;   // the first-run welcome stays until it is answered
       if (zone === "makeit") { makeitClose(); return; }
       clipWake(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
+    // Home pressed in an app (FireWatch, MainActivity.onNewIntent): the home as it was left, the outline on what was
+    // opened, not the first tile (that is Home pressed on the home itself, tv.home)
+    fromApp: function () { updFront(); if (zone === "welcome" || zone === "makeit") return;
+      clipWake(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); }
+      if (zone === "settings") closeSettings();
+      else if (zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick" && zone !== "np") goHome();
+      paintFocus(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
     screenOff: function () { toggleScreenOff(true); },
     // the TV home app's Spotify listener says the moment the song, play or pause changes (MainActivity), so
     // the card follows at once; the 5 second look in refreshMusic stays as the fallback
