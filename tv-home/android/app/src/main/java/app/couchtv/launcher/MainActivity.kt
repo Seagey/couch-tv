@@ -684,12 +684,6 @@ class MainActivity : Activity() {
                     return WebResourceResponse("application/json", "utf-8", code, if (code == 200) "OK" else "Error",
                         mapOf("Cache-Control" to "no-store", "Access-Control-Allow-Origin" to "*"), ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)))
                 }
-                if (u.pathSegments.firstOrNull() == "aerial") {
-                    // Aerial backgrounds (Aerials.kt): a clip from the folder home.aerials names, with byte ranges
-                    val folder = aerialFolder() ?: return null
-                    val range = req.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value
-                    return Aerials.serve(folder, u.lastPathSegment ?: "", range)
-                }
                 if (u.pathSegments.firstOrNull() == "photo") {
                     // the household's own photos (Home settings), copied in by the file picker
                     val f = photoFile(u.lastPathSegment ?: "") ?: return null
