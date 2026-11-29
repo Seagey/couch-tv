@@ -3096,3 +3096,23 @@ html.aerial-mode.has-video .aerial-frost { display: block;
 html.aerial-mode.has-video.theme-night .people, html.aerial-mode.has-video.theme-night .qbtn,
 html.aerial-mode.has-video.theme-night .grid, html.aerial-mode.has-video.theme-night .ncard {
   box-shadow: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.12), inset 0 0.0625rem 0 rgba(255, 255, 255, 0.1), 0 0.5rem 1.25rem rgba(0, 0, 0, 0.14); }
+
+/* ---------------- Aerial screensaver (home.aerials.saver_minutes) ----------------
+   Everything but the clip fades away (2.5 s); the scrim lifts so the footage is the whole picture. Only the
+   time and the place stay, small and soft, in a corner that changes every minute, so no pixel of an OLED
+   holds the same light for long. The first remote press brings the home back. */
+html.aerial-saver .date, html.aerial-saver .scenes, html.aerial-saver .shelf, html.aerial-saver .apps,
+html.aerial-saver .top-left, html.aerial-saver .quick, html.aerial-saver .quick-note, html.aerial-saver .np,
+html.aerial-saver .aerial-frost, html.aerial-saver .aerial-cap, html.aerial-saver .status {
+  opacity: 0 !important; transition: opacity 2500ms ease-in-out; pointer-events: none; }
+html.aerial-saver .aerial-scrim { opacity: 0.45; }
+.aerial-saver-tag { position: fixed; display: flex; align-items: baseline; gap: 1rem; pointer-events: none; opacity: 0;
+  transition: opacity 2500ms ease-in-out; color: rgba(255, 255, 255, 0.72); text-shadow: 0 0.0625rem 1rem rgba(0, 0, 0, 0.55); }
+.aerial-saver-tag b { font-size: 2.5rem; line-height: 3rem; font-weight: 300; letter-spacing: 0.01em; }
+.aerial-saver-tag span { font-size: 1.125rem; line-height: 1.5rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55); }
+html.aerial-saver .aerial-saver-tag { opacity: 1; }
+.aerial-saver-tag[data-pos="0"] { left: var(--safe-x); bottom: 3.5rem; }
+.aerial-saver-tag[data-pos="1"] { right: var(--safe-x); bottom: 3.5rem; }
+.aerial-saver-tag[data-pos="2"] { right: var(--safe-x); top: 3.5rem; }
+.aerial-saver-tag[data-pos="3"] { left: var(--safe-x); top: 3.5rem; }

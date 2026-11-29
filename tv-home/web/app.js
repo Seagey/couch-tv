@@ -545,7 +545,54 @@
       document.documentElement.classList.add("idle-photo");
     }, IDLE_PHOTO_SECONDS * 1000);
   }
+  // ---- Aerial screensaver (home.aerials.saver_minutes, 5 by default) ----
+  // After a few minutes on the home with no remote press, everything but the clip fades away: no clock,
+  // rows or dock standing still on an OLED for hours, only the aerial footage full screen, with the time
+  // and the place small in a corner that moves a little every minute. The first press only wakes the home.
+  // (A playing clip holds the screen on, so the TV's own screensaver never comes; smart_idle's screen off
+  // or TV off is the later step.)
+  var SAVER = { timer: null, active: false, shift: null, pos: 0 };
+  function saverMinutes() { var a = HOME.aerials; var m = a && typeof a.saver_minutes === "number" ? a.saver_minutes : 5; return m > 0 ? m : 0; }
+  function saverAllowed() {
+    var root = document.documentElement;
+    return saverMinutes() > 0 && root.classList.contains("aerial-mode") && root.classList.contains("has-video") && !kidsOn() &&
+      !document.hidden && !screenOffActive && !idleAmbientActive && !expanded && !lift &&
+      ["grid", "shelf", "live", "people", "quick", "np"].indexOf(zone) >= 0;
+  }
+  function saverTag() {
+    var tEl = $("aerial-saver-time"), pEl = $("aerial-saver-place"), tag = $("aerial-saver-tag");
+    if (!tag) return;
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    var c24 = typeof CouchDesign !== "undefined" && CouchDesign.clock24 ? CouchDesign.clock24(CLOCK24) : CLOCK24;
+    if (tEl) tEl.textContent = (c24 ? (h < 10 ? "0" : "") + h : (h % 12 || 12)) + ":" + (m < 10 ? "0" : "") + m;
+    if (pEl) pEl.textContent = AER.cur ? AER.cur.clip.title : "";
+    // four corners in turn, a step each minute: nothing stays on the same pixels
+    tag.setAttribute("data-pos", String(SAVER.pos % 4));
+  }
+  function saverOn() {
+    SAVER.timer = null;
+    // a menu, Home settings or an app was up when it was due: look again in a minute
+    if (!saverAllowed()) { if (saverMinutes() > 0) SAVER.timer = setTimeout(saverOn, 60000); return; }
+    SAVER.active = true;
+    SAVER.pos = Math.floor(Math.random() * 4);
+    saverTag();
+    document.documentElement.classList.add("aerial-saver");
+    clearInterval(SAVER.shift);
+    SAVER.shift = setInterval(function () { SAVER.pos++; saverTag(); }, 60000);
+  }
+  function resetAerialSaver() {
+    clearTimeout(SAVER.timer);
+    clearInterval(SAVER.shift);
+    SAVER.timer = SAVER.shift = null;
+    SAVER.active = false;
+    document.documentElement.classList.remove("aerial-saver");
+    if (saverMinutes() > 0) SAVER.timer = setTimeout(saverOn, saverMinutes() * 60000);
+  }
   function idlePhotoInput(e) {
+    // the aerial screensaver: the first press only wakes the home
+    var saverWas = SAVER.active;
+    resetAerialSaver();
+    if (saverWas && e) { e.preventDefault(); e.stopPropagation(); paintFocus(); return true; }
     // a dialog or screen that came forward while the rows were hidden gets its key straight away
     var wakeOnly = idlePhotoActive && idlePhotoAllowed();
     resetIdlePhoto();
@@ -2326,6 +2373,8 @@
       root.classList.add("has-video");
       v.classList.add("on");
       frostStart();
+      if (!SAVER.timer && !SAVER.active) resetAerialSaver();   // the screensaver countdown starts with the first clip
+      if (SAVER.active) saverTag();   // a new clip under the screensaver: its place in the corner
       aerialCaption(clip.title);
       if (old) setTimeout(function () { if (!AER.cur || AER.cur.v !== old.v) aerialFree(old.v); }, 3200);   // after the fade
     };
@@ -4434,11 +4483,13 @@
         overlay.classList.add("active");
       }
       try { if (TV && TV.setScreenOff) TV.setScreenOff(true); } catch (e) {}
+      aerialRelease();   // a black screen decodes no aerial clip
     } else {
       if (overlay) overlay.classList.remove("active");
       try { if (TV && TV.setScreenOff) TV.setScreenOff(false); } catch (e) {}
       paintFocus();
       clock();   // the clock rested in the dark
+      if (AER.cfg) startVideo();   // the aerials go on where they were
     }
     sceneVideos(!screenOffActive);
     if (LOOP) { if (screenOffActive) loopPause(); else loopResume(); }
