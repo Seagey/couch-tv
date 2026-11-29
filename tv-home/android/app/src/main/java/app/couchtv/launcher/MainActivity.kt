@@ -951,7 +951,9 @@ class MainActivity : Activity() {
                     ?: return@Thread
                 val bmp = src.copy(Bitmap.Config.ARGB_8888, true).also { src.recycle() }
                 Canvas(bmp).drawColor(Color.argb(70, 0, 0, 0))
-                main.post { stillBmp = bmp; if (gen == groundGen) setGround(bmp) }
+                // kept for the copy (copyHomeThen); swapping the window's background here, as the app opened,
+                // showed one flat grey frame on a Shield
+                main.post { if (gen == groundGen) stillBmp = bmp }
             }.start()
         }
 
@@ -2043,7 +2045,13 @@ class MainActivity : Activity() {
      */
     private fun channelItem(item: String): Pair<String, String?>? {
         if (!CHANNEL_ITEM.matches(item)) return null
-        for ((channel, pkg) in continueChannels()) {
+        // only the channels the cards were taken from (channelCards): Stremio and Stremio HDR list the same
+        // items under the same ids, and the first match opened the card in the old Stremio the household skips
+        val skip = try {
+            prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optJSONArray("skip_watch_next") }
+                ?.let { a -> (0 until a.length()).mapNotNull { a.optString(it)?.trim()?.takeIf { s -> s.isNotEmpty() } }.toSet() }
+        } catch (_: Exception) { null } ?: emptySet()
+        for ((channel, pkg) in continueChannels().filterValues { it !in skip }) {
             contentResolver.query(programsOf(channel), arrayOf("internal_provider_id", "intent_uri"), null, null, null)?.use { c ->
                 while (c.moveToNext()) if (c.getString(0) == item) return pkg to c.getString(1)
             }
