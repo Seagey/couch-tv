@@ -127,4 +127,10 @@ assert(/[٠-٩]/.test(arabDate.textContent) && !/[0-9]/.test(arabDate.textConten
 const arabWx = CW.render({ id: "w1", kind: "weather", w: 360, h: 360 }, { demo: true, data: {} });
 assert(/[٠-٩]/.test(arabWx.textContent) && !/[0-9]/.test(arabWx.textContent), "arab weather widget uses Arabic-Indic digits: " + arabWx.textContent);
 
+// guest Wi-Fi: the name and password stay as typed
+const wifi = CW.render({ id: "wf", kind: "wifi", w: 900, h: 400 }, { demo: false, data: { home: { wifi: { ssid: "home-5", pass: "summer-2024", sec: "WPA" } } } });
+const wifiDemo = CW.render({ id: "wf2", kind: "wifi", w: 150, h: 150 }, { demo: true, data: {} });
+assert(wifiDemo.__asis === true && wifi.__asis === true, "wifi widget is left as typed");
+assert(wifi.textContent.indexOf("summer-2024") >= 0, "wifi password unchanged: " + wifi.textContent);
+
 console.log("Arabic-Indic digits tests passed.");

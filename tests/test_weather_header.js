@@ -58,6 +58,7 @@ function render(language, place) {
     quickReady: false,
     data: { weather: { temp: 5, code: 3 } },
     t: I18N.t,
+    dg: I18N.digits,
     esc: (value) => String(value).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])),
     tempText: (value) => `${value}°`,
     wxText: () => I18N.t('wx_cloudy'),

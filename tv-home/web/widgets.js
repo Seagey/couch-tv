@@ -834,7 +834,7 @@
     });
   }
   function arabiseNode(el) {
-    if (!el) return;
+    if (!el || el.__asis) return;
     if (el.nodeType === 3) {
       var v = el.nodeValue, nv = dgStr(v);
       if (nv !== v) el.nodeValue = nv;
@@ -3664,6 +3664,7 @@
     try { var s = window.TVQR.svg(text, size); s.style.cssText = "display:block;width:" + px(size) + ";height:" + px(size); return s; } catch (e) { return null; }
   }
   R.wifi = function (root, o, b, env) {
+    root.__asis = true;   // names and passwords are typed on another device: never other digits
     var a = ahAlign(root, o), w = wifiOf(env);
     if (!w || !w.ssid) return soon(root, b, "wifi", "wifi");
     if (b.h < 200 || b.w < 200) { add(root, ahCol(a, [ahLab("wifi", "Guest Wi-Fi"), one1("cw-t29", "font-weight:700;color:var(--ink);margin-top:4px", w.ssid), one1("cw-t23", "", "OK shows the code")])); return; }
@@ -3694,6 +3695,7 @@
   }
   function guideOf(env) { return env.demo ? [{ title: "Check out", text: "Sunday by 10am. Leave the keys on the bench." }, { title: "Bins", text: "Red Tuesday night, yellow every second week." }, { title: "Around here", text: "The beach is a 5 minute walk down the lane." }] : (athome(env) || {}).guide || []; }
   R.guide = function (root, o, b, env) {
+    root.__asis = true;   // door codes, Wi-Fi and phone numbers stay as the host typed them
     var a = ahAlign(root, o), g = guidePart(o, env);
     if (!g.length) return soon(root, b, "info", "guide");
     if (b.h < 200) { add(root, ahCol(a, [ahLab("info", "House guide"), one1("cw-t29", "font-weight:700;color:var(--ink);margin-top:4px", g[0].title), g.length > 1 ? one1("cw-t23", "", g.slice(1).map(function (x) { return x.title; }).join(", ")) : null])); return; }
