@@ -2278,7 +2278,9 @@ class MainActivity : Activity() {
                             c.drawBitmap(bmp, 0f, 0f, null)
                         }
                     } ?: bmp
-                    groundGen++; setGround(full)
+                    // laid over the page only: swapping the window's background as well showed one flat grey
+                    // frame on a Shield as the app opened
+                    groundGen++
                     coverWith(full)
                 }
                 once()
