@@ -2501,8 +2501,34 @@
       return true;
     }
     if (AER.resumeT) return true;   // already on its way
-    if (!AER.next) aerialStartNext();
+    if (!AER.next && !AER.firstT) { if (!AER.begun) { AER.begun = true; aerialFirst(); } else aerialStartNext(); }
     return true;
+  }
+  // The first clip after the home starts: its still at once, the clip itself once the home has drawn and
+  // warmed up (warmUp, 4 s). Started with the page, the clip's fade landed on the home's first paint (two
+  // seconds of drawing on a Shield) and the clip popped in after a 1.6 s freeze, over black.
+  function aerialFirst() {
+    var clip = aerialPick();
+    if (!clip) return;
+    AER.queue.unshift(clip);   // it is the one that plays
+    aerialStillLoad(clip);
+    var root = document.documentElement, img = $("aerial-poster");
+    var show = function () {
+      if (AER.still !== clip.name || AER.cur || AER.next) return;
+      root.classList.add("aerial-still-in");
+      void img.offsetWidth;   // the fade starts from the poster at 0
+      root.classList.add("has-video", "aerial-seen", "aerial-still");
+      frostStart();
+      setTimeout(function () { root.classList.remove("aerial-still-in"); }, 1000);
+    };
+    if (img) img.addEventListener("load", function () { setTimeout(show, 0); }, { once: true });
+    AER.firstT = setTimeout(function () {
+      AER.firstT = 0;
+      if (document.hidden || AER.cur || AER.next) return;
+      // from the still's frame when it is on screen, else from the start
+      if (root.classList.contains("aerial-still") && AER.stillAt && AER.stillAt[clip.name] > 0) AER.resumeAt = AER.stillAt[clip.name];
+      aerialStartNext();
+    }, 5500);
   }
   // the home went away: both players let go of the decoder, remembering where the clip was
   function aerialRelease() {
@@ -2526,7 +2552,7 @@
     // the clip's first frame as a still in its place; it starts from that frame again when the home is back
     clearTimeout(AER.stillT);
     if (still) { document.documentElement.classList.add("aerial-still"); try { if (TV && TV.aerialStill) TV.aerialStill(keep.clip.name); } catch (e) {} }
-    else document.documentElement.classList.remove("aerial-still");
+    else { document.documentElement.classList.remove("aerial-still"); try { if (TV && TV.aerialStill) TV.aerialStill(""); } catch (e) {} }
     var cap = $("aerial-cap"); if (cap) cap.classList.remove("on");
   }
   // The frost over the aerials: one layer that blurs the clip, cut to the outline of every glass panel
@@ -2588,6 +2614,7 @@
   }
 
   function aerialStop() {
+    clearTimeout(AER.firstT); AER.firstT = 0;
     frostStop();
     AER.fading = false;
     aerialEls().forEach(aerialFree);
@@ -4707,7 +4734,12 @@
   // moment before the page draws anew; with the clip still in it, it showed as flat grey (the clip's decoder
   // gone). If nothing opens, the clip goes on (aerialStay).
   function aerialLeave() {
-    if (!AER.cfg || !(AER.cur || AER.next)) return;
+    if (!AER.cfg) return;
+    // only the first clip's still on screen so far (aerialFirst): the copy laid over the home all the same
+    if (!(AER.cur || AER.next)) {
+      if (document.documentElement.classList.contains("aerial-still") && AER.still && TV && TV.aerialStill) try { TV.aerialStill(AER.still); TV.holdLaunch(120); } catch (e) {}
+      return;
+    }
     var showing = document.documentElement.classList.contains("aerial-clip");
     aerialRelease();
     // the app starts a few frames later, once the page has drawn the black (MainActivity.launchHoldMs)

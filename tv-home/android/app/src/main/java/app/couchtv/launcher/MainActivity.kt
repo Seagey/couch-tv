@@ -937,14 +937,16 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun launch(pkg: String): Boolean = launchPackage(pkg)
 
-        /** The aerial clip whose first-frame still the page now shows in its place (Aerials.poster): it also goes
-         *  under the page as the window's background. Coming back from an app Android fades its picture of the
-         *  home out to that background before the page draws again; black there showed as a dip to black. */
+        /** The aerial clip is let go as an app opens: the still of its frame (Aerials.poster) for the copy of the
+         *  home laid over the page (copyHomeThen), or "" when its still is not ready (black there instead). */
         @JavascriptInterface
         fun aerialStill(name: String) {
             val dir = aerialFolder() ?: return
             stillOn = true
             val gen = ++groundGen
+            // no still ready for this clip (it has only just started): the copy is laid over the home all the
+            // same, black where the page's background is (without it, the app closing behind showed through)
+            if (name.isEmpty()) { stillBmp = null; return }
             // until a copy of the home itself is taken (postLaunch), the still, dimmed about as the page dims it
             Thread {
                 val src = runCatching { Aerials.poster(dir, name, filesDir)?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }.getOrNull()
@@ -2266,18 +2268,22 @@ class MainActivity : Activity() {
         var done = false
         val once = { if (!done) { done = true; go() } }
         try {
-            val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            // at most 1920 wide: on a 4K Shield the window is 3840x2160, a 33 MB picture to copy, compose,
+            // upload and fade (a hitch of up to 0.4 s on the way back); it shows for a second or so, scaled up
+            val k = Math.max(1, Math.ceil(v.width / 1920.0).toInt())
+            val bmp = Bitmap.createBitmap(v.width / k, v.height / k, Bitmap.Config.ARGB_8888)
             android.view.PixelCopy.request(window, bmp, { res ->
                 if (res == android.view.PixelCopy.SUCCESS) {
                     // The window's own picture has a hole where the page's background is (the WebView draws a
                     // full screen layer of its own there): the clip's still goes under it, dimmed like the page.
-                    val full = stillBmp?.let { st ->
-                        Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888).also { out ->
-                            val c = Canvas(out)
-                            c.drawBitmap(st, null, android.graphics.Rect(0, 0, out.width, out.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-                            c.drawBitmap(bmp, 0f, 0f, null)
-                        }
-                    } ?: bmp
+                    val st = stillBmp
+                    val full = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888).also { out ->
+                        val c = Canvas(out)
+                        if (st != null) c.drawBitmap(st, null, android.graphics.Rect(0, 0, out.width, out.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                        else c.drawColor(Color.BLACK)
+                        c.drawBitmap(bmp, 0f, 0f, null)
+                    }
+                    bmp.recycle()
                     // laid over the page only: swapping the window's background as well showed one flat grey
                     // frame on a Shield as the app opened
                     groundGen++
