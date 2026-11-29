@@ -607,7 +607,9 @@ def _aerials(a):
     return {"enabled": True, "folder": folder,
             # clips named Night or Aurora play from night_from until day_from (hours, the TV's own clock)
             "night_from": hour(a.get("night_from"), 19), "day_from": hour(a.get("day_from"), 6),
-            "caption": a.get("caption") is not False, "dim": max(0.0, min(0.6, float(a.get("dim", 0.18))))}
+            "caption": a.get("caption") is not False, "dim": max(0.0, min(0.6, float(a.get("dim", 0.18)))),
+            # minutes on the home with no remote press before only the clip shows (0: never)
+            "saver_minutes": _int(a.get("saver_minutes"), 5, 0, 120)}
 
 
 def _twitch_live(t):
