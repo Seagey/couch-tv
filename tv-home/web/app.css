@@ -3155,6 +3155,7 @@ html.aerial-mode.aerial-seen .aerial-scrim { opacity: 1; }
    - while no clip is on screen (between clips, or just back from an app) the area under the home is plain
      black, never whatever was left behind. */
 html.aerial-mode .bgvid.aerial.on { opacity: 0.999; }
+html.aerial-mode .bgvid.aerial.quick { transition-duration: 400ms; }   /* fading in over its own still */
 html.aerial-mode.aerial-seen:not(.aerial-clip):not(.aerial-still) .aerial-scrim { background: #000; opacity: 1; transition: none; }
 /* The clip's first frame as a still (Aerials.poster), under the players: shown while the clip itself is off
    screen (out to an app and back), so the home is never black there, and the clip fades in over it */

@@ -2425,7 +2425,7 @@
           if (revealed) return;
           var n = md && md.presentedFrames || 0;
           if (first < 0) first = n;
-          if (n - first >= 6) requestAnimationFrame(function () { requestAnimationFrame(go); });
+          if (n - first >= (AER.quick ? 3 : 6)) requestAnimationFrame(function () { requestAnimationFrame(go); });
           else v.requestVideoFrameCallback(seen);
         };
         v.requestVideoFrameCallback(seen);
@@ -2437,9 +2437,10 @@
       var root = document.documentElement;
       AER.failed = 0;
       AER.cur = AER.next; AER.next = null;
+      v.classList.toggle("quick", !!AER.quick); AER.quick = false;   // over its own still: a short fade
       root.classList.add("has-video", "aerial-seen", "aerial-clip");
       clearTimeout(AER.stillT);
-      AER.stillT = setTimeout(function () { if (AER.cur && AER.cur.v === v) root.classList.remove("aerial-still"); }, 1700);
+      AER.stillT = setTimeout(function () { if (AER.cur && AER.cur.v === v) root.classList.remove("aerial-still"); v.classList.remove("quick"); }, 1700);
       v.classList.add("on");
       frostStart();
       if (!SAVER.timer && !SAVER.active) resetAerialSaver();   // the screensaver countdown starts with the first clip
@@ -2457,10 +2458,13 @@
     };
     v.onended = function () { if (AER.cur && AER.cur.v === v && !AER.next && !AER.fading) aerialPlay(); };
     // back from an app: on from where the clip was (if it is not nearly over)
+    // back from an app: the player opens the clip at the still's frame (#t=), rather than loading from the start
+    // and seeking after (a second or more of 4K decoding on a Shield)
     var at = AER.resumeAt || 0; AER.resumeAt = 0;
-    v.onloadedmetadata = at ? function () { try { if (v.duration && at < v.duration - 5) v.currentTime = at; } catch (e) {} } : null;
+    v.onloadedmetadata = null;
+    AER.quick = at > 0;
     v.style.visibility = "";
-    v.src = AER.base + encodeURIComponent(clip.name);
+    v.src = AER.base + encodeURIComponent(clip.name) + (at > 0 ? "#t=" + at.toFixed(3) : "");
     var p = v.play();
     if (p && p.catch) p.catch(function () {});
   }
@@ -2489,7 +2493,7 @@
       // loading and seeking a 4K clip does not land on the same frames as the way back in
       var r = AER.cur.resume; AER.cur = null; AER.queue.unshift(r.clip); AER.resumeAt = r.at;
       clearTimeout(AER.resumeT);
-      AER.resumeT = setTimeout(function () { AER.resumeT = 0; if (!document.hidden && !AER.next && !AER.cur) aerialStartNext(); }, 450);
+      AER.resumeT = setTimeout(function () { AER.resumeT = 0; if (!document.hidden && !AER.next && !AER.cur) aerialStartNext(); }, 0);
       return true;
     }
     if (AER.resumeT) return true;   // already on its way
