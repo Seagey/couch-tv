@@ -2391,7 +2391,7 @@
     // back from an app: on from where the clip was (if it is not nearly over)
     var at = AER.resumeAt || 0; AER.resumeAt = 0;
     v.onloadedmetadata = at ? function () { try { if (v.duration && at < v.duration - 8) v.currentTime = at; } catch (e) {} } : null;
-    v.src = (AER.base || "http://tvos.invalid/aerial/") + encodeURIComponent(clip.name);
+    v.src = AER.base + encodeURIComponent(clip.name);
     var p = v.play();
     if (p && p.catch) p.catch(function () {});
   }
@@ -2404,7 +2404,7 @@
       // the app's own little server on this TV (AerialServer.kt), which the video player reads reliably
       try { AER.base = TV.aerialBase ? TV.aerialBase() : ""; } catch (e) { AER.base = ""; }
     }
-    if (!AER.list.length) return false;
+    if (!AER.list.length || !AER.base) return false;   // no clips, or the app's little server could not start: the photos stay
     var root = document.documentElement;
     // hold the plain night scene (centred clock, white date) under the clips
     if (!root.classList.contains("aerial-mode") && NIGHT && !LOOP) {
@@ -2435,7 +2435,7 @@
   // for itself, about ten blurs a frame, dropped frames on a Shield (45 fps, 400 missed deadlines in 30 s);
   // one shaped layer holds 60 fps like no blur at all. The outline follows the panels every frame while
   // the clip plays, so a card growing on focus or a row sliding along stays frosted exactly.
-  var FROST = { raf: 0, last: "", radius: {} };
+  var FROST = { raf: 0, last: "", until: 0, els: null, radius: null };
   var FROST_SEL = ".ncard, .grid, .people, .qbtn";
   function frostRect(b, r) {
     var x = Math.round(b.left), y = Math.round(b.top), w = Math.round(b.width), h = Math.round(b.height);
@@ -2444,30 +2444,39 @@
       "A" + r + " " + r + " 0 0 1 " + (x + w - r) + " " + (y + h) + "H" + (x + r) + "A" + r + " " + r + " 0 0 1 " + x + " " + (y + h - r) +
       "V" + (y + r) + "A" + r + " " + r + " 0 0 1 " + (x + r) + " " + y + "Z";
   }
+  // The outline only changes while something moves (a card growing on focus, a row sliding, a row drawn
+  // again), so it is worked out for a short while after each of those and the loop sleeps otherwise:
+  // measuring every panel every frame forced the page's layout mid animation and cost frames while
+  // scrolling. The panel list and their corner radii are kept until a row is drawn again.
   function frostTick() {
     var f = $("aerial-frost"), root = document.documentElement;
     if (!f || !root.classList.contains("aerial-mode") || !root.classList.contains("has-video") || document.hidden) { FROST.raf = 0; return; }
+    if (!FROST.els) { FROST.els = Array.prototype.slice.call(document.querySelectorAll(FROST_SEL)); FROST.radius = []; }
     var p = "", W = innerWidth, H = innerHeight, cl = root.classList;
-    // the states that fade the rows out (a menu, the gear, an app being moved): their cards go unfrosted.
-    // Checked on the page's own classes, never by reading every parent's style each frame: that alone
-    // cost a fifth of the frames while the focus moved.
+    // the states that fade the rows out (a menu, the gear, an app being moved): their cards go unfrosted
     var rowsOff = cl.contains("gearing") || cl.contains("apping") || cl.contains("lifting") || cl.contains("hinting") || cl.contains("dock-down");
-    var els = document.querySelectorAll(FROST_SEL);
-    for (var i = 0; i < els.length; i++) {
-      var el = els[i], b = el.getBoundingClientRect();
-      if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > H || b.right < 0 || b.left > W) continue;
+    for (var i = 0; i < FROST.els.length; i++) {
+      var el = FROST.els[i];
+      if (!el.isConnected) continue;
       if (rowsOff && el.closest(".shelf")) continue;
-      var cs = getComputedStyle(el);
-      if (cs.visibility === "hidden" || +cs.opacity < 0.05) continue;
-      p += frostRect(b, parseFloat(cs.borderTopLeftRadius) || 0);
+      var b = el.getBoundingClientRect();
+      if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > H || b.right < 0 || b.left > W) continue;
+      if (FROST.radius[i] == null) FROST.radius[i] = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+      p += frostRect(b, FROST.radius[i]);
     }
     if (p !== FROST.last) { FROST.last = p; f.style.clipPath = p ? "path('" + p + "')" : "inset(100%)"; }
-    FROST.raf = requestAnimationFrame(frostTick);
+    FROST.raf = performance.now() < FROST.until ? requestAnimationFrame(frostTick) : 0;
   }
-  function frostStart() { if (!FROST.raf) FROST.raf = requestAnimationFrame(frostTick); }
+  // follow the panels for the next 0.7 s (a focus move, a slide, a fade): longer than any of their transitions
+  function frostNudge(rebuilt) {
+    if (rebuilt) FROST.els = null;
+    FROST.until = performance.now() + 700;
+    if (!FROST.raf) FROST.raf = requestAnimationFrame(frostTick);
+  }
+  function frostStart() { frostNudge(true); }
   function frostStop() {
     if (FROST.raf) cancelAnimationFrame(FROST.raf);
-    FROST.raf = 0; FROST.last = "";
+    FROST.raf = 0; FROST.last = ""; FROST.els = null;
     var f = $("aerial-frost"); if (f) f.style.clipPath = "inset(100%)";
   }
 
@@ -5018,6 +5027,7 @@
 
   function renderShelf() {
     var track = $("shelf");
+    if (document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // new cards: the frost finds them again
     document.documentElement.classList.toggle("kw-poster", nightPosters());
     data.shows = KW_ON ? visibleShows() : [];   // the whole row, or one app's cards while the remote follows it
     if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("shows", [who, data.shows.map(function (x) { return x.title + (x.progress || ""); })]);
@@ -5155,17 +5165,34 @@
       return;
     }
     var bust = Math.floor(Date.now() / 300000);   // Twitch makes a new preview picture every few minutes
-    var key = bust + "|" + LIVE.map(function (it) { return [it.login, it.game, liveCount(it.viewers), liveFor(it.started)].join("/"); }).join("|");
-    if (key === liveKey) return;
-    var keep = liveEls[li] ? liveEls[li].getAttribute("data-login") : "";
-    liveKey = key;
     var fav = liveFavs();
-    track.innerHTML = LIVE.map(function (it) {
+    var thumbOf = function (it) {
       var th = String(it.thumb || "").replace("{width}", "320").replace("{height}", "180");
-      if (!/^https:\/\//.test(th)) th = "";
-      else th += (th.indexOf("?") < 0 ? "?" : "&") + "b=" + bust;
+      return /^https:\/\//.test(th) ? th + (th.indexOf("?") < 0 ? "?" : "&") + "b=" + bust : "";
+    };
+    var lineOf = function (it) { return [it.game || "", liveFor(it.started)].filter(Boolean).join(" · "); };
+    // The same streamers in the same order (most refreshes: a viewer count, the minutes live, a new
+    // preview): the cards are updated where they are, never drawn again, so nothing on screen jumps and
+    // no picture reloads under the remote. Only a new line-up draws the row afresh.
+    var shape = LIVE.map(function (it) { return it.login + (fav.indexOf(it.login) >= 0 ? "*" : "") + (it.avatar ? "a" : "") + (thumbOf(it) ? "t" : "") + (lineOf(it) ? "l" : ""); }).join("|");
+    if (shape === liveKey && liveEls.length === LIVE.length) {
+      LIVE.forEach(function (it, i) {
+        var el = liveEls[i];
+        var nap = el.querySelector(".nap"), b = el.querySelector("b"), iEl = el.querySelector("i"), img = el.querySelector("img.thumb");
+        var count = liveCount(it.viewers) + " watching", name = it.name || it.login, line = lineOf(it), th = thumbOf(it);
+        if (nap && nap.lastChild && nap.lastChild.nodeType === 3 && nap.lastChild.nodeValue !== count) nap.lastChild.nodeValue = count;
+        if (b && b.textContent !== name) b.textContent = name;
+        if (iEl && iEl.textContent !== line) iEl.textContent = line;
+        if (img && th && img.getAttribute("src") !== th) img.setAttribute("src", th);
+      });
+      return;
+    }
+    var keep = liveEls[li] ? liveEls[li].getAttribute("data-login") : "";
+    liveKey = shape;
+    track.innerHTML = LIVE.map(function (it) {
+      var th = thumbOf(it);
       var av = /^https:\/\//.test(it.avatar || "") ? it.avatar : "";
-      var line = [it.game || "", liveFor(it.started)].filter(Boolean).join(" · ");
+      var line = lineOf(it);
       return '<div class="tile ncard live-card' + (fav.indexOf(it.login) >= 0 ? " fav" : "") + '" data-login="' + esc(it.login) + '">' +
         '<span class="lthumb">' + (th ? '<img class="thumb" src="' + esc(th) + '" alt="" decoding="async" data-err="remove">' : '<span class="thumb none"></span>') +
         '<span class="livechip">LIVE</span></span>' +
@@ -5173,6 +5200,7 @@
         esc(liveCount(it.viewers)) + " watching</div><b>" + esc(it.name || it.login) + "</b>" + (line ? "<i>" + esc(line) + "</i>" : "") + "</div></div>";
     }).join("");
     liveEls = Array.prototype.slice.call(track.children);
+    if (FROST && document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // new cards: the frost finds them
     // the remote stays on the same streamer when the row is drawn again
     var at = keep ? LIVE.map(function (x) { return x.login; }).indexOf(keep) : -1;
     li = Math.max(0, Math.min(at >= 0 ? at : li, liveEls.length - 1));
@@ -6013,6 +6041,7 @@
   }
 
   function renderGrid() {
+    if (FROST && document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // the dock drawn again: new tiles
     document.documentElement.classList.toggle("expanded", expanded);
     document.documentElement.classList.toggle("lifting", !!lift);
     if (!expanded) npLiftFit();
@@ -6158,6 +6187,7 @@
   }
 
   function paintFocus() {
+    if (FROST && document.documentElement.classList.contains("aerial-mode")) frostNudge(false);   // the frost follows the move
     if (DOCK_MAC) setTimeout(magnify, 0);   // after this paint has put the focus class where it belongs
     saveFocusSoon();
     followSync();   // the row follows the app tile the remote is on (home.shelf_follows_app)

@@ -3121,5 +3121,14 @@ html.aerial-saver .aerial-saver-tag { opacity: 1; }
    shadows above must never take it away), and the focused card a touch lighter so it stands out of the row. */
 html.aerial-mode.has-video.theme-night .ncard.focus {
   background: rgba(58, 52, 66, 0.55) !important;
-  box-shadow: 0 0 0 0.1875rem #fff, 0 1.25rem 2.5rem rgba(0, 0, 0, 0.45); }
+  /* the ring alone: a dark drop shadow under the lifted card showed as a smudge over bright footage */
+  box-shadow: 0 0 0 0.1875rem #fff; }
 html.aerial-mode.has-video.theme-night .people.head.focus { box-shadow: 0 0 0 0.1875rem #fff, 0 0.75rem 1.75rem rgba(0, 0, 0, 0.4); }
+
+/* Smooth scrolling (measured on a Shield: 120-150 missed frames in 30 s of scrolling before):
+   - a card's focus ring and shadow switch at once; only its size animates, which the GPU does for free
+     (a shadow animating repaints a large soft blur every frame);
+   - the cards and the sliding rows each keep a layer of their own, so moving them never repaints them. */
+.theme-night .ncard, .theme-night .tile.ncard { transition: transform 240ms var(--ease); will-change: transform; }
+.theme-night .shelf-track { will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .theme-night .ncard { transition: none; } }
