@@ -5069,6 +5069,7 @@
       track.innerHTML = data.shows.map(function (it) {
         var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package, lg = appLogo(pkg);
         var ep = it.kind === "video" ? t("video_card") : it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
+        if (it.upnext) ep += " · Up next";
         return '<div class="tile ncard">' +
           (art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '">' : '<span class="thumb none"></span>') +
           '<div class="t"><div class="nap' + (lg ? " hasl" : "") + '">' + (lg ? lg.html : pkg && iconUrl(pkg) ? '<img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="remove">' : "") +
@@ -6773,6 +6774,7 @@
       var it = data.shows[s];
       if (!it) return;
       status(it.app ? t("opening_in", { title: it.title, app: it.app.name }) : t("opening", { title: it.title }), true);
+      if (it.upnext && it.link && it.app && TV && TV.openLink && TV.openLink(it.link, it.app.package)) { status(""); return; }
       if (it.wn && TV && TV.openWatchNext) {
         if (!tvWatchNext(String(it.id)) && it.app) tvLaunch(it.app.package);
         status("");
@@ -10076,6 +10078,58 @@
     }
   }
 
+  // ---------------- Up next (Stremio series) ----------------
+  // Stremio keeps a series in its Continue Watching on the episode last played. Once that episode is
+  // watched (90% or more), its card turns into the next one: "S2 E4 · Up next", no progress bar, and OK
+  // opens that episode in Stremio (stremio:///detail/series/<imdb>/<imdb>:<s>:<e>, the stream list).
+  // The episodes come from Cinemeta, Stremio's own public catalogue, by the card's IMDb id, kept for 12
+  // hours; an episode not out yet is never offered, and after the last one out the card stays as it is.
+  var UPNEXT = { meta: {}, pending: {}, again: null };
+  var UPNEXT_DONE = 0.9, UPNEXT_KEEP_MS = 12 * 3600 * 1000;
+  function upNextMeta(imdb) {
+    var m = UPNEXT.meta[imdb];
+    if (m && Date.now() - m.at < UPNEXT_KEEP_MS) return m;
+    if (!UPNEXT.pending[imdb] && window.fetch) {
+      UPNEXT.pending[imdb] = true;
+      fetch("https://v3-cinemeta.strem.io/meta/series/" + imdb + ".json", { credentials: "omit", cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          UPNEXT.pending[imdb] = false;
+          var now = Date.now(), vids = ((j && j.meta && j.meta.videos) || []).filter(function (v) {
+            return v && v.season > 0 && v.episode > 0 && typeof v.id === "string" && (!v.released || Date.parse(v.released) <= now);
+          }).map(function (v) {
+            return { id: v.id, s: +v.season, e: +v.episode, name: String(v.name || v.title || "") };
+          }).sort(function (x, y) { return x.s - y.s || x.e - y.e; });
+          UPNEXT.meta[imdb] = { at: now, videos: vids };
+          // draw the row again with what came back (once, however many series answered together)
+          clearTimeout(UPNEXT.again);
+          // (refresh() hands back the last answer within 1.5 s of it, which was built before this came)
+          UPNEXT.again = setTimeout(function () { refreshAt = 0; refresh(); }, 300);
+        }, function () { UPNEXT.pending[imdb] = false; });
+    }
+    return m || null;
+  }
+  function upNext(list) {
+    return list.map(function (it) {
+      var pkg = (it.app && it.app.package) || it.package || "";
+      var m = /^ch:(tt\d{5,10})$/.exec(String(it.id || ""));
+      var s = parseInt(it.season, 10), e = parseInt(it.episode, 10);
+      if (!/^com\.stremio\.one/.test(pkg) || !m || !s || !e || !(it.progress >= UPNEXT_DONE)) return it;
+      var meta = upNextMeta(m[1]);
+      if (!meta) return it;
+      var at = -1;
+      for (var i = 0; i < meta.videos.length; i++) if (meta.videos[i].s === s && meta.videos[i].e === e) { at = i; break; }
+      var nx = at >= 0 ? meta.videos[at + 1] : null;
+      if (!nx) return it;   // the last episode out: Stremio's own card stays
+      var c = {};
+      for (var k in it) c[k] = it[k];
+      c.season = nx.s; c.episode = nx.e; c.episode_title = nx.name; c.progress = 0;
+      c.upnext = true;
+      c.link = "stremio:///detail/series/" + m[1] + "/" + encodeURIComponent(nx.id);
+      return c;
+    });
+  }
+
   function sendWatchNext() {
     if (!TV || !TV.watchNext) return Promise.resolve();
     var rows = [];
@@ -10117,6 +10171,14 @@
           var id = String(it.id || "");
           var sig = pkg + "|" + (it.title || "");
           return skipPkgs.indexOf(pkg) === -1 && dismissed.indexOf(id) === -1 && dismissed.indexOf(sig) === -1;
+        });
+        wn = upNext(wn);   // a watched Stremio episode turns into the next one
+        // Stremio's HDR build calls itself "Stremio HDR": the cards just say Stremio
+        wn = wn.map(function (it) {
+          if (!(it.app && /^com\.stremio\.one/.test(it.app.package || "")) || it.app.name === "Stremio") return it;
+          var c = {}; for (var k in it) c[k] = it[k];
+          c.app = { package: it.app.package, name: "Stremio" };
+          return c;
         });
         PEOPLE.forEach(function (p) { data.showsBy[p.id] = wn; });
       }
