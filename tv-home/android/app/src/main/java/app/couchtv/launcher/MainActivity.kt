@@ -960,6 +960,14 @@ class MainActivity : Activity() {
             }.start()
         }
 
+        /**
+         * An app is about to open over a playing clip, paused on the frame it is on (app.js aerialLeaveOnFrame): the
+         * app opens at once, and the copy of the home for the way back is made over that frame meanwhile
+         * (copyUiThen). "" when nothing opened after all.
+         */
+        @JavascriptInterface
+        fun leaveOnFrame(name: String, atSec: Double) { leaveFrame = if (name.isEmpty()) null else name to atSec }
+
         /** The next app start waits this long (up to 250 ms): see launchHoldMs. */
         @JavascriptInterface
         fun holdLaunch(ms: Int) { launchHoldMs = ms.toLong() }
@@ -2215,7 +2223,60 @@ class MainActivity : Activity() {
     private fun postLaunch(r: () -> Unit) {
         val hold = launchHoldMs.coerceIn(0L, 250L); launchHoldMs = 0L
         val go = { try { r() } catch (_: Exception) { } }
-        main.postDelayed({ if (stillOn) copyHomeThen(go) else go() }, hold)
+        main.postDelayed({
+            val lf = leaveFrame; leaveFrame = null
+            if (lf != null) copyUiThen(lf.first, lf.second, go) else if (stillOn) copyHomeThen(go) else go()
+        }, hold)
+    }
+
+    // The clip paused as an app opens (leaveOnFrame): its name and where it is.
+    @Volatile private var leaveFrame: Pair<String, Double>? = null
+    private var leaveToken = 0
+    /**
+     * An app opens over a paused clip. Swapping in the clip's 10 s still first, a different and often brighter picture,
+     * looked like a white flash and a frozen screen; decoding the frame on screen first held the app back a second.
+     * So the app opens at once, over the paused clip (Android's picture of the home keeps it), and meanwhile the key
+     * frame the clip is on (Aerials.grabFrame, at most 2 s back) goes under a copy of the home's own drawing (the
+     * window's copy has a hole where the clip is), laid over the page for the way back. Then the page lets its clip go
+     * (tv.aerialFrameLeft) and goes on from that frame when the home is back.
+     */
+    private fun copyUiThen(name: String, atSec: Double, go: () -> Unit) {
+        stillOn = false
+        val v = window.decorView
+        var done = false
+        val once = { if (!done) { done = true; go() } }
+        val dir = aerialFolder()
+        val token = ++leaveToken
+        fun after(ui: Bitmap?) = Thread {
+            val fr = dir?.let { d -> runCatching { Aerials.grabFrame(d, name, atSec) }.getOrNull() }
+            val src = fr?.bmp ?: dir?.let { d -> runCatching { Aerials.poster(d, name, filesDir)?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }.getOrNull() }
+            val full = if (ui != null && src != null) Bitmap.createBitmap(ui.width, ui.height, Bitmap.Config.ARGB_8888).also { out ->
+                val c = Canvas(out)
+                c.drawBitmap(src, null, android.graphics.Rect(0, 0, out.width, out.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                c.drawColor(Color.argb(70, 0, 0, 0))
+                c.drawBitmap(ui, 0f, 0f, null)
+            } else null
+            ui?.recycle()
+            if (fr == null) src?.recycle()
+            val at = fr?.let { it.atUs / 1e6 } ?: -1.0
+            main.post {
+                if (token != leaveToken) return@post
+                // back already (the app closed at once): the paused clip just plays on
+                if (resumed) { js("window.tv && tv.aerialFrameLeft && tv.aerialFrameLeft(" + org.json.JSONObject.quote(name) + ", -2)"); return@post }
+                if (full != null) coverWith(full)
+                js("window.tv && tv.aerialFrameLeft && tv.aerialFrameLeft(" + org.json.JSONObject.quote(name) + ", " + at + ")")
+            }
+        }.start()
+        if (Build.VERSION.SDK_INT < 26 || v.width <= 0 || v.height <= 0) { go(); after(null); return }
+        try {
+            val k = Math.max(1, Math.ceil(v.width / 1920.0).toInt())
+            val bmp = Bitmap.createBitmap(v.width / k, v.height / k, Bitmap.Config.ARGB_8888)
+            android.view.PixelCopy.request(window, bmp, { res ->
+                once()
+                after(if (res == android.view.PixelCopy.SUCCESS) bmp else { bmp.recycle(); null })
+            }, main)
+            main.postDelayed(once, 150)   // never hold an app back for a copy that does not come
+        } catch (_: Throwable) { once(); after(null) }
     }
 
     // What is under the page while the aerial still shows (TV.aerialStill). Coming back from an app, Android

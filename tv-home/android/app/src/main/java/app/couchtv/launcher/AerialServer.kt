@@ -74,11 +74,19 @@ internal class AerialServer(private val cache: File, private val folder: () -> S
             if (parts[0] == "GET") out.write(body)
             out.flush(); return
         }
+        // <secret>/frame/<clip>?t=<seconds>: the frame the clip is on as an app opens (Aerials.frame), its time in X-Still-At
+        if (ok && dir != null && segs.size == 3 && segs[1] == "frame") {
+            val t = Regex("[?&]t=([0-9.]+)").find(path)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+            val fr = Aerials.frame(dir, URLDecoder.decode(segs[2], "UTF-8"), t, cache)
+            if (fr == null) { status(404, "Not Found", listOf("Content-Length: 0")); out.flush(); return }
+            send(fr.first, null, parts[0] == "HEAD", out, ::status, listOf("X-Still-At: ${fr.second / 1e6}", "Access-Control-Expose-Headers: X-Still-At"))
+            return
+        }
         if (file == null) { status(404, "Not Found", listOf("Content-Length: 0")); out.flush(); return }
         send(file, range, parts[0] == "HEAD", out, ::status)
     }
 
-    private fun send(f: File, range: String?, headOnly: Boolean, out: BufferedOutputStream, status: (Int, String, List<String>) -> Unit) {
+    private fun send(f: File, range: String?, headOnly: Boolean, out: BufferedOutputStream, status: (Int, String, List<String>) -> Unit, extra: List<String> = emptyList()) {
         val size = f.length()
         val mime = when {
             f.name.endsWith(".jpg", true) -> "image/jpeg"
@@ -100,7 +108,7 @@ internal class AerialServer(private val cache: File, private val folder: () -> S
         }
         val length = end - start + 1
         val common = listOf("Content-Type: $mime", "Accept-Ranges: bytes", "Content-Length: $length", "Cache-Control: no-store",
-            "Access-Control-Allow-Origin: *")
+            "Access-Control-Allow-Origin: *") + extra
         if (m != null) status(206, "Partial Content", common + "Content-Range: bytes $start-$end/$size") else status(200, "OK", common)
         if (headOnly) { out.flush(); return }
         RandomAccessFile(f, "r").use { raf ->

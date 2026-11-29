@@ -2392,6 +2392,7 @@
     img.src = AER.base + "poster/" + encodeURIComponent(clip.name);
     // the time of that frame (a key frame near 10 s in), where the clip goes on from after an app
     AER.stillAt = AER.stillAt || {};
+    if (AER.frameName === clip.name) { delete AER.stillAt[clip.name]; AER.frameName = null; }   // was the frame it froze on (aerialLeaveOnFrame)
     if (!(clip.name in AER.stillAt)) try {
       var x = new XMLHttpRequest();
       x.open("GET", AER.base + "stillat/" + encodeURIComponent(clip.name));
@@ -2401,7 +2402,15 @@
   }
   // An app opened some other way (voice search, the Shield's own menus): once the home is hidden the clip lets
   // go the same way, so coming back is the still and the clip again, not a stale player.
-  document.addEventListener("visibilitychange", function () { if (document.hidden && AER.cfg && (AER.cur && AER.cur.v.getAttribute("src") || AER.next)) aerialRelease(); });
+  document.addEventListener("visibilitychange", function () {
+    // back with the frame never handed over (aerialFrameLeft): the clip lets go and goes on as after any app
+    if (!document.hidden) { if (AER.leaving) { AER.leaving = null; if (AER.cur && AER.cur.v.getAttribute("src")) { aerialRelease(); startVideo(); } } return; }
+    if (!AER.cfg || !(AER.cur && AER.cur.v.getAttribute("src") || AER.next)) return;
+    // Android is handing over the frame the clip was on (aerialFrameLeft): the clip is let go then. (No timer here
+    // for a hand-over that never comes: the page's timers stop while it is hidden.)
+    if (AER.leaving) return;
+    aerialRelease();
+  });
   function aerialStartNext() {
     var clip = aerialPick();
     if (!clip) return;
@@ -2531,7 +2540,7 @@
     }, 5500);
   }
   // the home went away: both players let go of the decoder, remembering where the clip was
-  function aerialRelease() {
+  function aerialRelease(frameAt) {
     if (AER.resumeT) { clearTimeout(AER.resumeT); AER.resumeT = 0; }
     if (!AER.cur && !AER.next) return;
     // Back from an app the same clip goes on from AER.stillAt, the frame its still shows meanwhile, so the
@@ -2551,7 +2560,13 @@
     document.documentElement.classList.remove("aerial-clip");
     // the clip's first frame as a still in its place; it starts from that frame again when the home is back
     clearTimeout(AER.stillT);
-    if (still) { document.documentElement.classList.add("aerial-still"); try { if (TV && TV.aerialStill) TV.aerialStill(keep.clip.name); } catch (e) {} }
+    if (still) {
+      document.documentElement.classList.add("aerial-still");
+      try {
+        // the frame the clip was on is with Android already (aerialFrameLeft); else the clip's 10 s still
+        if (frameAt == null && TV && TV.aerialStill) TV.aerialStill(keep.clip.name);
+      } catch (e) {}
+    }
     else { document.documentElement.classList.remove("aerial-still"); try { if (TV && TV.aerialStill) TV.aerialStill(""); } catch (e) {} }
     var cap = $("aerial-cap"); if (cap) cap.classList.remove("on");
   }
@@ -4741,11 +4756,51 @@
       return;
     }
     var showing = document.documentElement.classList.contains("aerial-clip");
+    if (showing && aerialLeaveOnFrame()) return;
     aerialRelease();
     // the app starts a few frames later, once the page has drawn the black (MainActivity.launchHoldMs)
     if (showing && TV && TV.holdLaunch) try { TV.holdLaunch(120); } catch (e) {}
   }
-  function aerialStay() { if (TV && TV.holdLaunch) try { TV.holdLaunch(0); } catch (e) {} if (AER.cfg && !document.hidden) setTimeout(function () { if (!document.hidden) startVideo(); }, 300); }
+  // As an app opens over a playing clip, the clip pauses on the frame it is on and the app opens at once, over it
+  // (Android's picture of the home keeps that frame). Android then makes the copy of the home for the way back over
+  // the key frame the clip is on (MainActivity.copyUiThen) and the clip here lets go (tv.aerialFrameLeft). Swapping
+  // in the clip's 10 s still first, a different and often brighter picture, looked like a white flash and a frozen
+  // screen. Back from the app the clip goes on from that frame.
+  AER.leaveGen = 0;
+  function aerialLeaveOnFrame() {
+    var cur = AER.cur, v = cur && cur.v;
+    if (AER.leaving && Date.now() - AER.leaving.t < 3000) return true;   // asked again (openLive's fallback)
+    if (!cur || !v || AER.next || AER.fading || !AER.base || !TV || !TV.leaveOnFrame || !(v.currentTime > 0)) return false;
+    try { v.pause(); } catch (e) {}
+    try { TV.leaveOnFrame(cur.clip.name, v.currentTime); TV.holdLaunch(0); } catch (e) { try { v.play(); } catch (e2) {} return false; }
+    AER.leaving = { gen: ++AER.leaveGen, name: cur.clip.name, t: Date.now() };
+    return true;
+  }
+  // Android's copy of the home for the way back is on: the clip lets go, its frame the still in its place
+  // (at: its time; -1 no frame, the 10 s still; -2 the home is back already, the clip plays on)
+  function aerialFrameLeft(name, at) {
+    var l = AER.leaving;
+    AER.leaving = null;
+    if (!l || l.gen !== AER.leaveGen || !AER.cur || AER.cur.clip.name !== name) return;
+    if (at === -2) { if (AER.cur.v && AER.cur.v.paused && AER.cur.v.getAttribute("src")) try { AER.cur.v.play(); } catch (e) {} return; }
+    var img = $("aerial-poster");
+    if (!(at >= 0) || !img) { aerialRelease(); return; }
+    img.onload = img.onerror = null;
+    img.src = AER.base + "frame/" + encodeURIComponent(name) + "?t=" + at.toFixed(6);
+    // the clip is kept to go on from that frame (its picture is under Android's copy until it loads)
+    AER.stillWant = AER.still = name;
+    (AER.stillAt = AER.stillAt || {})[name] = at;
+    AER.frameName = name;
+    aerialRelease(at);
+  }
+  function aerialStay() {
+    AER.leaveGen++; AER.leaving = null;
+    if (TV && TV.holdLaunch) try { TV.holdLaunch(0); } catch (e) {}
+    if (TV && TV.leaveOnFrame) try { TV.leaveOnFrame("", 0); } catch (e) {}
+    // nothing opened: a clip paused for its frame (aerialLeaveOnFrame) plays on
+    if (AER.cur && AER.cur.v && AER.cur.v.getAttribute("src") && AER.cur.v.paused) try { AER.cur.v.play(); } catch (e) {}
+    if (AER.cfg && !document.hidden) setTimeout(function () { if (!document.hidden) startVideo(); }, 300);
+  }
   function tvLaunch(pkg) { designVideo("opening", true); aerialLeave(); var ok = videoOpening(TV.launch(pkg)); if (!ok) aerialStay(); return ok; }
   function tvWatchNext(id) { designVideo("opening", true); aerialLeave(); var ok = videoOpening(TV.openWatchNext(id)); if (!ok) aerialStay(); return ok; }
   function soundscapePlaying() {
@@ -11261,7 +11316,7 @@
   }
   // the native side calls these
   // Home on the remote also re-reads the lists, so an order arranged on the phone shows straight away
-  window.tv = { back: function () { if (window.CouchAsk && window.CouchAsk.back && window.CouchAsk.back()) return; if (typeof CouchShare !== "undefined" && CouchShare.close()) return; if (typeof CouchDesign !== "undefined" && CouchDesign.back && CouchDesign.back()) return; if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
+  window.tv = { aerialFrameLeft: function (name, at) { aerialFrameLeft(name, at); }, back: function () { if (window.CouchAsk && window.CouchAsk.back && window.CouchAsk.back()) return; if (typeof CouchShare !== "undefined" && CouchShare.close()) return; if (typeof CouchDesign !== "undefined" && CouchDesign.back && CouchDesign.back()) return; if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
     home: function () { forgetFocus(); updFront(); if (zone === "welcome") return;   // the first-run welcome stays until it is answered
       if (zone === "makeit") { makeitClose(); return; }
       clipWake(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },

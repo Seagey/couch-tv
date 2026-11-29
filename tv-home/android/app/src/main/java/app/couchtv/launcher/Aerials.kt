@@ -104,6 +104,75 @@ internal object Aerials {
         } catch (_: Throwable) { 0L } finally { runCatching { x.release() } }
     }
 
+    /** The time of the key frame at or before [atUs] (the clip's 1080p copies have one every 2 s). */
+    fun syncAtOrBefore(f: File, atUs: Long): Long {
+        val x = android.media.MediaExtractor()
+        return try {
+            x.setDataSource(f.path)
+            val t = (0 until x.trackCount).firstOrNull { x.getTrackFormat(it).getString(android.media.MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+                ?: return 0L
+            x.selectTrack(t)
+            x.seekTo(atUs.coerceAtLeast(0L), android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            x.sampleTime.coerceAtLeast(0L)
+        } catch (_: Throwable) { 0L } finally { runCatching { x.release() } }
+    }
+
+    /**
+     * The key frame at or before [atSec] of a clip playing as an app opens (at most 2 s back in the 1080p copies), with
+     * its time: the copy of the home laid over the page for the way back shows it, so the home does not jump to the clip's 10 s
+     * still (a different picture, often brighter: a white flash, then a frozen screen), and the clip goes on from it
+     * when the home is back. About 0.6 s on a Shield, made while the app opens; its time is looked up (MediaExtractor) while it decodes. The
+     * exact frame on screen (OPTION_CLOSEST) took 2.7 s and failed: the page's own decoder is still held. Kept in
+     * [lastFrame] for the page's JPEG ([frame]).
+     */
+    class Frame(val name: String, val atUs: Long, val bmp: Bitmap)
+    // smaller than the screen: the copy is laid over the home for a moment, dimmed, and the clip fades in over it
+    private const val FRAME_W = 1280
+    private const val FRAME_H = 720
+    @Volatile var lastFrame: Frame? = null
+    fun grabFrame(folder: String, name: String, atSec: Double): Frame? {
+        val f = file(folder, name) ?: return null
+        val wantUs = (atSec * 1e6).toLong().coerceAtLeast(0L)
+        synchronized(posterLock) {
+            var syncUs = -1L
+            val sync = Thread { syncUs = syncAtOrBefore(f, wantUs) }.apply { start() }
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(f.absolutePath)
+                val bmp: Bitmap = (if (android.os.Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(wantUs, MediaMetadataRetriever.OPTION_PREVIOUS_SYNC, FRAME_W, FRAME_H)
+                    else r.getFrameAtTime(wantUs, MediaMetadataRetriever.OPTION_PREVIOUS_SYNC)) ?: return null
+                sync.join(1000)
+                if (syncUs < 0) return null
+                return Frame(name, syncUs, bmp).also { lastFrame = it }
+            } catch (e: Throwable) {
+                android.util.Log.w("couchtv.aerial", "no frame of $name at $atSec: $e")
+                return null
+            } finally {
+                runCatching { r.release() }
+            }
+        }
+    }
+
+    /** That frame as a JPEG for the page (AerialServer frame/<clip>?t=): the last grab if it is the one, else a new grab. */
+    fun frame(folder: String, name: String, atSec: Double, cache: File): Pair<File, Long>? {
+        val wantUs = (atSec * 1e6).toLong().coerceAtLeast(0L)
+        val fr = lastFrame?.takeIf { it.name == name && Math.abs(it.atUs - wantUs) < 1000 && !it.bmp.isRecycled }
+            ?: grabFrame(folder, name, atSec) ?: return null
+        val f = file(folder, name) ?: return null
+        val dir = File(cache, "aerial-frames").apply { mkdirs() }
+        synchronized(posterLock) {
+            val key = name.replace(Regex("[^A-Za-z0-9._]"), "_") + "@" + fr.atUs + "-" + f.length() + ".jpg"
+            val out = File(dir, key)
+            if (out.length() > 0) return out to fr.atUs
+            val tmp = File(dir, "$key.tmp")
+            return try {
+                tmp.outputStream().use { fr.bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                dir.listFiles()?.filter { it.name != "$key.tmp" }?.forEach { it.delete() }
+                if (tmp.renameTo(out)) out to fr.atUs else { tmp.delete(); null }
+            } catch (_: Throwable) { tmp.delete(); null }
+        }
+    }
+
     /** The file named, only if it is one of the folder's clips. */
     fun file(folder: String, name: String): File? = files(folder).firstOrNull { it.name == name }
 }
