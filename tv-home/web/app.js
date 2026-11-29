@@ -2555,6 +2555,14 @@
       if (!el.isConnected) continue;
       if (rowsOff && el.closest(".shelf")) continue;
       var b = el.getBoundingClientRect();
+      // a card scrolled out of its row is cut off by the row (.shelf-clip): so is its glass (a sliver of glass
+      // showed at the left edge once Keep watching had scrolled)
+      if (el.__fclip === undefined) el.__fclip = el.closest(".shelf-clip") || null;
+      if (el.__fclip) {
+        var c = el.__fclip.getBoundingClientRect(), l = Math.max(b.left, c.left), r = Math.min(b.right, c.right);
+        if (r - l < 2) continue;
+        if (l !== b.left || r !== b.right) b = { left: l, right: r, top: b.top, bottom: b.bottom, width: r - l, height: b.height };
+      }
       if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > H || b.right < 0 || b.left > W) continue;
       if (FROST.radius[i] == null) FROST.radius[i] = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
       p += frostRect(b, FROST.radius[i]);
