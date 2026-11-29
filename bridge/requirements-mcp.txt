@@ -1,0 +1,2 @@
+# AI-agent MCP server (bridge/mcp_server.py)
+mcp==1.30.0

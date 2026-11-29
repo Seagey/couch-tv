@@ -175,6 +175,19 @@ is an Android or Google TV, `cryptography` only for those, an Apple TV or a Pana
 encryption, and the rest only when the feature that needs them is used. A bridge for, say, one
 Samsung starts with less in memory.
 
+To save disk space (for example on a small Raspberry Pi), you can install `bridge/requirements-core.txt`
+plus only the files your setup uses instead of the full `bridge/requirements.txt`:
+
+- `bridge/requirements-core.txt`: always needed; enough on its own for Samsung, LG, Roku, VIDAA, Vizio, Philips, TiVo, and Vega.
+- `bridge/requirements-android.txt`: add for Android TV, Google TV, or Fire TV.
+- `bridge/requirements-appletv.txt`: add for Apple TV (also covers Wi-Fi discovery for Home Assistant phone setup).
+- `bridge/requirements-panasonic.txt`: add for Panasonic TVs that ask for encryption.
+- `bridge/requirements-photos.txt`: add for photos sent from the phone's Home settings page.
+- `bridge/requirements-mcp.txt`: add for the AI-agent MCP server.
+- `bridge/requirements-airtouch.txt`: add for an AirTouch 5 air conditioner.
+
+For example, a Samsung-only bridge with phone photos only needs `.venv/bin/pip install -r bridge/requirements-core.txt -r bridge/requirements-photos.txt`.
+
 Edit `config.json` (it is private, it never gets committed):
 
 - `tvs`: put your TV's address in `ip`. Give it a name. Add more TVs by adding more entries.

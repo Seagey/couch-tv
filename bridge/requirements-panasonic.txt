@@ -1,0 +1,2 @@
+# Panasonic TVs that ask for encryption
+cryptography>=40.0.2
