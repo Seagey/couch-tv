@@ -652,6 +652,16 @@ class MainActivity : Activity() {
         settings.mediaPlaybackRequiresUserGesture = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.textZoom = 100
+        // A video with no picture yet (a wallpaper clip starting again or let go, back from an app) showed the
+        // WebView's own placeholder for a moment: a grey screen with a round play button. Nothing instead.
+        // JavaScript's dialogs stay off, as they were with no client.
+        webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            override fun onJsAlert(view: WebView, url: String?, message: String?, result: android.webkit.JsResult): Boolean { result.cancel(); return true }
+            override fun onJsConfirm(view: WebView, url: String?, message: String?, result: android.webkit.JsResult): Boolean { result.cancel(); return true }
+            override fun onJsPrompt(view: WebView, url: String?, message: String?, defaultValue: String?, result: android.webkit.JsPromptResult): Boolean { result.cancel(); return true }
+            override fun onJsBeforeUnload(view: WebView, url: String?, message: String?, result: android.webkit.JsResult): Boolean { result.confirm(); return true }
+        }
         addJavascriptInterface(Native(), "TVOS")
         addJavascriptInterface(HaPage(this@MainActivity, this), "TVHA")   // smart home, see HaPage.kt
         addJavascriptInterface(MatterPage(this@MainActivity, this), "TVMATTER")   // Matter devices, see MatterPage.kt
