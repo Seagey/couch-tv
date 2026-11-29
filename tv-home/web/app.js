@@ -3391,7 +3391,10 @@
   // playing the clock sat over the date and the row made room for a card that was not there (#361).
   function spotifyRow() {
     var np = $("np");
-    document.documentElement.classList.toggle("spotify-row", !!(LOCAL_SPOTIFY && np && np.classList.contains("on")));
+    var root = document.documentElement, want = !!(LOCAL_SPOTIFY && np && np.classList.contains("on"));
+    if (root.classList.contains("spotify-row") === want) return;
+    root.classList.toggle("spotify-row", want);
+    fitDate();   // the date and the clock moved: check the top bar again
   }
 
   function renderNp() {

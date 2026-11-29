@@ -78,6 +78,7 @@ try {
   ok(m.card, "the card shows with a song");
   ok(m.row, "the Spotify row layout with the card on");
   ok(m.clockLeft > before.clockLeft, "the clock moves aside for the card");
+  ok(m.clockTop >= m.dateBottom, "the date stays above the clock with the card on (clock " + m.clockTop.toFixed(0) + ", date ends " + m.dateBottom.toFixed(0) + ")");
 
   // 3. the song stops: the card and the layout go, the clock is back in its place
   await music(STOPPED);
