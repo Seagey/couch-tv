@@ -2322,7 +2322,7 @@
   // run of the day clips by day and the night ones (Night, Aurora) by night, each to its end, the next
   // fading in over the last for three seconds on the second player. Only one player holds the TV's
   // decoder except during that fade. Stops while the home is away, like the single clip above.
-  var AER = { list: null, cfg: null, cur: null, next: null, queue: [], capTimer: null, failed: 0, resumeAt: 0, held: false };
+  var AER = { list: null, cfg: null, cur: null, next: null, queue: [], capTimer: null, failed: 0, resumeAt: 0, fading: false };
   function aerialCfg() { var a = HOME.aerials; return a && typeof a === "object" && a.enabled !== false && TV && TV.aerials && !LOOP ? a : null; }
   function aerialNight() {
     var c = AER.cfg || {}, h = new Date().getHours(), from = c.night_from == null ? 19 : c.night_from, to = c.day_from == null ? 6 : c.day_from;
@@ -2359,62 +2359,60 @@
     v.removeAttribute("src");
     try { v.load(); } catch (e) {}
   }
-  // Hold the frame a player shows on the still canvas, at once, so the player can let go of the decoder
-  // and the picture stays: under the next clip fading in (only one 4K clip decoded at a time: two at once,
-  // for the three second fade, froze the home on a Shield) and while an app is in front (no old photo
-  // flashing up on the way back). False if there is no frame yet (the caller keeps the old way).
-  function aerialHold(v) {
-    var c = $("aerial-still");
-    if (!c || !v || v.readyState < 2) return false;
-    try {
-      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-    } catch (e) { return false; }
-    c.classList.add("on");
-    AER.held = true;
-    return true;
-  }
-  function aerialUnhold() {
-    var c = $("aerial-still");
-    if (c) c.classList.remove("on");
-    AER.held = false;
-  }
-  // play a clip on the player that is free, fading it in over the one playing
+  // The next clip, the way Apple TV changes aerials: the one playing fades to black (1.5 s), lets go of the
+  // decoder, and only then the next one starts and fades in. One 4K clip decoded at a time: two at once for
+  // a crossfade froze the home on a Shield, and holding the last frame as a picture does not work there
+  // (a frame copied out of a hardware HEVC clip comes back flat grey).
+  var AER_FADE_MS = 1500;
   function aerialPlay() {
+    var old = AER.cur;
+    if (old && old.v.getAttribute("src") && old.v.classList.contains("on")) {
+      if (AER.fading) return;
+      AER.fading = true;
+      old.v.classList.remove("on");
+      setTimeout(function () { AER.fading = false; aerialFree(old.v); if (AER.cur === old) aerialStartNext(); }, AER_FADE_MS);
+      return;
+    }
+    aerialStartNext();
+  }
+  function aerialStartNext() {
     var clip = aerialPick();
     if (!clip) return;
-    var els = aerialEls(), v = AER.cur && AER.cur.v === els[0] ? els[1] : els[0], old = AER.cur, root = document.documentElement;
+    var els = aerialEls(), v = AER.cur && AER.cur.v === els[0] ? els[1] : els[0], root = document.documentElement;
     aerialFree(v);
-    // the clip ending: its last frame held, its player let go, before the next one starts decoding
-    var heldOld = !!(old && old.v.getAttribute("src") && aerialHold(old.v));
-    if (heldOld) aerialFree(old.v);
     AER.next = { v: v, clip: clip };
+    // Shown only once the clip has a real frame on screen: "playing" comes before the first decoded frame
+    // reaches the screen, and in between the empty video showed flat grey (seen on a Shield at every clip
+    // start and on the way back from an app). Until then the black cover stays.
+    var revealed = false;
     v.onplaying = function () {
+      if (!AER.next || AER.next.v !== v || revealed) return;
+      var go = function () { if (revealed) return; revealed = true; aerialReveal(v, clip); };
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function () { requestAnimationFrame(go); });
+      setTimeout(go, 1500);   // a TV without the frame callback, or one that never calls it
+    };
+    function aerialReveal(v, clip) {
       if (!AER.next || AER.next.v !== v) return;
+      var root = document.documentElement;
       AER.failed = 0;
       AER.cur = AER.next; AER.next = null;
-      root.classList.add("has-video");
+      root.classList.add("has-video", "aerial-seen");
       v.classList.add("on");
       frostStart();
       if (!SAVER.timer && !SAVER.active) resetAerialSaver();   // the screensaver countdown starts with the first clip
       if (SAVER.active) saverTag();   // a new clip under the screensaver: its place in the corner
       aerialCaption(clip.title);
-      // after the fade: the held frame goes (or, when none could be held, the old player lets go)
-      setTimeout(function () {
-        if (!AER.cur || AER.cur.v !== v) return;
-        if (AER.held && !AER.next) aerialUnhold();
-        if (old && !heldOld && old.v !== v) aerialFree(old.v);
-      }, 3200);
-    };
+    }
     v.onerror = function () {
       aerialFree(v); AER.next = null;
       // a clip that will not play is skipped; after five in a row the photos come back
-      if (++AER.failed < 5) aerialPlay(); else if (!AER.cur) aerialStop();
+      if (++AER.failed < 5) aerialStartNext(); else if (!AER.cur) aerialStop();
     };
-    // three seconds before the end, the next clip starts fading in on the other player
+    // 1.7 s before the end the clip fades to black, and the next one starts once it is dark (aerialPlay)
     v.ontimeupdate = function () {
-      if (AER.cur && AER.cur.v === v && !AER.next && v.duration && v.duration - v.currentTime < 3.4) aerialPlay();
+      if (AER.cur && AER.cur.v === v && !AER.next && !AER.fading && v.duration && v.duration - v.currentTime < 1.7) aerialPlay();
     };
-    v.onended = function () { if (AER.cur && AER.cur.v === v && !AER.next) aerialPlay(); };
+    v.onended = function () { if (AER.cur && AER.cur.v === v && !AER.next && !AER.fading) aerialPlay(); };
     // back from an app: on from where the clip was (if it is not nearly over)
     var at = AER.resumeAt || 0; AER.resumeAt = 0;
     v.onloadedmetadata = at ? function () { try { if (v.duration && at < v.duration - 8) v.currentTime = at; } catch (e) {} } : null;
@@ -2442,21 +2440,30 @@
     root.style.setProperty("--aerial-dim", String(typeof c.dim === "number" ? c.dim : 0.18));
     // back from an app: the clip that was playing goes on from where it stopped
     if (AER.cur && AER.cur.v.getAttribute("src")) { var p = AER.cur.v.play(); if (p && p.catch) p.catch(function () {}); frostStart(); return true; }
-    if (AER.cur && AER.cur.resume) { var r = AER.cur.resume; AER.cur = null; AER.queue.unshift(r.clip); AER.resumeAt = r.at; aerialPlay(); return true; }
-    if (!AER.next) aerialPlay();
+    if (AER.cur && AER.cur.resume) {
+      // back from an app: the clip starts again a moment after the home is drawn, over the held frame, so
+      // loading and seeking a 4K clip does not land on the same frames as the way back in
+      var r = AER.cur.resume; AER.cur = null; AER.queue.unshift(r.clip); AER.resumeAt = r.at;
+      clearTimeout(AER.resumeT);
+      AER.resumeT = setTimeout(function () { AER.resumeT = 0; if (!document.hidden && !AER.next && !AER.cur) aerialStartNext(); }, 450);
+      return true;
+    }
+    if (AER.resumeT) return true;   // already on its way
+    if (!AER.next) aerialStartNext();
     return true;
   }
   // the home went away: both players let go of the decoder, remembering where the clip was
   function aerialRelease() {
+    if (AER.resumeT) { clearTimeout(AER.resumeT); AER.resumeT = 0; }
     if (!AER.cur && !AER.next) return;
     var keep = AER.cur ? { clip: AER.cur.clip, at: AER.cur.v.currentTime || 0 } : null;
-    // the picture stays as it was (held), so the old photo never flashes up on the way back
-    var held = AER.held || !!(AER.cur && AER.cur.v.getAttribute("src") && aerialHold(AER.cur.v));
     aerialEls().forEach(aerialFree);
+    AER.fading = false;
     frostStop();
     AER.next = null;
     AER.cur = keep ? { v: aerialEls()[0], clip: keep.clip, resume: keep } : null;
-    if (!held) document.documentElement.classList.remove("has-video");
+    // aerial-seen keeps the photos away and the background black until the clip is back
+    document.documentElement.classList.remove("has-video");
     var cap = $("aerial-cap"); if (cap) cap.classList.remove("on");
   }
   // The frost over the aerials: one layer that blurs the clip, cut to the outline of every glass panel
@@ -2511,10 +2518,10 @@
 
   function aerialStop() {
     frostStop();
-    aerialUnhold();
+    AER.fading = false;
     aerialEls().forEach(aerialFree);
     AER.cur = AER.next = null;
-    document.documentElement.classList.remove("aerial-mode", "has-video");
+    document.documentElement.classList.remove("aerial-mode", "has-video", "aerial-seen");
   }
 
   // ---------------- Warm up (the first move after a start) ----------------
@@ -2578,7 +2585,7 @@
     var v = $("bgvid");
     aerialRelease();
     clearTimeout(vidTimer);
-    if (!AER.held) document.documentElement.classList.remove("has-video");
+    document.documentElement.classList.remove("has-video");
     if (!v.getAttribute("src")) return;
     v.pause();
     v.removeAttribute("src");
@@ -4624,8 +4631,14 @@
     if (done) openingT = setTimeout(function () { designVideo("opening", false); }, 4000);
     return done;
   }
-  function tvLaunch(pkg) { designVideo("opening", true); return videoOpening(TV.launch(pkg)); }
-  function tvWatchNext(id) { designVideo("opening", true); return videoOpening(TV.openWatchNext(id)); }
+  // An app is opening from the home: the aerial clip lets go first, while the page still draws, so the last
+  // frame the page leaves behind is the plain black cover. Coming back, Android shows that frame again for a
+  // moment before the page draws anew; with the clip still in it, it showed as flat grey (the clip's decoder
+  // gone). If nothing opens, the clip goes on (aerialStay).
+  function aerialLeave() { if (AER.cfg && (AER.cur || AER.next)) aerialRelease(); }
+  function aerialStay() { if (AER.cfg && !document.hidden) setTimeout(function () { if (!document.hidden) startVideo(); }, 300); }
+  function tvLaunch(pkg) { designVideo("opening", true); aerialLeave(); var ok = videoOpening(TV.launch(pkg)); if (!ok) aerialStay(); return ok; }
+  function tvWatchNext(id) { designVideo("opening", true); aerialLeave(); var ok = videoOpening(TV.openWatchNext(id)); if (!ok) aerialStay(); return ok; }
   function soundscapePlaying() {
     try { return !!(window.Soundscape && window.Soundscape.current && window.Soundscape.current() !== "off"); } catch (e) { return false; }
   }
@@ -5286,6 +5299,7 @@
     // back. So S0undTV is started afresh, its own home first and the stream on top (Back from the stream
     // lands on S0undTV's home). An app built before openLinkOverApp starts just the stream afresh.
     var url = "s0undtv://stream/" + it.login, ok = false;
+    aerialLeave();   // the black cover is the page's last frame (see aerialLeave)
     if (TV && TV.openLinkOverApp) ok = TV.openLinkOverApp(url, LIVE_APP);
     else if (TV && TV.openLink) ok = TV.openLink("intent://stream/" + it.login + "#Intent;scheme=s0undtv;package=" + LIVE_APP + ";launchFlags=0x10008000;end", LIVE_APP);
     if (!ok && TV && TV.launch) tvLaunch(LIVE_APP);
@@ -6863,7 +6877,11 @@
       var it = data.shows[s];
       if (!it) return;
       status(it.app ? t("opening_in", { title: it.title, app: it.app.name }) : t("opening", { title: it.title }), true);
-      if (it.upnext && it.link && it.app && TV && TV.openLink && TV.openLink(it.link, it.app.package)) { status(""); return; }
+      if (it.upnext && it.link && it.app && TV && TV.openLink) {
+        aerialLeave();
+        if (TV.openLink(it.link, it.app.package)) { status(""); return; }
+        aerialStay();
+      }
       if (it.wn && TV && TV.openWatchNext) {
         if (!tvWatchNext(String(it.id)) && it.app) tvLaunch(it.app.package);
         status("");

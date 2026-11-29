@@ -3043,7 +3043,7 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
    rows and the dock, almost clear across the middle where the footage is, plus a light overall dim
    (home.aerials.dim) so a bright sky never glares in a dark room. The place's name shows in the corner for
    a few seconds when a clip starts, then fades away. */
-.bgvid.aerial { opacity: 0; transition: opacity 3000ms ease-in-out; filter: none; }
+.bgvid.aerial { opacity: 0; transition: opacity 1500ms ease-in-out; filter: none; }
 .aerial-mode .bgvid.aerial.on { opacity: 1; }
 .aerial-mode #bgvid { display: none; }
 .aerial-scrim { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1600ms ease-in-out;
@@ -3133,15 +3133,26 @@ html.aerial-mode.has-video.theme-night .people.head.focus { box-shadow: 0 0 0 0.
 .theme-night .shelf-track { will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .theme-night .ncard { transition: none; } }
 
-/* The held last frame (app.js aerialHold): it shows at once, exactly where the clip was, and the next clip
-   fades in over it; it goes when that clip is fully in. 960x540 scaled up: the clip it stands in for moves
-   on within a moment, so the softness is never seen. */
-.aerial-still { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
-.aerial-mode .aerial-still.on { opacity: 1; }
-
 /* The dock over the aerials, light to draw (a trace of fast dock scrolling: painting and layer upkeep were
    most of every frame): the focused icon has its white ring alone, no soft shadow under it (the same smudge
    the cards lost), and the others are dimmed with opacity, not a filter that repaints each icon. */
 html.aerial-mode.has-video.theme-night .app.focus .face { box-shadow: 0 0 0 0.25rem #fff; }
 html.aerial-mode.has-video.theme-night .app:not(.focus) .face img { filter: none; opacity: 0.85; }
 html.aerial-mode.has-video.theme-night:not(.expanded) .apps .app { will-change: transform; }
+
+/* Once a clip has played (aerial-seen), nothing of the photo scenes comes back while the aerials are on, not
+   even for a moment on the way back from an app (the pale fog photo flashed up), and the scrim stays: the
+   held frame, or black, is under the next clip. */
+html.aerial-mode.aerial-seen { background: #000; }
+html.aerial-mode.aerial-seen .scene .sbg, html.aerial-mode.aerial-seen .scene .fg, html.aerial-mode.aerial-seen .scene .svid,
+html.aerial-mode.aerial-seen .bg { display: none; }
+html.aerial-mode.aerial-seen .aerial-scrim { opacity: 1; }
+
+/* Back from an app, and between clips (measured with screen recordings on a Shield):
+   - a clip at full opacity is drawn by the WebView as a separate video layer under the page, and until its
+     first frame arrives that layer showed flat grey, or what the last app left in it (Stremio's logo).
+     Never quite opaque, the clip is drawn with the page like a picture, and that grey never shows;
+   - while no clip is on screen (between clips, or just back from an app) the area under the home is plain
+     black, never whatever was left behind. */
+html.aerial-mode .bgvid.aerial.on { opacity: 0.999; }
+html.aerial-mode.aerial-seen:not(.has-video) .aerial-scrim { background: #000; opacity: 1; transition: none; }
