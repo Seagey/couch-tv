@@ -3163,3 +3163,10 @@ html.aerial-mode.aerial-seen:not(.aerial-clip):not(.aerial-still) .aerial-scrim 
   opacity: 0; pointer-events: none; display: none; }
 html.aerial-mode .aerial-poster { display: block; }
 html.aerial-mode.aerial-still .aerial-poster { opacity: 0.999; }   /* drawn with the page, not as its own layer (see .bgvid.aerial.on) */
+
+/* Keep watching: whole cards only. 32.5rem cards left three and a sliver of a fourth showing (cut off at the
+   row's edge); now three fill the row exactly, and the rest come into view as the focus moves along. */
+html.theme-night:not(.kw-poster) #shelf .ncard { flex: 0 0 calc((100% - 2 * 1.375rem) / 3); width: auto; min-width: 0; box-sizing: border-box; }
+/* the row shows 1.3rem past its first and last card, just under the 1.375rem between cards: room for the focus
+   ring and grow, never a sliver of the card before or after (a 1.5rem edge showed one) */
+html.theme-night:not(.kw-poster) .shelf-row .shelf-clip { padding-left: 1.3rem; padding-right: 1.3rem; margin-left: -1.3rem; margin-right: -1.3rem; }
