@@ -6217,7 +6217,11 @@
   }
 
   function paintFocus() {
-    if (FROST && document.documentElement.classList.contains("aerial-mode")) frostNudge(false);   // the frost follows the move
+    // the frost follows a move only where panels move: the cards (they grow, the rows slide) and the people
+    // and buttons. Along the dock nothing frosted moves (the icons grow inside the still dock), and
+    // measuring every panel on every dock press kept the loop running the whole time.
+    if (FROST && (zone !== "grid" || FROST.zone !== "grid") && document.documentElement.classList.contains("aerial-mode")) frostNudge(false);
+    if (FROST) FROST.zone = zone;
     if (DOCK_MAC) setTimeout(magnify, 0);   // after this paint has put the focus class where it belongs
     saveFocusSoon();
     followSync();   // the row follows the app tile the remote is on (home.shelf_follows_app)

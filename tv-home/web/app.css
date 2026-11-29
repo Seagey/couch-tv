@@ -3129,7 +3129,7 @@ html.aerial-mode.has-video.theme-night .people.head.focus { box-shadow: 0 0 0 0.
    - a card's focus ring and shadow switch at once; only its size animates, which the GPU does for free
      (a shadow animating repaints a large soft blur every frame);
    - the cards and the sliding rows each keep a layer of their own, so moving them never repaints them. */
-.theme-night .ncard, .theme-night .tile.ncard { transition: transform 240ms var(--ease); will-change: transform; }
+.theme-night .ncard, .theme-night .tile.ncard { transition: transform 240ms var(--ease); }
 .theme-night .shelf-track { will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .theme-night .ncard { transition: none; } }
 
@@ -3138,3 +3138,10 @@ html.aerial-mode.has-video.theme-night .people.head.focus { box-shadow: 0 0 0 0.
    on within a moment, so the softness is never seen. */
 .aerial-still { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
 .aerial-mode .aerial-still.on { opacity: 1; }
+
+/* The dock over the aerials, light to draw (a trace of fast dock scrolling: painting and layer upkeep were
+   most of every frame): the focused icon has its white ring alone, no soft shadow under it (the same smudge
+   the cards lost), and the others are dimmed with opacity, not a filter that repaints each icon. */
+html.aerial-mode.has-video.theme-night .app.focus .face { box-shadow: 0 0 0 0.25rem #fff; }
+html.aerial-mode.has-video.theme-night .app:not(.focus) .face img { filter: none; opacity: 0.85; }
+html.aerial-mode.has-video.theme-night:not(.expanded) .apps .app { will-change: transform; }
