@@ -2427,9 +2427,9 @@
           if (revealed) return;
           var n = md && md.presentedFrames || 0;
           if (first < 0) first = n;
-          times.push(now); if (times.length > 5) times.shift();
-          var steady = times.length === 5 && times.every(function (t, i) { return !i || t - times[i - 1] < 60; });
-          if (n - first >= (AER.quick ? 3 : 6) && steady) requestAnimationFrame(function () { requestAnimationFrame(go); });
+          times.push(now); if (times.length > 3) times.shift();
+          var steady = times.length === 3 && times.every(function (t, i) { return !i || t - times[i - 1] < 70; });
+          if (n - first >= (AER.quick ? 2 : 6) && steady) requestAnimationFrame(go);
           else v.requestVideoFrameCallback(seen);
         };
         v.requestVideoFrameCallback(seen);
