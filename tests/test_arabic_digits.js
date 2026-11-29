@@ -65,6 +65,8 @@ const shCtx = { window: {} };
 vm.runInNewContext(read("tv-home/web/share-home.js"), shCtx);
 const shared = shCtx.window.CouchShare.build({ scenes: ["night"], builtIn: ["night"], digits: "arab" });
 assert.strictEqual(shared.home.digits, "arab", "share-home preserves digits");
+const sharedBad = shCtx.window.CouchShare.build({ scenes: ["night"], builtIn: ["night"], digits: "bogus" });
+assert.strictEqual(sharedBad.home.digits, undefined, "share-home drops invalid digits");
 
 // 4. widgets.js: converts widget text nodes when digits on, leaves Latin when off
 function mkEl(tag) {
