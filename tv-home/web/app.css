@@ -3155,4 +3155,4 @@ html.aerial-mode.aerial-seen .aerial-scrim { opacity: 1; }
    - while no clip is on screen (between clips, or just back from an app) the area under the home is plain
      black, never whatever was left behind. */
 html.aerial-mode .bgvid.aerial.on { opacity: 0.999; }
-html.aerial-mode.aerial-seen:not(.has-video) .aerial-scrim { background: #000; opacity: 1; transition: none; }
+html.aerial-mode.aerial-seen:not(.aerial-clip) .aerial-scrim { background: #000; opacity: 1; transition: none; }

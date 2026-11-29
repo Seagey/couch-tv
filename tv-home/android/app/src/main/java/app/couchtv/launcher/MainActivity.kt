@@ -141,7 +141,8 @@ class MainActivity : Activity() {
         // Right after power on the TV's WebView can still be getting ready: never crash over it.
         runCatching { WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG) }
         CrashGuard.install(this)   // the WebView puts its own crash handler in front: ours goes first again
-        root = FrameLayout(this).apply { setBackgroundColor(GROUND) }
+        root = FrameLayout(this).apply { setBackgroundColor(ground()) }
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(ground()))
         val screenSize = android.graphics.Point().also { runCatching { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealSize(it) } }
         val renderH = renderHeight(this)
         if (renderH in 360 until screenSize.y) {
@@ -626,7 +627,7 @@ class MainActivity : Activity() {
     }
 
     private fun makeWebView(): WebView = WebView(this).apply {
-        setBackgroundColor(GROUND)
+        setBackgroundColor(ground())
         if (resumed) resumeTimers()   // a WebView made while the last one's pause is still in force (a renderer crash while covered)
         isFocusable = true
         isFocusableInTouchMode = true
@@ -928,6 +929,10 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun launch(pkg: String): Boolean = launchPackage(pkg)
+
+        /** The next app start waits this long (up to 250 ms): see launchHoldMs. */
+        @JavascriptInterface
+        fun holdLaunch(ms: Int) { launchHoldMs = ms.toLong() }
 
         /** This launcher relays the web widgets' sources (WebData.kt, http://tvos.invalid/webdata). */
         @JavascriptInterface
@@ -2104,6 +2109,11 @@ class MainActivity : Activity() {
         }
     }
 
+    /** What is under the page. With the aerial clips on, black, the page's own ground: coming back from an app,
+     *  Android fades its picture of the home out to this colour before the page draws again, and the green showed
+     *  as a short glow over the black (seen on a Shield). */
+    private fun ground(): Int = if (aerialFolder() != null) Color.BLACK else GROUND
+
     /** The folder of aerial clips from the settings apply.sh handed over (home.aerials.folder), or null when off. */
     private fun aerialFolder(): String? = try {
         val a = prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optJSONObject("aerials") }
@@ -2125,12 +2135,7 @@ class MainActivity : Activity() {
             home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             val view = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg)
             if (view.resolveActivity(packageManager) == null) return false
-            main.post {
-                try {
-                    startActivities(arrayOf(home, view))
-                } catch (_: Exception) {
-                }
-            }
+            postLaunch { startActivities(arrayOf(home, view)) }
             true
         } catch (_: Exception) {
             false
@@ -2166,14 +2171,19 @@ class MainActivity : Activity() {
         return start(i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
 
+    /** How long the next app start waits (TV.holdLaunch): the aerial clip lets go just before an app opens,
+     *  and the page needs a frame or two to draw the plain black that takes its place. Android keeps the
+     *  page's last frame and shows it again on the way back; with the clip still in that frame, coming
+     *  back went clip, then black, then the clip again. Used once, then back to 0. */
+    @Volatile private var launchHoldMs = 0L
+    private fun postLaunch(r: () -> Unit) {
+        val hold = launchHoldMs.coerceIn(0L, 250L); launchHoldMs = 0L
+        main.postDelayed({ try { r() } catch (_: Exception) { } }, hold)
+    }
+
     private fun start(i: Intent): Boolean = try {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        main.post {
-            try {
-                startActivity(i)
-            } catch (_: Exception) {
-            }
-        }
+        postLaunch { startActivity(i) }
         true
     } catch (e: Exception) {
         false

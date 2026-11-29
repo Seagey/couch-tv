@@ -555,7 +555,7 @@
   function saverMinutes() { var a = HOME.aerials; var m = a && typeof a.saver_minutes === "number" ? a.saver_minutes : 5; return m > 0 ? m : 0; }
   function saverAllowed() {
     var root = document.documentElement;
-    return saverMinutes() > 0 && root.classList.contains("aerial-mode") && root.classList.contains("has-video") && !kidsOn() &&
+    return saverMinutes() > 0 && root.classList.contains("aerial-mode") && root.classList.contains("aerial-clip") && !kidsOn() &&
       !document.hidden && !screenOffActive && !idleAmbientActive && !expanded && !lift &&
       ["grid", "shelf", "live", "people", "quick", "np"].indexOf(zone) >= 0;
   }
@@ -2388,15 +2388,28 @@
     v.onplaying = function () {
       if (!AER.next || AER.next.v !== v || revealed) return;
       var go = function () { if (revealed) return; revealed = true; aerialReveal(v, clip); };
-      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function () { requestAnimationFrame(go); });
-      setTimeout(go, 1500);   // a TV without the frame callback, or one that never calls it
+      // The first frames handed over are not yet the picture: on a Shield the clip's layer showed flat grey for
+      // its first few, and a fade started on the first one faded in grey (a flash). Six real frames in, the
+      // picture is there.
+      if (v.requestVideoFrameCallback) {
+        var first = -1;
+        var seen = function (now, md) {
+          if (revealed) return;
+          var n = md && md.presentedFrames || 0;
+          if (first < 0) first = n;
+          if (n - first >= 6) requestAnimationFrame(function () { requestAnimationFrame(go); });
+          else v.requestVideoFrameCallback(seen);
+        };
+        v.requestVideoFrameCallback(seen);
+      }
+      setTimeout(go, 2500);   // a TV without the frame callback, or one that never calls it
     };
     function aerialReveal(v, clip) {
       if (!AER.next || AER.next.v !== v) return;
       var root = document.documentElement;
       AER.failed = 0;
       AER.cur = AER.next; AER.next = null;
-      root.classList.add("has-video", "aerial-seen");
+      root.classList.add("has-video", "aerial-seen", "aerial-clip");
       v.classList.add("on");
       frostStart();
       if (!SAVER.timer && !SAVER.active) resetAerialSaver();   // the screensaver countdown starts with the first clip
@@ -2456,14 +2469,19 @@
   function aerialRelease() {
     if (AER.resumeT) { clearTimeout(AER.resumeT); AER.resumeT = 0; }
     if (!AER.cur && !AER.next) return;
-    var keep = AER.cur ? { clip: AER.cur.clip, at: AER.cur.v.currentTime || 0 } : null;
+    // Back from an app the same clip starts again from its start: seeking into a 4K clip first kept the home
+    // black for two seconds or more.
+    var keep = AER.cur ? { clip: AER.cur.clip, at: 0 } : null;
     aerialEls().forEach(aerialFree);
     AER.fading = false;
     frostStop();
     AER.next = null;
     AER.cur = keep ? { v: aerialEls()[0], clip: keep.clip, resume: keep } : null;
-    // aerial-seen keeps the photos away and the background black until the clip is back
-    document.documentElement.classList.remove("has-video");
+    // The home keeps its video look (has-video: the clock, the glass, the scrim) all the while the aerials are on,
+    // a clip on screen or not: switching it off while an app was in front had everything change on the way back
+    // (a flash), and woke frost.js to bake the glass from the hidden photo (a 229 ms stall). Only aerial-clip,
+    // whether a clip is showing, goes: black is under the home until the next one is in.
+    document.documentElement.classList.remove("aerial-clip");
     var cap = $("aerial-cap"); if (cap) cap.classList.remove("on");
   }
   // The frost over the aerials: one layer that blurs the clip, cut to the outline of every glass panel
@@ -2521,7 +2539,7 @@
     AER.fading = false;
     aerialEls().forEach(aerialFree);
     AER.cur = AER.next = null;
-    document.documentElement.classList.remove("aerial-mode", "has-video", "aerial-seen");
+    document.documentElement.classList.remove("aerial-mode", "has-video", "aerial-seen", "aerial-clip");
   }
 
   // ---------------- Warm up (the first move after a start) ----------------
@@ -2585,7 +2603,7 @@
     var v = $("bgvid");
     aerialRelease();
     clearTimeout(vidTimer);
-    document.documentElement.classList.remove("has-video");
+    if (!AER.cfg) document.documentElement.classList.remove("has-video");   // the aerials keep theirs (aerialRelease)
     if (!v.getAttribute("src")) return;
     v.pause();
     v.removeAttribute("src");
@@ -4635,8 +4653,14 @@
   // frame the page leaves behind is the plain black cover. Coming back, Android shows that frame again for a
   // moment before the page draws anew; with the clip still in it, it showed as flat grey (the clip's decoder
   // gone). If nothing opens, the clip goes on (aerialStay).
-  function aerialLeave() { if (AER.cfg && (AER.cur || AER.next)) aerialRelease(); }
-  function aerialStay() { if (AER.cfg && !document.hidden) setTimeout(function () { if (!document.hidden) startVideo(); }, 300); }
+  function aerialLeave() {
+    if (!AER.cfg || !(AER.cur || AER.next)) return;
+    var showing = document.documentElement.classList.contains("aerial-clip");
+    aerialRelease();
+    // the app starts a few frames later, once the page has drawn the black (MainActivity.launchHoldMs)
+    if (showing && TV && TV.holdLaunch) try { TV.holdLaunch(120); } catch (e) {}
+  }
+  function aerialStay() { if (TV && TV.holdLaunch) try { TV.holdLaunch(0); } catch (e) {} if (AER.cfg && !document.hidden) setTimeout(function () { if (!document.hidden) startVideo(); }, 300); }
   function tvLaunch(pkg) { designVideo("opening", true); aerialLeave(); var ok = videoOpening(TV.launch(pkg)); if (!ok) aerialStay(); return ok; }
   function tvWatchNext(id) { designVideo("opening", true); aerialLeave(); var ok = videoOpening(TV.openWatchNext(id)); if (!ok) aerialStay(); return ok; }
   function soundscapePlaying() {
