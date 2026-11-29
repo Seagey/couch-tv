@@ -165,7 +165,14 @@ class FireWatch : AccessibilityService() {
         // No custom fade: one (220 ms, from transparent) left a black screen on a Shield while the page woke up.
         // No animation at all: Android's own one faded the app out showing its launch screen (Stremio's grey
         // with its logo) over the home for most of a second. The home is there at once, its last frame under it.
-        runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
+        // Now the home grows in over the app instead (res/anim/home_enter.xml): the page's cover (a copy of the
+        // home taken before the app opened, MainActivity.coverWith) is what fades in, never a black page, and
+        // the clip starts loading while it moves, so the wait for it is hidden in the animation.
+        val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_ANIMATED, true)
+        val anim = runCatching { android.app.ActivityOptions.makeCustomAnimation(this, R.anim.home_enter, R.anim.app_exit).toBundle() }.getOrNull()
+        runCatching { startActivity(i, anim) }.onFailure {
+            runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
+        }
     }
 
     /**

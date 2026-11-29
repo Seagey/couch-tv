@@ -222,7 +222,8 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Brought back over an app: no closing animation (see FireWatch.startHome), however it was started
-        if (!resumed) runCatching { overridePendingTransition(0, 0) }
+        // (FireWatch's own start carries its grow-in animation: kept)
+        if (!resumed && !intent.getBooleanExtra(EXTRA_ANIMATED, false)) runCatching { overridePendingTransition(0, 0) }
         startOf(intent, null)?.let { (i, act) ->
             if (act == StartRules.Do.TAKE) take(i, starting = false) else if (act == StartRules.Do.ASK) ask(i)
             return
@@ -2511,7 +2512,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        @Volatile private var shown: java.lang.ref.WeakReference<MainActivity>? = null
+        /** On FireWatch's start of the home: it carries its own animation, which onNewIntent leaves in place. */
+        const val EXTRA_ANIMATED = "couchtv.animated"
+        @Volatile private var shown:java.lang.ref.WeakReference<MainActivity>? = null
         /** The phone's Home settings page with no computer (option A), started once for the app's life. */
         @Volatile private var phone: PhoneServer? = null
 
