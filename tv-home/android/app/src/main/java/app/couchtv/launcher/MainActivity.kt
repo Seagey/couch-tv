@@ -984,6 +984,12 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun holdLaunch(ms: Int) { launchHoldMs = ms.toLong() }
 
+        /** Back from an app, the aerial clip is fading in (app.js aerialReveal): the page has been drawing steadily for a
+         *  few frames by then, so the copy of the home laid over it (coverWith) can go now rather than hide the clip's
+         *  first moments of motion; otherwise it goes as before, a moment after the page first draws (uncoverWhenDrawn). */
+        @JavascriptInterface
+        fun aerialShown() { main.post { if (resumed) uncover() } }
+
         /** This launcher relays the web widgets' sources (WebData.kt, http://tvos.invalid/webdata). */
         @JavascriptInterface
         fun webData(): Boolean = true
@@ -2129,11 +2135,12 @@ class MainActivity : Activity() {
 
     /** The picture behind a Watch Next card: a web address or a content address the page cannot read itself. */
     private fun watchNextArt(token: String): ByteArray? {
+        artSmall[token]?.let { return it }
         return try {
             val raw = String(android.util.Base64.decode(token, android.util.Base64.URL_SAFE))
             if (raw !in watchNextArtSeen) return null
             val u = android.net.Uri.parse(raw)
-            when (u.scheme) {
+            val b = when (u.scheme) {
                 "http", "https" -> {
                     val c = URL(raw).openConnection() as HttpURLConnection
                     c.connectTimeout = 6000; c.readTimeout = 8000
@@ -2141,9 +2148,37 @@ class MainActivity : Activity() {
                 }
                 "content", "android.resource" -> contentResolver.openInputStream(u)?.use { it.readBytes() }
                 else -> null
-            }
+            } ?: return null
+            artShrunk(b).also { artSmall[token] = it }
         } catch (e: Exception) { null }
     }
+    // The cards' pictures as the page gets them (artShrunk), by token: a few dozen KB each
+    private val artSmall = object : java.util.LinkedHashMap<String, ByteArray>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?) = size > 48
+    }.let { java.util.Collections.synchronizedMap(it) }
+    /**
+     * A card's picture no wider than ART_MAX_W. Stremio hands over 1920x1080 backdrops for a card drawn about 170 px
+     * wide (520 at the most, the Spotify row's full card), and the WebView throws its decoded pictures away while
+     * the home is hidden: back from an app it decoded all ten again, 25 to 140 ms each, one after another, before
+     * it drew a frame (an 800 ms freeze on a Shield, the aerial clip held back with it). Scaled down here once, they
+     * look the same and decode in a few ms. A picture with transparency, or one already small, is passed on as it is.
+     */
+    private fun artShrunk(b: ByteArray): ByteArray = try {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        if (o.outWidth <= ART_MAX_W || o.outHeight <= 0) b else {
+            var sample = 1
+            while (o.outWidth / (sample * 2) >= ART_MAX_W) sample *= 2
+            val d = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+            if (d == null || d.hasAlpha()) { d?.recycle(); b } else {
+                val s = if (d.width > ART_MAX_W) Bitmap.createScaledBitmap(d, ART_MAX_W, Math.max(1, Math.round(d.height * ART_MAX_W / d.width.toFloat())), true) else d
+                val out = java.io.ByteArrayOutputStream()
+                s.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                if (s !== d) s.recycle(); d.recycle()
+                out.toByteArray()
+            }
+        }
+    } catch (_: Throwable) { b }
 
     private fun openShowLink(uri: String, pkg: String): Boolean {
         if (pkg.isBlank() || uri.length > 2000 || pkg == packageName) return false
@@ -2592,6 +2627,8 @@ class MainActivity : Activity() {
     companion object {
         /** On FireWatch's start of the home: it carries its own animation, which onNewIntent leaves in place. */
         const val EXTRA_ANIMATED = "couchtv.animated"
+        /** The widest a Keep watching picture reaches the page (artShrunk): the widest card draws it about 520 px. */
+        private const val ART_MAX_W = 640
         @Volatile private var shown:java.lang.ref.WeakReference<MainActivity>? = null
         /** The phone's Home settings page with no computer (option A), started once for the app's life. */
         @Volatile private var phone: PhoneServer? = null
