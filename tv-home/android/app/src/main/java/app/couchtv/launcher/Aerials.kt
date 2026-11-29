@@ -1,5 +1,8 @@
 package app.couchtv.launcher
 
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -40,6 +43,65 @@ internal object Aerials {
         return (dir.listFiles() ?: return emptyList())
             .filter { it.isFile && VIDEO.matches(it.name) && it.canRead() }
             .sortedBy { it.name.lowercase() }
+    }
+
+    private val posterLock = Any()
+    /** Where in a clip its still is taken, and where the clip goes on from after an app (app.js AER_STILL_AT). */
+    const val STILL_AT_S = 10L
+
+    /** A still of the clip's first frame as a 1920x1080 JPEG, made once with Android's own decoder and kept in
+     *  [cache]. The page shows it while the clip itself is not on screen (on the way out to an app and back),
+     *  so the home is never black there; the clip starts from that same frame and fades in over it. (Copying
+     *  a frame from the playing clip in the page comes out flat grey on a Shield.) Null if it cannot be made. */
+    fun poster(folder: String, name: String, cache: File): File? {
+        val f = file(folder, name) ?: return null
+        val dir = File(cache, "aerial-posters").apply { mkdirs() }
+        val stem = name.replace(Regex("[^A-Za-z0-9._]"), "_") + "~"
+        val key = stem + "k" + STILL_AT_S + "-" + f.length() + "-" + f.lastModified() + ".jpg"
+        val out = File(dir, key)
+        if (out.length() > 0) return out
+        synchronized(posterLock) {   // one 4K decode at a time
+            if (out.length() > 0) return out
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(f.absolutePath)
+                // The key frame at or before STILL_AT_S (stillAtUs): the clip goes on from that very frame when the
+                // home is back. Not the first frame: Apple's aerials open on black and brighten, so the home came
+                // back black. (An exact frame between key frames failed while a clip played: the decoder was busy.)
+                val atUs = stillAtUs(f)
+                val raw: Bitmap? = r.getFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                val bmp: Bitmap = raw?.let { if (it.width == 1920 && it.height == 1080) it else Bitmap.createScaledBitmap(it, 1920, 1080, true).also { s -> if (s !== it) it.recycle() } }
+                    ?: run { android.util.Log.w("couchtv.aerial", "no frame for $name"); return null }
+                val tmp = File(dir, "$key.tmp")
+                tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                bmp.recycle()
+                if (!tmp.renameTo(out)) { tmp.delete(); return null }
+                // an older still of the same clip (the file was replaced) goes
+                dir.listFiles()?.filter { it.name.startsWith(stem) && it.name != key }?.forEach { it.delete() }
+                return out
+            } catch (e: Throwable) {
+                android.util.Log.w("couchtv.aerial", "no still for $name: $e")
+                return null
+            } finally {
+                runCatching { r.release() }
+            }
+        }
+    }
+
+    private val stillAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** The time (µs) of the clip's key frame at or before STILL_AT_S, where its still is; 0 for a short clip. */
+    fun stillAtUs(f: File): Long = stillAt.getOrPut(f.path + ":" + f.length()) {
+        val x = android.media.MediaExtractor()
+        try {
+            x.setDataSource(f.path)
+            val t = (0 until x.trackCount).firstOrNull { x.getTrackFormat(it).getString(android.media.MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+                ?: return@getOrPut 0L
+            x.selectTrack(t)
+            val dur = runCatching { x.getTrackFormat(t).getLong(android.media.MediaFormat.KEY_DURATION) }.getOrDefault(0L)
+            if (dur < STILL_AT_S * 2_000_000L) return@getOrPut 0L
+            x.seekTo(STILL_AT_S * 1_000_000L, android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            x.sampleTime.coerceAtLeast(0L)
+        } catch (_: Throwable) { 0L } finally { runCatching { x.release() } }
     }
 
     /** The file named, only if it is one of the folder's clips. */

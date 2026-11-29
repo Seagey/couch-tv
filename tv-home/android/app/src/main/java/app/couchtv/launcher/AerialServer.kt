@@ -19,7 +19,7 @@ import kotlin.concurrent.thread
  * another app on the TV cannot list or read the folder through it. Only the clips Aerials lists are served,
  * read only, never anything outside the folder.
  */
-internal class AerialServer(private val folder: () -> String?) {
+internal class AerialServer(private val cache: File, private val folder: () -> String?) {
     private val secret = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
     @Volatile private var socket: ServerSocket? = null
 
@@ -60,15 +60,31 @@ internal class AerialServer(private val folder: () -> String?) {
         val path = parts.getOrNull(1) ?: return
         val segs = path.substringBefore('?').trim('/').split('/')
         val dir = folder()
-        val file = if (parts[0] in setOf("GET", "HEAD") && segs.size == 2 && segs[0] == secret && dir != null)
-            Aerials.file(dir, URLDecoder.decode(segs[1], "UTF-8")) else null
+        val ok = parts[0] in setOf("GET", "HEAD") && segs.firstOrNull() == secret && dir != null
+        // <secret>/<clip> the clip itself; <secret>/poster/<clip> a still of its first frame (Aerials.poster)
+        val file = if (!ok || dir == null) null
+            else if (segs.size == 2) Aerials.file(dir, URLDecoder.decode(segs[1], "UTF-8"))
+            else if (segs.size == 3 && segs[1] == "poster") Aerials.poster(dir, URLDecoder.decode(segs[2], "UTF-8"), cache)
+            else null
+        // <secret>/stillat/<clip>: the time in seconds the still shows, where the clip goes on from
+        if (ok && dir != null && segs.size == 3 && segs[1] == "stillat") {
+            val f = Aerials.file(dir, URLDecoder.decode(segs[2], "UTF-8"))
+            val body = (if (f == null) "0" else (Aerials.stillAtUs(f) / 1e6).toString()).toByteArray()
+            status(200, "OK", listOf("Content-Type: text/plain", "Content-Length: ${body.size}", "Access-Control-Allow-Origin: *", "Cache-Control: no-store"))
+            if (parts[0] == "GET") out.write(body)
+            out.flush(); return
+        }
         if (file == null) { status(404, "Not Found", listOf("Content-Length: 0")); out.flush(); return }
         send(file, range, parts[0] == "HEAD", out, ::status)
     }
 
     private fun send(f: File, range: String?, headOnly: Boolean, out: BufferedOutputStream, status: (Int, String, List<String>) -> Unit) {
         val size = f.length()
-        val mime = if (f.name.endsWith(".mov", true)) "video/quicktime" else "video/mp4"
+        val mime = when {
+            f.name.endsWith(".jpg", true) -> "image/jpeg"
+            f.name.endsWith(".mov", true) -> "video/quicktime"
+            else -> "video/mp4"
+        }
         val m = range?.let { Regex("bytes=(\\d*)-(\\d*)").find(it) }
         var start = 0L
         var end = size - 1
