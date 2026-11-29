@@ -3077,7 +3077,7 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
 html.aerial-mode.has-video *, html.aerial-mode.has-video *::before, html.aerial-mode.has-video *::after {
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* the panels keep the Night look's own tint; the frost under them is the one shaped layer below */
-html.aerial-mode.has-video.theme-night .people, html.aerial-mode.has-video.theme-night .qbtn,
+html.aerial-mode.has-video.theme-night .people:not(.focus), html.aerial-mode.has-video.theme-night .qbtn:not(.focus),
 html.aerial-mode.has-video.theme-night .grid, html.aerial-mode.has-video.theme-night .ncard,
 html.aerial-mode.has-video.glass.theme-night .ncard:not(.focus), html.aerial-mode.has-video.glass.theme-night .ncard.focus {
   background: rgba(30, 20, 28, 0.32); }
@@ -3093,8 +3093,8 @@ html.aerial-mode.has-video .aerial-frost { display: block;
     linear-gradient(to bottom, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.12) 22%, rgba(0, 0, 0, 0) 40%,
       rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.1) 78%, rgba(0, 0, 0, 0.26) 100%),
     rgba(0, 0, 0, var(--aerial-dim, 0.18)); }
-html.aerial-mode.has-video.theme-night .people, html.aerial-mode.has-video.theme-night .qbtn,
-html.aerial-mode.has-video.theme-night .grid, html.aerial-mode.has-video.theme-night .ncard {
+html.aerial-mode.has-video.theme-night .people:not(.focus), html.aerial-mode.has-video.theme-night .qbtn:not(.focus),
+html.aerial-mode.has-video.theme-night .grid, html.aerial-mode.has-video.theme-night .ncard:not(.focus) {
   box-shadow: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.12), inset 0 0.0625rem 0 rgba(255, 255, 255, 0.1), 0 0.5rem 1.25rem rgba(0, 0, 0, 0.14); }
 
 /* ---------------- Aerial screensaver (home.aerials.saver_minutes) ----------------
@@ -3116,3 +3116,10 @@ html.aerial-saver .aerial-saver-tag { opacity: 1; }
 .aerial-saver-tag[data-pos="1"] { right: var(--safe-x); bottom: 3.5rem; }
 .aerial-saver-tag[data-pos="2"] { right: var(--safe-x); top: 3.5rem; }
 .aerial-saver-tag[data-pos="3"] { left: var(--safe-x); top: 3.5rem; }
+
+/* What has the focus over the aerials: the same white ring and lift as over the photos (the softer
+   shadows above must never take it away), and the focused card a touch lighter so it stands out of the row. */
+html.aerial-mode.has-video.theme-night .ncard.focus {
+  background: rgba(58, 52, 66, 0.55) !important;
+  box-shadow: 0 0 0 0.1875rem #fff, 0 1.25rem 2.5rem rgba(0, 0, 0, 0.45); }
+html.aerial-mode.has-video.theme-night .people.head.focus { box-shadow: 0 0 0 0.1875rem #fff, 0 0.75rem 1.75rem rgba(0, 0, 0, 0.4); }
