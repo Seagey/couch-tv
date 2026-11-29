@@ -2397,6 +2397,18 @@ class MainActivity : Activity() {
         /** True while the home is resumed (in front). FireWatch checks this after a move to front on Android 10 (issue #202). */
         fun isInFront(): Boolean = shown?.get()?.resumed == true
 
+        /**
+         * Home pressed while the home is already in front (FireWatch): the page goes back to its first tile
+         * without the activity being started again. A start, even of the activity already in front, has
+         * Android pause and resume it around onNewIntent, and a pause lets go of the aerial clip: the old
+         * photo flashed up and the clip loaded again, freezing the home for a moment on every press.
+         */
+        fun homeInFront(): Boolean {
+            val a = shown?.get()?.takeIf { it.resumed } ?: return false
+            a.main.post { a.js("window.tv && tv.home()") }
+            return true
+        }
+
         internal fun wakeContentReady(token: Any, ownDialog: Boolean): Boolean =
             shown?.get()?.wakeContentReady(token, ownDialog) == true
 

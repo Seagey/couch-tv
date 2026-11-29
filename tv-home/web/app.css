@@ -3132,3 +3132,9 @@ html.aerial-mode.has-video.theme-night .people.head.focus { box-shadow: 0 0 0 0.
 .theme-night .ncard, .theme-night .tile.ncard { transition: transform 240ms var(--ease); will-change: transform; }
 .theme-night .shelf-track { will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .theme-night .ncard { transition: none; } }
+
+/* The held last frame (app.js aerialHold): it shows at once, exactly where the clip was, and the next clip
+   fades in over it; it goes when that clip is fully in. 960x540 scaled up: the clip it stands in for moves
+   on within a moment, so the softness is never seen. */
+.aerial-still { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
+.aerial-mode .aerial-still.on { opacity: 1; }

@@ -64,7 +64,8 @@ class FireWatch : AccessibilityService() {
         val homeKey = event.keyCode == KeyEvent.KEYCODE_HOME ||
             (event.keyCode == KeyEvent.KEYCODE_BUTTON_5 && event.scanCode == XIAOMI_MI_SCAN)
         if (!homeKey || CrashGuard.standingAside(this)) return false
-        if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0) bringBack()
+        // already home: just back to the first tile, never a fresh start of the home (see MainActivity.homeInFront)
+        if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0 && !MainActivity.homeInFront()) bringBack()
         return true
     }
 

@@ -2322,7 +2322,7 @@
   // run of the day clips by day and the night ones (Night, Aurora) by night, each to its end, the next
   // fading in over the last for three seconds on the second player. Only one player holds the TV's
   // decoder except during that fade. Stops while the home is away, like the single clip above.
-  var AER = { list: null, cfg: null, cur: null, next: null, queue: [], capTimer: null, failed: 0, resumeAt: 0 };
+  var AER = { list: null, cfg: null, cur: null, next: null, queue: [], capTimer: null, failed: 0, resumeAt: 0, held: false };
   function aerialCfg() { var a = HOME.aerials; return a && typeof a === "object" && a.enabled !== false && TV && TV.aerials && !LOOP ? a : null; }
   function aerialNight() {
     var c = AER.cfg || {}, h = new Date().getHours(), from = c.night_from == null ? 19 : c.night_from, to = c.day_from == null ? 6 : c.day_from;
@@ -2359,12 +2359,34 @@
     v.removeAttribute("src");
     try { v.load(); } catch (e) {}
   }
+  // Hold the frame a player shows on the still canvas, at once, so the player can let go of the decoder
+  // and the picture stays: under the next clip fading in (only one 4K clip decoded at a time: two at once,
+  // for the three second fade, froze the home on a Shield) and while an app is in front (no old photo
+  // flashing up on the way back). False if there is no frame yet (the caller keeps the old way).
+  function aerialHold(v) {
+    var c = $("aerial-still");
+    if (!c || !v || v.readyState < 2) return false;
+    try {
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    } catch (e) { return false; }
+    c.classList.add("on");
+    AER.held = true;
+    return true;
+  }
+  function aerialUnhold() {
+    var c = $("aerial-still");
+    if (c) c.classList.remove("on");
+    AER.held = false;
+  }
   // play a clip on the player that is free, fading it in over the one playing
   function aerialPlay() {
     var clip = aerialPick();
     if (!clip) return;
     var els = aerialEls(), v = AER.cur && AER.cur.v === els[0] ? els[1] : els[0], old = AER.cur, root = document.documentElement;
     aerialFree(v);
+    // the clip ending: its last frame held, its player let go, before the next one starts decoding
+    var heldOld = !!(old && old.v.getAttribute("src") && aerialHold(old.v));
+    if (heldOld) aerialFree(old.v);
     AER.next = { v: v, clip: clip };
     v.onplaying = function () {
       if (!AER.next || AER.next.v !== v) return;
@@ -2376,7 +2398,12 @@
       if (!SAVER.timer && !SAVER.active) resetAerialSaver();   // the screensaver countdown starts with the first clip
       if (SAVER.active) saverTag();   // a new clip under the screensaver: its place in the corner
       aerialCaption(clip.title);
-      if (old) setTimeout(function () { if (!AER.cur || AER.cur.v !== old.v) aerialFree(old.v); }, 3200);   // after the fade
+      // after the fade: the held frame goes (or, when none could be held, the old player lets go)
+      setTimeout(function () {
+        if (!AER.cur || AER.cur.v !== v) return;
+        if (AER.held && !AER.next) aerialUnhold();
+        if (old && !heldOld && old.v !== v) aerialFree(old.v);
+      }, 3200);
     };
     v.onerror = function () {
       aerialFree(v); AER.next = null;
@@ -2423,11 +2450,13 @@
   function aerialRelease() {
     if (!AER.cur && !AER.next) return;
     var keep = AER.cur ? { clip: AER.cur.clip, at: AER.cur.v.currentTime || 0 } : null;
+    // the picture stays as it was (held), so the old photo never flashes up on the way back
+    var held = AER.held || !!(AER.cur && AER.cur.v.getAttribute("src") && aerialHold(AER.cur.v));
     aerialEls().forEach(aerialFree);
     frostStop();
     AER.next = null;
     AER.cur = keep ? { v: aerialEls()[0], clip: keep.clip, resume: keep } : null;
-    document.documentElement.classList.remove("has-video");
+    if (!held) document.documentElement.classList.remove("has-video");
     var cap = $("aerial-cap"); if (cap) cap.classList.remove("on");
   }
   // The frost over the aerials: one layer that blurs the clip, cut to the outline of every glass panel
@@ -2482,6 +2511,7 @@
 
   function aerialStop() {
     frostStop();
+    aerialUnhold();
     aerialEls().forEach(aerialFree);
     AER.cur = AER.next = null;
     document.documentElement.classList.remove("aerial-mode", "has-video");
@@ -2523,7 +2553,7 @@
     var v = $("bgvid");
     aerialRelease();
     clearTimeout(vidTimer);
-    document.documentElement.classList.remove("has-video");
+    if (!AER.held) document.documentElement.classList.remove("has-video");
     if (!v.getAttribute("src")) return;
     v.pause();
     v.removeAttribute("src");
