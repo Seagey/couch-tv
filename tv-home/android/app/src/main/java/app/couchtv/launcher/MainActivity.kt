@@ -2179,7 +2179,7 @@ class MainActivity : Activity() {
             home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             val view = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg)
             if (view.resolveActivity(packageManager) == null) return false
-            postLaunch { startActivities(arrayOf(home, view)) }
+            postLaunch { startActivities(arrayOf(home, view), openAnim()) }
             true
         } catch (_: Exception) {
             false
@@ -2228,6 +2228,11 @@ class MainActivity : Activity() {
             if (lf != null) copyUiThen(lf.first, lf.second, go) else if (stillOn) copyHomeThen(go) else go()
         }, hold)
     }
+
+    /** An app opening from the home grows in over it (res/anim/app_open_enter, home_open_exit): the mirror of the
+     *  way back (FireWatch.startHome), so the app's own start is hidden in the motion. */
+    private fun openAnim(): android.os.Bundle? =
+        runCatching { android.app.ActivityOptions.makeCustomAnimation(this, R.anim.app_open_enter, R.anim.home_open_exit).toBundle() }.getOrNull()
 
     // The clip paused as an app opens (leaveOnFrame): its name and where it is.
     @Volatile private var leaveFrame: Pair<String, Double>? = null
@@ -2359,7 +2364,7 @@ class MainActivity : Activity() {
 
     private fun start(i: Intent): Boolean = try {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        postLaunch { startActivity(i) }
+        postLaunch { startActivity(i, openAnim()) }
         true
     } catch (e: Exception) {
         false
