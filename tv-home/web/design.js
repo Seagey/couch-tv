@@ -31,8 +31,9 @@
   var appsKey = "", clockKey = "", observer = null, gridObserver = null;
 
   // the look settings a design may carry (design.home); Home settings on the TV still win
-  var HOME_KEYS = ["scenes", "scene_seconds", "glass", "glass_icons", "glass_amount", "clock_style", "ambient_weather",
+  var HOME_KEYS = ["scenes", "scene_seconds", "glass", "glass_icons", "glass_amount", "clock_style", "digits", "ambient_weather",
     "ambient_sun_grade", "video_url", "dock", "moving_tiles", "lighter", "keep_watching", "now_playing", "dock_size", "clock"];
+  function dg(s) { return typeof window !== "undefined" && window.I18N && window.I18N.digits ? window.I18N.digits(s) : String(s == null ? "" : s); }
   var FONTS = {
     inter: '"Inter", sans-serif',
     antonio: '"Antonio", "Arial Narrow", sans-serif',
@@ -628,7 +629,7 @@
     }
     return out;
   }
-  var HOME_PICK = { glass: ["on", "lite", "off"], clock_style: ["frosted", "liquid"], dock: ["classic", "mac"], clock: ["12h", "24h"] };
+  var HOME_PICK = { glass: ["on", "lite", "off"], clock_style: ["frosted", "liquid"], digits: ["latin", "arab"], dock: ["classic", "mac"], clock: ["12h", "24h"] };
   var HOME_BOOL = ["glass_icons", "ambient_weather", "ambient_sun_grade", "moving_tiles", "lighter", "keep_watching", "now_playing"];
   function sanitize(raw) {
     NOTES = [];
@@ -1481,18 +1482,18 @@
       icon: svg ? svg.cloneNode(true) : null   // the home's own icon, copied as a node
     };
     if (place) place.remove(); if (words) words.remove(); if (svg) svg.remove();
-    bits.temp = c.textContent.trim();
+    bits.temp = dg(c.textContent.trim());
     return bits;
   }
   function timeText(o) {
     var d = new Date(), hh = d.getHours(), m = d.getMinutes(), mm = (m < 10 ? "0" : "") + m;
     var c24 = o.format === "24h" ? true : o.format === "12h" ? false : (hooks.clock24 ? hooks.clock24() : false);
-    return c24 ? (hh < 10 ? "0" : "") + hh + ":" + mm : (hh % 12 || 12) + ":" + mm;
+    return dg(c24 ? (hh < 10 ? "0" : "") + hh + ":" + mm : (hh % 12 || 12) + ":" + mm);
   }
   function dateText(o) {
     var loc = window.I18N ? window.I18N.locale() : "en-AU";
     var s = new Date().toLocaleDateString(loc, DATE_FORMATS[o.date_format] || { weekday: "long", day: "numeric", month: "long" }).replace(/,/g, "");
-    return s.charAt(0).toUpperCase() + s.slice(1);
+    return dg(s.charAt(0).toUpperCase() + s.slice(1));
   }
 
   // a widget with a box (w and h, from the designer's grid) is drawn exactly that size
@@ -2364,7 +2365,7 @@
     var ink = function (e, def) { return "color:" + (colour(obj(e).colour) || def) + ";"; };
     if (!hid("clock")) {
       var ce = obj(E.clock), cm = ce.at === "scene" ? { x: 0, y: 0, s: 1, r: 0 } : place(ce), hh = now.getHours();
-      var time = (ce.format === "24h" ? ("0" + hh).slice(-2) : String(hh % 12 || 12)) + ":" + ("0" + now.getMinutes()).slice(-2);
+      var time = dg((ce.format === "24h" ? ("0" + hh).slice(-2) : String(hh % 12 || 12)) + ":" + ("0" + now.getMinutes()).slice(-2));
       var cw = parseInt(ce.weight, 10);
       box("left:0;right:0;top:" + (184 + cm.y) + "px;text-align:center;white-space:nowrap;font-size:" + Math.round(400 * cm.s) + "px;line-height:0.86;letter-spacing:-0.045em;" +
         "font-weight:" + (cw >= 100 && cw <= 900 ? cw : 200) + ";" + font(ce) + ink(ce, "rgba(255,255,255,0.9)") + "text-shadow:0 0.5rem 2.5rem rgba(0,0,0,0.3);transform:translateX(" + cm.x + "px)", time);
@@ -2373,7 +2374,7 @@
       // in the TV's language and the design's date format, as the home writes it (app.js clock)
       var de = obj(E.date), loc = window.I18N && window.I18N.locale ? window.I18N.locale() : "en-AU";
       var day = now.toLocaleDateString(loc, DATE_FORMATS[de.format] || { weekday: "long", day: "numeric", month: "long" }).replace(/,/g, "");
-      day = day.charAt(0).toUpperCase() + day.slice(1);
+      day = dg(day.charAt(0).toUpperCase() + day.slice(1));
       box("left:0;right:0;top:96px;text-align:center;white-space:nowrap;font-size:36px;font-weight:600;" + font(de) + ink(de, "#fff") + at(place(de), "50% 0") + "text-shadow:0 0.125rem 1rem rgba(0,0,0,0.35)", day);
     }
     if (!hid("keep_watching")) {
@@ -3470,7 +3471,7 @@
       var opt = DATE_FORMATS[obj(obj(D && D.elements).date).format];
       if (!opt) return def;
       var s = d.toLocaleDateString(loc, opt).replace(/,/g, "");
-      return s.charAt(0).toUpperCase() + s.slice(1);
+      return dg(s.charAt(0).toUpperCase() + s.slice(1));
     },
     // the glass digits show the photo exactly behind them: worked out from where they really are
     fill: function (c, f, s, liquid) {

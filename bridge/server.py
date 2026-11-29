@@ -3221,6 +3221,8 @@ def clean_settings(s):
         out["glass_amount"] = s["glass_amount"]
     if s.get("clock_style") in ("frosted", "liquid"):
         out["clock_style"] = s["clock_style"]
+    if s.get("digits") in ("latin", "arab"):
+        out["digits"] = s["digits"]
     if isinstance(s.get("clock_seconds"), bool):
         out["clock_seconds"] = s["clock_seconds"]
     if isinstance(s.get("football_leagues"), list):

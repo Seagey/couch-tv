@@ -47,6 +47,7 @@
   var CACHE_KEY = "tvhome.cache.v2";
   // Every word on screen comes from i18n.js, in the language picked in Home settings.
   var t = window.I18N ? window.I18N.t : function (k) { return k; };
+  var dg = window.I18N && window.I18N.digits ? window.I18N.digits : function (s) { return String(s == null ? "" : s); };
   var tBridge = window.I18N && window.I18N.tBridge ? window.I18N.tBridge : function (key, vars, fallback) {
     var said = key ? t(key, vars) : fallback;
     return !key || said === key ? fallback : said;
@@ -84,6 +85,7 @@
   // LOOP: the Loop look, laid out like Night (NIGHT stays true in it), see setLook()
   var THEME = "night", NIGHT = true, OLED = false, LOOP = false, CLOCK24 = false;
   var CLOCK_SECONDS = false, clockSecondsTimer = null;
+  var DIGITS = false;   // Arabic-Indic digits for the clock, date and widget numbers (home.digits "arab")
   // OLED burn-in protection: micro-shift (±2px) every 60 seconds in the OLED look. The Smart Idle
   // ambient clock uses wider steps (±4px) while it is on screen.
   var OLED_SHIFT_STEPS = [[0,0], [1,1], [-1,1], [2,-1], [-1,-1], [1,-2], [-2,0], [0,1]];
@@ -1113,6 +1115,8 @@
     if (smartOn()) DOCK_APPS = Math.min(DOCK_APPS, 9);   // the Smart home tile takes one place in the dock
     CLOCK24 = clock24();
     CLOCK_SECONDS = typeof ST.clock_seconds === "boolean" ? ST.clock_seconds : HOME.clock_seconds === true;
+    DIGITS = (ST.digits || HOME.digits) === "arab";
+    if (window.I18N && window.I18N.setDigits) window.I18N.setDigits(DIGITS);
     (Array.isArray(HOME.hide_packages) ? HOME.hide_packages : []).forEach(function (p) {
       if (typeof p === "string" && HIDDEN.indexOf(p) < 0) HIDDEN.push(p);
     });
@@ -1456,7 +1460,7 @@
   }
 
   // Open-Meteo gives Celsius; Fahrenheit is worked out here when Home settings asks for it.
-  function tempText(c) { return WX_F ? Math.round(c * 9 / 5 + 32) + "°F" : c + "°"; }
+  function tempText(c) { return dg(WX_F ? Math.round(c * 9 / 5 + 32) + "°F" : c + "°"); }
   function wxText(w) { var k = WMO_KEY[w.code]; return k ? t(k) : (w.text || ""); }
 
   // The town as the home draws it: only the place's own name, the part before the first comma
@@ -1472,7 +1476,7 @@
   var clockMinute = "";
   function secondsText(d) {
     var s = d.getSeconds();
-    return ":" + (s < 10 ? "0" : "") + s;
+    return dg(":" + (s < 10 ? "0" : "") + s);
   }
   function secondsMarkup(d) {
     return CLOCK_SECONDS ? '<span class="clock-seconds">' + secondsText(d) + "</span>" : "";
@@ -1507,7 +1511,7 @@
     var mm = (m < 10 ? "0" : "") + m;
     var CD = typeof CouchDesign !== "undefined" && CouchDesign.on() ? CouchDesign : null;
     var c24 = CD ? CD.clock24(CLOCK24) : CLOCK24;   // a design's clock format wins (design.js)
-    var hm = c24 ? (h < 10 ? "0" : "") + h + ":" + mm : (h % 12 || 12) + ":" + mm;
+    var hm = dg(c24 ? (h < 10 ? "0" : "") + h + ":" + mm : (h % 12 || 12) + ":" + mm);
     var clockText = hm + secondsMarkup(d) + (c24 ? "" : "<small>" + esc(h < 12 ? t("am") : t("pm")) + "</small>");
     $("time").innerHTML = clockText;
     var loc = window.I18N ? window.I18N.locale() : "en-AU";
@@ -1516,6 +1520,7 @@
     if (lang !== "ro") day = day.replace(",", "");
     day = day.charAt(0).toUpperCase() + day.slice(1);   // "lunes 27 de octubre" starts a line on screen
     if (CD) day = CD.day(d, day, loc);   // a design's date format (design.js)
+    day = dg(day);
     var w = NIGHT && WX_SHOW && data.weather && data.weather.temp != null ? data.weather : null;
     var place = w ? weatherPlace() : "";
     // a long town name ends in "..." (.wx-town, app.css), never pushing the line past the screen
@@ -7555,7 +7560,7 @@
     var arr = arrangeItems();
     return {
       scenes: SCENES.map(function (x) { return x.id; }), builtIn: BUILT_IN.map(function (x) { return x.id; }),
-      scene_seconds: SCENE_MS / 1000, clock24: CLOCK24, clock_style: CLOCK_LIQUID ? "liquid" : undefined,
+      scene_seconds: SCENE_MS / 1000, clock24: CLOCK24, clock_style: CLOCK_LIQUID ? "liquid" : undefined, digits: DIGITS ? "arab" : undefined,
       glass: GLASS, glass_icons: GLASS_ICONS, glass_amount: GLASS_AMT, ambient_weather: WX_AMBIENT, ambient_sun_grade: WX_SUN_GRADE,
       lighter: LIGHTER, keep_watching: KW_ON, input_tile: INPUT_TILE, now_playing: NP_ON, dock_size: DOCK_APPS, dock_style: DOCK_MAC ? "mac" : "classic", moving_tiles: MOVING,
       dock: arr.items.slice(0, arr.line).filter(function (it) { return !it.kind || it.kind === "app"; }).map(function (it) { return it.package; }),
@@ -7663,6 +7668,13 @@
     rows.push({ kind: "toggle", key: "clock-seconds", label: t("clock_seconds"), value: CLOCK_SECONDS ? t("on") : t("off"), act: function () {
       CLOCK_SECONDS = !CLOCK_SECONDS; ST.clock_seconds = CLOCK_SECONDS; saveSettings();
       glassShown = ""; clock(); syncClockSeconds();
+    } });
+    rows.push({ kind: "cycle", key: "digits", label: t("digits"), value: DIGITS ? t("digits_arab") : t("digits_latin"), act: function () {
+      DIGITS = !DIGITS; ST.digits = DIGITS ? "arab" : "latin";
+      if (window.I18N && window.I18N.setDigits) window.I18N.setDigits(DIGITS);
+      saveSettings(); glassShown = ""; clock();
+      if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("digits", DIGITS);
+      if (SHAB_ON) refreshShabbat();
     } });
     // g30: the 4K copies of the built-in pictures. Auto: on a screen drawn at 4K. Always: also on a 4K TV that
     // draws its interface at 1080 (#191). Off: the 1080 copies, for a 4K TV that stutters (four times the memory)
