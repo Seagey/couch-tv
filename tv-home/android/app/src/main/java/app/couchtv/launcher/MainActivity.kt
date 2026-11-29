@@ -97,7 +97,7 @@ class MainActivity : Activity() {
     private var savedMusicVolume: Int? = null
     private val fotMobScores by lazy { FotMobScores(io) }
     private val twitchLive by lazy { TwitchLive(Executors.newSingleThreadExecutor()) }
-    private val aerialServer by lazy { AerialServer { aerialFolder() } }
+    private val aerialServer by lazy { AerialServer(filesDir) { aerialFolder() } }
 
     /**
      * `home.render_height` (config.json): draw the home this many pixels high in its own hardware layer and
@@ -143,6 +143,10 @@ class MainActivity : Activity() {
         CrashGuard.install(this)   // the WebView puts its own crash handler in front: ours goes first again
         root = FrameLayout(this).apply { setBackgroundColor(ground()) }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(ground()))
+        // An opaque window: Android's picture of the home, shown on the way back from an app, kept the window's
+        // see-through pixels, and the app closing underneath (Stremio's grey launch screen and logo) showed
+        // through it for most of a second. Nothing on the home needs to see through to what is below it.
+        window.setFormat(android.graphics.PixelFormat.OPAQUE)
         val screenSize = android.graphics.Point().also { runCatching { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealSize(it) } }
         val renderH = renderHeight(this)
         if (renderH in 360 until screenSize.y) {
@@ -217,6 +221,8 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Brought back over an app: no closing animation (see FireWatch.startHome), however it was started
+        if (!resumed) runCatching { overridePendingTransition(0, 0) }
         startOf(intent, null)?.let { (i, act) ->
             if (act == StartRules.Do.TAKE) take(i, starting = false) else if (act == StartRules.Do.ASK) ask(i)
             return
@@ -240,6 +246,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        uncoverWhenDrawn()
         WakeMask.homeChanged()
         // the page's timers and script were paused while another app or the screensaver was in front
         web?.resumeTimers(); web?.onResume()
@@ -929,6 +936,24 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun launch(pkg: String): Boolean = launchPackage(pkg)
+
+        /** The aerial clip whose first-frame still the page now shows in its place (Aerials.poster): it also goes
+         *  under the page as the window's background. Coming back from an app Android fades its picture of the
+         *  home out to that background before the page draws again; black there showed as a dip to black. */
+        @JavascriptInterface
+        fun aerialStill(name: String) {
+            val dir = aerialFolder() ?: return
+            stillOn = true
+            val gen = ++groundGen
+            // until a copy of the home itself is taken (postLaunch), the still, dimmed about as the page dims it
+            Thread {
+                val src = runCatching { Aerials.poster(dir, name, filesDir)?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }.getOrNull()
+                    ?: return@Thread
+                val bmp = src.copy(Bitmap.Config.ARGB_8888, true).also { src.recycle() }
+                Canvas(bmp).drawColor(Color.argb(70, 0, 0, 0))
+                main.post { stillBmp = bmp; if (gen == groundGen) setGround(bmp) }
+            }.start()
+        }
 
         /** The next app start waits this long (up to 250 ms): see launchHoldMs. */
         @JavascriptInterface
@@ -2178,7 +2203,80 @@ class MainActivity : Activity() {
     @Volatile private var launchHoldMs = 0L
     private fun postLaunch(r: () -> Unit) {
         val hold = launchHoldMs.coerceIn(0L, 250L); launchHoldMs = 0L
-        main.postDelayed({ try { r() } catch (_: Exception) { } }, hold)
+        val go = { try { r() } catch (_: Exception) { } }
+        main.postDelayed({ if (stillOn) copyHomeThen(go) else go() }, hold)
+    }
+
+    // What is under the page while the aerial still shows (TV.aerialStill). Coming back from an app, Android
+    // shows the picture it kept of the home and fades it out to the window's background before the page draws
+    // again: black there was a dip to black, the bare still a flash brighter. A copy of the home as it is on
+    // screen just before the app opens is the same picture, so that fade shows nothing.
+    @Volatile private var stillOn = false
+    private var stillBmp: Bitmap? = null
+    private var groundGen = 0
+    private fun setGround(bmp: Bitmap) {
+        window.setBackgroundDrawable(android.graphics.drawable.BitmapDrawable(resources, bmp))
+        root.background = android.graphics.drawable.BitmapDrawable(resources, bmp)
+    }
+    // A copy of the home laid over the page while an app is open. Android keeps a picture of the home to show
+    // on the way back; taken of the page itself, the WebView had let its full screen layers go by then, and the
+    // picture had a hole where the background was, with the app closing behind showing through it (Stremio's
+    // grey launch screen and logo). Back in front, the page draws again under the copy, which then fades away.
+    private var cover: android.widget.ImageView? = null
+    private fun coverWith(bmp: Bitmap) {
+        uncover(now = true)
+        val v = android.widget.ImageView(this).apply {
+            setImageBitmap(bmp); scaleType = android.widget.ImageView.ScaleType.FIT_XY
+            isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        cover = v
+        main.postDelayed({ if (resumed && cover === v) uncover() }, 2500)   // no app came in front after all
+    }
+    private fun uncover(now: Boolean = false) {
+        val v = cover ?: return
+        cover = null
+        if (now) { root.removeView(v); return }
+        v.animate().alpha(0f).setDuration(220).withEndAction { root.removeView(v) }.start()
+    }
+    /** Back in front: the copy goes once the page has drawn under it. */
+    private fun uncoverWhenDrawn() {
+        val v = cover ?: return
+        val w = web ?: run { uncover(); return }
+        try {
+            w.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) { main.postDelayed({ if (cover === v) uncover() }, 250) }
+            })
+        } catch (_: Throwable) { }
+        main.postDelayed({ if (cover === v) uncover() }, 1800)
+    }
+
+    private fun copyHomeThen(go: () -> Unit) {
+        stillOn = false
+        val v = window.decorView
+        if (Build.VERSION.SDK_INT < 26 || v.width <= 0 || v.height <= 0) { go(); return }
+        var done = false
+        val once = { if (!done) { done = true; go() } }
+        try {
+            val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            android.view.PixelCopy.request(window, bmp, { res ->
+                if (res == android.view.PixelCopy.SUCCESS) {
+                    // The window's own picture has a hole where the page's background is (the WebView draws a
+                    // full screen layer of its own there): the clip's still goes under it, dimmed like the page.
+                    val full = stillBmp?.let { st ->
+                        Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888).also { out ->
+                            val c = Canvas(out)
+                            c.drawBitmap(st, null, android.graphics.Rect(0, 0, out.width, out.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                            c.drawBitmap(bmp, 0f, 0f, null)
+                        }
+                    } ?: bmp
+                    groundGen++; setGround(full)
+                    coverWith(full)
+                }
+                once()
+            }, main)
+            main.postDelayed(once, 150)   // never hold an app back for a copy that does not come
+        } catch (_: Throwable) { once() }
     }
 
     private fun start(i: Intent): Boolean = try {

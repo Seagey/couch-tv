@@ -2355,6 +2355,9 @@
     if (!v) return;
     v.onplaying = v.onerror = v.ontimeupdate = v.onended = v.onloadedmetadata = null;
     v.classList.remove("on");
+    // Gone at once, not faded: a player let go of mid fade kept drawing its decoder's memory, which the app
+    // opening next had already reused (Stremio's grey launch screen and logo showed behind the home).
+    v.style.visibility = "hidden";
     v.pause();
     v.removeAttribute("src");
     try { v.load(); } catch (e) {}
@@ -2375,12 +2378,37 @@
     }
     aerialStartNext();
   }
+  // The still of a clip's first frame (AerialServer, poster/<clip>), loaded as the clip is picked so it is ready
+  // to show the moment the clip is let go. AER.still: the clip whose still is loaded.
+  function aerialStillLoad(clip) {
+    var img = $("aerial-poster");
+    if (!img || !AER.base) return;
+    if (AER.stillWant === clip.name) return;
+    AER.stillWant = clip.name;
+    // a different clip's still on screen stays until this one is ready (the clip after a clip change)
+    img.onload = function () { if (AER.stillWant === clip.name) AER.still = clip.name; };
+    img.onerror = function () { if (AER.stillWant === clip.name) AER.still = ""; };
+    if (!document.documentElement.classList.contains("aerial-still")) AER.still = "";
+    img.src = AER.base + "poster/" + encodeURIComponent(clip.name);
+    // the time of that frame (a key frame near 10 s in), where the clip goes on from after an app
+    AER.stillAt = AER.stillAt || {};
+    if (!(clip.name in AER.stillAt)) try {
+      var x = new XMLHttpRequest();
+      x.open("GET", AER.base + "stillat/" + encodeURIComponent(clip.name));
+      x.onload = function () { var t = parseFloat(x.responseText); if (t >= 0) AER.stillAt[clip.name] = t; };
+      x.send();
+    } catch (e) {}
+  }
+  // An app opened some other way (voice search, the Shield's own menus): once the home is hidden the clip lets
+  // go the same way, so coming back is the still and the clip again, not a stale player.
+  document.addEventListener("visibilitychange", function () { if (document.hidden && AER.cfg && (AER.cur && AER.cur.v.getAttribute("src") || AER.next)) aerialRelease(); });
   function aerialStartNext() {
     var clip = aerialPick();
     if (!clip) return;
     var els = aerialEls(), v = AER.cur && AER.cur.v === els[0] ? els[1] : els[0], root = document.documentElement;
     aerialFree(v);
     AER.next = { v: v, clip: clip };
+    aerialStillLoad(clip);
     // Shown only once the clip has a real frame on screen: "playing" comes before the first decoded frame
     // reaches the screen, and in between the empty video showed flat grey (seen on a Shield at every clip
     // start and on the way back from an app). Until then the black cover stays.
@@ -2410,6 +2438,8 @@
       AER.failed = 0;
       AER.cur = AER.next; AER.next = null;
       root.classList.add("has-video", "aerial-seen", "aerial-clip");
+      clearTimeout(AER.stillT);
+      AER.stillT = setTimeout(function () { if (AER.cur && AER.cur.v === v) root.classList.remove("aerial-still"); }, 1700);
       v.classList.add("on");
       frostStart();
       if (!SAVER.timer && !SAVER.active) resetAerialSaver();   // the screensaver countdown starts with the first clip
@@ -2428,7 +2458,8 @@
     v.onended = function () { if (AER.cur && AER.cur.v === v && !AER.next && !AER.fading) aerialPlay(); };
     // back from an app: on from where the clip was (if it is not nearly over)
     var at = AER.resumeAt || 0; AER.resumeAt = 0;
-    v.onloadedmetadata = at ? function () { try { if (v.duration && at < v.duration - 8) v.currentTime = at; } catch (e) {} } : null;
+    v.onloadedmetadata = at ? function () { try { if (v.duration && at < v.duration - 5) v.currentTime = at; } catch (e) {} } : null;
+    v.style.visibility = "";
     v.src = AER.base + encodeURIComponent(clip.name);
     var p = v.play();
     if (p && p.catch) p.catch(function () {});
@@ -2469,12 +2500,14 @@
   function aerialRelease() {
     if (AER.resumeT) { clearTimeout(AER.resumeT); AER.resumeT = 0; }
     if (!AER.cur && !AER.next) return;
-    // Back from an app the same clip starts again from its start: seeking into a 4K clip first kept the home
-    // black for two seconds or more.
-    var keep = AER.cur ? { clip: AER.cur.clip, at: 0 } : null;
+    // Back from an app the same clip goes on from AER.stillAt, the frame its still shows meanwhile, so the
+    // clip fades in over the same picture (where it was would take a fresh 4K decode to show as a still).
+    var keep = AER.cur ? { clip: AER.cur.clip, at: AER.stillAt[AER.cur.clip.name] || 0 } : null;
     aerialEls().forEach(aerialFree);
     AER.fading = false;
-    frostStop();
+    var still = !!(keep && AER.still === keep.clip.name);
+    // over the still the glass stays as it is (the same picture under it); over black it goes
+    if (still) { if (FROST.raf) cancelAnimationFrame(FROST.raf); FROST.raf = 0; } else frostStop();
     AER.next = null;
     AER.cur = keep ? { v: aerialEls()[0], clip: keep.clip, resume: keep } : null;
     // The home keeps its video look (has-video: the clock, the glass, the scrim) all the while the aerials are on,
@@ -2482,6 +2515,10 @@
     // (a flash), and woke frost.js to bake the glass from the hidden photo (a 229 ms stall). Only aerial-clip,
     // whether a clip is showing, goes: black is under the home until the next one is in.
     document.documentElement.classList.remove("aerial-clip");
+    // the clip's first frame as a still in its place; it starts from that frame again when the home is back
+    clearTimeout(AER.stillT);
+    if (still) { document.documentElement.classList.add("aerial-still"); try { if (TV && TV.aerialStill) TV.aerialStill(keep.clip.name); } catch (e) {} }
+    else document.documentElement.classList.remove("aerial-still");
     var cap = $("aerial-cap"); if (cap) cap.classList.remove("on");
   }
   // The frost over the aerials: one layer that blurs the clip, cut to the outline of every glass panel
@@ -2539,7 +2576,7 @@
     AER.fading = false;
     aerialEls().forEach(aerialFree);
     AER.cur = AER.next = null;
-    document.documentElement.classList.remove("aerial-mode", "has-video", "aerial-seen", "aerial-clip");
+    document.documentElement.classList.remove("aerial-mode", "has-video", "aerial-seen", "aerial-clip", "aerial-still");
   }
 
   // ---------------- Warm up (the first move after a start) ----------------
