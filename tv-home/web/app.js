@@ -2420,12 +2420,16 @@
       // its first few, and a fade started on the first one faded in grey (a flash). Six real frames in, the
       // picture is there.
       if (v.requestVideoFrameCallback) {
-        var first = -1;
+        // ...and only once they come steadily: the first ones arrive in bursts while the GPU makes room for
+        // the clip's frames (one stall of 190 ms seen on a Shield), and a fade started then stuttered.
+        var first = -1, times = [];
         var seen = function (now, md) {
           if (revealed) return;
           var n = md && md.presentedFrames || 0;
           if (first < 0) first = n;
-          if (n - first >= (AER.quick ? 3 : 6)) requestAnimationFrame(function () { requestAnimationFrame(go); });
+          times.push(now); if (times.length > 5) times.shift();
+          var steady = times.length === 5 && times.every(function (t, i) { return !i || t - times[i - 1] < 60; });
+          if (n - first >= (AER.quick ? 3 : 6) && steady) requestAnimationFrame(function () { requestAnimationFrame(go); });
           else v.requestVideoFrameCallback(seen);
         };
         v.requestVideoFrameCallback(seen);
@@ -2440,7 +2444,7 @@
       v.classList.toggle("quick", !!AER.quick); AER.quick = false;   // over its own still: a short fade
       root.classList.add("has-video", "aerial-seen", "aerial-clip");
       clearTimeout(AER.stillT);
-      AER.stillT = setTimeout(function () { if (AER.cur && AER.cur.v === v) root.classList.remove("aerial-still"); v.classList.remove("quick"); }, 1700);
+      AER.stillT = setTimeout(function () { if (AER.cur && AER.cur.v === v) root.classList.remove("aerial-still"); v.classList.remove("quick"); }, 5000);
       v.classList.add("on");
       frostStart();
       if (!SAVER.timer && !SAVER.active) resetAerialSaver();   // the screensaver countdown starts with the first clip
