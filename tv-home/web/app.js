@@ -2517,6 +2517,31 @@
     document.documentElement.classList.remove("aerial-mode", "has-video");
   }
 
+  // ---------------- Warm up (the first move after a start) ----------------
+  // The first press after the home starts paid for everything done for the first time: the moving and
+  // painting code compiled, the frost's panels measured, the focused card's textures made (a trace on a
+  // Shield: 62 ms for the key, 46 + 35 ms for the frame after it, 43 ms of GPU textures; the second press,
+  // 14 ms). A few seconds after the start, while nobody is pressing anything, each row the remote can be
+  // in is focused and a step taken there and back, all in one go before the screen is drawn, so nothing is
+  // seen to move; the focus ends exactly where it was. Never while someone is using the remote.
+  var warmedUp = false;
+  function warmUp() {
+    if (warmedUp || document.hidden || Date.now() - lastKeyAt < 3000) { if (!warmedUp) setTimeout(warmUp, 2000); return; }
+    if (["grid", "shelf", "live", "people", "quick", "np"].indexOf(zone) < 0 || expanded || lift) { setTimeout(warmUp, 2000); return; }
+    warmedUp = true;
+    var keep = { zone: zone, s: s, g: g, li: li, pi: pi, qi: qi, touched: touched };
+    try {
+      ["live", "shelf", "grid"].forEach(function (z) {
+        if ((z === "live" && !liveEls.length) || (z === "shelf" && !shelfEls.length) || (z === "grid" && !gridEls.length)) return;
+        zone = z; s = 0; g = 0; li = 0;
+        paintFocus();
+        move(1, 0); move(-1, 0);
+      });
+    } catch (e) {}
+    zone = keep.zone; s = keep.s; g = keep.g; li = keep.li; pi = keep.pi; qi = keep.qi; touched = keep.touched;
+    paintFocus();
+  }
+
   function startVideo() {
     var v = $("bgvid"), root = document.documentElement;
     if (LOOP) loopResume();
@@ -12101,6 +12126,7 @@
     photo = photoForHour(new Date().getHours());
     showPhoto();
     startVideo();
+    setTimeout(warmUp, 4000);   // the first move after a start as smooth as the rest (see warmUp)
     photoTimer = setInterval(nextPhoto, PHOTO_MS);
     // Shabbat times (Home settings, Weather): every hour while on, never before the home is drawn
     if (SHAB_ON) setTimeout(startShabbat, 1800);
