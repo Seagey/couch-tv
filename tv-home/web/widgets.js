@@ -819,13 +819,39 @@
     add(root, [ic(iconName, 40, "currentColor"), name, line, q2 ? E("div", "", "margin-top:16px", [q2]) : null, cta]);
     return root;
   }
+  var ARAB_DIGS = "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669";
+  function digitsOn(env) {
+    if (env && env.digits === "arab") return true;
+    if (env && env.digits === "latin") return false;
+    return !!(typeof window !== "undefined" && window.I18N && window.I18N.useDigits && window.I18N.useDigits());
+  }
+  function dgStr(s) {
+    if (typeof window !== "undefined" && window.I18N && window.I18N.digits && window.I18N.useDigits && window.I18N.useDigits()) return window.I18N.digits(s);
+    return String(s == null ? "" : s).replace(/([A-Za-z])?([0-9]+)([A-Za-z]+)?/g, function (m, pre, num, post) {
+      if (pre) return m;
+      if (post && !/^(am|pm)$/i.test(post)) return m;
+      return num.replace(/[0-9]/g, function (d) { return ARAB_DIGS.charAt(+d); }) + (post || "");
+    });
+  }
+  function arabiseNode(el) {
+    if (!el) return;
+    if (el.nodeType === 3) {
+      var v = el.nodeValue, nv = dgStr(v);
+      if (nv !== v) el.nodeValue = nv;
+      return;
+    }
+    if (el.nodeType === 1 && (el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.tagName === "SVG" || el.tagName === "svg")) return;
+    var kids = el.childNodes;
+    if (!kids) return;
+    for (var i = 0; i < kids.length; i++) arabiseNode(kids[i]);
+  }
   function live(root, every, fn) { REG.push({ el: root, every: every, at: 0, fn: fn }); startTick(); }
   function startTick() {
     if (TICK) return;
     TICK = setInterval(function () {
       var t = Date.now();
       REG = REG.filter(function (r) { return r.el && r.el.parentNode && document.documentElement.contains(r.el); });
-      REG.forEach(function (r) { if (t - r.at >= r.every - 120) { r.at = t; try { r.fn(t); } catch (e) {} } });
+      REG.forEach(function (r) { if (t - r.at >= r.every - 120) { r.at = t; try { r.fn(t); if (r.el.__digits) arabiseNode(r.el); } catch (e) {} } });
       if (!REG.length) { clearInterval(TICK); TICK = null; }
     }, 1000);
   }
@@ -3815,6 +3841,7 @@
     if (hide) hideIt(true);
     // night and day change while the home is up (sunset at 7:28pm): looked at again each minute
     if (st.show === "night" || st.show === "day") live(root, 60000, function () { var h = st.show === "night" ? !nightNow(st, env) : nightNow(st, env); if (h !== root.hasAttribute("data-hidden")) hideIt(h); });
+    if (digitsOn(env)) { root.__digits = true; arabiseNode(root); }
     return root;
   }
   // Smart stack: one place, up to 10 widgets taking turns; focused it stops, Left and Right flick it

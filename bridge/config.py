@@ -487,6 +487,8 @@ def _home(h):
         out["glass_amount"] = h["glass_amount"]
     if h.get("clock_style") in ("frosted", "liquid"):
         out["clock_style"] = h["clock_style"]
+    if h.get("digits") in ("latin", "arab"):
+        out["digits"] = h["digits"]
     # temperature unit for the weather: c or f (#56). Home settings on the TV win over it.
     if h.get("wx_unit") in ("c", "f"):
         out["wx_unit"] = h["wx_unit"]

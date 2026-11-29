@@ -60,6 +60,7 @@
       if (scenes.length) home.scenes = scenes;
       if (snap.scene_seconds > 0) home.scene_seconds = Math.round(snap.scene_seconds);
       ["glass", "clock_style"].forEach(function (k) { if (typeof snap[k] === "string") home[k] = snap[k]; });
+      if (snap.digits === "arab" || snap.digits === "latin") home.digits = snap.digits;
       ["glass_icons", "ambient_weather", "ambient_sun_grade", "lighter", "keep_watching", "now_playing", "moving_tiles"].forEach(function (k) { if (typeof snap[k] === "boolean") home[k] = snap[k]; });
       // the Night dock's style (classic, or the Mac-style wave)
       if (snap.dock_style === "mac" || snap.dock_style === "classic") home.dock = snap.dock_style;
