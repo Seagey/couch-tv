@@ -3295,14 +3295,36 @@
       document.documentElement.style.setProperty("--ambient-glow-2", colors[1]);
     });
 
-    curProgress = music.position != null ? Number(music.position) : 0;
-    curDuration = music.duration != null ? Number(music.duration) : 0;
+    if (music.isSpotify) {
+      // the local card counts in milliseconds, from the last report on; this screen counts whole seconds
+      curProgress = Math.floor(getPlaybackPosition() / 1000);
+      curDuration = Math.floor((music.duration || 0) / 1000);
+    } else {
+      curProgress = music.position != null ? Number(music.position) : 0;
+      curDuration = music.duration != null ? Number(music.duration) : 0;
+    }
     updateProgressUI();
     renderAmbientControls();
   }
 
   function ambPress() {
     if (!music) return;
+    if (music.isSpotify) {
+      // the local card's own route: the TV's media session (TV.spotifyControl), or the bridge's Spotify control
+      if (ambI === 3) { jumpIntoMusicApp(); return; }
+      var act = ["previous", "play_pause", "next"][ambI];
+      if (!act) return;
+      if (act === "play_pause") {
+        music.state = music.state === "playing" ? "paused" : "playing";
+        music.lastUpdateLocal = Date.now();
+        renderAmbientMusic();
+        renderNp();
+      }
+      if (TV && TV.spotifyControl) TV.spotifyControl(act, 0);
+      else if (!OFFLINE) api("POST", "/api/spotify/control", { action: act, interval: SPOTIFY.seek_seconds }).catch(function (e) { note(e.message); });
+      setTimeout(refreshSpotify, act === "play_pause" ? 1200 : 600);
+      return;
+    }
     if (music.source === "spotify") {
       if (ambI === 1 && STANDALONE && window.CouchSpotify) window.CouchSpotify.playHere(note);
       else if (ambI === 3 && !STANDALONE) {
@@ -3524,6 +3546,8 @@
 
     var extraBtns = [];
     if (music.isSpotify) {
+      // first, so the narrow card in the Spotify row still has room for it
+      if (AMBIENT_MUSIC) extraBtns.push({ act: "expand", label: t("np_expand"), icon: ICONS.expand, sm: true });
       if (SPOTIFY.show_shuffle_repeat !== false) {
         if (music.can_shuffle) {
           var shufMode = music.shuffle || null;
@@ -3690,8 +3714,11 @@
     if (!s || !s.available || !s.title) {
       if (music && music.isSpotify) {
         music = null;
+        ambientOpen = false;
+        lastTrackKey = "";
         renderNp();
-        if (zone === "np") paintFocus();
+        renderAmbientMusic();
+        if (zone === "np" || zone === "ambient") { if (zone === "ambient") zone = "grid"; paintFocus(); }
       }
       return;
     }
@@ -3716,8 +3743,25 @@
       can_repeat: !!s.can_repeat,
       app: { name: s.app_name || (s.package && s.package.indexOf("spotify") >= 0 ? "Spotify" : t("np_head")), package: s.package || "com.spotify.tv.android" }
     };
+    // The music screen (home.ambient_music) opens for a new song here too, as it does for the bridge's music in
+    // refreshMusic(): only from the home itself, and only for a song that is playing, so a paused song left in
+    // Spotify does not take the screen when the home starts.
+    if (AMBIENT_MUSIC) {
+      var trackKey = (music.title || "") + " - " + (music.artist || "");
+      if (trackKey !== lastTrackKey) {
+        lastTrackKey = trackKey;
+        ambientDismissed = false;
+        if (music.state === "playing" && (zone === "grid" || zone === "shelf" || zone === "np") && !kidsOn()) {
+          ambientOpen = true;
+          zone = "ambient";
+          ambI = 1;
+          paintFocus();
+        }
+      }
+    }
     refreshAudioOutput(false);
     renderNp();
+    renderAmbientMusic();
     if (had !== !!music && zone === "np" && !music) paintFocus();
   }
 
@@ -3892,6 +3936,15 @@
       var btn = currentNpBtns[npI];
       if (!btn) return;
       var act = btn.act;
+      if (act === "expand") {
+        ambientOpen = true;
+        ambientDismissed = false;
+        zone = "ambient";
+        ambI = 1;
+        paintFocus();
+        renderAmbientMusic();
+        return;
+      }
       if (act === "music_sleep") { toggleMusicSleep(); return; }
       if (act === "open_app") { jumpIntoMusicApp(); return; }
       if (act === "audio_output") {
