@@ -18,7 +18,8 @@ function extractFunction(name) {
 
 // 1. the launcher pauses the WebView after telling the page, and resumes it before telling the page
 const onPause = kt.slice(kt.indexOf('override fun onPause()'), kt.indexOf('override fun dispatchKeyEvent'));
-assert(onPause.indexOf('tv.pause') < onPause.indexOf('if (pageReady) { web?.onPause(); web?.pauseTimers() }'), 'onPause tells the page before pausing its timers, and only once the page is up');
+assert(onPause.indexOf('tv.pause') < onPause.indexOf('if (pageReady) { web?.pauseTimers(); js("window.couchAway && couchAway(true)") }'), 'onPause tells the page before pausing its timers, then that it is away (away.js), and only once the page is up');
+assert(onPause.indexOf('web?.onPause()') < 0, 'the WebView itself is not paused (it would drop all it has drawn): the page is told instead');
 assert(/if \(pageReady\) js\("window\.tv && tv\.resume\(\)"\)/.test(kt), 'every copy of the page is told the home is back, the saved one included');
 const onResume = kt.slice(kt.indexOf('override fun onResume()'), kt.indexOf('override fun onPause()'));
 assert(onResume.indexOf('web?.resumeTimers(); web?.onResume()') < onResume.indexOf('tv.resume()'), 'onResume resumes the timers before telling the page');

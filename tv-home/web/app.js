@@ -1254,6 +1254,14 @@
   var DATE_BARS = false;   // home.date_bars: thin vertical bars between the day, the place and the weather
   // Lighter home: ask for the 640 px size of a Keep watching picture, not the 1440 px one (a card is about 500 px wide)
   function slim(u) { return LIGHTER && typeof u === "string" ? u.replace("/s1440/", "/s640/") : u; }
+  // A Keep watching picture from the app's art route at the width it is drawn at, twice over (MainActivity.artShrunk):
+  // a 168 px thumbnail from a 352 px picture looks the same as from a 640 px one, and the TV decodes a third of the
+  // pixels each time the home comes back from an app (the WebView drops its decoded pictures while hidden). The
+  // Spotify row's full-card picture (520 px) keeps the default size.
+  function artFor(u, w) {
+    if (typeof u !== "string" || u.indexOf("//tvos.invalid/art/") < 0 || document.documentElement.classList.contains("spotify-row")) return u;
+    return u + (u.indexOf("?") < 0 ? "?" : "&") + "w=" + w;
+  }
   // A Keep watching picture that does not load is asked for again a little later, up to six times
   // (about a minute and a quarter), instead of staying broken until the row is drawn again (#274):
   // just after a TV restart the home is up before the Wi-Fi and the apps' picture providers are.
@@ -1281,7 +1289,7 @@
     setTimeout(function () {
       // the row was drawn again meanwhile, with a new picture (not isConnected: Chrome 53, webOS 4, lacks it)
       if (!document.documentElement.contains(img)) return;
-      if (src.indexOf("//tvos.invalid/art/") >= 0) img.src = src + "?r=" + (n + 1);
+      if (src.indexOf("//tvos.invalid/art/") >= 0) img.src = src + (src.indexOf("?") < 0 ? "?" : "&") + "r=" + (n + 1);
       else { img.removeAttribute("src"); img.src = src; }
     }, ART_RETRY_MS[n]);
   };
@@ -2429,7 +2437,8 @@
     if (parked && !reuse) aerialFree(parked.v);
     var v = reuse || (AER.cur && AER.cur.v === els[0] ? els[1] : els[0]);
     if (!reuse) aerialFree(v);
-    AER.next = { v: v, clip: clip };
+    var at = AER.resumeAt || 0; AER.resumeAt = 0;
+    AER.next = { v: v, clip: clip, at: at };
     aerialStillLoad(clip);
     // Shown only once the clip has a real frame on screen: "playing" comes before the first decoded frame
     // reaches the screen, and in between the empty video showed flat grey (seen on a Shield at every clip
@@ -2491,7 +2500,6 @@
     // back from an app: on from where the clip was (if it is not nearly over)
     // back from an app: the player opens the clip at the still's frame (#t=), rather than loading from the start
     // and seeking after (a second or more of 4K decoding on a Shield)
-    var at = AER.resumeAt || 0; AER.resumeAt = 0;
     v.onloadedmetadata = null;
     AER.quick = at > 0;
     v.style.visibility = "";
@@ -2499,8 +2507,10 @@
     if (reuse) {
       // the parked clip: back to the still's frame (a key frame, so the seek decodes from there) and on
       try { v.currentTime = at; } catch (e) {}
-      // a player that does not get going again (its pipeline gone while the home was away) is opened afresh
-      AER.reuseT = setTimeout(function () { if (AER.next && AER.next.v === v && !revealed && v.readyState < 3) v.onerror(); }, 1500);
+      // a player that does not get going again (its pipeline gone while the home was away) is opened afresh. Not too
+      // soon: on the way back the TV is busy drawing the home again, and a slow start reopened from scratch was slower
+      // still (3 s, seen once in 18 returns on a Shield with a 1.5 s limit); an error reopens it at once (onerror).
+      AER.reuseT = setTimeout(function () { if (AER.next && AER.next.v === v && !revealed && v.readyState < 3) v.onerror(); }, 4000);
     } else v.src = AER.base + encodeURIComponent(clip.name) + (at > 0 ? "#t=" + at.toFixed(3) : "");
     var p = v.play();
     if (p && p.catch) p.catch(function () {});
@@ -2569,10 +2579,15 @@
     if (!AER.cur && !AER.next) return;
     // Back from an app the same clip goes on from AER.stillAt, the frame its still shows meanwhile, so the
     // clip fades in over the same picture (where it was would take a fresh 4K decode to show as a still).
-    var keep = AER.cur ? { clip: AER.cur.clip, at: AER.stillAt[AER.cur.clip.name] || 0 } : null;
+    // A clip still on its way in (AER.next: the home back for a moment and away again, as Android TV's Settings
+    // does on the way in, pausing the home, resuming it and pausing it again within 200 ms) is the one kept: let
+    // go, it came back as another clip, faded in from black.
+    var keep = AER.cur ? { clip: AER.cur.clip, at: AER.stillAt[AER.cur.clip.name] || 0 }
+      : AER.next ? { clip: AER.next.clip, at: AER.next.at || AER.stillAt[AER.next.clip.name] || 0 } : null;
     // that clip's player is parked, its file kept open (aerialPark); the other lets go of everything
     var els = aerialEls(), park = null;
-    if (keep && !AER.cur.resume && AER.cur.v && AER.cur.v.getAttribute("src")) park = AER.cur.v;
+    if (keep && AER.cur && !AER.cur.resume && AER.cur.v && AER.cur.v.getAttribute("src")) park = AER.cur.v;
+    else if (keep && !AER.cur && AER.next.v.getAttribute("src")) park = AER.next.v;
     else if (keep && AER.parked && AER.parked.name === keep.clip.name) park = AER.parked.v;
     els.forEach(function (v) { if (v === park) aerialPark(v); else aerialFree(v); });
     AER.parked = park ? { v: park, name: keep.clip.name } : null;
@@ -5356,7 +5371,7 @@
         var ep = it.kind === "video" ? t("video_card") : it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
         if (it.upnext) ep += " · Up next";
         return '<div class="tile ncard">' +
-          (art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '">' : '<span class="thumb none"></span>') +
+          (art ? '<img class="thumb" src="' + esc(artFor(art, 352)) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '">' : '<span class="thumb none"></span>') +
           '<div class="t"><div class="nap' + (lg ? " hasl" : "") + '">' + (lg ? lg.html : pkg && iconUrl(pkg) ? '<img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="remove">' : "") +
           (lg && lg.word ? "" : esc(it.app ? it.app.name : "")) + "</div><b>" + esc(it.title) + "</b>" + (ep ? "<i>" + esc(ep) + "</i>" : "") +
           (it.progress ? '<span class="nbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "") + "</div></div>";
