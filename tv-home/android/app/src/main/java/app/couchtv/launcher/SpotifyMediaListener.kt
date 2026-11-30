@@ -38,9 +38,12 @@ class SpotifyMediaListener : NotificationListenerService() {
     private var activeController: MediaController? = null
     private var cachedArtUrl: String? = null
     private var lastTrackKey: String? = null
+    private var lastArt: Bitmap? = null
 
     private val sessionCallback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) {
+            // Spotify can swap in the new cover without a second metadata change, so look again here.
+            updateCoverArt(activeController?.metadata)
             postStateUpdate()
         }
 
@@ -63,6 +66,7 @@ class SpotifyMediaListener : NotificationListenerService() {
                 activeController = null
                 cachedArtUrl = null
                 lastTrackKey = null
+                lastArt = null
                 postStateUpdate()
             }
         }
@@ -96,6 +100,7 @@ class SpotifyMediaListener : NotificationListenerService() {
         activeController = null
         cachedArtUrl = null
         lastTrackKey = null
+        lastArt = null
         Log.i(TAG, "SpotifyMediaListener disconnected")
     }
 
@@ -133,6 +138,7 @@ class SpotifyMediaListener : NotificationListenerService() {
             activeController = chosen
             cachedArtUrl = null
             lastTrackKey = null
+            lastArt = null
             if (chosen != null) {
                 chosen.registerCallback(sessionCallback, main)
                 updateCoverArt(chosen.metadata)
@@ -145,15 +151,14 @@ class SpotifyMediaListener : NotificationListenerService() {
         if (metadata == null) {
             cachedArtUrl = null
             lastTrackKey = null
+            lastArt = null
             return
         }
         val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
         val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
         val trackKey = "$artist\n$title"
-        if (trackKey == lastTrackKey && cachedArtUrl != null) return
 
-        lastTrackKey = trackKey
         // Extract embedded album art bitmap
         var bmp: Bitmap? = null
         try {
@@ -164,6 +169,16 @@ class SpotifyMediaListener : NotificationListenerService() {
             Log.d(TAG, "Could not get artwork bitmap", e)
         }
 
+        // Same song and the same picture (or none yet): keep what we have. Spotify sends a new song's title
+        // first with the previous song's cover, then the real cover under the same title, so the picture
+        // has to be compared too, not only the title.
+        if (trackKey == lastTrackKey && cachedArtUrl != null) {
+            val prev = lastArt
+            if (bmp == null || bmp === prev || (prev != null && bmp.sameAs(prev))) return
+        }
+
+        lastTrackKey = trackKey
+        lastArt = bmp
         if (bmp != null) {
             try {
                 val stream = ByteArrayOutputStream()
