@@ -156,7 +156,11 @@ async def h_tap(request):
                 vars={"label": label},
             )
     elif "x" in data and "y" in data:
-        target = {"label": "", "x": int(data["x"]), "y": int(data["y"])}
+        x, y = int(data["x"]), int(data["y"])
+        # The smallest labelled item under the point, so a tap by x and y meets the same refusals.
+        hit = [i for i in items if i["label"] and i["box"][0] <= x < i["box"][2] and i["box"][1] <= y < i["box"][3]]
+        small = min(hit, key=lambda i: (i["box"][2] - i["box"][0]) * (i["box"][3] - i["box"][1]), default=None)
+        target = {"label": small["label"] if small else "", "x": x, "y": y}
     else:
         raise S.ApiError(400, "label (or x and y) is required", key="err_label_or_xy_required")
     if target["label"] and (STOP_WORDS.search(target["label"]) or PRICE.match(target["label"])):
