@@ -273,6 +273,25 @@ else
   "$PY" "$T" shell "pm revoke app.couchtv.launcher android.permission.READ_EXTERNAL_STORAGE" > /dev/null 2>&1 || true
   "$PY" "$T" shell "pm revoke app.couchtv.launcher android.permission.READ_MEDIA_VIDEO" > /dev/null 2>&1 || true
 fi
+# The TV's own screensaver, when it is an app you chose (Aerial Views, say): Android takes a permission back from
+# an app it thinks is unused, and a screensaver never looks used, so one playing videos from the TV's storage lost
+# its access and showed "No videos or photos found" (an NVIDIA Shield, Android 11, 30 Nov 2026). Only access the
+# app had and Android took away (AUTO_REVOKED) is given back, and Android is told not to take it again. Never for
+# Android's or Google's own screensavers. docs/TROUBLESHOOTING.md, "The screensaver says no videos or photos found".
+SAVER=$("$PY" "$T" shell "settings get secure screensaver_components" 2> /dev/null | tr -d '\r' | cut -d, -f1 | cut -d/ -f1)
+case "$SAVER" in
+  ""|null|android|com.android.*|com.google.*|*[!A-Za-z0-9._]*) ;;
+  *)
+    "$PY" "$T" shell "appops set $SAVER AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore" > /dev/null 2>&1 || true
+    SAVER_PERMS=$("$PY" "$T" shell "dumpsys package $SAVER" 2> /dev/null | grep "granted=false" | grep AUTO_REVOKED)
+    for p in READ_EXTERNAL_STORAGE READ_MEDIA_VIDEO READ_MEDIA_IMAGES; do
+      if echo "$SAVER_PERMS" | grep -q "android.permission.$p:"; then
+        "$PY" "$T" shell "pm grant $SAVER android.permission.$p" > /dev/null 2>&1 && \
+          echo "     screensaver ($SAVER): $p given back (Android had taken it away as unused)"
+      fi
+    done
+    ;;
+esac
 SETS="--es bridge ${BRIDGE_URL:-none} --es config_b64 $CFG64 --es ha_b64 $HA64 ${TV_ID:+--es tv $TV_ID} --es key \"${PAIRING_KEY:-}\""
 # FromComputer only answers a computer over ADB (0.13.15). An older app has no such screen: then the old way.
 STARTED=$("$PY" "$T" shell "am force-stop app.couchtv.launcher; am start -n app.couchtv.launcher/.FromComputer $SETS" 2>&1) || true
