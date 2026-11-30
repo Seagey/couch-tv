@@ -1405,7 +1405,6 @@ html.lighter .np-title-spacer {
 .theme-night:not(.no-flex-gap) .np-slot.on + .shelf-clip { padding-left: 1.25rem; margin-left: -1.25rem; }
 .theme-night .np { width: 38rem; margin: 0; padding: 1rem; border-radius: 1.875rem; }
 .theme-night .np-art { width: 5.9375rem; height: 5.9375rem; border-radius: 1rem; }
-html.spotify-row.theme-night .gclock { font-size: 19rem; top: 7rem; }
 html.spotify-row.theme-night .np-slot.on { position: absolute; left: 0; top: -23rem; z-index: 2; }
 html.spotify-row.theme-night .np { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 1rem; width: 19rem; height: 19rem; box-sizing: border-box; padding: 1.25rem; isolation: isolate; }
 html.spotify-row.theme-night .np:not(.on) { display: none; }
@@ -1417,7 +1416,8 @@ html.spotify-row.theme-night .nb { width: 3.75rem; height: 3.75rem; background: 
 html.spotify-row.theme-night .nb svg { width: 1.75rem; height: 1.75rem; }
 html.spotify-row.theme-night .np-slot.on + .shelf-clip { padding-left: 1.5rem; margin-left: -1.5rem; }
 html.spotify-row.theme-night .shelf { top: 40.25rem; left: 39.75rem; right: 3.1rem; }
-html.spotify-row.theme-night .gclock { font-size: 13.6rem; top: 5rem; left: 23rem; right: 1.16rem; }
+/* The scene's clock keeps its own place and size beside the music card: the card sits at the bottom left, so
+   nothing up there needs the room. Moving it (left: 23rem; top: 5rem) put it over the date line. */
 html.cd.spotify-row.theme-night #scenes .gclock { font-size: 21.25rem; }
 html.spotify-row.theme-night .np-slot.on { top: 3.25rem; left: -36.65rem; }
 html.spotify-row.theme-night .np { width: 13.95rem; height: 13.95rem; padding: .6rem; gap: .4rem; border-radius: 1.5rem; }
@@ -2320,6 +2320,17 @@ html.idle-photo .quick-note,
 html.idle-photo .np,
 html.idle-photo .shelf,
 html.idle-photo .apps {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 400ms ease, visibility 0s linear 400ms;
+}
+/* A song on the music card: the card stays beside the beats while Keep watching and the dock fade, so the
+   faded home still says what is playing */
+html.idle-photo.spotify-row .shelf,
+html.idle-photo.spotify-row .np.on { opacity: 1; visibility: visible; }
+html.idle-photo.spotify-row .shelf-head,
+html.idle-photo.spotify-row .shelf-clip {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
