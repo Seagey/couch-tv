@@ -253,6 +253,7 @@ class MainActivity : Activity() {
         WakeMask.homeChanged()
         // the page's timers and script were paused while another app or the screensaver was in front
         web?.resumeTimers(); web?.onResume()
+        js("window.couchAway && couchAway(false)")   // the page sees the home in view again (away.js)
         restoreTimeout(resume = true)   // back in front: the normal screen timeout goes back (not for the first moments of a press, see ambientAt)
         hideSystemBars()
         // Back within a moment of opening a channel card: the app crashed on the way in (see
@@ -312,7 +313,11 @@ class MainActivity : Activity() {
         // music poll costing the TV a dumpsys. evaluateJavascript (tv.home, tv.pause) still runs.
         // Not while the page is still loading (the TV's own home flashes up at boot): a paused load
         // would only show the app grid.
-        if (pageReady) { web?.onPause(); web?.pauseTimers() }
+        // The WebView itself is not paused (WebView.onPause) and not told its window went away (HomeWebView):
+        // either made Chromium throw away everything it had drawn, and the way back drew the whole home again
+        // before the aerial clip could move. The page is told instead (away.js): document.hidden and
+        // visibilitychange follow it as they followed the WebView.
+        if (pageReady) { web?.pauseTimers(); js("window.couchAway && couchAway(true)") }
     }
 
     private fun wakeContentReady(token: Any, ownDialog: Boolean): Boolean {
@@ -636,7 +641,22 @@ class MainActivity : Activity() {
         main.postDelayed({ if (!pageReady) showFallback() }, SLOW_MS)
     }
 
-    private fun makeWebView(): WebView = WebView(this).apply {
+    /**
+     * The home's WebView, never told that its window went out of sight (an app in front, the screensaver, the screen
+     * off). Told that, Chromium dropped its drawing (every tile and decoded picture) and the aerial clip's decoder, and
+     * the way back from an app drew the whole home again before the clip could move (on a Shield, Home to the clip
+     * fading in: 672 ms before, 388 ms kept; back from 4K playback 1029 ms before, 619 ms kept). Android draws nothing
+     * of a window that is out of sight anyway, the page's timers are held (pauseTimers), and the page is told it is
+     * away (away.js). What it costs while an app is in front, measured: about 24 MB more graphics memory, the paused
+     * clip's decoder kept (the Shield's HEVC decoder takes 32 at once; a 4K HEVC film played beside it without a
+     * dropped frame), and Chromium's frame clock ticking on the main thread (about 1% of one core). Under memory
+     * pressure the WebView still lets its drawing go (its onTrimMemory).
+     */
+    private class HomeWebView(context: Context) : WebView(context) {
+        override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(View.VISIBLE) }
+    }
+
+    private fun makeWebView(): WebView = HomeWebView(this).apply {
         setBackgroundColor(ground())
         if (resumed) resumeTimers()   // a WebView made while the last one's pause is still in force (a renderer crash while covered)
         isFocusable = true
@@ -670,6 +690,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (!loadFailed && url.startsWith("http")) {
                     pageReady = true
+                    if (!resumed) js("window.couchAway && couchAway(true)")   // loaded behind an app (away.js)
                     removeFallback()
                     view.visibility = View.VISIBLE
                     view.requestFocus()
@@ -719,7 +740,9 @@ class MainActivity : Activity() {
                     }
                 }
                 if (u.pathSegments.firstOrNull() == "art") {
-                    val b = watchNextArt(u.lastPathSegment ?: "") ?: return null
+                    // ?w=: the width the page draws it at, twice over (app.js artFor); else ART_MAX_W
+                    val w = Regex("[?&]w=(\\d{2,4})").find(u.toString())?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(160, ART_MAX_W) ?: ART_MAX_W
+                    val b = watchNextArt(u.lastPathSegment ?: "", w) ?: return null
                     return WebResourceResponse("image/jpeg", null, ByteArrayInputStream(b)).apply {
                         responseHeaders = mapOf("Cache-Control" to "max-age=86400")
                     }
@@ -983,6 +1006,12 @@ class MainActivity : Activity() {
         /** The next app start waits this long (up to 250 ms): see launchHoldMs. */
         @JavascriptInterface
         fun holdLaunch(ms: Int) { launchHoldMs = ms.toLong() }
+
+        /** Back from an app, the aerial clip is fading in (app.js aerialReveal): the page has been drawing steadily for a
+         *  few frames by then, so the copy of the home laid over it (coverWith) can go now rather than hide the clip's
+         *  first moments of motion; otherwise it goes as before, a moment after the page first draws (uncoverWhenDrawn). */
+        @JavascriptInterface
+        fun aerialShown() { main.post { if (resumed) uncover() } }
 
         /** This launcher relays the web widgets' sources (WebData.kt, http://tvos.invalid/webdata). */
         @JavascriptInterface
@@ -2128,12 +2157,13 @@ class MainActivity : Activity() {
     }
 
     /** The picture behind a Watch Next card: a web address or a content address the page cannot read itself. */
-    private fun watchNextArt(token: String): ByteArray? {
+    private fun watchNextArt(token: String, maxW: Int = ART_MAX_W): ByteArray? {
+        artSmall["$maxW/$token"]?.let { return it }
         return try {
             val raw = String(android.util.Base64.decode(token, android.util.Base64.URL_SAFE))
             if (raw !in watchNextArtSeen) return null
             val u = android.net.Uri.parse(raw)
-            when (u.scheme) {
+            val b = when (u.scheme) {
                 "http", "https" -> {
                     val c = URL(raw).openConnection() as HttpURLConnection
                     c.connectTimeout = 6000; c.readTimeout = 8000
@@ -2141,9 +2171,37 @@ class MainActivity : Activity() {
                 }
                 "content", "android.resource" -> contentResolver.openInputStream(u)?.use { it.readBytes() }
                 else -> null
-            }
+            } ?: return null
+            artShrunk(b, maxW).also { artSmall["$maxW/$token"] = it }
         } catch (e: Exception) { null }
     }
+    // The cards' pictures as the page gets them (artShrunk), by token: a few dozen KB each
+    private val artSmall = object : java.util.LinkedHashMap<String, ByteArray>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?) = size > 48
+    }.let { java.util.Collections.synchronizedMap(it) }
+    /**
+     * A card's picture no wider than maxW (ART_MAX_W, or the width the page asks for). Stremio hands over 1920x1080 backdrops for a card drawn about 170 px
+     * wide (520 at the most, the Spotify row's full card), and the WebView throws its decoded pictures away while
+     * the home is hidden: back from an app it decoded all ten again, 25 to 140 ms each, one after another, before
+     * it drew a frame (an 800 ms freeze on a Shield, the aerial clip held back with it). Scaled down here once, they
+     * look the same and decode in a few ms. A picture with transparency, or one already small, is passed on as it is.
+     */
+    private fun artShrunk(b: ByteArray, maxW: Int = ART_MAX_W): ByteArray = try {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        if (o.outWidth <= maxW || o.outHeight <= 0) b else {
+            var sample = 1
+            while (o.outWidth / (sample * 2) >= maxW) sample *= 2
+            val d = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+            if (d == null || d.hasAlpha()) { d?.recycle(); b } else {
+                val s = if (d.width > maxW) Bitmap.createScaledBitmap(d, maxW, Math.max(1, Math.round(d.height * maxW / d.width.toFloat())), true) else d
+                val out = java.io.ByteArrayOutputStream()
+                s.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                if (s !== d) s.recycle(); d.recycle()
+                out.toByteArray()
+            }
+        }
+    } catch (_: Throwable) { b }
 
     private fun openShowLink(uri: String, pkg: String): Boolean {
         if (pkg.isBlank() || uri.length > 2000 || pkg == packageName) return false
@@ -2592,6 +2650,8 @@ class MainActivity : Activity() {
     companion object {
         /** On FireWatch's start of the home: it carries its own animation, which onNewIntent leaves in place. */
         const val EXTRA_ANIMATED = "couchtv.animated"
+        /** The widest a Keep watching picture reaches the page (artShrunk): the widest card draws it about 520 px. */
+        private const val ART_MAX_W = 640
         @Volatile private var shown:java.lang.ref.WeakReference<MainActivity>? = null
         /** The phone's Home settings page with no computer (option A), started once for the app's life. */
         @Volatile private var phone: PhoneServer? = null

@@ -3017,11 +3017,20 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
 .theme-night #live-section.empty, .theme-night.expanded #live-section { display: none; }
 #live-section .shelf-head { height: 1.875rem; margin-bottom: 0.75rem; }
 #live-section .shelf-head h2 { display: flex; align-items: center; gap: 0.625rem; font-size: 1.375rem; line-height: 1.875rem; }
-.live-dot { flex: none; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: #ff3b30; animation: livepulse 2.4s ease-out infinite; }
+/* The dot's pulse: a ring that grows 0.5rem out from the dot as it fades (2.4 s, over the first 70%). Drawn as
+   a circle the ring's full size, scaled from the dot's size up and faded, under a solid dot: the same picture as
+   the box-shadow it was, but a box-shadow is painted again every frame, which repainted the full-screen layer
+   the row sits in on every frame for as long as Live now showed (on a Shield the GPU's busiest part of the way
+   back from an app). A transform and an opacity the compositor moves by itself. */
+.live-dot { flex: none; position: relative; width: 0.625rem; height: 0.625rem; border-radius: 50%; }
+.live-dot::before, .live-dot::after { content: ""; position: absolute; border-radius: 50%; }
+.live-dot::before { left: -0.5rem; top: -0.5rem; width: 1.625rem; height: 1.625rem; background: rgba(255, 59, 48, 0.55);
+  opacity: 0; transform: scale(0.384615); animation: livepulse 2.4s ease-out infinite; }
+.live-dot::after { left: 0; top: 0; right: 0; bottom: 0; background: #ff3b30; }
 @keyframes livepulse {
-  0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.55); }
-  70% { box-shadow: 0 0 0 0.5rem rgba(255, 59, 48, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); }
+  0% { transform: scale(0.384615); opacity: 1; }
+  70% { transform: scale(1); opacity: 0; }
+  100% { transform: scale(0.384615); opacity: 0; }
 }
 #live-section .ncard { width: 26rem; padding: 0.75rem; gap: 1rem; border-radius: 1.5rem; }
 #live-section .lthumb { position: relative; flex: none; display: block; }
@@ -3033,7 +3042,7 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
 #live-section .ncard.fav .nap .lav { box-shadow: 0 0 0 0.125rem #a970ff; }
 #live-section .ncard b { margin-top: 0.25rem; font-size: 1.5rem; line-height: 1.875rem; }
 #live-section .ncard i { font-size: 1.125rem; line-height: 1.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .live-dot::before { animation: none; } }
 
 /* ---------------- Aerial backgrounds (home.aerials) ----------------
    The household's own aerial clips (Apple's screen savers, say) in place of the photos. Two players take

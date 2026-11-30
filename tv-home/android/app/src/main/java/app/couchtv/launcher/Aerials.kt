@@ -37,12 +37,28 @@ internal object Aerials {
         name.substringBeforeLast('.').replace(Regex("(?i)[_ ](SDR|HDR|4K|1080p?|HEVC|H264|AVC)(?=[_ ]|$)"), "")
             .replace('_', ' ').replace(Regex("\\s+"), " ").trim().replace(Regex("(?<=[A-Za-z])(\\d+)$"), " $1")
 
+    /**
+     * The folder's clips, listed afresh at most every few seconds, or when the folder itself changes. Listing it
+     * and checking each file goes through Android's shared storage layer (FUSE on Android 11): about 140 ms a time
+     * on a Shield, paid on every one of the video player's byte range reads (three to five in a row to start a clip).
+     */
+    private class Listing(val folder: String, val dirModified: Long, val files: List<File>, @Volatile var checkedAt: Long)
+    @Volatile private var listing: Listing? = null
+    private const val LIST_FRESH_MS = 5_000L
+
     private fun files(folder: String): List<File> {
-        val dir = File(folder)
         if (!folder.startsWith("/") || folder.contains("..")) return emptyList()
-        return (dir.listFiles() ?: return emptyList())
+        val now = android.os.SystemClock.elapsedRealtime()
+        val l = listing
+        if (l != null && l.folder == folder && now - l.checkedAt < LIST_FRESH_MS) return l.files
+        val dir = File(folder)
+        val modified = dir.lastModified()
+        if (l != null && l.folder == folder && modified == l.dirModified && modified != 0L) { l.checkedAt = now; return l.files }
+        val list = (dir.listFiles() ?: return emptyList())
             .filter { it.isFile && VIDEO.matches(it.name) && it.canRead() }
             .sortedBy { it.name.lowercase() }
+        listing = Listing(folder, modified, list, now)
+        return list
     }
 
     private val posterLock = Any()

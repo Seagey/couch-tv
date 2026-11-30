@@ -1254,6 +1254,14 @@
   var DATE_BARS = false;   // home.date_bars: thin vertical bars between the day, the place and the weather
   // Lighter home: ask for the 640 px size of a Keep watching picture, not the 1440 px one (a card is about 500 px wide)
   function slim(u) { return LIGHTER && typeof u === "string" ? u.replace("/s1440/", "/s640/") : u; }
+  // A Keep watching picture from the app's art route at the width it is drawn at, twice over (MainActivity.artShrunk):
+  // a 168 px thumbnail from a 352 px picture looks the same as from a 640 px one, and the TV decodes a third of the
+  // pixels each time the home comes back from an app (the WebView drops its decoded pictures while hidden). The
+  // Spotify row's full-card picture (520 px) keeps the default size.
+  function artFor(u, w) {
+    if (typeof u !== "string" || u.indexOf("//tvos.invalid/art/") < 0 || document.documentElement.classList.contains("spotify-row")) return u;
+    return u + (u.indexOf("?") < 0 ? "?" : "&") + "w=" + w;
+  }
   // A Keep watching picture that does not load is asked for again a little later, up to six times
   // (about a minute and a quarter), instead of staying broken until the row is drawn again (#274):
   // just after a TV restart the home is up before the Wi-Fi and the apps' picture providers are.
@@ -1281,7 +1289,7 @@
     setTimeout(function () {
       // the row was drawn again meanwhile, with a new picture (not isConnected: Chrome 53, webOS 4, lacks it)
       if (!document.documentElement.contains(img)) return;
-      if (src.indexOf("//tvos.invalid/art/") >= 0) img.src = src + "?r=" + (n + 1);
+      if (src.indexOf("//tvos.invalid/art/") >= 0) img.src = src + (src.indexOf("?") < 0 ? "?" : "&") + "r=" + (n + 1);
       else { img.removeAttribute("src"); img.src = src; }
     }, ART_RETRY_MS[n]);
   };
@@ -2353,14 +2361,22 @@
   // let a player go of its clip and the decoder
   function aerialFree(v) {
     if (!v) return;
+    if (AER.parked && AER.parked.v === v) AER.parked = null;
+    aerialPark(v);
+    v.removeAttribute("src");
+    try { v.load(); } catch (e) {}
+  }
+  // Off screen and paused, but the clip stays open in the player: coming back from an app it only seeks and plays
+  // (a few hundred ms) instead of opening the file afresh, which read its index from the far end of a 400 MB file
+  // and set up the demuxer again (a second or more on a Shield before the decoder even started). Android lets go
+  // of the decoder itself while the home is away.
+  function aerialPark(v) {
     v.onplaying = v.onerror = v.ontimeupdate = v.onended = v.onloadedmetadata = null;
-    v.classList.remove("on");
+    v.classList.remove("on", "quick");
     // Gone at once, not faded: a player let go of mid fade kept drawing its decoder's memory, which the app
     // opening next had already reused (Stremio's grey launch screen and logo showed behind the home).
     v.style.visibility = "hidden";
     v.pause();
-    v.removeAttribute("src");
-    try { v.load(); } catch (e) {}
   }
   // The next clip, the way Apple TV changes aerials: the one playing fades to black (1.5 s), lets go of the
   // decoder, and only then the next one starts and fades in. One 4K clip decoded at a time: two at once for
@@ -2414,9 +2430,15 @@
   function aerialStartNext() {
     var clip = aerialPick();
     if (!clip) return;
-    var els = aerialEls(), v = AER.cur && AER.cur.v === els[0] ? els[1] : els[0], root = document.documentElement;
-    aerialFree(v);
-    AER.next = { v: v, clip: clip };
+    var els = aerialEls(), root = document.documentElement;
+    // the clip parked on the way out to an app (aerialRelease) goes on in its own player; any other is let go
+    var parked = AER.parked; AER.parked = null;
+    var reuse = parked && parked.name === clip.name && parked.v.getAttribute("src") && !parked.v.error ? parked.v : null;
+    if (parked && !reuse) aerialFree(parked.v);
+    var v = reuse || (AER.cur && AER.cur.v === els[0] ? els[1] : els[0]);
+    if (!reuse) aerialFree(v);
+    var at = AER.resumeAt || 0; AER.resumeAt = 0;
+    AER.next = { v: v, clip: clip, at: at };
     aerialStillLoad(clip);
     // Shown only once the clip has a real frame on screen: "playing" comes before the first decoded frame
     // reaches the screen, and in between the empty video showed flat grey (seen on a Shield at every clip
@@ -2455,13 +2477,18 @@
       clearTimeout(AER.stillT);
       AER.stillT = setTimeout(function () { if (AER.cur && AER.cur.v === v) root.classList.remove("aerial-still"); v.classList.remove("quick"); }, 5000);
       v.classList.add("on");
+      // back from an app: Android's copy of the home over the page goes as the clip fades in (MainActivity.aerialShown)
+      try { if (TV && TV.aerialShown) TV.aerialShown(); } catch (e) {}
       frostStart();
       if (!SAVER.timer && !SAVER.active) resetAerialSaver();   // the screensaver countdown starts with the first clip
       if (SAVER.active) saverTag();   // a new clip under the screensaver: its place in the corner
       aerialCaption(clip.title);
     }
     v.onerror = function () {
+      clearTimeout(AER.reuseT);
       aerialFree(v); AER.next = null;
+      // a parked clip that will not go on is opened afresh, from the same frame
+      if (reuse) { AER.queue.unshift(clip); AER.resumeAt = at; aerialStartNext(); return; }
       // a clip that will not play is skipped; after five in a row the photos come back
       if (++AER.failed < 5) aerialStartNext(); else if (!AER.cur) aerialStop();
     };
@@ -2473,11 +2500,18 @@
     // back from an app: on from where the clip was (if it is not nearly over)
     // back from an app: the player opens the clip at the still's frame (#t=), rather than loading from the start
     // and seeking after (a second or more of 4K decoding on a Shield)
-    var at = AER.resumeAt || 0; AER.resumeAt = 0;
     v.onloadedmetadata = null;
     AER.quick = at > 0;
     v.style.visibility = "";
-    v.src = AER.base + encodeURIComponent(clip.name) + (at > 0 ? "#t=" + at.toFixed(3) : "");
+    clearTimeout(AER.reuseT);
+    if (reuse) {
+      // the parked clip: back to the still's frame (a key frame, so the seek decodes from there) and on
+      try { v.currentTime = at; } catch (e) {}
+      // a player that does not get going again (its pipeline gone while the home was away) is opened afresh. Not too
+      // soon: on the way back the TV is busy drawing the home again, and a slow start reopened from scratch was slower
+      // still (3 s, seen once in 18 returns on a Shield with a 1.5 s limit); an error reopens it at once (onerror).
+      AER.reuseT = setTimeout(function () { if (AER.next && AER.next.v === v && !revealed && v.readyState < 3) v.onerror(); }, 4000);
+    } else v.src = AER.base + encodeURIComponent(clip.name) + (at > 0 ? "#t=" + at.toFixed(3) : "");
     var p = v.play();
     if (p && p.catch) p.catch(function () {});
   }
@@ -2545,14 +2579,24 @@
     if (!AER.cur && !AER.next) return;
     // Back from an app the same clip goes on from AER.stillAt, the frame its still shows meanwhile, so the
     // clip fades in over the same picture (where it was would take a fresh 4K decode to show as a still).
-    var keep = AER.cur ? { clip: AER.cur.clip, at: AER.stillAt[AER.cur.clip.name] || 0 } : null;
-    aerialEls().forEach(aerialFree);
+    // A clip still on its way in (AER.next: the home back for a moment and away again, as Android TV's Settings
+    // does on the way in, pausing the home, resuming it and pausing it again within 200 ms) is the one kept: let
+    // go, it came back as another clip, faded in from black.
+    var keep = AER.cur ? { clip: AER.cur.clip, at: AER.stillAt[AER.cur.clip.name] || 0 }
+      : AER.next ? { clip: AER.next.clip, at: AER.next.at || AER.stillAt[AER.next.clip.name] || 0 } : null;
+    // that clip's player is parked, its file kept open (aerialPark); the other lets go of everything
+    var els = aerialEls(), park = null;
+    if (keep && AER.cur && !AER.cur.resume && AER.cur.v && AER.cur.v.getAttribute("src")) park = AER.cur.v;
+    else if (keep && !AER.cur && AER.next.v.getAttribute("src")) park = AER.next.v;
+    else if (keep && AER.parked && AER.parked.name === keep.clip.name) park = AER.parked.v;
+    els.forEach(function (v) { if (v === park) aerialPark(v); else aerialFree(v); });
+    AER.parked = park ? { v: park, name: keep.clip.name } : null;
     AER.fading = false;
     var still = !!(keep && AER.still === keep.clip.name);
     // over the still the glass stays as it is (the same picture under it); over black it goes
     if (still) { if (FROST.raf) cancelAnimationFrame(FROST.raf); FROST.raf = 0; } else frostStop();
     AER.next = null;
-    AER.cur = keep ? { v: aerialEls()[0], clip: keep.clip, resume: keep } : null;
+    AER.cur = keep ? { v: park === els[0] ? els[1] : els[0], clip: keep.clip, resume: keep } : null;
     // The home keeps its video look (has-video: the clock, the glass, the scrim) all the while the aerials are on,
     // a clip on screen or not: switching it off while an app was in front had everything change on the way back
     // (a flash), and woke frost.js to bake the glass from the hidden photo (a 229 ms stall). Only aerial-clip,
@@ -2633,7 +2677,7 @@
     frostStop();
     AER.fading = false;
     aerialEls().forEach(aerialFree);
-    AER.cur = AER.next = null;
+    AER.cur = AER.next = AER.parked = null;
     document.documentElement.classList.remove("aerial-mode", "has-video", "aerial-seen", "aerial-clip", "aerial-still");
   }
 
@@ -2831,6 +2875,10 @@
     }, 2000);
     clearTimeout(preReadyTimer);
     preReadyTimer = setTimeout(function () {
+      // Under the aerials the scenes do not take turns (sceneMayChange) and their photos are hidden: readying the next
+      // one only fetched and decoded a hidden photo and cut-out (340 ms of decoding), and with the page's timers held
+      // while an app was in front, it landed on the way back, just as the clip was starting again.
+      if (document.documentElement.classList.contains("aerial-mode")) return;
       var next = nextFrom(scene);
       if (SUN_SYNC) { var idx = SCENES.map(function (x) { return x.id; }).indexOf(sunTargetScene()); if (idx >= 0) next = idx; }
       if (next !== scene) readyScene(next);
@@ -5323,7 +5371,7 @@
         var ep = it.kind === "video" ? t("video_card") : it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
         if (it.upnext) ep += " · Up next";
         return '<div class="tile ncard">' +
-          (art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '">' : '<span class="thumb none"></span>') +
+          (art ? '<img class="thumb" src="' + esc(artFor(art, 352)) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '">' : '<span class="thumb none"></span>') +
           '<div class="t"><div class="nap' + (lg ? " hasl" : "") + '">' + (lg ? lg.html : pkg && iconUrl(pkg) ? '<img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="remove">' : "") +
           (lg && lg.word ? "" : esc(it.app ? it.app.name : "")) + "</div><b>" + esc(it.title) + "</b>" + (ep ? "<i>" + esc(ep) + "</i>" : "") +
           (it.progress ? '<span class="nbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "") + "</div></div>";
