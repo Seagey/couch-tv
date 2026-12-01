@@ -198,6 +198,21 @@ def install(zip_path, host, password, port=80):
     with open(zip_path, "rb") as f:
         body, ctype = multipart({"mysubmit": "Replace"}, os.path.basename(zip_path), f.read())
     req = urllib.request.Request(base + "/plugin_install", data=body, headers={"Content-Type": ctype}, method="POST")
+    # A real Roku answers an unsigned POST with 401 and closes the connection before the zip is read, so
+    # urllib gets a broken pipe instead of the challenge. Fetch the challenge with a small GET first and
+    # send the upload already signed in.
+    try:
+        urllib.request.urlopen(base + "/plugin_install", timeout=10).close()
+    except urllib.error.HTTPError as e:
+        chal = e.headers.get("WWW-Authenticate", "")
+        if e.code == 401 and chal.lower().startswith("digest "):
+            handler = urllib.request.HTTPDigestAuthHandler(mgr)
+            fields = urllib.request.parse_keqv_list(filter(None, urllib.request.parse_http_list(chal[7:])))
+            auth = handler.get_authorization(req, fields)
+            if auth:
+                req.add_unredirected_header("Authorization", "Digest " + auth)
+    except (urllib.error.URLError, OSError) as e:
+        return False, f"could not reach the Roku's developer installer at {host}: {getattr(e, 'reason', e)} (is Developer Mode on?)"
     try:
         with opener.open(req, timeout=60) as r:
             page = r.read().decode(errors="replace")
