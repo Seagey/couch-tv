@@ -121,7 +121,7 @@ up on the Roku, no account), and the bridge opens it every time the TV is switch
 button still opens Roku's home. The phone remote and the assistant work: Netflix opens the title,
 YouTube opens the video, other apps open on their home page. No screenshots and no title for what is
 playing. **It was built from Roku's documentation and tested against a test Roku and a simulator, and the channel
-has since run on one real Roku TV (Roku OS 16, no bridge); the bridge path has not been seen on a real
+has since run on two real Roku TVs (Roku OS 16, no bridge); the bridge path has not been seen on a real
 Roku**, so expect to fix something. Roku OS 16 blocks a channel's own remote calls, so with no bridge
 build with `--apps-from` ([ROKU.md](ROKU.md)). Newer Roku OS also limits remote control
 until "Control by mobile apps" is switched to Permissive or Enabled. If you try it, please open an issue

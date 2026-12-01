@@ -20,7 +20,7 @@ watching and the phone remote. Without one you can still install the channel and
 home row: the clock, the date and the Roku's own apps still work, and OK opens an app through the Roku
 itself.
 
-## Test status: run on one real Roku TV, channel only
+## Test status: run on two real Roku TVs, channel only
 
 **A real Roku TV has now run the channel** (an Element Roku TV, model E1AA32R, Roku OS 16.0.4, channel only
 with no bridge, built and sideloaded from a Windows PC; thanks mjiles, [#152](https://github.com/Seagey/couch-tv/issues/152)).
@@ -29,6 +29,11 @@ errors. **Roku OS 16 refuses a channel's own ECP calls** (`127.0.0.1:8060`, `que
 answer 403 whatever Control by mobile apps is set to), so the no bridge dock was empty and apps would not
 open. That is fixed with `--apps-from` (step 3) and a direct launch. Everything below the line "Not checked
 on a real Roku" is still not seen on a real one, including the bridge path and the power on hook.
+
+**A second real Roku TV has run it too** (a TCL 6-Series, model G209X, Roku OS 16.0.4, channel only with no
+bridge; thanks abishek-oss, [#375](https://github.com/Seagey/couch-tv/pull/375)). `--install` failed there
+with a broken pipe, because a real Roku drops an upload that is not signed in. That is fixed in the code on
+main.
 
 Before that, it was built from Roku's documentation and tested against a test Roku on a computer. Expect
 something else to need fixing.
@@ -82,7 +87,7 @@ model, Roku OS version, what worked and what did not), even if everything worked
 
 | | Roku |
 |---|---|
-| couch-tv home as a channel, apps in your order, the remote's arrows and OK | Seen on one real Roku TV (channel only, Roku OS 16). With no bridge the app list is a snapshot from the build (step 3) |
+| couch-tv home as a channel, apps in your order, the remote's arrows and OK | Seen on two real Roku TVs (channel only, Roku OS 16). With no bridge the app list is a snapshot from the build (step 3) |
 | Opens by itself when the TV is switched on | Yes, with the bridge running (not yet seen on a real Roku) |
 | Roku's own Home button | Still opens Roku's home. Press the couch-tv tile on the home row, or let the phone remote's Home open it |
 | Phone remote: keys, volume, mute, open an app | Yes, when "Control by mobile apps" allows it (below). Volume and power keys work on a Roku TV, not on a box |
