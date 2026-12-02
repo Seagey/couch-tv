@@ -71,7 +71,8 @@ class State:
         self.account_error = None      # why the account part of an install did not happen, for the last screen
         self.tv_key = None             # which TV is connected (steps.tv_key), not its address
         self.profile = None            # tvprofile of the connected TV
-        self.intent = None             # "helper" when opened by couchtv://helper/on
+        self.intent = None             # "helper" when opened by couchtv://helper/on, "smart" by couchtv://smart
+        self.smart_kind = ""           # the card couchtv://smart?kind=... asked for
         self.live_apps = None          # the TV's apps as last read on the Apps on this TV sheet (live.py)
 
 
@@ -446,7 +447,7 @@ def _studio_url():
 
 def helper_state():
     cfg = hconfig.load()
-    return {"mode": cfg["mode"], "autostart": hautostart.is_enabled(), "intent": S.intent,
+    return {"mode": cfg["mode"], "autostart": hautostart.is_enabled(), "intent": S.intent, "smart_kind": S.smart_kind,
             "can_autostart": True, "tvs": cfg["tvs"]}
 
 
@@ -455,7 +456,14 @@ def helper_api(name, body):
     if name == "state":
         return helper_state()
     if name == "intent":
-        S.intent = "helper" if body.get("intent") == "helper" else S.intent
+        want = body.get("intent")
+        if want == "helper":
+            S.intent = "helper"
+        elif want == "smart":    # couchtv://smart handed to this running Setup
+            kind = str(body.get("kind") or "")
+            S.intent, S.smart_kind = "smart", kind if kind in deeplink.SMART_KINDS else ""
+        elif want == "clear":    # the page took it
+            S.intent, S.smart_kind = None, ""
         return {"ok": True}
     if name == "add-tv":
         ip, kind = home_ip(body), str(body.get("kind") or "")
@@ -576,6 +584,7 @@ def api(method, path, body):
     if path == "/api/account":
         return {"mode": studio.mode(), "studio": studio.base() if studio.mode() == "live" else None,
                 "account": S.link.account if S.link.token else None, "ask": _offer_view(),
+                "intent": S.intent, "smart_kind": S.smart_kind,
                 "handoff": bool(S.handoff), "tv": S.link.tv and {k: S.link.tv.get(k) for k in ("tv_id", "design")}}
     if path == "/api/link-tv":
         return run_job("link", _link_now)
@@ -823,6 +832,7 @@ def smart_api(name, body):
                 out["account"] = _account(lambda: smarthome.account(S.link))
             except TvError as e:
                 out["account_error"] = str(e)
+        out["air_from_ha"] = smarthome.air_from_ha(out.get("account"))
         return out
     if name == "find":
         return run_job("smart-find", smarthome.find)
@@ -959,11 +969,17 @@ def main(argv=None):
     if "--helper" in argv:      # Couch TV Helper: the bridge and the menu bar item, no setup page
         from .helper import app as helper_app
         return sys.exit(helper_app.run())
-    if deeplink.find(argv):     # couchtv://helper/on from the account page
-        S.intent = "helper"
+    smart = deeplink.find_smart(argv)
+    if deeplink.find(argv) or smart is not None:   # couchtv://helper/on or couchtv://smart from the account page or designer
+        if smart is not None:
+            S.intent, S.smart_kind = "smart", smart
+            note = json.dumps({"intent": "smart", "kind": smart}).encode()
+        else:
+            S.intent = "helper"
+            note = b'{"intent":"helper"}'
         try:
             info = json.loads((paths.data() / linkin.RUNNING).read_text(encoding="utf-8"))
-            req = urllib.request.Request(f"http://127.0.0.1:{int(info['port'])}/api/helper/intent", data=b'{"intent":"helper"}',
+            req = urllib.request.Request(f"http://127.0.0.1:{int(info['port'])}/api/helper/intent", data=note,
                                          method="POST", headers={"Content-Type": "application/json", "X-Setup-Key": str(info["key"])})
             with urllib.request.urlopen(req, timeout=3):
                 if not os.environ.get("COUCHTV_SETUP_NO_BROWSER"):

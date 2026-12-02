@@ -1206,6 +1206,7 @@
     api("/api/link-yes", { id: id }).then(function (r) {
       askDone(); signedIn(r.account);
       $("fl-panel").hidden = true;
+      if (smartWait) { goSmart(); return; }   // signed in for couchtv://smart: back to Smart home, never to TV setup
       // the question can outlive the screen that asked it: only Finish of that same TV goes on to link it
       if (then && current === "done") then(); else if (current === "done") renderFinish();
     }, function (e) { askDone(); fail(e); }).then(function () { $("link-ask-yes").disabled = false; });
@@ -1217,9 +1218,53 @@
     api("/api/link-no").catch(function () {});
   });
 
+  // couchtv://smart: the Smart home step on its own, for a person whose TVs are already set up (no TV search, nothing installed).
+  // It saves to the account, so a Setup that is not signed in signs in first, then comes back here.
+  var smartWait = false, smartKind = "";
+  function goSmart(kind) {
+    if (kind !== undefined) smartKind = kind || "";
+    if (state.accountMode !== "off" && !state.account) {
+      smartWait = true;
+      show("smart-signin");
+      return;
+    }
+    smartWait = false;
+    window.CouchSmart.open("link", smartKind);
+  }
+  function takeIntent(a) {
+    if (a.intent !== "smart" || !window.CouchSmart) return;
+    api("/api/helper/intent", { intent: "clear" }).catch(function () {});
+    goSmart(a.smart_kind || "");
+  }
+  $("ss-skip").addEventListener("click", function () { smartWait = false; closeSetup(); });
+  $("ss-go").addEventListener("click", function () {
+    api("/api/handoff", { code: $("ss-code").value }).then(function (r) { ask(r.ask); }, function (e) { text("ss-status", e.message); });
+  });
+  enter("ss-code", "ss-go");
+  var ssPoll = null;
+  $("ss-device").addEventListener("click", function () {
+    api("/api/device/start").then(function (d) {
+      var p = $("ss-device-code"); p.textContent = "";
+      p.appendChild(document.createTextNode("On the Couch TV website, press Allow for the code "));
+      var b = document.createElement("b"); b.textContent = d.user_code; p.appendChild(b);
+      p.appendChild(document.createTextNode(". "));
+      var a = document.createElement("a"); a.href = d.verify; a.target = "_blank"; a.rel = "noopener";
+      a.textContent = "Open the website"; p.appendChild(a);
+      p.hidden = false;
+      window.open(d.verify, "_blank", "noopener");
+      clearInterval(ssPoll);
+      ssPoll = setInterval(function () {
+        api("/api/device/poll").then(function (r) {
+          if (r.ask) { clearInterval(ssPoll); $("ss-device-code").hidden = true; ask(r.ask); }
+        }, function (e) { clearInterval(ssPoll); fail(e); });
+      }, d.interval * 1000);
+    }, fail);
+  });
+
   api("/api/account").then(function (a) {
     state.accountMode = a.mode || "off";
     chrome(current || "welcome");
+    takeIntent(a);
     if (a.mode === "off") return;
     $("acct-box").hidden = false;
     if (a.account) signedIn(a.account);
@@ -1230,9 +1275,10 @@
 
   // a link opened while this page was already up arrives here
   setInterval(function () {
-    if (state.accountMode === "off") return;
     api("/api/account").then(function (a) {
-      if (a.account) { if (!state.account) signedIn(a.account); } else if (state.account) signedOut();
+      takeIntent(a);
+      if (state.accountMode === "off") return;
+      if (a.account) { if (!state.account) signedIn(a.account); if (smartWait) goSmart(); } else if (state.account) signedOut();
       if (a.ask) ask(a.ask);
       else if (a.handoff) api("/api/handoff", {}).then(function (r) { ask(r.ask); }, fail);
       else if (askId) askDone();

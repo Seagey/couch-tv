@@ -138,6 +138,21 @@ checked in until you remove the TV in My TVs (last checked in: until you unlink 
 lines, addresses and e-mails blanked out) is only sent if you press **Send a health report** after
 seeing all of it, and is kept 30 days. The account link is kept in memory only, never on this computer's disk.
 
+## Add your smart home without setting up a TV again
+
+If your TVs are already set up, a link opens Setup straight on the Smart home step, so you can add air con, lights, a pool
+or Home Assistant without going through TV setup:
+
+- `couchtv://smart` (or `couchtv-setup://smart`) opens the Smart home step.
+- `couchtv://smart?kind=ha`, `airtouch`, `hue`, `pool` or `matter` opens that card first. A pool comes from Home Assistant, so
+  `pool` opens the Home Assistant card. A kind Setup does not know just opens the step.
+
+Setup does not look for a TV and does not install anything on one. It works the same on Mac, Windows and Linux as the other
+`couchtv://` links, and a Setup that is already open takes it and shows its page. Smart home saves to your account, so a Setup that
+is not signed in asks you to sign in first (the website's Allow, or a code), then goes back to Smart home, never to TV setup. When
+Home Assistant is already connected in your account and provides air con, the step says "Your air con comes from Home Assistant"
+and does not ask for AirTouch. Skip and Done close Setup when it was opened this way.
+
 ## Finding the TV
 
 Setup looks on the Wi-Fi by itself and keeps looking while the list is open: the TVs' own

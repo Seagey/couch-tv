@@ -39,19 +39,23 @@
     if (btn) { var b = el("button", done ? "" : "primary", btn); b.type = "button"; b.addEventListener("click", onClick); li.appendChild(b); }
     return li;
   }
+  function accountHa() { var h = S && S.account && S.account.ha; return !!(h && h.connected !== false); }
   function paintFound() {
     var ul = $("sh-list"); ul.textContent = "";
     var any = false;
     if (S.ha) { ul.appendChild(row("HA", "ha", "Home Assistant", S.ha.host + ", " + S.ha.count + " things to show", true, "Change", function () { haConnect(lastBase); }, true)); any = true; }
+    else if (accountHa()) { ul.appendChild(row("HA", "ha", "Home Assistant", "Already connected to your account. Connect again here to change what each TV sees.", true, "Connect again", function () { haConnect(lastBase); }, true)); any = true; }
     else S.ha_found.forEach(function (f) { ul.appendChild(row("HA", "ha", f.name || "Home Assistant", f.host, true, "Connect", function () { haConnect(f.base); })); any = true; });
     if (S.hue) { ul.appendChild(row("Hue", "hue", "Philips Hue Bridge", S.hue.lights.length + " lights", true, null, null, true)); any = true; }
     else S.hue_found.forEach(function (a) { ul.appendChild(row("Hue", "hue", "Philips Hue Bridge", "On your Wi-Fi", true, "Connect", function () { huePair(a); })); any = true; });
-    if (S.airtouch) { ul.appendChild(row("AT", "at", "AirTouch 5 air con", S.airtouch.zones.length ? S.airtouch.zones.length + " zones" : "Found. The Couch TV Helper reads its zones.", true, null, null, true)); any = true; }
-    else S.airtouch_found.forEach(function (a) { ul.appendChild(row("AT", "at", "AirTouch 5 air con", "On your Wi-Fi", true, "Connect", function () { atUse(a); })); any = true; });
+    if (S.air_from_ha) { ul.appendChild(row("AC", "at", "Air con", "Your air con comes from Home Assistant", true, null, null, true)); any = true; }
+    else if (S.airtouch) { ul.appendChild(row("AT", "at", "AirTouch 5 air con", S.airtouch.zones.length ? S.airtouch.zones.length + " zones" : "Found. The Couch TV Helper reads its zones.", true, null, null, true)); any = true; }
+    else if (!S.air_from_ha) S.airtouch_found.forEach(function (a) { ul.appendChild(row("AT", "at", "AirTouch 5 air con", "On your Wi-Fi", true, "Connect", function () { atUse(a); })); any = true; });
     var m = S.matter || {};
     $("sh-matter-box").hidden = false;
     ul.appendChild(row("M", "mt", "Matter devices", (m.waiting ? m.waiting + " waiting to be added. " : "") + "Share them from Google Home, Apple Home, SmartThings or Alexa", false, "Add with a code", function () { $("sh-matter-box").open = true; $("sh-matter-code").focus(); }));
     say("sh-looking", any ? "" : "Nothing found yet. Check this computer is on the home Wi-Fi, or type an address below.");
+    $("sh-at-label").hidden = !!S.air_from_ha;   // the air con is already there: no AirTouch to ask for
     $("sh-next").disabled = !(S.ha || S.hue || S.airtouch);
   }
   function look() {
@@ -174,10 +178,25 @@
     }, function (e) { say("sh-save-status", e.message); }).then(function () { $("sh-save").disabled = false; });
   }
 
-  function open(from) { back = from || "done"; show("smart"); state().then(paintFound).then(function () { if (!(S.ha_found.length || S.hue_found.length || S.airtouch_found.length || S.ha)) look(); }); }
+  // from "link": opened by couchtv://smart, so Skip and Done end Setup (the person has no TV setup to go back to).
+  // kind: the card to open first (ha, pool, airtouch, hue, matter; pool comes from Home Assistant).
+  function leave() { if (back === "link") { api("/api/quit").then(function () { show("closed"); }, function () { show("closed"); }); } else show(back); }
+  function card(kind) {
+    if (kind === "ha" || kind === "pool") { var f = S.ha_found[0]; if (f && !S.ha) haConnect(f.base); else { show("smart-ha"); say("sh-ha-wait", "Type your Home Assistant address, then connect"); $("sh-ha-tokbox").open = true; $("sh-ha-base").focus(); } }
+    else if (kind === "hue") { var h = S.hue_found[0]; if (h && !S.hue) huePair(h); else { $("sh-addr-box").open = true; $("sh-hue-addr").focus(); } }
+    else if (kind === "airtouch") { var a = S.airtouch_found[0]; if (a && !S.airtouch && !S.air_from_ha) atUse(a); else if (!S.air_from_ha) { $("sh-addr-box").open = true; $("sh-at-addr").focus(); } }
+    else if (kind === "matter") { $("sh-matter-box").open = true; $("sh-matter-code").focus(); }
+  }
+  function open(from, kind) {
+    back = from || "done"; show("smart");
+    state().then(paintFound).then(function () {
+      var seen = S.ha_found.length || S.hue_found.length || S.airtouch_found.length || S.ha;
+      return seen ? null : look();
+    }).then(function () { card(kind); });
+  }
 
   $("sh-again").addEventListener("click", look);
-  $("sh-skip").addEventListener("click", function () { show(back); });
+  $("sh-skip").addEventListener("click", leave);
   $("sh-next").addEventListener("click", rooms);
   $("sh-ha-open").addEventListener("click", function () { haConnect(lastBase); });
   $("sh-ha-token-go").addEventListener("click", haToken);
@@ -188,7 +207,7 @@
   $("sh-hue-skip").addEventListener("click", function () { show("smart"); });
   $("sh-matter-go").addEventListener("click", matterAdd);
   $("sh-save").addEventListener("click", save);
-  $("sh-done").addEventListener("click", function () { show(back); });
+  $("sh-done").addEventListener("click", leave);
   var go = $("smart-go"); if (go) go.addEventListener("click", function () { open("done"); });
   window.CouchSmart = { open: open };
 })();

@@ -472,6 +472,19 @@
   </section>
 
   <!-- the Smart home step (smart.js, smarthome.css; mockups in couch-tv/coord/mockups-1128/B). Nothing here touches a TV. -->
+  <!-- couchtv://smart when Setup is not signed in: the Smart home step saves to the account, so sign in first, then come back to it -->
+  <section data-step="smart-signin" class="sheet shome" hidden>
+    <h1>Sign in to add your smart home</h1>
+    <p class="lead">Your smart home is saved to your Couch TV account, so your TVs keep it. Nothing is installed on a TV.</p>
+    <div class="actions"><button class="primary" id="ss-device" type="button">Sign in on the website</button></div>
+    <p class="hint" id="ss-device-code" aria-live="polite" hidden></p>
+    <details class="which"><summary>Use a code from the website instead</summary>
+      <label>Code<span class="row"><input id="ss-code" autocomplete="off" maxlength="40"><button id="ss-go" type="button">Use code</button></span></label>
+    </details>
+    <p class="hint" id="ss-status" aria-live="polite"></p>
+    <div class="actions"><button class="link" id="ss-skip" type="button">Not now</button></div>
+  </section>
+
   <section data-step="smart" class="sheet wide shome" hidden>
     <h1>Your smart home</h1>
     <p class="lead">We looked on your Wi-Fi. Connect the ones you want on your TVs.</p>
@@ -482,10 +495,10 @@
       <label>Matter code<span class="row"><input id="sh-matter-code" inputmode="numeric" autocomplete="off" maxlength="40"><button class="primary" id="sh-matter-go" type="button">Add it</button></span></label>
       <p class="hint" id="sh-matter-status" aria-live="polite"></p>
     </details>
-    <details class="which"><summary>Not listed? Type its address</summary>
+    <details class="which" id="sh-addr-box"><summary>Not listed? Type its address</summary>
       <label>Home Assistant address<span class="row"><input id="sh-ha-addr" placeholder="http://homeassistant.local:8123" autocomplete="off"><button id="sh-ha-addr-go" type="button">Connect</button></span></label>
       <label>Hue Bridge address<span class="row"><input id="sh-hue-addr" placeholder="the address in the Hue app" autocomplete="off"><button id="sh-hue-addr-go" type="button">Connect</button></span></label>
-      <label>AirTouch console address<span class="row"><input id="sh-at-addr" placeholder="the address on the AirTouch screen" autocomplete="off"><button id="sh-at-addr-go" type="button">Connect</button></span></label>
+      <label id="sh-at-label">AirTouch console address<span class="row"><input id="sh-at-addr" placeholder="the address on the AirTouch screen" autocomplete="off"><button id="sh-at-addr-go" type="button">Connect</button></span></label>
     </details>
     <p class="small">Locks, alarms, garage doors and gates never show on a TV.</p>
     <p class="hint" id="sh-status" aria-live="polite"></p>

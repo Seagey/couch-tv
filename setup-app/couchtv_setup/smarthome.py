@@ -616,6 +616,26 @@ def account(link):
     return studio.call("/v1/setup/smarthome", {}, link.token)
 
 
+def air_from_ha(acct):
+    """True when the air con already comes from Home Assistant: this Setup holds a Home Assistant with climate things, or the
+    account says its Home Assistant provides them (account["ha"]["climate"] is a count or a list), or a TV's saved room already
+    ticks climate things from it. Then the page says so and never asks for AirTouch."""
+    if any(e.get("domain") == "climate" for e in (SM.ha or {}).get("entities", [])):
+        return True
+    if not isinstance(acct, dict):
+        return False
+    ha = acct.get("ha")
+    if isinstance(ha, dict) and ha.get("connected") is not False:
+        c = ha.get("climate")
+        if (isinstance(c, (list, tuple)) and c) or (isinstance(c, int) and not isinstance(c, bool) and c > 0):
+            return True
+    for tv in acct.get("tvs") or []:
+        room = tv.get("room") if isinstance(tv, dict) else None
+        if isinstance(room, dict) and any(str(i).startswith("climate.") for i in room.get("climate") or []):
+            return True
+    return False
+
+
 def save(link, tvs):
     """tvs: [{tv_id, label, picks: {air, lights, speakers}}]. Keeps the keys locked in the account, then each TV's room and which keys it may use.
     A TV with nothing ticked gets no smart home key."""
