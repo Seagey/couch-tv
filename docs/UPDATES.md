@@ -4,6 +4,12 @@ Everything that changed in couch-tv, newest first.
 
 The newest release is **0.13.19**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
+## December 2026
+
+### 2 December 2026: add your smart home without setting up a TV again
+
+The link `couchtv://smart` opens Couch TV Setup straight on the Smart home step, for a person whose TVs are already set up. Add `?kind=ha`, `airtouch`, `hue`, `pool` or `matter` to open that card first. Setup looks for no TV and installs nothing. If Setup is not signed in it asks you to sign in, then goes back to Smart home. When Home Assistant already gives you air con, the step says so and does not ask for AirTouch.
+
 ## November 2026
 
 ### 29 November 2026: release 0.13.19, space inside widgets, a clearer computer route, sharper logos

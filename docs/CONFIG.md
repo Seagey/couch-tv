@@ -551,6 +551,8 @@ Off unless you add it. With no `home_assistant` section (or `"enabled": false`, 
 to anything, no extra permission. It works with option A (no computer) and option B (bridge), because
 the TV app talks to Home Assistant itself.
 
+**Add it later from a computer, with no TV setup.** The link `couchtv://smart` (add `?kind=ha`, `airtouch`, `hue`, `pool` or `matter` for one card) opens Couch TV Setup on its Smart home step. It signs in to your account if it needs to, and touches no TV.
+
 **Set up from a phone, no computer and no file.** Home settings, Designs, **Smart home** shows one QR
 code: "Scan with your phone to connect your home." The phone page it opens (served by the TV itself at
 `/ha`, or from the Smart home row on the phone's Home settings page) finds Home Assistant on the Wi-Fi
