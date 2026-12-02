@@ -252,6 +252,23 @@ class FlowTest(unittest.TestCase):
         finally:
             hue.shutdown()
 
+    def test_report_fits_the_account_limit(self):
+        # #377: a big Home Assistant made the report over 32 KB and the account said "That is too big."
+        ents = [{"entity": "sensor.long_sensor_name_number_%03d_value" % i, "name": "A long friendly sensor name number %03d" % i, "domain": "sensor", "unit": "kWh"} for i in range(400)]
+        ents += [{"entity": "light.room_%02d" % i, "name": "Room light %02d" % i, "domain": "light"} for i in range(80)]
+        ents += [{"entity": "climate.room_%d" % i, "name": "Aircon %d" % i, "domain": "climate"} for i in range(3)]
+        sh.SM.ha = {"base": self.base, "token": LLAT, "entities": ents, "version": ""}
+        calls = []
+        link = studio.Link()
+        link.token = "setup-token"
+        with mock.patch.object(studio, "call", side_effect=lambda p, b, t=None, timeout=15: calls.append(b) or {"ok": True}):
+            sh.report(link)
+        body = calls[0]
+        self.assertLessEqual(len(json.dumps(body).encode()), 32 * 1024)
+        self.assertLessEqual(len(body["lights"]), 64)
+        self.assertLessEqual(len(body["entities"]), 200)
+        self.assertEqual([e["entity"] for e in body["entities"][:3]], ["climate.room_0", "climate.room_1", "climate.room_2"], "air con first")
+
     def test_save_to_the_account(self):
         sh.ha_use(self.base, LLAT)
         sh.SM.hue = {"address": "192.0.2.20", "user": "hueuser" + "x" * 30, "lights": [{"id": "4", "name": "Guest lamp"}]}
