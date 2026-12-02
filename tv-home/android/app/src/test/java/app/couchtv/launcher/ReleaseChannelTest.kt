@@ -133,6 +133,11 @@ class ReleaseChannelTest {
         assertTrue(ReleaseChannel.newer("v0.13.19", "0.13.17"))
         assertFalse(ReleaseChannel.newer("v0.13.19", "0.13.19"))
         assertFalse(ReleaseChannel.newer("v0.13.18", "0.13.19"))
+        // 0.13.20 reaches 0.13.19 and 0.13.18 TVs
+        assertTrue(ReleaseChannel.newer("v0.13.20", "0.13.19"))
+        assertTrue(ReleaseChannel.newer("v0.13.20", "0.13.18"))
+        assertFalse(ReleaseChannel.newer("v0.13.20", "0.13.20"))
+        assertFalse(ReleaseChannel.newer("v0.13.19", "0.13.20"))
         assertFalse(ReleaseChannel.newer("v0.13.10", "0.13.11"))
         assertFalse(ReleaseChannel.newer("v0.13.8", "0.13.9"))
     }

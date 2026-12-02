@@ -2,13 +2,15 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.19**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.20**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
 
-### 2 December 2026: add your smart home without setting up a TV again
+### 2 December 2026: release 0.13.20, add your smart home without setting up a TV again, a music screen and safer taps
 
 The link `couchtv://smart` opens Couch TV Setup straight on the Smart home step, for a person whose TVs are already set up. Add `?kind=ha`, `airtouch`, `hue`, `pool` or `matter` to open that card first. Setup looks for no TV and installs nothing. If Setup is not signed in it asks you to sign in, then goes back to Smart home. When Home Assistant already gives you air con, the step says so and does not ask for AirTouch.
+
+Also in this release: the TV's own music card can open a full screen music view, the Spotify row layout only comes in while its card is on screen and its clock keeps its place, a tap never presses a button that resets, erases or removes something on the TV, `home.digits` shows Arabic-Indic digits, the Roku sideload signs in before it uploads, and Troubleshooting explains Android 14 restricted settings switching the home watch off.
 
 ## November 2026
 
