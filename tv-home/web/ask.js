@@ -365,7 +365,7 @@
   // ---------------- the widgets ----------------
   function kit() { return W.CouchWidgets && W.CouchWidgets.kit; }
   var DEMO_ASK = { q: "How far away is the moon?", a: "About 384,000 kilometres. Light from it takes just over a second to reach us.", by: "Claude (Anthropic)", at: 0 };
-  var DEMO_MSG = { from: "Claude", text: "Your new autumn design is on its way. Press OK on the TV when it asks." };
+  var DEMO_MSG = { from: "Claude", text: "Your new design is on its way. Press OK on the TV when it asks." };
   // the largest size from max down to 23 px at which the words fit whole in w x h (Inter, about 0.56 em a
   // letter, 1.2 lines); at 23 px the words are cut at a word and end in "..." so nothing spills over
   function fitWords(text, w, h, max) {

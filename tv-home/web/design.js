@@ -32,7 +32,7 @@
 
   // the look settings a design may carry (design.home); Home settings on the TV still win
   var HOME_KEYS = ["scenes", "scene_seconds", "glass", "glass_icons", "glass_amount", "clock_style", "digits", "ambient_weather",
-    "ambient_sun_grade", "video_url", "dock", "moving_tiles", "lighter", "keep_watching", "now_playing", "dock_size", "clock"];
+    "ambient_sun_grade", "video_url", "dock", "moving_tiles", "lighter", "keep_watching", "now_playing", "waveform", "dock_size", "clock"];
   function dg(s) { return typeof window !== "undefined" && window.I18N && window.I18N.digits ? window.I18N.digits(s) : String(s == null ? "" : s); }
   var FONTS = {
     inter: '"Inter", sans-serif',
@@ -630,7 +630,7 @@
     return out;
   }
   var HOME_PICK = { glass: ["on", "lite", "off"], clock_style: ["frosted", "liquid"], digits: ["latin", "arab"], dock: ["classic", "mac"], clock: ["12h", "24h"] };
-  var HOME_BOOL = ["glass_icons", "ambient_weather", "ambient_sun_grade", "moving_tiles", "lighter", "keep_watching", "now_playing"];
+  var HOME_BOOL = ["glass_icons", "ambient_weather", "ambient_sun_grade", "moving_tiles", "lighter", "keep_watching", "now_playing", "waveform"];
   function sanitize(raw) {
     NOTES = [];
     raw = obj(raw);

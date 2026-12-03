@@ -345,7 +345,7 @@
   };
   // From your AI (ask.js): the last message in full, and how to connect an agent (docs/AI-AGENT.md)
   B.agent = function (o, env) {
-    var A = window.CouchAsk, m = env.demo ? { from: "Claude", text: "Your new autumn design is on its way. Press OK on the TV when it asks." } : A && A.message();
+    var A = window.CouchAsk, m = env.demo ? { from: "Claude", text: "Your new design is on its way. Press OK on the TV when it asks." } : A && A.message();
     // Show each message and Show who sent it, as on the widget: an older message waits quietly here too
     var keep = kit().setting(o, env, "keep"), who = kit().setting(o, env, "who");
     if (m && !env.demo && ((keep === "hour" && m.at && Date.now() - m.at > 3600000) || (keep === "day" && m.at && Date.now() - m.at > 86400000))) m = null;

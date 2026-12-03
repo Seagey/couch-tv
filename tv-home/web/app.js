@@ -427,6 +427,12 @@
   var TUCKED_NAMES = /^(screen ?shar|live ?tv|usb|media ?cent|browser|device assistant)/i;
   // Both Android stores, under the same translated name.
   var RENAME = { "com.android.vending": "app_store", "com.amazon.venezia": "app_store" };
+  // The TV's own built-ins draw their own glyph here, never a picture: a TV that supplied no icon for them showed another app's
+  // logo (YouTube) on Live TV and App Store (1 Dec 2026). Any other app with no picture falls back to its name (face word).
+  var BUILTIN_GLYPH = { "com.mediatek.wwtv.tvcenter": "livetv", "com.android.vending": "store", "com.amazon.venezia": "store" };
+  function builtinFace(pkg) {
+    return pkg && BUILTIN_GLYPH[pkg] && ICONS[BUILTIN_GLYPH[pkg]] ? '<div class="face tool">' + ICONS[BUILTIN_GLYPH[pkg]] + "</div>" : "";
+  }
   // Never shown: home screens and system clutter, and Moonlight (a screen tile opens it).
   // A maker's own clutter (help apps, file browsers) is listed per house in config.json,
   // home.hide_packages, and added to this list in readConfig().
@@ -444,6 +450,8 @@
   var HOLD_MS = 600;    // how long OK is held to pick something up
 
   var ICONS = {
+    livetv: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="13" rx="2.5"/><path d="M9 2.5l3 2.5 3-2.5M8 21.5h8"/><circle cx="12" cy="11.5" r="2.2"/></svg>',
+    store: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',
     screen: '<svg viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></svg>',
     moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
     picture: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" class="fill"/></svg>',
@@ -1073,7 +1081,7 @@
       scrub_bar: typeof spRaw.scrub_bar === "boolean" ? spRaw.scrub_bar : true,
       show_shuffle_repeat: typeof spRaw.show_shuffle_repeat === "boolean" ? spRaw.show_shuffle_repeat : true,
       adaptive_tint: typeof spRaw.adaptive_tint === "boolean" ? spRaw.adaptive_tint : true,
-      waveform: typeof spRaw.waveform === "boolean" ? spRaw.waveform : true,
+      waveform: typeof spRaw.waveform === "boolean" ? spRaw.waveform : HOME.waveform !== false,   // home.waveform (a design may carry it) is the default; the TV's own switch and spotify.waveform win
       card_style: ["compact", "mini"].indexOf(spRaw.card_style) >= 0 ? spRaw.card_style : "compact",
       show_up_next: typeof spRaw.show_up_next === "boolean" ? spRaw.show_up_next : true,
       show_jump_app: typeof spRaw.show_jump_app === "boolean" ? spRaw.show_jump_app : true,
@@ -5622,6 +5630,7 @@
     else if (it.kind === "gear") face = toolFace("gear");
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
+    else if (builtinFace(it.package)) face = builtinFace(it.package);
     else if (DOCK_BANNERS && it.banner) face = '<div class="face banner"><img src="' + esc(it.banner) + '" alt="" decoding="async" data-err="word" data-name="' + esc(it.name) + '"></div>';
     else if (iconUrl(it.package)) face = '<div class="face"><img src="' + esc(iconUrl(it.package)) + '" alt="" decoding="async" data-err="word" data-name="' + esc(it.name) + '"></div>';
     else face = '<div class="face word">' + esc(it.name) + "</div>";
@@ -5674,6 +5683,7 @@
     else if (it.kind === "gear") face = toolFace("gear");
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
+    else if (builtinFace(it.package)) face = builtinFace(it.package);
     else if (it.banner) face = '<div class="face"><img src="' + esc(it.banner) + '" alt="" decoding="async"></div>';
     else if (iconUrl(it.package)) face = '<div class="face icon" style="background:' + esc(it.colour || "#2a2a30") + '"><img src="' + esc(iconUrl(it.package)) + '" alt=""></div>';
     else face = '<div class="face word" style="background:' + esc(it.colour || "#2a2a30") + '">' + esc(it.name) + "</div>";
