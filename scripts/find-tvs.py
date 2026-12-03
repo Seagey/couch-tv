@@ -69,6 +69,10 @@ def find_lg(wait, target=("239.255.255.250", 1900)):
                 except Exception:
                     pass
             found[ip] = name
+    except OSError as e:
+        # A VPN (or no Wi-Fi) can leave no route for this search. The rest of the list still matters.
+        print(f"Could not search for LG TVs ({e}). If a VPN is on, switch it off and try again.",
+              file=sys.stderr)
     finally:
         s.close()
     return found
