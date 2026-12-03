@@ -179,6 +179,12 @@ class SendNow(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(st["state"], "updated")
         self.assertEqual(tv.installed, ["/tmp/home.apk"])
+        # a TCL drops Couch TV as the home after any install (3 Dec 2026): the update must say it again, before opening it
+        homes = [i for i, c in enumerate(tv.cmds) if "set-home-activity" in c and "app.couchtv.launcher/.MainActivity" in c]
+        self.assertTrue(homes, tv.cmds)
+        starts = [i for i, c in enumerate(tv.cmds) if c.startswith("am start") or " am start" in c]
+        if starts:
+            self.assertLess(homes[-1], starts[-1])
         self.assertEqual(d.status({"tv_name": "Kitchen"})["state"], "tv_unknown")
 
 

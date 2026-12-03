@@ -131,6 +131,11 @@ def update_tv(tv, get=None, progress=lambda f, m=None: None):
     apk = (get or release.get)(release.HOME_APK, lambda f, m=None: progress(0.4 * f, m))
     progress(0.4, "Copying Couch TV to the TV")
     tv.install(apk["path"], lambda f: progress(0.4 + 0.5 * f, "Copying Couch TV to the TV" if f < 1 else "Installing it"))
+    # some TVs (a TCL, 3 Dec 2026 test of 0.13.22) drop Couch TV as the preferred home when any app is installed: say it again
+    try:
+        tv.shell(f"cmd package set-home-activity {steps.HOME_ACT}")
+    except Exception:
+        pass
     steps.start_activity(tv, steps.HOME_ACT)
     return {"from": before, "to": steps.app_version(tv, steps.HOME_PKG) or apk.get("version")}
 
