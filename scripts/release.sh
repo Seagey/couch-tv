@@ -37,6 +37,8 @@
 #          installed helper does, uploads SHA256SUMS-setup.txt.sig and checks the release copy again; exit 8 if any
 #          of that fails (installed helpers could then not check for updates).
 #
+# PRERELEASE=1 in the environment makes publish create a pre-release that is not marked latest (default: a normal release).
+#
 # Always checked against the key TVs already have (4e): --signer defaults to the couch-tv release
 # certificate below and is always passed; for Seagey/couch-tv no other is accepted. --previous (last
 # release's couch-tv-ontv.apk) is required and must be an absolute path (4f).
@@ -228,8 +230,11 @@ do_publish() {
   # main and the tag go up together or not at all (--atomic); a refused push takes the local tag back
   git -C "$ROOT" tag -a "$tag" -m "couch-tv $VERSION" || exit 1
   git -C "$ROOT" push --atomic "$REMOTE" HEAD:main "refs/tags/$tag" || { git -C "$ROOT" tag -d "$tag"; exit 1; }
+  # PRERELEASE=1: a pre-release that is not marked latest, so no TV or helper is offered it until it is made the full release
+  local pre=()
+  [ "${PRERELEASE:-}" = 1 ] && pre=(--prerelease --latest=false)
   (cd "$DIST" && gh release create "$tag" --repo "$REPO" --title "couch-tv $VERSION" --notes-file "$notes" --verify-tag \
-    $FILES SHA256SUMS.txt) || exit 1
+    ${pre[@]+"${pre[@]}"} $FILES SHA256SUMS.txt) || exit 1
   gh release view "$tag" --repo "$REPO" --json url,assets --jq '.url, (.assets | length)'
   echo "=== waiting for the Setup app workflow to add couch-tv Setup to $tag"
   do_setup
