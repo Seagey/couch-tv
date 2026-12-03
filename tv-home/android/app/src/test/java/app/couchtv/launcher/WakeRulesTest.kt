@@ -8,15 +8,36 @@ import org.junit.Test
 /** The safe rule for coming back on when the TV is switched on, the self check and the words (AUTOSTART-1204). */
 class WakeRulesTest {
     private val me = setOf("app.couchtv.launcher")
-    private fun means(overlay: Boolean = false, watch: Boolean = false, watchBuild: Boolean = true, usage: Boolean = false, sdk: Int = 34) =
-        WakeRules.Means(overlay, watch, watchBuild, usage, sdk)
+    private fun means(overlay: Boolean = false, watch: Boolean = false, watchBuild: Boolean = true, usage: Boolean = false, sdk: Int = 34,
+                      play: Boolean = false, overlayScreen: Boolean = true, usageScreen: Boolean = true, accessScreen: Boolean = true) =
+        WakeRules.Means(overlay, watch, watchBuild, usage, sdk, play, overlayScreen, usageScreen, accessScreen)
 
     // ---- the safe rule: never cover an input or live TV
     @Test fun reopensWhenCouchTvWasInFrontAndTheTvsHomeCameUp() {
         assertTrue(WakeRules.shouldReopen(Front.OURS, Front.STOCK_HOME, true))
-        assertTrue(WakeRules.shouldReopen(Front.OURS, Front.UNKNOWN, true))
         assertTrue(WakeRules.shouldReopen(Front.STOCK_HOME, Front.STOCK_HOME, true))
-        assertTrue(WakeRules.shouldReopen(Front.STOCK_HOME, Front.UNKNOWN, true))
+    }
+    @Test fun neverReopensWhenWhatIsInFrontIsUnknown() {
+        // owner, 4 Dec 2026: safety wins; those TVs are covered by the computer route
+        for (off in Front.values()) assertFalse("went off $off", WakeRules.shouldReopen(off, Front.UNKNOWN, true))
+    }
+    @Test fun onlyAPositiveHomeOpensIt() {
+        for (off in Front.values()) for (now in Front.values())
+            if (WakeRules.shouldReopen(off, now, true)) {
+                assertTrue(off == Front.OURS || off == Front.STOCK_HOME)
+                assertEquals(Front.STOCK_HOME, now)
+            }
+    }
+    @Test fun restartLooksBackToBootAndAWakeLooksBackAboutFiveSeconds() {
+        assertEquals(5_000L, WakeRules.lookBackMs(false, 2_000, 9_999_999))
+        assertEquals(60_000L + 3_000, WakeRules.lookBackMs(true, 2_000, 60_000))
+        assertEquals(WakeRules.BOOT_LOOKBACK_MS, WakeRules.lookBackMs(true, 2_000, 9_999_999))
+    }
+    @Test fun screensaverWindowsAreSeeThrough() {
+        assertEquals(Front.UNKNOWN, WakeRules.classify("com.google.android.apps.tv.dreamx", me))
+        assertEquals(Front.UNKNOWN, WakeRules.classify("com.google.android.backdrop", me))
+        val e = listOf(1L to "com.google.android.tvlauncher", 5L to "com.google.android.apps.tv.dreamx")
+        assertEquals("com.google.android.tvlauncher", WakeRules.lastForeground(e, 0))
     }
     @Test fun neverCoversAnInputOrLiveTv() {
         for (off in Front.values()) assertFalse("went off $off", WakeRules.shouldReopen(off, Front.INPUT, true))
@@ -54,11 +75,14 @@ class WakeRulesTest {
 
     // ---- the self check
     @Test fun missOnlyBetweenTwelveSecondsAndFiveMinutes() {
-        assertFalse(WakeRules.isMiss(3_000, false))
-        assertTrue(WakeRules.isMiss(30_000, false))
-        assertTrue(WakeRules.isMiss(5 * 60_000L, false))
-        assertFalse(WakeRules.isMiss(5 * 60_000L + 1, false))
-        assertFalse("came on by itself", WakeRules.isMiss(30_000, true))
+        assertFalse(WakeRules.isMiss(3_000, false, true))
+        assertTrue(WakeRules.isMiss(30_000, false, true))
+        assertTrue(WakeRules.isMiss(5 * 60_000L, false, true))
+        assertFalse(WakeRules.isMiss(5 * 60_000L + 1, false, true))
+        assertFalse("came on by itself", WakeRules.isMiss(30_000, true, true))
+    }
+    @Test fun noMissWhenTheRuleRightlyLeftAnInputOrAppAlone() {
+        assertFalse(WakeRules.isMiss(30_000, false, false))
     }
     @Test fun cardRules() {
         assertFalse(WakeRules.showCard(0, false, null))
@@ -71,7 +95,7 @@ class WakeRulesTest {
     // ---- the words
     private fun allWords(): List<String> {
         val out = ArrayList<String>()
-        for (b in Brand.values()) for (m in listOf(means(), means(watch = true, overlay = true, usage = true), means(watchBuild = false), means(sdk = 26))) {
+        for (b in Brand.values()) for (m in listOf(means(), means(watch = true, overlay = true, usage = true), means(watchBuild = false), means(sdk = 26), means(play = true), means(overlayScreen = false, usageScreen = false, accessScreen = false))) {
             val p = WakeRules.fixPlan(b, m); out.add(p.title); out.addAll(p.lines)
             out.add(WakeRules.switchOnLine(m, true)); out.add(WakeRules.switchOnLine(m, false)); out.add(WakeRules.switchOnLine(m, false, false))
             WakeRules.watchStepLine(m)?.let { out.add(it) }
@@ -118,6 +142,18 @@ class WakeRulesTest {
         assertTrue(WakeRules.switchOnLine(means(), true).startsWith("When you switch the TV on: Google TV shows first"))
         assertTrue(WakeRules.switchOnLine(means(), false).contains("your TV's own home shows first"))
         assertTrue(WakeRules.switchOnLine(means(watch = true), true, enabled = false).contains("out of the way"))
+    }
+    @Test fun playBuildAsksForNothingItLacksAndSaysItDoesNotOpenAtPowerOn() {
+        for (b in Brand.values()) {
+            val lines = WakeRules.fixPlan(b, means(play = true)).lines.joinToString("\n")
+            assertFalse(lines.contains(WakeRules.PATH_OVERLAY)); assertFalse(lines.contains(WakeRules.PATH_USAGE))
+        }
+        assertEquals(WakeRules.PLAY_SWITCH_ON, WakeRules.switchOnLine(means(play = true, watch = true), true))
+    }
+    @Test fun aPathIsListedOnlyWhereItsSettingsScreenExists() {
+        val lines = WakeRules.fixPlan(Brand.OTHER, means(overlayScreen = false, usageScreen = false, accessScreen = false)).lines.joinToString("\n")
+        assertFalse(lines.contains(WakeRules.PATH_OVERLAY)); assertFalse(lines.contains(WakeRules.PATH_USAGE)); assertFalse(lines.contains(WakeRules.PATH_WATCH))
+        assertNull(WakeRules.watchStepLine(means(accessScreen = false)))
     }
     @Test fun brands() {
         assertEquals(Brand.SONY, WakeRules.brand("Sony"))

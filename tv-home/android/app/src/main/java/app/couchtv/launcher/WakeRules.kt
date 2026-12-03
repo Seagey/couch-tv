@@ -6,8 +6,9 @@ package app.couchtv.launcher
  *
  * The one safe rule (owner, 4 Dec 2026): never cover an HDMI input or live TV at power on. Couch TV opens
  * itself at a wake or a restart only when Couch TV, or the TV's own home, was in front when the TV went off,
- * and only while nothing else (an input, live TV, another app) has come in front since the wake. Google's own
- * home is never switched off.
+ * and only when the TV's own home is positively what is in front now. When nothing says what is in front
+ * (UNKNOWN: no usage access and no watch event), Couch TV stays out of the way; the computer route (Setup's
+ * Helper) covers those TVs. Google's own home is never switched off.
  *
  * The same rules are in the on-TV app (dev.couchtv.ontv.WakeRules); keep the two in step.
  */
@@ -23,6 +24,19 @@ object WakeRules {
 
     /** Windows that are not a screen the person is looking at. */
     val NOT_SCREENS = setOf("android", "com.android.systemui", "com.google.android.inputmethod.latin")
+
+    /** A screensaver or ambient mode window: see-through, never what was "in front" (Couch TV is still under it). */
+    fun isDream(pkg: String): Boolean {
+        val p = pkg.lowercase()
+        return p.contains("dream") || p.contains("screensaver") || p.contains("backdrop") || p.contains("ambient")
+    }
+
+    /** How far back the usage query looks. At a restart the input or app that came forward is older than the wake (BOOT_COMPLETED can be a minute late). */
+    const val BOOT_LOOKBACK_MS = 10 * 60_000L
+    fun lookBackMs(boot: Boolean, sinceWakeMs: Long, sinceBootMs: Long): Long =
+        if (boot) minOf(maxOf(sinceBootMs, sinceWakeMs) + 3_000, BOOT_LOOKBACK_MS) else sinceWakeMs + 3_000
+    /** Couch TV's own pauses in the first moments after the screen comes on are the wake's resume and pause, not the person leaving. */
+    const val QUIET_AFTER_WAKE_MS = 3_000L
 
     /** Where the wait after the screen comes on is spent: the TV brings its input back first (1.1 s on a Xiaomi). */
     const val WAIT_MS = 2_000L
@@ -41,7 +55,7 @@ object WakeRules {
 
     /** What a package name that came forward is. Null or a system window: UNKNOWN. */
     fun classify(pkg: String?, ours: Set<String>): Front = when {
-        pkg == null || pkg in NOT_SCREENS -> Front.UNKNOWN
+        pkg == null || pkg in NOT_SCREENS || isDream(pkg) -> Front.UNKNOWN
         pkg in ours -> Front.OURS
         pkg in STOCK_HOMES -> Front.STOCK_HOME
         isInput(pkg) -> Front.INPUT
@@ -52,11 +66,12 @@ object WakeRules {
      * Reopen Couch TV at a wake or a restart?
      * [wentOff]: what was in front when the TV went off (or last known, after a power cut).
      * [now]: what is in front 2 s after the wake. [enabled]: "Open Couch TV when the TV comes on" (default on).
+     * Only a positive STOCK_HOME opens it: UNKNOWN is never a reason to cover what may be an input (owner, 4 Dec 2026).
      */
     fun shouldReopen(wentOff: Front, now: Front, enabled: Boolean): Boolean {
         if (!enabled) return false
         if (wentOff != Front.OURS && wentOff != Front.STOCK_HOME) return false
-        return now == Front.STOCK_HOME || now == Front.UNKNOWN
+        return now == Front.STOCK_HOME
     }
 
     /** True when Couch TV is already where the person left it, so there is nothing to open and it counts as "came on". */
@@ -65,10 +80,12 @@ object WakeRules {
     /**
      * The self check: the person opened Couch TV by hand [sinceWake] ms after a wake, and Couch TV had not come
      * on by itself since that wake ([cameOnSinceWake]). Times are elapsed milliseconds; the first CAME_ON_MS are
-     * the TV's own return and the reopen, never a miss.
+     * the TV's own return and the reopen, never a miss. [wantedOpen]: the rule wanted to open Couch TV at that
+     * wake (the feature is on, the TV went off on Couch TV or its home, and its home was in front): if it
+     * rightly left an input or an app alone, opening Couch TV by hand later is not a miss.
      */
-    fun isMiss(sinceWake: Long, cameOnSinceWake: Boolean): Boolean =
-        !cameOnSinceWake && sinceWake > CAME_ON_MS && sinceWake <= MISS_WINDOW_MS
+    fun isMiss(sinceWake: Long, cameOnSinceWake: Boolean, wantedOpen: Boolean): Boolean =
+        wantedOpen && !cameOnSinceWake && sinceWake > CAME_ON_MS && sinceWake <= MISS_WINDOW_MS
 
     /** Show the card now? [misses]: counted so far, including this one. */
     fun showCard(misses: Int, neverAgain: Boolean, sinceLastCardMs: Long?): Boolean =
@@ -76,7 +93,7 @@ object WakeRules {
 
     /** Latest MOVE_TO_FOREGROUND package from (timestamp, package) pairs, ignoring system windows. */
     fun lastForeground(events: List<Pair<Long, String>>, sinceMs: Long): String? =
-        events.filter { it.first >= sinceMs && it.second !in NOT_SCREENS }.maxByOrNull { it.first }?.second
+        events.filter { it.first >= sinceMs && it.second !in NOT_SCREENS && !isDream(it.second) }.maxByOrNull { it.first }?.second
 
     // ------------------------------------------------------------------------------------ brands and words
 
@@ -97,7 +114,11 @@ object WakeRules {
     }
 
     /** Which of the ways Android allows an app to open a screen from the background this TV has. */
-    class Means(val overlay: Boolean, val watch: Boolean, val watchBuild: Boolean, val usage: Boolean, val sdk: Int) {
+    class Means(val overlay: Boolean, val watch: Boolean, val watchBuild: Boolean, val usage: Boolean, val sdk: Int,
+                /** The Play build: it opens at power on through Home presses only, and has no overlay or usage permission to ask for. */
+                val play: Boolean = false,
+                /** Whether this TV has the Settings screen for each (an intent that resolves), so the card lists a path only where it exists. */
+                val overlayScreen: Boolean = true, val usageScreen: Boolean = true, val accessScreen: Boolean = true) {
         /** Android 9 and older let any app start a screen; newer ones need a running watch or "Display over other apps". */
         val canOpen: Boolean get() = sdk <= 28 || overlay || watch
     }
@@ -128,9 +149,10 @@ object WakeRules {
             n++; lines.add("Step $n. Set Power on behaviour to Home screen, not Last input.")
         }
         // the Home button watch is a normal step on every Android TV and Google TV (owner, 4 Dec 2026)
-        if (m.watchBuild && !m.watch) { n++; lines.add("Step $n. Turn on Home button watch: $PATH_WATCH") }
-        if (!m.overlay && m.sdk > 28) { n++; lines.add("Step $n. Turn on Display over other apps: $PATH_OVERLAY") }
-        if (!m.usage) { n++; lines.add("Step $n. Optional, so Couch TV can see what was open: $PATH_USAGE") }
+        if (m.watchBuild && !m.watch && m.accessScreen) { n++; lines.add("Step $n. Turn on Home button watch: $PATH_WATCH") }
+        // the Play build has neither permission, and a TV without the screen has no path to it
+        if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) { n++; lines.add("Step $n. Turn on Display over other apps: $PATH_OVERLAY") }
+        if (!m.play && !m.usage && m.usageScreen) { n++; lines.add("Step $n. Optional, so Couch TV can see what was open: $PATH_USAGE") }
         if (!m.watchBuild) lines.add(COMPUTER_LINE)
         if (b == Brand.GOOGLE || b == Brand.FIRE) lines.add("Google's or Amazon's own home may show for a moment first. Couch TV then comes back on top.")
         if (lines.isEmpty()) lines.add(NOTHING_POSSIBLE)
@@ -138,7 +160,9 @@ object WakeRules {
     }
 
     /** Step 1's plain "When you switch the TV on" line, matching what this TV will really do. */
+    const val PLAY_SWITCH_ON = "When you switch the TV on: your TV's own home shows first. Couch TV does not open by itself in this version. Press Home or open it from your apps."
     fun switchOnLine(m: Means, googleTv: Boolean, enabled: Boolean = true): String = when {
+        m.play -> PLAY_SWITCH_ON
         !enabled -> "When you switch the TV on: Couch TV stays out of the way. Open it from your apps."
         m.canOpen -> "When you switch the TV on: Couch TV opens again if it was open when the TV went off. If the TV starts on an input or live TV, Couch TV stays out of the way."
         m.watchBuild -> "When you switch the TV on: " + (if (googleTv) "Google TV" else "your TV's own home") + " shows first. Turn on Home button watch (" + PATH_WATCH.trimEnd('.') + ") and Couch TV comes on by itself."
@@ -147,5 +171,5 @@ object WakeRules {
 
     /** Step 1's walk through for the Home button watch, a normal step on every TV that has it in this APK. Null when it is on already or this APK has none. */
     fun watchStepLine(m: Means): String? =
-        if (m.watchBuild && !m.watch) "Turn on Home button watch: $PATH_WATCH" else null
+        if (m.watchBuild && !m.watch && m.accessScreen) "Turn on Home button watch: $PATH_WATCH" else null
 }
