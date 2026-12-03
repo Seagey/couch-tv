@@ -148,7 +148,7 @@ class WakeRulesTest {
             val lines = WakeRules.fixPlan(b, means(play = true)).lines.joinToString("\n")
             assertFalse(lines.contains(WakeRules.PATH_OVERLAY)); assertFalse(lines.contains(WakeRules.PATH_USAGE))
         }
-        assertEquals(WakeRules.PLAY_SWITCH_ON, WakeRules.switchOnLine(means(play = true, watch = true), true))
+        assertTrue(WakeRules.switchOnLine(means(play = true, watch = true), true).contains(WakeRules.COMPUTER_LINE)); assertEquals(WakeRules.PLAY_SWITCH_ON, WakeRules.switchOnLine(means(play = true, watch = true), true))
     }
     @Test fun aPathIsListedOnlyWhereItsSettingsScreenExists() {
         val lines = WakeRules.fixPlan(Brand.OTHER, means(overlayScreen = false, usageScreen = false, accessScreen = false)).lines.joinToString("\n")

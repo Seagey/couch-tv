@@ -160,7 +160,7 @@ object WakeRules {
     }
 
     /** Step 1's plain "When you switch the TV on" line, matching what this TV will really do. */
-    const val PLAY_SWITCH_ON = "When you switch the TV on: your TV's own home shows first. Couch TV does not open by itself in this version. Press Home or open it from your apps."
+    const val PLAY_SWITCH_ON = "When you switch the TV on: your TV's own home shows first. " + COMPUTER_LINE
     fun switchOnLine(m: Means, googleTv: Boolean, enabled: Boolean = true): String = when {
         m.play -> PLAY_SWITCH_ON
         !enabled -> "When you switch the TV on: Couch TV stays out of the way. Open it from your apps."
