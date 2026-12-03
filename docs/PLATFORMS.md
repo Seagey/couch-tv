@@ -38,7 +38,7 @@ A, B and C are the [three ways to run it](../README.md#three-ways-to-run-it).
 | **XGIMI projector** (Android TV 11, XK03H; Elfin Flip Plus WK03C) | Yes, through `apply.sh` (reported by users; the WK03C also needs its setup wizard switched off and `render_height` 720, see [the report](TV-COMPATIBILITY.md)) | Not reported | Yes. "Use as home screen" alone does not take the Home button there: use `apply.sh` (option A). No Wireless debugging: USB debugging opens ADB on 5555 (thanks nithinjak, [#159](https://github.com/Seagey/couch-tv/issues/159)) |
 | **Bell Streamer** (Bell Canada, Android TV 12) | Yes ([#168](https://github.com/Seagey/couch-tv/issues/168)): Bell's Fibe TV app is the home, so `apply.sh` switches the Home button watch on and couch-tv comes back after Fibe flashes up. Opening Fibe from the couch-tv tile works; a Fibe button on the remote brings couch-tv back instead | Not reported | Not reported |
 | **Nvidia Shield** | Yes | Yes | Yes |
-| **Fire TV on Fire OS** (Fire OS 6, 7 and 8: Fire TV Stick 4K 1st gen and newer, Stick 4K Max, Cube) | Partial. Takes the Home key back, but Amazon's home flashes up first | Partial | Partial. It takes the Home key back, but on current Fire OS the phone remote cannot press keys or type ([why](../on-tv/README.md#fire-tv-fire-os)) |
+| **Fire TV on Fire OS** (Fire OS 6, 7 and 8: Fire TV Stick 4K 1st gen and newer, Stick 4K Max, Cube) | Partial. Takes the Home key back on Fire OS 7 and 8 (Amazon's home flashes up first); on Fire OS 6 the accessibility watcher did not hold (use option C) | Partial (Home key watch on Fire OS 7 and 8 only) | Partial. It takes the Home key back (including Fire OS 6 with `couch-tv-ontv-watch.apk`), but on current Fire OS the phone remote cannot press keys or type ([why](../on-tv/README.md#fire-tv-fire-os)) |
 | **Fire TV on Vega OS** (Stick 4K Select and newer) | App only, built once with Amazon's free developer tools | With a computer at home that stays on: an app that opens itself when the stick comes up. Amazon's Home button still opens Amazon's home; the phone remote works while couch-tv is in front, and Netflix and YouTube open from the phone ([how](FIRE-VEGA.md)) | No |
 | **Samsung** (Tizen) | App only, opened from Samsung's app row (or reopened by its Autorun Last App) | With a computer at home: yes, as an app that opens itself, not a true home screen ([how](SAMSUNG.md)) | No |
 | **LG** (webOS) | App only, opened from LG's app row, while Developer Mode lasts | With a computer at home: as an app that opens itself, like the Samsung. Built, and run on ten real LGs so far ([how](LG.md)) | No |
@@ -72,7 +72,7 @@ YouTube button). It stays on, and a Home button watch (an accessibility service,
 
 ## Fire TV on Fire OS
 
-**At a glance.** Works as: the phone remote, app launching and couch-tv's home put back on top of Amazon's. Needs: `apply.sh` for options A and B, three one-off ADB grants for option C, and a release newer than 0.3 on Fire OS 6. Home button: Amazon's home flashes up for a moment, then couch-tv's home is back on top.
+**At a glance.** Works as: the phone remote, app launching and couch-tv's home put back on top of Amazon's. Needs: `apply.sh` for options A and B (Home key watch on Fire OS 7 and 8 only), three one-off ADB grants for option C (`couch-tv-ontv-watch.apk` brings Home back on Fire OS 6, 7 and 8), and a release newer than 0.3 on Fire OS 6. Home button: Amazon's home flashes up for a moment, then couch-tv's home is back on top.
 
 **Fire TV (Fire OS):** the phone remote and app launching work (with option C on current Fire OS,
 the phone remote's keys and typing do not: Amazon blocks an app from using the TV's own ADB, so
@@ -82,7 +82,9 @@ are closed, so `pair_tv.py` cannot pair), so for option B put `"adb_only": true`
 ADB from the computer instead (seen working on a Fire TV Cube 3rd gen, Fire OS 7). Amazon does not let another home
 screen replace its own, so couch-tv watches for Amazon's home and puts its own home back on top;
 Amazon's home still flashes up for a moment first. Options A and B: `apply.sh` switches the watch
-on by itself. Option C needs three one-off ADB grants: [on-tv/README.md](../on-tv/README.md#fire-tv-fire-os).
+on by itself on Fire OS 7 and 8; on Fire OS 6 (confirmed on an AFTMM with Android 7.1.2) the
+accessibility watcher did not hold, so option C (`couch-tv-ontv-watch.apk`) is the one that brings
+Home back. Option C needs three one-off ADB grants: [on-tv/README.md](../on-tv/README.md#fire-tv-fire-os).
 Fire OS 6 sticks (Android 7.1) need a release newer than 0.3.
 
 ## Samsung

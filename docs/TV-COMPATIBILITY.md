@@ -23,7 +23,7 @@ TVs, see their pages, and so has Hisense VIDAA; Philips Titan OS has answered a 
 | Epson LS650, LS800, and the Android TV streaming device that comes with the LS500 | Yes: they run Android TV, so the Android TV steps apply ([details](EPSON.md#other-ls-models)) | Not tested | Not tested |
 | Nvidia Shield | Yes | Yes | Yes |
 | Onn (Google TV) | Yes | Yes | Partial |
-| Fire TV on Fire OS 6, 7 and 8 (Stick 4K 1st and 2nd gen, Stick 4K Max, Cube) | Partial | Partial | Partial (home screen confirmed on a Stick 4K 2nd gen by a user; phone remote keys blocked on current Fire OS) |
+| Fire TV on Fire OS 6, 7 and 8 (Stick 4K 1st and 2nd gen, Stick 4K Max, Cube) | Partial (Home key watch on Fire OS 7 and 8 only; on Fire OS 6 the accessibility watcher did not hold) | Partial (Home key watch on Fire OS 7 and 8 only) | Partial (home screen confirmed on a Stick 4K 2nd gen and on an AFTMM with Fire OS 6 / Android 7.1.2 using `couch-tv-ontv-watch.apk`; phone remote keys blocked on current Fire OS) |
 | Fire TV on Vega OS (Stick 4K Select, Stick HD 2026, 4K gen 3) | App only: built with Amazon's free developer tools | With a computer at home that stays on: an app the bridge opens when the stick comes up, not a home screen (Amazon's Home button still opens Amazon's home). Phone remote arrows and OK while couch-tv is in front ([FIRE-VEGA.md](FIRE-VEGA.md)) | No |
 | Samsung (Tizen) | App only | As an app the bridge opens on power-on, not a home screen ([SAMSUNG.md](SAMSUNG.md)) | No |
 | LG (webOS) | Home screen: root only, fragile. As an app: while Developer Mode lasts ([LG.md](LG.md)) | As an app the bridge opens on power-on, like Samsung. Built, and run on thirteen real LGs so far ([LG.md](LG.md)) | No |
@@ -168,10 +168,12 @@ Not tested by the author. Each line is what someone said worked on their own dev
   fixed port 5555. The app has to pair with the TV once, and
   the port changes after a restart. See `on-tv/README.md` for how it handles that.
 - **Fire OS.** Amazon blocks real home screen replacement. The workarounds relaunch your app after
-  Amazon's home flashes up; for options A and B `apply.sh` switches that on, and the on-TV app
-  (option C) does it itself once three one-off ADB grants are given (`on-tv/README.md`, "Fire TV
-  (Fire OS)"). Fire OS 6 is Android 7.1 (Fire TV Stick 4K 1st gen); both apps run on it from the
-  release after 0.3, checked on an Android 7.1 emulator only. ADB from a computer works. Fire OS
+  Amazon's home flashes up; for options A and B `apply.sh` switches the accessibility watcher on
+  (Fire OS 7 and 8 only: on Fire OS 6, confirmed on an AFTMM with Android 7.1.2, the accessibility
+  watcher did not hold), and the on-TV app (option C, `couch-tv-ontv-watch.apk`) does it on Fire OS
+  6, 7 and 8 once three one-off ADB grants are given (`on-tv/README.md`, "Fire TV (Fire OS)").
+  Fire OS 6 is Android 7.1 (Fire TV Stick 4K 1st gen, AFTMM); both apps run on it from the
+  release after 0.3, and option C's Home watch is confirmed on a real AFTMM with Android 7.1.2. ADB from a computer works. Fire OS
   Current Fire OS (6.7.1.1, 7.6.6.9, 8.1.0.3 and newer) blocks an app on the TV from using the TV's own ADB, so on an up to
   date Fire TV option C's phone remote cannot press keys or type ([issue #12](https://github.com/Seagey/couch-tv/issues/12));
   option B can. `scripts/check-tv.py <tv address> --adb` now reads the Fire OS version and says which case yours is (only the version is read, and it has not run on a real Fire TV yet). Fire OS 6 never connects the accessibility watcher (it runs Amazon's own accessibility
