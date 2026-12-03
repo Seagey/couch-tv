@@ -48,6 +48,18 @@
   .entry label:first-child { margin-top: 0; }
   .links { display: flex; flex-wrap: wrap; gap: 8px; } .links .btn { margin-top: 8px; }
   .names { color: var(--ink); }
+  /* People on the no computer page: a name to change, then Up, Down and Remove */
+  button[hidden] { display: none; }
+  .who { list-style: none; padding: 0; margin: 12px 0 0; }
+  .who li { border-top: 1px solid var(--line); padding: 10px 0; margin: 0; color: var(--ink); }
+  .who form, .add-who { display: flex; gap: 8px; align-items: center; }
+  .who input, .add-who input { flex: 1; min-width: 0; }
+  .who button, .add-who button { margin: 0; flex: none; }
+  .who input[readonly] { background: transparent; border-color: transparent; padding-inline-start: 0; font-weight: 600; }
+  .who-acts { display: flex; gap: 8px; margin-top: 8px; }
+  .who-acts button { min-height: 44px; padding: 8px 14px; }
+  .who-acts .danger { margin-inline-start: auto; }
+  .who-from { font-size: 14px; margin: 4px 0 0; }
   :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
   .pick:focus-within { outline: 3px solid var(--amber); outline-offset: 2px; }
   #photos.over { border-color: var(--amber); background: #1f1b12; }
@@ -196,6 +208,18 @@
       <a class="btn go" href="/#sheet=people">Change people</a>
       <a class="btn" href="/#sheet=arrange">Arrange apps</a>
       <a class="btn" href="/#sheet=kids">Kids mode</a>
+    </div>
+    <!-- the Couch TV home app with no computer: there is no phone remote, so people are changed right here -->
+    <div id="people-edit" style="display:none">
+      <p id="people-none" style="display:none">No one yet.</p>
+      <ul class="who" id="people-list"></ul>
+      <form id="people-add" autocomplete="off">
+        <label for="people-new">Add a person</label>
+        <div class="add-who"><input id="people-new" maxlength="40" placeholder="Name" enterkeyhint="done"><button class="go" id="people-add-go" type="submit">Add</button></div>
+      </form>
+      <p class="who-from" id="people-full" style="display:none">Twelve people is the most.</p>
+      <p class="who-from" id="people-account" style="display:none">People from your Couch TV account are changed there, under Your home. They come back with the next design you send to this TV.</p>
+      <div class="msg" id="people-msg" role="status"></div>
     </div>
   </section>
 
@@ -492,14 +516,91 @@
     $('town-now').textContent = pl && pl.name ? placeLabel(pl) : (s.weather && s.weather.place) || 'Not set yet';
   }
 
-  // ---------------- people: shown here, changed in the phone remote's People sheet ----------------
+  // ---------------- people: shown here, changed in the phone remote's People sheet; with no computer there
+  // is no phone remote, so they are changed here (MODE "launcher", PhoneServer.kt /api/people) ----------------
   function showPeople() {
     var list = (SETTINGS && SETTINGS.people) || [];
     $('people-now').textContent = list.length ? list.map(function (p) { return p.name; }).join(', ') : 'No one yet.';
     $('kids-who').innerHTML = list.map(function (p) {
       return '<option value="' + String(p.id).replace(/[^A-Za-z0-9_-]/g, '') + '">' + esc(p.name) + '</option>';
     }).join('');
+    if (MODE === 'launcher') drawPeople(list);
   }
+  var WHO = [], WHO_DRAWN = '', whoBusy = false;
+  function drawPeople(list) {
+    var now = JSON.stringify(list);
+    if (now === WHO_DRAWN) return;   // never redrawn under someone typing when nothing changed
+    // a name half typed in another row is kept through a redraw
+    var typed = {};
+    Array.prototype.forEach.call($('people-list').querySelectorAll('li'), function (li) {
+      var p = WHO[+li.getAttribute('data-i')], v = li.querySelector('input').value;
+      if (p && v !== p.name) typed[p.id] = { was: p.name, v: v };
+    });
+    WHO = list; WHO_DRAWN = now;
+    var account = false;
+    $('people-list').innerHTML = list.map(function (p, i) {
+      if (p.account) account = true;
+      var acts = '';
+      if (list.length > 1) acts += '<button type="button" class="quiet" data-do="up"' + (i ? '' : ' disabled') + '>Up</button>' +
+        '<button type="button" class="quiet" data-do="down"' + (i < list.length - 1 ? '' : ' disabled') + '>Down</button>';
+      if (list.length > 1 && !p.account && !p.kids_mode) acts += '<button type="button" class="danger" data-do="remove">Remove</button>';
+      return '<li data-i="' + i + '"><form class="who-name"><input value="' + esc(p.name) + '" maxlength="40" aria-label="Name" autocomplete="off" enterkeyhint="done"' + (p.account ? ' readonly' : '') + '>' +
+        (p.account ? '' : '<button class="go" type="submit" hidden>Save</button>') + '</form>' +
+        (p.account ? '<p class="who-from">From your Couch TV account</p>' : p.kids_mode ? '<p class="who-from">Kids mode</p>' : '') +
+        (acts ? '<div class="who-acts">' + acts + '</div>' : '') + '</li>';
+    }).join('');
+    Array.prototype.forEach.call($('people-list').querySelectorAll('li'), function (li) {
+      var p = list[+li.getAttribute('data-i')], d = typed[p.id];
+      if (d && !p.account && d.was === p.name) { li.querySelector('input').value = d.v; li.querySelector('button[type="submit"]').hidden = false; }
+    });
+    $('people-none').style.display = list.length ? 'none' : '';
+    $('people-account').style.display = account ? '' : 'none';
+    $('people-add').style.display = list.length < 12 ? '' : 'none';
+    $('people-full').style.display = list.length < 12 ? 'none' : '';
+  }
+  // One change, then the list as the TV has it now. A refusal says why and reads the list again.
+  function peopleSend(change, okText) {
+    if (whoBusy) return Promise.resolve(false);
+    whoBusy = true;
+    say('people-msg', 'Saving…');
+    return api('POST', '/api/people', change).then(function (j) {
+      SETTINGS.people = j.people || []; showPeople(); say('people-msg', okText);
+      return true;
+    }).catch(function (e) {
+      say('people-msg', e.message);
+      $('people-msg').scrollIntoView({ block: 'nearest' });   // a refusal for a name higher up is still seen
+      return api('GET', '/api/settings').then(function (j) { SETTINGS = j; showPeople(); }, function () {}).then(function () { return false; });
+    }).then(function (done) { whoBusy = false; return done; });
+  }
+  function whoOf(el) { var li = el.closest('li[data-i]'); return li ? WHO[+li.getAttribute('data-i')] : null; }
+  $('people-list').addEventListener('input', function (e) {
+    var p = whoOf(e.target), b = e.target.form && e.target.form.querySelector('button[type="submit"]');
+    if (p && b) b.hidden = e.target.value.trim() === p.name;
+  });
+  $('people-list').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var p = whoOf(e.target); if (!p || p.account) return;
+    var input = e.target.querySelector('input'), name = input.value.replace(/\s+/g, ' ').trim();
+    if (name === p.name) { input.value = p.name; e.target.querySelector('button').hidden = true; return; }
+    input.blur();
+    peopleSend({ op: 'rename', id: p.id, name: name }, 'Saved.');
+  });
+  $('people-list').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-do]'); if (!b) return;
+    var p = whoOf(b); if (!p) return;
+    var what = b.getAttribute('data-do');
+    if (what === 'remove') {
+      var q = 'Take ' + p.name + ' off this TV?', P = window.PhoneWords;
+      if (!confirm((P && P.words(q)) || q)) return;
+      peopleSend({ op: 'remove', id: p.id }, 'Removed.');
+    } else peopleSend({ op: 'move', id: p.id, by: what === 'up' ? -1 : 1 }, 'Saved.');
+  });
+  $('people-add').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('people-new').value.replace(/\s+/g, ' ').trim();
+    if (!name) { say('people-msg', 'Type a name first.'); $('people-new').focus(); return; }
+    peopleSend({ op: 'add', name: name }, 'Added.').then(function (done) { if (done) $('people-new').value = ''; });
+  });
 
   // ---------------- photos: sent to the TV, which makes them screen size (Photos.kt) ----------------
   var MAX_PHOTOS = 50;
@@ -1612,7 +1713,7 @@
   // Who serves this page. The on-TV app (no mode): everything. A home computer ("bridge", for a Samsung,
   // LG, Roku or any TV it runs): the TV's own name, Ask AI, the TV's keys, updates and phones are set up on
   // that computer, so they are left out. The Couch TV home app with no computer ("launcher"): there is no
-  // phone remote, and people come from the Couch TV account.
+  // phone remote, so people are added and changed on this page, with no account (drawPeople).
   var MODE = 'on-tv';
   var NO_ATHOME = false;
   function applyMode(m, home) {
@@ -1644,8 +1745,10 @@
       $('photos-where').textContent = 'They go straight from this phone to your home computer, which makes them screen size and keeps them for the TV.';
     } else {
       $('to-remote').style.display = 'none';
-      $('people-how').textContent = 'People are set up in your free Couch TV account at couchtv.joshuaseage.com/account, under Your home. A design you send from that account to this TV can bring them. Each person gets their own Keep watching.';
+      $('people-how').textContent = 'Add, rename, remove and reorder who watches this TV. No account needed. One person: no switcher on the TV. Two: a switch. Three or more: a round icon with a list.';
       $('people-links').style.display = 'none';
+      $('people-now').style.display = 'none';
+      $('people-edit').style.display = '';
       $('home-off').style.display = 'none';
       $('tv').style.display = 'none';
     }

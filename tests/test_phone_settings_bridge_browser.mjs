@@ -122,7 +122,8 @@ try {
     await pg.evaluate(() => document.querySelectorAll("main > section.fold.shut").forEach((s) => s.classList.remove("shut")));
     await pg.waitForFunction(() => /One step left/.test(document.getElementById("home-state").textContent));
     ok(await pg.isHidden("#to-remote") && await pg.isHidden("#people-links"), "launcher: no links to a phone remote that is not there");
-    ok(/on the TV: Home settings, People/.test(await pg.textContent("#people-how")), "launcher: people are changed on the TV, it says where");
+    ok(/No account needed/.test(await pg.textContent("#people-how")) && await pg.isVisible("#people-add") && await pg.inputValue("#people-list input") === "Sam",
+      "launcher: people are added and changed right here, with no account");
     ok(await pg.isHidden("#home-off") && await pg.isVisible("#home"), "launcher: Use as home screen shows Android's own step, never a switch off");
     for (const id of ["tv", "kids-first", "ask", "upd", "tvname", "keys"]) ok(await pg.isHidden("#" + id), "launcher: left out #" + id);
     // its own paired phones (Fable 9): listed, and Forget every phone asks the app

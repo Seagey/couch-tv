@@ -175,9 +175,12 @@ The list order is the order on screen. After the first start the bridge keeps th
 up and down to move it, OK to drop) both change it. To start again from `config.json`, delete
 `bridge/data/people.json` and restart the bridge.
 
-With no bridge (option A) there is no phone to edit people, but Home settings on the TV (gear tile,
-People) adds, renames, removes and reorders them, and the TV keeps the list itself. With a bridge,
-Home settings saves to the same `bridge/data/people.json` the phone uses.
+With no bridge (option A) there is no phone remote: the phone page the TV serves itself (Settings,
+Set up from your phone, scan the code, People) adds, renames, removes and reorders them with no
+account, and the TV keeps the list. The last person cannot be removed, a kids profile cannot be
+removed there, and a name from a Couch TV account is changed in the account. A kids profile's
+`kids_mode` stays with its `id`. With a bridge, a name moved with the TV remote saves to the same
+`bridge/data/people.json` the phone uses.
 
 ## Kids mode
 

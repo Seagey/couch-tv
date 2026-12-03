@@ -172,8 +172,9 @@ Privacy clean is about the TV's own apps. For couch-tv's own apps, the README ha
   [What Setup sends when you link](../setup-app/README.md#what-stays-on-your-computer), and for how long it is kept.
   The other way is your choice: if you keep names, small photos, your town or a guest Wi-Fi in a Couch TV
   Studio account (Your home) and send a design to one of your own TVs, that TV keeps a copy in Home settings,
-  marked From your account, and draws the photos. They are never part of the design or Share this home. Home
-  settings, People takes them off the TV; clearing them in your account takes them off at the next send.
+  marked From your account, and draws the photos. They are never part of the design or Share this home.
+  Clearing them in your account takes them off at the next send. Names you add on the phone page with no
+  account stay on the TV.
 - Weather: the home asks Open-Meteo for the weather of the town you set, with no account.
   Weather data by Open-Meteo.com (CC BY 4.0); the TV credits it under the forecast, air quality and
   surf it opens. Town search uses Open-Meteo's place search: location data based on GeoNames

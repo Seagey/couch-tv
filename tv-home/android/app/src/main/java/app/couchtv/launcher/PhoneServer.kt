@@ -18,6 +18,7 @@ import java.net.NetworkInterface
  *  - Every /api call needs the token, except /api/health (says only whether you are paired), /api/pair and
  *    /api/pair/start. The token is checked before any body is read; a refused upload closes the connection.
  *  - Sizes: 4 KB to pair, 64 KB for any other call, 25 MB for a photo.
+ *  - Who watches (add, rename, remove, reorder) needs no account: /api/people.
  *  - Home settings, At home and a design's widget settings stay in the home page's own store on this TV:
  *    each call is handed to the page (Host.page, app.js tv.phonePage, tv.atHomeRead, tv.atHomeEdit), the
  *    way the on-TV app hands them in. Nothing is sent anywhere else, and no token or code is ever echoed.
@@ -177,6 +178,12 @@ class PhoneServer(private val host: Host, val auth: PhoneAuth, port: Int) : Nano
                 r.optString("file").takeIf { it.isNotEmpty() }?.let { host.deletePhoto(it) }
                 json(200, ok().put("count", r.optInt("count")))
             }
+            // who watches this TV, one change at a time, with no account (app.js phonePeopleEdit applies it)
+            "POST /api/people" -> {
+                val r = pageOr503("people", peopleChange(b))
+                if (!r.optBoolean("ok")) throw Refused(400, r.optString("error", "That did not save."))
+                json(200, ok().put("people", r.optJSONArray("people") ?: org.json.JSONArray()))
+            }
             "GET /api/home" -> json(200, ok(host.homeState()).put("fire_tv", false).put("watch", false))
             // the phones paired with this TV, and forgetting them all (each then needs the code from the TV again)
             "GET /api/phones" -> json(200, ok().put("phones", auth.phoneCount()))
@@ -244,6 +251,35 @@ class PhoneServer(private val host: Host, val auth: PhoneAuth, port: Int) : Nano
             if (lat.isNaN() || lon.isNaN() || lat !in -90.0..90.0 || lon !in -180.0..180.0 || pl.optString("name").isBlank())
                 throw Refused(400, "place needs a name, and lat and lon as numbers")
         }
+    }
+
+    /**
+     * One change to who watches this TV: {op: add, name}, {op: rename, id, name}, {op: remove, id} or
+     * {op: move, id, by: -1 or 1}, nothing more. Never a whole list, so a phone showing an old one cannot
+     * write over anyone. Only a fresh object of these checked values reaches the page.
+     */
+    private fun peopleChange(b: JSONObject): JSONObject {
+        val op = b.opt("op") as? String
+        val keys = PEOPLE_OPS[op] ?: throw Refused(400, "That change to people is not known.")
+        if (b.keys().asSequence().toSet() != keys) throw Refused(400, "That change to people is not known.")
+        val out = JSONObject().put("op", op)
+        if ("id" in keys) {
+            val id = b.opt("id") as? String
+            if (id.isNullOrEmpty() || id.length > 64 || CONTROL.containsMatchIn(id)) throw Refused(400, "That person is not on the TV any more.")
+            out.put("id", id)
+        }
+        if ("name" in keys) {
+            val name = (b.opt("name") as? String)?.replace(CONTROL, " ")?.trim()
+            if (name.isNullOrEmpty()) throw Refused(400, "Type a name first.")
+            if (name.length > 200) throw Refused(400, "That name is too long.")
+            out.put("name", name)
+        }
+        if ("by" in keys) {
+            val by = b.opt("by") as? Int
+            if (by != -1 && by != 1) throw Refused(400, "That change to people is not known.")
+            out.put("by", by)
+        }
+        return out
     }
 
     private fun settings(r: JSONObject): JSONObject = ok().put("mode", "launcher")
@@ -318,6 +354,9 @@ class PhoneServer(private val host: Host, val auth: PhoneAuth, port: Int) : Nano
         const val PORT = 5400
         const val MAX_UPLOAD = 25L * 1024 * 1024
         private val PATCH_KEYS = setOf("place")
+        private val PEOPLE_OPS = mapOf("add" to setOf("op", "name"), "rename" to setOf("op", "id", "name"),
+            "remove" to setOf("op", "id"), "move" to setOf("op", "id", "by"))
+        private val CONTROL = Regex("[\\u0000-\\u001f\\u007f\\u2028\\u2029]")
         private val WORDS = Regex("/tv/(phone-words|caps-words)\\.js")
         private val KIT = Regex("/tv/((icon-sets|app-catalogue|widget-words|widget-lines|widgets|widget-caps|qr)\\.js|widgets\\.css|app-icons/[a-z0-9_.-]{1,40}\\.png)")
         private val PKG = Regex("[A-Za-z0-9_.]{3,120}")

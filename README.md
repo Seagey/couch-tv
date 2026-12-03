@@ -228,8 +228,9 @@ it needs the parent PIN. Optional, and off unless you set it up.
 ## Settings on the TV
 
 No computer and no `config.json` needed for the everyday settings. Pick the gear in the dock, or
-press the remote's own Settings button, and change the language, the place for the weather, the
-look and scenes, your apps and their order, the people and the quick buttons, with any remote.
+press the remote's own Settings button, and change the language, the weather, the look and scenes,
+your apps and their order and the quick buttons, with any remote. Your town and
+[who is watching](docs/TV-HOME.md#people) are set on your phone, with no account.
 
 <p align="center"><img src="docs/screens/home-settings.jpg" alt="Home settings on the TV" width="80%"></p>
 
