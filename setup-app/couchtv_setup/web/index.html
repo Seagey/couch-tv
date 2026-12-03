@@ -95,6 +95,7 @@
   <!-- find -->
   <section data-step="find">
     <h1>Which TV is yours?</h1>
+    <p class="notice wake-lost" hidden></p>
     <p class="lede" id="find-status">Looking on your Wi-Fi…</p>
     <div id="found" class="grid"></div>
     <div id="find-help" class="card empty" hidden>
@@ -401,6 +402,7 @@
       <label class="tick"><input type="radio" name="ha-send" id="ha-send-keep" value="keep" checked> Keep what the TV has</label>
     </fieldset>
     <label class="tick" hidden><input type="checkbox" id="ambient"> Switch off ambient mode</label>
+    <label class="tick"><input type="checkbox" id="sleep-test" checked> Test a sleep and wake. The TV will turn off and on for a moment, and a connected soundbar may too.</label>
     <label class="tick"><input type="checkbox" id="restart-test"> Also test a full restart. The TV restarts and this takes about two minutes.</label>
     <p class="notice" id="plan-account" hidden></p>
     <p class="small" id="tcl-note" hidden><b>TCL:</b> after setting up, open the TV's <b>Settings, Accessibility</b> and check both Couch TV services are switched on. On TCL TVs that keeps Couch TV as the home after a restart.</p>
@@ -470,6 +472,7 @@
       <p class="small helperline" hidden><span class="hl-text"></span> <button class="info" type="button" data-info="helper-info" aria-label="More about this">i</button></p>
       <p class="infotext" id="helper-info" hidden>Pause it or turn it off from its icon in the menu bar or tray, or from More.</p>
       <p class="notice" id="done-line" aria-live="polite" hidden></p>
+      <p class="notice wake-lost" hidden></p>
       <div class="card flat linkpanel" id="fl-panel" hidden>
         <h2>Sign in to link this TV</h2>
         <div id="fl-ask">
@@ -482,6 +485,13 @@
       <p class="hint" id="link-status" aria-live="polite" hidden></p>
       <div class="actions" id="link-fix" hidden><button class="btn ghost" id="link-fix-go" type="button">Find the TV</button></div>
     </div>
+  </section>
+
+  <section data-step="poweron" class="sheet">
+    <h1>One thing to do on the TV</h1>
+    <p class="lede" id="power-words"></p>
+    <p class="small">This setting lives in the TV's own menu. It is what makes Couch TV the first thing you see when the TV turns on.</p>
+    <div class="actions"><button class="btn go" id="power-go" type="button"><span>Done</span></button></div>
   </section>
 
   <section data-step="whatdone" class="sheet">

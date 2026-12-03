@@ -48,8 +48,7 @@ BRAND_STEP = {
     "tcl": "On the TV: " + MENU,
 }
 GENERIC_STEP = ("On the TV: open Settings, System, Power and energy, and look for Power on behaviour (some brands call it "
-                "Power on source or Start up). Choose Home screen, not Last input. If your TV has no such item, it already "
-                "starts on its home and there is nothing to change.")
+                "Power on source or Start up). Choose Home screen, not Last input. If your TV has no such item, leave it.")
 
 
 def _ints(text):
@@ -173,30 +172,55 @@ def _wait_front(tv, pkg, seconds):
     return _front_has(tv, pkg)
 
 
-def sleep_wake(tv, pkg=HOME, settle=6, wait=15):
-    """Sleep, wait, wake, look. Only when Couch TV is in front first (nothing else on the screen is ever covered or put to
-    sleep by surprise). {"status": "ok" | "failed" | "skipped" | "unchecked", "front": ..., "words": ...}."""
+def _asleep(tv):
+    """True when the TV says it is asleep (or dozing), False when it says awake, None when it does not say."""
+    out = tv.shell("dumpsys power | grep -m1 mWakefulness=") or ""
+    m = re.search(r"mWakefulness=(\w+)", out)
+    if not m:
+        return None
+    return m.group(1).lower() in ("asleep", "dozing")
+
+
+LOST_WORDS = ("Setup lost the TV while it slept and it did not come back over Wi-Fi. Turn it on with the TV remote, press Home, "
+              "and carry on.")
+
+
+def sleep_wake(tv, pkg=HOME, settle=6, wait=15, agree=True):
+    """Sleep, check the TV really slept, wake, look. Only when the person agreed, and only when Couch TV is in front first
+    (nothing else on the screen is ever covered or put to sleep by surprise).
+    {"status": "ok" | "failed" | "skipped" | "unchecked", "front": ..., "words": ...}. "remote": True when the TV needs its remote."""
+    if agree is not True:
+        return {"status": "skipped", "front": "", "words": "The sleep and wake test was not run."}
     try:
         if not _front_has(tv, pkg):
             return {"status": "skipped", "front": steps.front(tv),
                     "words": "Couch TV was not on screen, so the sleep and wake test did not run. Press Home and run it again."}
         tv.key("SLEEP")
         time.sleep(settle)
-        tv.key("WAKEUP")
+        try:
+            slept = _asleep(tv)
+        except TvError:
+            return {"status": "unchecked", "front": "", "remote": True, "words": LOST_WORDS}   # asleep with the Wi-Fi off
+        if slept is False:
+            return {"status": "unchecked", "front": steps.front(tv),
+                    "words": "The TV did not go to sleep when asked, so the sleep and wake test checked nothing."}
+        try:
+            tv.key("WAKEUP")
+        except TvError:
+            return {"status": "unchecked", "front": "", "remote": True, "words": LOST_WORDS}
         time.sleep(2)
         ok = _wait_front(tv, pkg, wait)
         return {"status": "ok" if ok else "failed", "front": steps.front(tv),
                 "words": ("Tested a sleep and wake: Couch TV was in front when the TV woke up." if ok else
                           "Tested a sleep and wake: the TV woke up on its own home, not Couch TV.")}
     except TvError:
-        return {"status": "unchecked", "front": "",
-                "words": "The TV went to sleep and Setup could not reach it afterwards to look. Switch the TV on and press Home."}
+        return {"status": "unchecked", "front": "", "remote": True, "words": LOST_WORDS}
 
 
 def rebind_watch(tv, present=None):
     """The Home button watch taken out of the accessibility list and put back, the way Setup does it at install."""
     present = steps._packages(tv) if present is None else present
-    if HOME not in present or not any(p in present for p in steps.STOCK_HOMES):
+    if HOME not in present:
         return False
     cur = tv.shell("settings get secure enabled_accessibility_services").strip()
     parts = [s for s in cur.split(":") if s and s != "null"]
@@ -224,10 +248,10 @@ def repair(tv):
         steps.wait_watch_bound(tv, 6)
 
 
-def test_and_repair(tv):
-    """The sleep and wake test, and if Couch TV did not come back, the repair and one more test.
+def test_and_repair(tv, agree=True):
+    """The sleep and wake test (only when the person agreed), and if Couch TV did not come back, the repair and one more test.
     status: ok | repaired | failed | skipped | unchecked."""
-    first = sleep_wake(tv)
+    first = sleep_wake(tv, agree=agree)
     if first["status"] != "failed":
         return first
     try:
@@ -235,8 +259,9 @@ def test_and_repair(tv):
         tv.key("HOME")
         time.sleep(2)
     except TvError:
-        return dict(first, status="unchecked", words="Couch TV did not come back after the sleep and wake, and the TV stopped answering "
-                                                      "during the repair. Switch the TV on, press Home, and run the test again.")
+        return dict(first, status="unchecked", remote=True,
+                    words="Couch TV did not come back after the sleep and wake, and Setup lost the TV during the repair. "
+                          "Switch the TV on, press Home, and run the test again.")
     again = sleep_wake(tv)
     if again["status"] == "ok":
         return dict(again, status="repaired",
@@ -275,15 +300,15 @@ def restart_test(tv, agree, wait_back=None, back_s=240, front_s=120):
             except Exception:
                 continue
         if not up:
-            return {"status": "unchecked", "words": "The TV did not come back to Setup within four minutes, so the restart test could "
-                                                    "not look. Switch the TV on and check what it shows."}
+            return {"status": "unchecked", "words": "The TV did not come back to Setup within four minutes, so the restart test did "
+                                                    "not finish. Switch the TV on and check what it shows."}
         ok = _wait_front(tv, HOME, front_s)
         return {"status": "ok" if ok else "failed",
                 "words": ("Tested a full restart: Couch TV was in front when the TV came back." if ok else
                           "Tested a full restart: the TV came back on its own home, not Couch TV. Keep this computer on and Couch TV "
                           "opens every time the TV turns on, even after a restart.")}
     except TvError:
-        return {"status": "unchecked", "words": "The TV stopped answering during the restart test. Switch it on and check what it shows."}
+        return {"status": "unchecked", "words": "Setup lost the TV during the restart test. Switch it on and check what it shows."}
 
 
 # ---- 6: undo ----
@@ -302,3 +327,21 @@ def undo(tv):
             back.append("Power on behaviour put back")
     tv.shell(f"rm -f {RECORD_FILE}")
     return back
+
+
+# ---- 7: the computer choice, ticked for you ----
+
+NO_RESTART_NEED = ("tcl", "amazon")     # these two come back on their own home (the boot jump), so a restart is not what fails
+
+
+def wake_default(tv, test, restart):
+    """Should "Keep this computer on" be ticked for the person? Yes when any test failed or could not finish, and on every
+    brand where a restart is known to fail (all except TCL and Fire TV) unless the restart test ran and passed."""
+    status = (test or {}).get("status")
+    rstatus = (restart or {}).get("status")
+    if status in ("failed", "unchecked") or rstatus in ("failed", "unchecked"):
+        return True
+    if rstatus == "ok":
+        return False
+    text = " ".join((tv.prop("ro.product.manufacturer") or "", tv.prop("ro.product.brand") or "")).lower()
+    return not any(b in text for b in NO_RESTART_NEED)

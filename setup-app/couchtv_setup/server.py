@@ -180,6 +180,11 @@ def _attach(tv, ip, route):
     S.tv_key = steps.tv_key(tv)
     S.profile = tvprofile.read(tv, S.facts)
     _remember(ip, S.facts, route=route, key=S.tv_key, **_names(tv))
+    try:
+        if _wake_on(tv):                 # a TV the helper opens Couch TV on is connected again: the helper asks it again at once
+            hconfig.add_wake_tv(_wake_entry(tv))
+    except Exception:
+        pass
     return {"facts": S.facts, "route": route, "profile": S.profile}
 
 
@@ -465,7 +470,8 @@ def _studio_url():
 def helper_state():
     cfg = hconfig.load()
     return {"mode": cfg["mode"], "autostart": hautostart.is_enabled(), "intent": S.intent, "smart_kind": S.smart_kind,
-            "can_autostart": True, "tvs": cfg["tvs"], "wake_tvs": cfg["wake_tvs"]}
+            "can_autostart": True, "tvs": cfg["tvs"], "wake_tvs": cfg["wake_tvs"],
+            "wake_lost": [t.get("name") or "TV" for t in cfg["wake_tvs"] if t.get("link") == "rejected"]}
 
 
 def helper_api(name, body):
@@ -813,6 +819,7 @@ def api(method, path, body):
         ambient_off = bool(body.get("ambient_off", False))   # off unless asked (the Tidy up step owns this switch)
         ontv_off = bool(body.get("ontv_home_off", True))
         restart_test = body.get("restart_test") is True      # asked in the plan screen, off unless ticked
+        sleep_test = body.get("sleep_test") is not False     # asked in the plan screen, ticked unless the person unticked it
 
         def setup(progress):
             if not ontv_off and steps.ontv_home(tv)["takes_home"]:
@@ -841,12 +848,11 @@ def api(method, path, body):
             if r.get("front"):
                 from . import autostart       # the real test: a sleep and wake, with the repair if Couch TV did not come back
                 progress(0.985, "Testing a sleep and wake")
-                r.setdefault("autostart", {})["test"] = autostart.test_and_repair(tv)
+                r.setdefault("autostart", {})["test"] = autostart.test_and_repair(tv, agree=sleep_test)
                 if restart_test:
                     progress(0.99, "Testing a full restart")
                     r["autostart"]["restart"] = autostart.restart_test(tv, True)
-                r["autostart"]["wake_default"] = (r["autostart"]["test"]["status"] in ("failed", "unchecked")
-                                                  or (r["autostart"].get("restart") or {}).get("status") == "failed")
+                r["autostart"]["wake_default"] = autostart.wake_default(tv, r["autostart"]["test"], r["autostart"].get("restart"))
                 r["autostart"]["wake_on"] = _wake_on(tv)
             if r.get("front"):
                 progress(0.99, "Measuring how smoothly this TV draws Couch TV")
@@ -908,12 +914,13 @@ def api(method, path, body):
         ip, key = S.ip, S.tv_key
 
         def undo_job(p):
-            out = steps.undo(tv, p)
             try:
-                hconfig.remove_wake_tv(ip=ip, key=key)       # the helper stops opening Couch TV on this TV
-            except Exception:
-                pass
-            return out
+                return steps.undo(tv, p)
+            finally:
+                try:
+                    hconfig.remove_wake_tv(ip=ip, key=key)   # the helper stops opening Couch TV on this TV, even if an uninstall failed
+                except Exception:
+                    pass
         return run_job("undo", undo_job)
     if path == "/api/connect/scan":
         return run_job("connect-scan", _connect_scan)

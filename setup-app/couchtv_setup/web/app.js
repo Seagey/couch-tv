@@ -65,8 +65,8 @@
   // The screens in the order the person walked them. Back goes to the one before, skipping screens that
   // only make sense while something is running (the Allow wait, the progress screen, the blocked screen).
   var nav = [], current = null, flow = 0;
-  var TRANSIENT = { allow: 1, work: 1, blocked: 1, closed: 1 };
-  var STAGE = { whatdone: 2, "ask-ai": 2, done: 2, extras: 2, "helper-on": 2, connect: 2, "connect-done": 2 };   // tidy counts as part of Set up your TV
+  var TRANSIENT = { allow: 1, work: 1, blocked: 1, closed: 1, poweron: 1 };
+  var STAGE = { poweron: 2, whatdone: 2, "ask-ai": 2, done: 2, extras: 2, "helper-on": 2, connect: 2, "connect-done": 2 };   // tidy counts as part of Set up your TV
   var NO_STEPS = { closed: 1, undo: 1, undone: 1, done: 1 };
   var workKind = "setup";
 
@@ -83,9 +83,20 @@
     }
     chrome(step);
     if (step === "done") refreshHome();
+    if (step === "done" || step === "find") wakeLost();
     window.scrollTo(0, 0);
     var h = document.querySelector('section[data-step="' + step + '"] h1');
     if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
+
+  // A TV that turned this computer's key down: one plain line (the helper cannot ask again without the person)
+  function wakeLost() {
+    api("/api/helper/state").then(function (h) {
+      var names = (h && h.wake_lost) || [];
+      var line = names.length ? (names.length === 1 ? names[0] + ": " : names.join(", ") + ": ") +
+        "Open Couch TV Setup and press Connect to link this TV again." : "";
+      document.querySelectorAll(".wake-lost").forEach(function (p) { p.textContent = line; p.hidden = !line; });
+    }, function () {});
   }
 
   function chrome(step) {
@@ -916,7 +927,7 @@
     named.then(function () {
       // names and a weather place are not asked here any more: an account's home details still go on the TV
       return job("/api/setup", { ambient_off: $("ambient").checked, ontv_home_off: $("ontv-off").checked, people: [], weather: null,
-        restart_test: $("restart-test").checked,
+        restart_test: $("restart-test").checked, sleep_test: $("sleep-test").checked,
         replace_ha: !$("ha-row").hidden && $("ha-send-yes").checked },
         working("Setting up " + name, "setup"));
     })
@@ -934,7 +945,7 @@
     if (a.test) lines.push(a.test.words);
     if (a.restart) lines.push(a.restart.words);
     (a.grants || []).forEach(function (g) { if (g.status === "done") lines.push(g.words); });
-    if (a.power_on && a.power_on.status !== "already" && a.power_on.status !== "not_needed") lines.push(a.power_on.words);
+    if (a.power_on && a.power_on.status === "set") lines.push(a.power_on.words);   // the one to do by hand has its own screen
     lines.forEach(function (l) { var li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
     ul.hidden = !lines.length;
     row.hidden = false;
@@ -950,6 +961,8 @@
     box.onchange = function () { send(box.checked); };
     if (box.checked && !a.wake_on) send(true);
   }
+
+  $("power-go").addEventListener("click", function () { var f = state.afterPower; state.afterPower = null; if (f) f(); });
 
   function finish(r, name) {
     var ul = $("done-account"); ul.textContent = "";
@@ -994,8 +1007,16 @@
     // linked TV: one Connect everything step before the home (Skip for now goes to the home); else straight to the home
     if (state.linked === true && !state.kept) autoHelper();
     var next = state.linked === true && !state.kept && state.accountMode !== "off" && window.CouchConnect ? "connect" : "done";
-    show(next);
-    if (tidyOn() && !state.kept) openTidy(next);   // the optional step between progress and the next screen
+    function goOn() {
+      show(next);
+      if (tidyOn() && !state.kept) openTidy(next);   // the optional step between progress and the next screen
+    }
+    var pw = r.autostart && r.autostart.power_on;
+    if (pw && pw.status === "manual" && !state.kept) {     // one plain step on the TV, on its own screen
+      text("power-words", pw.words);
+      state.afterPower = goOn;
+      show("poweron");
+    } else goOn();
   }
 
   // The finish screen follows what is true: ready, installed but not linked, or (no account on this Setup) just ready.

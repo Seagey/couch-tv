@@ -50,10 +50,14 @@ class AutoTv(FakeTv):
         self.reboots = 0
         self.front_after_boot = None
         self.booted = True
+        self.ignore_sleep = False       # a TV that ignores KEYCODE_SLEEP over ADB
+        self.drop_on_sleep = False      # a TV that drops its Wi-Fi as it sleeps
 
     def key(self, name):
         self.keys.append(name)
         if name == "SLEEP":
+            if self.ignore_sleep:
+                return
             self.awake, self.front_pkg = False, ""
         elif name == "WAKEUP":
             if self.drop_on_wake:
@@ -102,6 +106,10 @@ class AutoTv(FakeTv):
             return ""
         if c == "getprop sys.boot_completed":
             return "1" if self.booted else ""
+        if c.startswith("dumpsys power"):
+            if not self.awake and self.drop_on_sleep:
+                raise TvError("The TV stopped answering", "lost")
+            return "  mWakefulness=" + ("Awake" if self.awake else "Asleep")
         if c.startswith("dumpsys window") and not self.awake:
             return "  mCurrentFocus=null"
         return super()._one(c)
@@ -295,11 +303,73 @@ class SleepWake(unittest.TestCase):
         r = autostart.sleep_wake(tv)
         self.assertEqual(r["status"], "unchecked")
 
+    def test_it_asks_first_and_does_nothing_when_the_person_says_no(self):
+        tv = AutoTv("google")
+        self.front_home(tv)
+        r = autostart.test_and_repair(tv, agree=False)
+        self.assertEqual(r["status"], "skipped")
+        self.assertEqual(tv.keys, [])
+        self.assertEqual(autostart.sleep_wake(tv, agree=None)["status"], "skipped")
+
+    def test_a_tv_that_ignores_sleep_is_not_a_pass(self):
+        tv = AutoTv("google")
+        tv.ignore_sleep = True
+        self.front_home(tv)
+        r = autostart.sleep_wake(tv)
+        self.assertEqual(r["status"], "unchecked")
+        self.assertNotIn("WAKEUP", tv.keys)
+        self.assertIn("did not go to sleep", r["words"])
+
+    def test_a_tv_that_drops_wifi_asleep_says_to_use_the_remote_and_setup_carries_on(self):
+        tv = AutoTv("google")
+        tv.drop_on_sleep = True
+        self.front_home(tv)
+        r = autostart.test_and_repair(tv)
+        self.assertEqual(r["status"], "unchecked")
+        self.assertTrue(r["remote"])
+        self.assertIn("TV remote", r["words"])
+        self.assertIn("carry on", r["words"])
+        self.assertNotIn("WAKEUP", tv.keys)
+
     def test_the_repair_never_switches_off_googles_home(self):
         tv = AutoTv("google", wake_ok=False)
         self.front_home(tv)
         autostart.test_and_repair(tv)
         self.assertFalse([c for c in tv.log if c.startswith("pm disable")])
+
+
+class WakeDefault(unittest.TestCase):
+    ok = {"status": "ok"}
+
+    def test_ticked_after_any_failed_or_unfinished_test(self):
+        for maker in ("Sony", "TCL", "Amazon"):
+            tv = AutoTv("google", maker=maker)
+            self.assertTrue(autostart.wake_default(tv, {"status": "failed"}, None), maker)
+            self.assertTrue(autostart.wake_default(tv, {"status": "unchecked"}, None), maker)
+            self.assertTrue(autostart.wake_default(tv, self.ok, {"status": "failed"}), maker)
+
+    def test_ticked_by_default_on_every_brand_that_fails_at_restart_when_the_restart_was_not_tested(self):
+        for maker in ("Sony", "Hisense", "Philips", "Kogan", "Xiaomi"):
+            tv = AutoTv("google", maker=maker)
+            self.assertTrue(autostart.wake_default(tv, self.ok, None), maker)
+            self.assertTrue(autostart.wake_default(tv, {"status": "skipped"}, {"status": "skipped"}), maker)
+
+    def test_not_ticked_for_tcl_and_fire_tv_after_a_pass(self):
+        for maker in ("TCL", "Amazon"):
+            tv = AutoTv("google", maker=maker)
+            self.assertFalse(autostart.wake_default(tv, self.ok, None), maker)
+
+    def test_not_ticked_when_the_restart_test_passed(self):
+        tv = AutoTv("google", maker="Sony")
+        self.assertFalse(autostart.wake_default(tv, self.ok, {"status": "ok"}))
+
+
+class RebindWatch(unittest.TestCase):
+    def test_it_acts_on_a_tv_with_only_the_makers_own_home(self):
+        tv = AutoTv("android", sdk=30)
+        tv.packages = {"com.maker.home", "com.android.tv.settings", HOME}
+        self.assertTrue(autostart.rebind_watch(tv))
+        self.assertIn(steps.WATCH, tv.a11y)
 
 
 class RestartTest(unittest.TestCase):
