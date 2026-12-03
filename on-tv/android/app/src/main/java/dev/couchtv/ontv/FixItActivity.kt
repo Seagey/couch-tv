@@ -1,25 +1,45 @@
 package dev.couchtv.ontv
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.LinearLayout
 
 /**
  * The "Fix it" card (AUTOSTART-1204 fix 3): Couch TV did not open when the TV was switched on. The steps for this
  * TV's brand, one per line, big enough for the couch, with Done and Do not show again. Shown by WakeReturn.
+ * A step is listed only where this TV has its Settings screen (WakeReturn.means), and each has a button that opens
+ * that screen. Never asks for anything the Play build lacks (WakeRules.fixPlan).
  */
 class FixItActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val look = SetupLook(this)
-        val plan = WakeRules.fixPlan(WakeReturn.brand(this), WakeReturn.means(this))
+        val m = WakeReturn.means(this)
+        val plan = WakeRules.fixPlan(WakeReturn.brand(this), m)
         val card = look.card(width = 900)
         card.addView(look.heading(plan.title, 34f))
         for (l in plan.lines) card.addView(look.line(l, 24f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.px(12) })
+
+        // one button per step that has a screen to open on this TV
+        val fixes = ArrayList<View>()
+        if (m.watchBuild && !m.watch && m.accessScreen) {
+            if (checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                fixes.add(look.pill("Turn on the watch now", SetupLook.Kind.INK, small = true, on = { SelfRepair.clearDeclined(this); FireHome.selfEnableWatchNow(); finish() }))
+            }
+            fixes.add(look.pill("Open Accessibility", SetupLook.Kind.GHOST, small = true, on = { DisclosureActivity.openAccessibility(this) }))
+        }
+        if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(look.pill("Open Display over other apps", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.overlayIntent(this)) }))
+        if (!m.play && !m.usage && m.usageScreen) fixes.add(look.pill("Open Usage access", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.usageIntent()) }))
+        fixes.chunked(2).forEach { row -> card.addView(look.actions(*row.toTypedArray()), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(8) }) }
+
         val done = look.pill("Done", SetupLook.Kind.INK, on = { finish() })
         val never = look.pill("Do not show again", SetupLook.Kind.GHOST, on = { WakeReturn.neverAgain(this); finish() })
         card.addView(look.actions(done, never), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(24) })
         setContentView(look.screen(card, null))
         done.requestFocus()
     }
+
+    private fun open(i: Intent) { runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }

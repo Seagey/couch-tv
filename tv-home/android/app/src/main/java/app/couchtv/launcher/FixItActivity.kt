@@ -16,6 +16,7 @@ import android.widget.TextView
  * TV's brand, one per line, readable from the couch (24 dp, at least 32 px on a TV), with Done and Do not show again.
  */
 class FixItActivity : Activity() {
+    private fun open(i: android.content.Intent) { runCatching { startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun text(t: String, size: Float, bold: Boolean = false, colour: Int = Color.rgb(20, 24, 40)) = TextView(this).apply {
@@ -48,6 +49,21 @@ class FixItActivity : Activity() {
         }
         card.addView(text(plan.title, 32f, bold = true))
         for (l in plan.lines) card.addView(text(l, 24f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        // one button per step that has a screen to open on this TV (WakeReturn.means)
+        val m = WakeReturn.means(this)
+        val fixes = ArrayList<android.view.View>()
+        if (m.watchBuild && !m.watch && m.accessScreen) {
+            if (checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                fixes.add(button("Turn on the watch now", true) { FireWatch.ensure(this); finish() })
+            fixes.add(button("Open Accessibility", false) { open(WakeReturn.accessIntent()) })
+        }
+        if (!m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(button("Open Display over other apps", false) { open(WakeReturn.overlayIntent(this)) })
+        if (!m.usage && m.usageScreen) fixes.add(button("Open Usage access", false) { open(WakeReturn.usageIntent()) })
+        fixes.chunked(2).forEach { r ->
+            val fr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            r.forEachIndexed { i, v -> fr.addView(v, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) leftMargin = dp(16) }) }
+            card.addView(fr, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) })
+        }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val done = button("Done", true) { finish() }
         row.addView(done)
