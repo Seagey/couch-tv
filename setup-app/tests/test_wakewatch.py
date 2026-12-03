@@ -37,7 +37,13 @@ class WakeTv(FakeTv):
     def close(self):
         self.closed = True
 
+    window_null = False      # mCurrentFocus says null (a logo, a switch of input) while the resumed activity still answers
+
     def _one(self, c):
+        if c.startswith("dumpsys window") and self.window_null:
+            return "  mCurrentFocus=null"
+        if c.startswith("dumpsys activity") and self.window_null:
+            return "  mResumedActivity: ActivityRecord{1 u0 %s/.Main t1}" % self.front_pkg if self.front_pkg else ""
         if c.startswith("dumpsys power"):
             return "  mWakefulness=" + ("Awake" if self.awake else "Asleep")
         if c.startswith("am start -n " + steps.HOME_ACT):
@@ -95,6 +101,34 @@ class Wake(unittest.TestCase):
             self.assertEqual(w.step(), "idle")
         self.assertEqual(tv.started(), [])
 
+    def test_polling_only_asks_the_power_state_and_reads_no_window_until_a_wake(self):
+        tv = WakeTv("google")
+        w = watcher(tv)
+        w.step()
+        mark = len(tv.log)
+        for _ in range(10):
+            w.step()
+        asked = tv.log[mark:]
+        self.assertEqual(len(asked), 10)
+        self.assertTrue(all(c.startswith("dumpsys power") for c in asked), asked)
+        self.assertEqual(wakewatch.POLL_S, 5)
+        tv.awake = False
+        for _ in range(5):
+            w.step()
+        self.assertFalse([c for c in tv.log[mark:] if c.startswith("dumpsys window") or c.startswith("dumpsys activity")])
+
+    def test_leaving_the_screen_saver_is_not_a_wake(self):
+        tv = WakeTv("google")
+        w = watcher(tv)
+        w.step()
+        orig = tv._one
+        tv._one = lambda c: "  mWakefulness=Dreaming" if c.startswith("dumpsys power") else orig(c)
+        self.assertEqual(w.step(), "idle")
+        tv._one = orig
+        tv.front_pkg = GOOGLE_HOME
+        self.assertEqual(w.step(), "idle")             # awake again after the screen saver: no wake, nothing opened
+        self.assertEqual(tv.started(), [])
+
     def test_a_wake_to_an_hdmi_input_is_never_covered(self):
         tv = WakeTv("google")
         w = watcher(tv)
@@ -118,28 +152,83 @@ class Wake(unittest.TestCase):
         self.assertEqual(w.step(), "woke")
         self.assertEqual(tv.started(), [])
 
-    def test_nothing_readable_opens_only_if_couch_tv_was_in_front_at_sleep(self):
+    def test_an_empty_front_never_opens_even_if_couch_tv_was_in_front_at_sleep(self):
         tv = WakeTv("google")
-        w = watcher(tv, look_s=6)
-        sleep_then_wake(w, tv, "")
-        self.assertEqual(w.step(), "opened")
-        tv2 = WakeTv("google")
-        tv2.front_pkg = GOOGLE_HOME           # Google's home was in front at sleep, not Couch TV
-        w2 = watcher(tv2, look_s=6)
-        w2.step()
-        tv2.awake = False
-        w2.step()
-        tv2.awake, tv2.front_pkg = True, ""
-        self.assertEqual(w2.step(), "woke")
-        self.assertEqual(tv2.started(), [])
+        w = watcher(tv, look_s=20)
+        sleep_then_wake(w, tv, "")            # Couch TV was in front at sleep, then the TV shows nothing readable
+        self.assertEqual(w.step(), "woke")
+        self.assertEqual(tv.started(), [])
+        self.assertNotEqual(w.state, "opened")
 
-    def test_a_makers_own_home_counts_as_a_home(self):
+    def test_a_front_that_keeps_changing_never_opens(self):
+        tv = WakeTv("google")
+        w = watcher(tv, look_s=12)
+        sleep_then_wake(w, tv, "")
+        seq = iter([GOOGLE_HOME, "", GOOGLE_HOME, "", GOOGLE_HOME, ""] * 3)
+        orig = tv._one
+
+        def flicker(c):
+            if c.startswith("dumpsys window"):
+                return "  mCurrentFocus=Window{1 u0 %s/x}" % next(seq, "")
+            return orig(c)
+        tv._one = flicker
+        self.assertEqual(w.step(), "woke")
+        self.assertEqual(tv.started(), [])
+
+    def test_the_home_must_read_the_same_twice_in_a_row_before_it_opens(self):
+        tv = WakeTv("google")
+        w = watcher(tv, look_s=12)
+        sleep_then_wake(w, tv, GOOGLE_HOME)
+        reads = []
+        orig = tv._one
+
+        def count(c):
+            if c.startswith("dumpsys window"):
+                reads.append(c)
+            return orig(c)
+        tv._one = count
+        self.assertEqual(w.step(), "opened")
+        self.assertGreaterEqual(len(reads), 2)
+        self.assertGreaterEqual(w.clk.t, 2)         # it waited for the second read
+
+    def test_a_null_window_falls_back_to_the_resumed_activity(self):
+        tv = WakeTv("google")
+        tv.window_null = True
+        tv.front_pkg = GOOGLE_HOME
+        self.assertIn(GOOGLE_HOME, steps.front(tv))
+        self.assertEqual(wakewatch.front_pkg(tv), GOOGLE_HOME)
+        tv.front_pkg = ""
+        self.assertEqual(wakewatch.front_pkg(tv), "")      # nothing at all: empty, which never opens
+
+    def test_a_wake_with_a_null_window_and_hdmi_resumed_is_left_alone(self):
+        tv = WakeTv("google")
+        tv.window_null = True
+        w = watcher(tv)
+        sleep_then_wake(w, tv, HDMI)
+        self.assertEqual(w.step(), "left")
+        self.assertEqual(tv.started(), [])
+
+    def test_a_makers_own_home_counts_when_it_is_the_default_home(self):
         tv = WakeTv("android")
-        tv.other_homes = ["com.maker.home"]
+        tv.home = "com.maker.home/.Main"
         w = watcher(tv)
         sleep_then_wake(w, tv, "com.maker.home")
         self.assertEqual(w.step(), "opened")
         self.assertIn("com.maker.home", w.homes)
+
+    def test_settings_fallback_home_and_other_launchers_are_not_homes(self):
+        tv = WakeTv("android")
+        tv.other_homes = ["com.android.tv.settings", "com.maker.livetv", "com.maker.other"]
+        homes = wakewatch.home_packages(tv)
+        for p in ("com.android.tv.settings", "com.maker.livetv", "com.maker.other"):
+            self.assertNotIn(p, homes)
+        self.assertIn("com.google.android.tvlauncher", homes)
+        tv.home = "com.android.tv.settings/.FallbackHome"       # even if Settings answers as the default home
+        self.assertNotIn("com.android.tv.settings", wakewatch.home_packages(tv))
+        w = watcher(tv)
+        sleep_then_wake(w, tv, "com.android.tv.settings")
+        self.assertEqual(w.step(), "left")
+        self.assertEqual(tv.started(), [])
 
     def test_the_front_is_looked_at_again_when_a_logo_shows_first(self):
         tv = WakeTv("google")
@@ -209,9 +298,9 @@ class Reconnect(unittest.TestCase):
                 return new
             raise TvError("no", "lost")
         w = watcher(WakeTv("google"), connect=connect, locate=lambda e: "192.0.2.77", on_move=lambda was, e: moved.append((was, e["ip"])))
-        for _ in range(60):
+        for _ in range(600):
             w.step()
-            w.clk.t += 5
+            w.clk.t += 30
             if moved:
                 break
         self.assertEqual(moved, [("192.0.2.10", "192.0.2.77")])
@@ -219,6 +308,84 @@ class Reconnect(unittest.TestCase):
         w.clk.t += 100
         w.step()
         self.assertEqual(w.tv, new)
+
+    def test_the_network_is_not_searched_in_the_first_ten_minutes(self):
+        looks = []
+        w = watcher(WakeTv("google"), connect=lambda e: (_ for _ in ()).throw(TvError("no", "lost")),
+                    locate=lambda e: looks.append(w.clk.t) or None)
+        while w.clk.t < 590:
+            w.step()
+            w.clk.t += 5
+        self.assertEqual(looks, [])
+
+    def test_the_search_for_a_moved_tv_is_at_most_once_an_hour(self):
+        looks = []
+        w = watcher(WakeTv("google"), connect=lambda e: (_ for _ in ()).throw(TvError("no", "lost")),
+                    locate=lambda e: looks.append(w.clk.t) or None)
+        while w.clk.t < 3 * 3600:
+            w.step()
+            w.clk.t += 5
+        self.assertTrue(1 <= len(looks) <= 4, looks)
+        self.assertTrue(all(b - a >= wakewatch.RELOCATE_EVERY_S for a, b in zip(looks, looks[1:])), looks)
+        self.assertGreaterEqual(looks[0], wakewatch.RELOCATE_FIRST_S)
+
+    def test_a_tv_that_turns_the_key_down_is_asked_once_not_every_half_minute(self):
+        for code in ("not_allowed", "not_paired"):
+            tries = []
+
+            def connect(e):
+                tries.append(w.clk.t)
+                raise TvError("no", code)
+            looks = []
+            w = watcher(WakeTv("google"), connect=connect, locate=lambda e: looks.append(1))
+            while w.clk.t < 3600 * 12:
+                w.step()
+                w.clk.t += 5
+            self.assertEqual(len(tries), 1, code)
+            self.assertEqual(w.state, "rejected")
+            self.assertEqual(looks, [])               # the TV answered, so it is not searched for
+            self.assertIn("press Connect", w.last_words)
+            self.assertEqual(w.snapshot()["link"], "rejected")
+            while w.clk.t < 3600 * 25:
+                w.step()
+                w.clk.t += 5
+            self.assertEqual(len(tries), 2, code)       # a day later, once more
+
+    def test_pressing_connect_in_setup_asks_the_tv_again_at_once(self):
+        tries = []
+        ok = {"on": False}
+        tv = WakeTv("google")
+
+        def connect(e):
+            tries.append(w.clk.t)
+            if ok["on"]:
+                return tv
+            raise TvError("no", "not_allowed")
+        w = watcher(tv, connect=connect)
+        w.step()
+        self.assertEqual(w.state, "rejected")
+        ok["on"] = True
+        w.clk.t += 60
+        w.step()
+        self.assertEqual(len(tries), 1)
+        w.retry()
+        w.step()
+        self.assertEqual(len(tries), 2)
+        self.assertEqual(w.state, "watching")
+
+    def test_an_unreachable_tv_backs_off_to_a_minute_at_most(self):
+        tries = []
+
+        def connect(e):
+            tries.append(w.clk.t)
+            raise TvError("no", "lost")
+        w = watcher(WakeTv("google"), connect=connect)
+        while w.clk.t < 1800:
+            w.step()
+            w.clk.t += 1
+        gaps = [b - a for a, b in zip(tries, tries[1:])]
+        self.assertEqual(max(gaps), wakewatch.RETRY_MAX)
+        self.assertEqual(wakewatch.RETRY_MAX, 60)
 
     def test_nothing_ever_raises(self):
         tv = WakeTv("google")
@@ -355,6 +522,20 @@ class Fleet(unittest.TestCase):
         ctl.turn_off()
         self.assertTrue(w.stopped)
         self.assertEqual(made.watchers, {})
+
+    def test_the_menu_tells_the_real_state_of_each_link(self):
+        rows = [{"name": "A", "state": "watching"}, {"name": "B", "state": "reconnecting"}, {"name": "C", "state": "rejected"},
+                {"name": "D", "state": "asleep"}]
+        items = menu.build({"running": True, "tvs": [], "wake": rows, "awake": {"needed": True, "allow_sleep": False}})
+        labels = menu.labels(items)
+        self.assertIn("A: opens Couch TV when it switches on", labels)
+        self.assertIn("B: waiting for the TV to answer", labels)
+        self.assertIn("C: open Couch TV Setup and press Connect to link this TV again", labels)
+        self.assertNotIn("B: opens Couch TV when it switches on", labels)
+        self.assertNotIn("C: opens Couch TV when it switches on", labels)
+        for label in labels:
+            self.assertNotRegex(label or "", r"[–—]")
+            self.assertLessEqual(len((label or "").split()) - 1, 14)
 
     def test_the_menu_says_which_tv_opens_by_itself(self):
         items = menu.build({"running": True, "tvs": [], "wake": [{"name": "Lounge"}], "awake": {"needed": True, "allow_sleep": False}})

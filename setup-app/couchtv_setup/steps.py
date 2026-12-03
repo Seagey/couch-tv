@@ -659,11 +659,18 @@ def facts_tcl(tv):
     return "tcl" in (tv.prop("ro.product.manufacturer") + " " + tv.prop("ro.product.brand")).lower()
 
 
+_FRONT_PKG = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+/")
+
+
 def front(tv):
-    out = tv.shell("dumpsys window | grep -m1 mCurrentFocus")
-    if not out.strip():
-        out = tv.shell("dumpsys activity activities | grep -m1 mResumedActivity")
-    return out.strip()
+    """What is in front. mCurrentFocus first; when that says nothing (empty, or "mCurrentFocus=null" while the TV changes input or
+    shows its logo) the resumed activity answers (mResumedActivity, or topResumedActivity on newer Android)."""
+    out = tv.shell("dumpsys window | grep -m1 mCurrentFocus").strip()
+    if not _FRONT_PKG.search(out):
+        alt = tv.shell("dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'").strip()
+        if _FRONT_PKG.search(alt):
+            return alt
+    return out
 
 
 def check_home(tv, pkg=HOME_PKG):
