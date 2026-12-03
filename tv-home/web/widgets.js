@@ -1138,37 +1138,49 @@
     ["Europe/London", "America/New_York", "Asia/Tokyo", "Australia/Sydney"].forEach(function (z) { if (l.indexOf(z) < 0) l.push(z); });
     return l.slice(0, n);
   }
-  // Every city of a world clock (up to four) drawn into W x H, none left out. A row each (the name, then its time) while a row is
-  // 46 px or more; shorter, two across (one on a narrow box) with the name over the time. The type shrinks to fit (down to 11 px) rather than a city
-  // being dropped, and the box says so (data-small-type) so the fit audit knows the small words are on purpose.
-  function wcCities(root, wc, cities, W, H, rowCss) {
-    var n = cities.length, fam = famOf(root), name = wc.name, rowH = H / n;
-    if (n === 1 || (rowH >= 46 && W >= 260)) {
-      return cities.map(function (tz) {
-        var t = tzTime(tz), tm = tzShow(t, wc.h24), room = W - 12 - tm.length * 38 * 0.6;
-        return E("div", "cw-row cw-sp", rowCss || "", [fitWords(root, name(tz), room, 29, 1, 600) || fitWords(root, name(tz), room, 24, 2, 600) || E("div", "", "", []), E("div", "cw-t38", "flex:none;margin-left:12px;white-space:nowrap", [tm])]);
-      });
+  // The cities of a world clock (up to four, in the order picked) drawn into W x H with every word at 23 px or more: as many as fit,
+  // never smaller type. Layouts, tried for the most cities first: a row each (the name, then its time), then the name over the
+  // time in one column or two across. { n: how many fit, nodes: the rows }.
+  function wcCities(root, wc, cities, W, H) {
+    var fam = famOf(root), name = wc.name, ink = "color:var(--ink);";
+    var timeOf = function (tz) { return tzShow(tzTime(tz), wc.h24); };
+    var longest = function (list) { return Math.max.apply(null, list.map(function (tz) { return timeOf(tz).length; })); };
+    var rowsFor = function (list) {
+      var rowH = H / list.length, tp = Math.min(38, Math.floor(rowH * 0.8)), mx = longest(list);
+      for (; tp >= 23; tp--) {
+        var room = W - 12 - mx * tp * 0.6;
+        if (room >= 40 && list.every(function (tz) { return fitPxText(name(tz), room, 29, 1, 600, fam) || (rowH >= 56 && fitPxText(name(tz), room, 24, 2, 600, fam)); })) {
+          return list.map(function (tz) {
+            return E("div", "cw-row cw-sp", "", [fitWords(root, name(tz), room, 29, 1, 600) || fitWords(root, name(tz), room, 24, 2, 600) || E("div", "", "", []),
+              E("div", "", "font-size:" + tp + "px;font-weight:680;line-height:1.12;letter-spacing:-0.01em;flex:none;margin-left:12px;white-space:nowrap", [timeOf(tz)])]);
+          });
+        }
+      }
+      return null;
+    };
+    var cellsFor = function (list, cols) {
+      var rows = Math.ceil(list.length / cols), cellH = H / rows, cw = Math.floor(W / cols), room = cw - 6;
+      var np = clamp(Math.floor(cellH * 0.34), 23, 25), tp = Math.min(34, Math.floor((cellH - 2 - np * 1.15) / 1.1));
+      if (tp < 23 || !list.every(function (tz) { return fitPxText(name(tz), room, np, 1, 620, fam) && fitPxText(timeOf(tz), room, tp, 1, 680, fam); })) return null;
+      var tpx = Math.min.apply(null, list.map(function (tz) { return fitPxText(timeOf(tz), room, tp, 1, 680, fam); })), out = [];
+      var npx = Math.min.apply(null, list.map(function (tz) { return fitPxText(name(tz), room, np, 1, 620, fam); }));
+      for (var i = 0; i < list.length; i += cols) {
+        out.push(E("div", "cw-row", "width:100%;flex:none;justify-content:center", list.slice(i, i + cols).map(function (tz) {
+          return E("div", "cw-col", "flex:none;width:" + px(cw) + ";align-items:center;text-align:center;justify-content:center;min-width:0", [
+            E("div", "", "font-size:" + npx + "px;font-weight:620;line-height:1.15;" + ink + "max-width:" + px(room) + ";white-space:nowrap", [name(tz)]),
+            E("div", "", "font-size:" + tpx + "px;font-weight:680;line-height:1.1;white-space:nowrap;margin-top:2px", [timeOf(tz)])]);
+        })));
+      }
+      return out;
+    };
+    for (var k = cities.length; k >= 2; k--) {
+      var list = cities.slice(0, k), got = rowsFor(list) || cellsFor(list, 2) || cellsFor(list, 1);
+      if (got) return { n: k, nodes: got };
     }
-    root.setAttribute("data-small-type", "1");
-    var cols = n <= 2 && W < 260 && rowH >= 60 ? 1 : 2, rows = Math.ceil(n / cols), cellH = H / rows, cw = Math.floor(W / cols), out = [], room = cw - 10;
-    var tMax = clamp(Math.floor(cellH * 0.46), 12, 34), nMax = clamp(Math.floor(cellH * 0.34), 11, 25);
-    // one size for every time and one for every name, the smallest any of them needs, so the cities read as a set
-    var times = cities.map(function (tz) { return tzShow(tzTime(tz), wc.h24); });
-    var tp = Math.min.apply(null, times.map(function (tm) { return fitPxText(tm, room, tMax, 1, 680, fam, undefined, 11); }));
-    if (!tp) { times = times.map(function (tm) { return tm.replace(/[ap]m$/i, ""); }); tp = Math.min.apply(null, times.map(function (tm) { return fitPxText(tm, room, tMax, 1, 680, fam, undefined, 11) || 11; })); }
-    var np = Math.min.apply(null, cities.map(function (tz) { return fitPxText(name(tz), room, nMax, 1, 620, fam, undefined, 11) || 11; }));
-    // a name that cannot fit even at that size is cut with "..." no wider than the times, so the cities stay a balanced set
-    var cap = Math.min(room, Math.max.apply(null, times.map(function (tm) { return tm.length; })) * tp * 0.58);
-    var fits = function (tz) { return !!fitPxText(name(tz), room, np, 1, 620, fam, undefined, np); };
-    var wraps = function (tz) { return !!fitPxText(name(tz), room, np, 2, 620, fam, undefined, np); };   // "Los Angeles" on two lines
-    for (var i = 0; i < n; i += cols) {
-      out.push(E("div", "cw-row", "width:100%;flex:none;justify-content:center", cities.slice(i, i + cols).map(function (tz, k) {
-        return E("div", "cw-col", "flex:none;width:" + px(cw) + ";align-items:center;text-align:center;justify-content:center;min-width:0", [
-          E("div", "", "font-size:" + np + "px;font-weight:620;line-height:1.1;color:var(--ink);text-align:center;" + (fits(tz) ? "max-width:" + px(room) + ";white-space:nowrap" : wraps(tz) ? "max-width:" + px(room) : "max-width:" + px(cap) + ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis"), [name(tz)]),
-          E("div", "", "font-size:" + tp + "px;font-weight:680;line-height:1.1;white-space:nowrap;margin-top:2px", [times[i + k]])]);
-      })));
-    }
-    return out;
+    // one city: its name and its time, the name left out whole only when nothing fits it
+    var tz1 = cities[0], tm = timeOf(tz1), room1 = W - 12 - tm.length * 38 * 0.6;
+    var cut = E("div", "", "font-size:23px;font-weight:600;line-height:1.2;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", [name(tz1)]);   // a name too long for any fit: cut with "..."
+    return { n: 1, nodes: [E("div", "cw-row cw-sp", "", [(room1 > 40 && (fitWords(root, name(tz1), room1, 29, 1, 600) || fitWords(root, name(tz1), room1, 24, 2, 600))) || cut, E("div", "cw-t38", "flex:none;margin-left:12px;white-space:nowrap", [tm])])] };
   }
   R.worldclock = function (root, o, b, env) {
     // the TV's own time zone is called by its own town (the place set for the weather), not the zone's city
@@ -1180,20 +1192,25 @@
       while (root.lastChild && root.lastChild.className !== "cw-bg") root.removeChild(root.lastChild);
       if (wide) {
         // a face each, the city and its time under it (12 or 24 hour as set); a heading of its own above them
-        var hd = ownHead ? fitLab(root, "clock", heading, b.w - 48) : null, fw = (b.w - 48) / cities.length - 16;
+        var hd = ownHead ? fitLab(root, "clock", heading, b.w - 48) : null, fw = 0;
+        // as many faces as their names fit across at 23 px or more, in the order picked
+        for (var kk = cities.length; kk >= 1; kk--) { fw = (b.w - 48) / kk - 16; if (kk === 1 || cities.slice(0, kk).every(function (tz) { return fitPxText(name(tz), fw, 25, 1, 650, famOf(root)); })) break; }
+        cities = cities.slice(0, kk);
         var faces = cities.map(function (tz) {
           var t = tzTime(tz) || { h: 0, m: 0 }, s = Math.max(48, Math.min(b.h - (hd ? 200 : 150), 170, fw)), night = t.h >= 18 || t.h < 6, fg = night ? "#fff" : "#111";
           return E("div", "cw-col", "align-items:center;min-width:0;flex:0 1 " + px((b.w - 48) / cities.length), [svg("0 0 100 100", s, s, [S("circle", { cx: 50, cy: 50, r: 48, fill: night ? "#1c1c1f" : "#f4f4f2" }),
             S("line", { x1: 50, y1: 50, x2: 50, y2: 27, stroke: fg, "stroke-width": 5, "stroke-linecap": "round", transform: "rotate(" + ((t.h % 12) * 30 + t.m / 2) + " 50 50)" }),
             S("line", { x1: 50, y1: 50, x2: 50, y2: 13, stroke: fg, "stroke-width": 3.4, "stroke-linecap": "round", transform: "rotate(" + t.m * 6 + " 50 50)" }),
-            S("circle", { cx: 50, cy: 50, r: 3.5, fill: "#ff9f0a" })]), (fitWords(root, name(tz), fw, 25, 1, 650, "color:var(--ink);margin-top:10px;text-align:center") || fitWords(root, name(tz), fw, 25, 1, 650, "color:var(--ink);margin-top:10px;text-align:center", 12)),
+            S("circle", { cx: 50, cy: 50, r: 3.5, fill: "#ff9f0a" })]), fitWords(root, name(tz), fw, 25, 1, 650, "color:var(--ink);margin-top:10px;text-align:center"),
             E("div", "cw-t23", "max-width:100%;text-align:center;white-space:nowrap", [tzShow(tzTime(tz), wc.h24)])]);
         });
         add(root, hd ? [hd, E("div", "cw-row cw-grow", "justify-content:space-around;margin-top:10px", faces)] : E("div", "cw-row", "justify-content:space-around;height:100%", faces));
         return;
       }
       // the cities spread from under the heading to the bottom, so the whole sits in the middle
-      add(root, [lab("clock", heading), E("div", "cw-col cw-grow", "justify-content:space-between;margin-top:18px", wcCities(root, wc, cities, b.w - 48, Math.max(60, b.h - 48 - 40 - 18)))]);
+      var wcr = wcCities(root, wc, cities, b.w - 48, Math.max(60, b.h - 48 - 40 - 18));
+      add(root, [lab("clock", heading), E("div", wcr.nodes.length === 1 ? "cw-col" : "cw-col cw-grow", "justify-content:space-between;margin-top:18px", wcr.nodes)]);
+      if (wcr.nodes.length === 1) root.style.justifyContent = "center";   // one city: the heading and it together in the middle
     };
     draw();
     live(root, 30000, draw);
@@ -3358,15 +3375,19 @@
     var wc = worldOf(o, env, 4), cities = wc.cities.slice(0, 4), tile = b.w < 300, pad = tile ? 14 : 24;
     if (tile) root.style.padding = "14px";
     root.style.justifyContent = "center";
-    // every picked city, at any size: a tile or a short box draws up to four, the type shrinking to fit them
-    if (cities.length === 1 && tile) {
+    // as many of the picked cities as fit with every word at 23 px or more, in the order picked
+    var got = cities.length > 1 ? wcCities(root, wc, cities, b.w - 2 * pad, b.h - 2 * pad) : null;
+    if (!got || (got.n === 1 && tile)) {
       // one city on a tile: the time, and the town's name whole on one or two lines (left out when even that cannot fit)
       var name = wc.name, t = tzTime(cities[0]), v = tzShow(t, wc.h24).replace(/[ap]m$/, "");
-      add(root, [fitNum(root, v, b.w - 28, 54), fitWords(root, name(cities[0]), b.w - 28, 25, 1, 650, "color:var(--ink);margin-top:2px;text-align:center") ||
-        fitWords(root, name(cities[0]), b.w - 28, 24, 2, 650, "color:var(--ink);margin-top:2px;text-align:center")]);
-      return;
+      if (tile) {
+        add(root, [fitNum(root, v, b.w - 28, 54), fitWords(root, name(cities[0]), b.w - 28, 25, 1, 650, "color:var(--ink);margin-top:2px;text-align:center") ||
+          fitWords(root, name(cities[0]), b.w - 28, 24, 2, 650, "color:var(--ink);margin-top:2px;text-align:center")]);
+        return;
+      }
+      got = wcCities(root, wc, cities.slice(0, 1), b.w - 2 * pad, b.h - 2 * pad);
     }
-    add(root, E("div", "cw-col", "width:100%;height:100%;justify-content:space-around", wcCities(root, wc, cities, b.w - 2 * pad, b.h - 2 * pad)));
+    add(root, E("div", "cw-col", "width:100%;height:100%;justify-content:space-around", got.nodes));
   };
   CR.month = function (root, o, b) {
     var d = now();

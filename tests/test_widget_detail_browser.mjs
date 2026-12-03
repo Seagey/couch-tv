@@ -198,7 +198,7 @@ for (const [layer, w, q] of CASES) {
             while (p && p !== host) { if (p !== node && getComputedStyle(p).overflow === "hidden") { const q = p.getBoundingClientRect(); if (q.right <= b.right + 2 && q.bottom <= b.bottom + 2 && q.left >= b.left - 2 && q.top >= b.top - 2) { seen = false; break; } } p = p.parentElement; }
             if (seen) out.push(kind + " " + id + " " + en + ": " + (typeof node.className === "string" ? node.className : node.tagName) + " past the box");
           }
-          if ([].some.call(node.childNodes, (t) => t.nodeType === 3 && t.textContent.trim())) { const fs = parseFloat(getComputedStyle(node).fontSize); if (fs > 0 && fs < 23 && !node.closest("[data-small-type]")) out.push(kind + " " + id + " " + en + ": words at " + fs + " px"); }
+          if ([].some.call(node.childNodes, (t) => t.nodeType === 3 && t.textContent.trim())) { const fs = parseFloat(getComputedStyle(node).fontSize); if (fs > 0 && fs < 23) out.push(kind + " " + id + " " + en + ": words at " + fs + " px"); }
         });
       }));
     });

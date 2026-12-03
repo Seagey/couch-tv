@@ -114,7 +114,7 @@ const CHECKS = String(function (root, tag, mode) {
     if (texts.length && !unseen) {
       // 2. words at 23 px or more
       const fs = parseFloat(cs.fontSize);
-      if (fs > 0 && fs < 22.5 && !node.closest("[data-small-type]")) say("words at " + fs + " px (" + name + ": " + node.textContent.trim().slice(0, 24) + ")");
+      if (fs > 0 && fs < 22.5) say("words at " + fs + " px (" + name + ": " + node.textContent.trim().slice(0, 24) + ")");
       // 3. every line's ink inside every box that clips it
       const clips = clipsOf(node.parentElement === null ? node : node);
       const bgText = /text/.test(cs.webkitBackgroundClip || cs.backgroundClip || "") && cs.backgroundImage !== "none";

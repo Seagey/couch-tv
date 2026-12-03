@@ -711,7 +711,7 @@
       st("dayline", "Show the day", "toggle", true, "Like Friday evening, under the time.", "design", ALL, true)
     ],
     worldclock: [
-      st("cities", "Cities", "choice", [], "Up to four. None picked shows this TV's own town first, then London, New York and Tokyo.", "design", ALL, true, { options: CITY_OPTS, many: true, max: 4 }),
+      st("cities", "Cities", "choice", [], "Up to four, shown in the order picked. A small size shows only as many as fit at a readable size; a bigger size shows all four. None picked shows this TV's own town first, then London, New York and Tokyo.", "design", ALL, true, { options: CITY_OPTS, many: true, max: 4 }),
       CLOCK_FMT(),
       HEADING("Shows over the cities on the bigger sizes. Empty says World clock.")
     ],
@@ -771,7 +771,7 @@
     dock: [APPS_IN("Apps", "None picked shows this TV's own apps. Hold OK on an app to change, move or remove it."),
       st("more", "All apps at the end", "toggle", true, "A tile at the end that opens every app.", "design", ALL, true)],
     appgrid: [APPS_IN("Apps", "None picked shows this TV's own apps. Hold OK on an app to change, move or remove it."), ACROSS(),
-      st("names", "Show app names", "toggle", true, "Not shown on a small grid.", "design", ALL, true)],
+      st("names", "Show app names", "toggle", true, "Shown on a small grid two across, not three or four across.", "design", ALL, true)],
     quick: [st("quick", "Buttons", "choice", [], "Up to six. None picked shows the home's own quick buttons. Buttons this TV cannot do are left out.", "design", ALL, true,
       { options: QUICK_OPTS, many: true, max: 6 })],
     stack: [st("turn", "Next widget", "choice", 20, "When the stack moves on to its next widget.", "design", ALL, true,
