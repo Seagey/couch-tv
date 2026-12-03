@@ -92,6 +92,13 @@
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale" />
 
+        <!-- The "Fix it" card shown after Couch TV did not open when the TV was switched on (WakeReturn.kt). -->
+        <activity
+            android:name=".FixItActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape" />
+
         <!-- OFF by default, so installing never takes over the home button. "Use as home screen" in setup turns it on. -->
         <activity-alias
             android:name=".HomeAlias"
@@ -124,6 +131,11 @@
         <receiver android:name=".SetupLink" android:exported="true" android:permission="android.permission.DUMP" />
         <!-- A Matter sharing code from Couch TV Setup over ADB (matter/MatterFromComputer.kt), behind the same DUMP permission. -->
         <receiver android:name=".matter.MatterFromComputer" android:exported="true" android:permission="android.permission.DUMP" />
+        <!-- About every 15 minutes: puts the watch and the permissions back (SelfRepair.kt). -->
+        <service
+            android:name=".SelfRepair"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

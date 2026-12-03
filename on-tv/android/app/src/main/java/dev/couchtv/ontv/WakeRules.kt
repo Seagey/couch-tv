@@ -1,0 +1,151 @@
+package dev.couchtv.ontv
+
+/**
+ * Coming back on when the TV is switched on (AUTOSTART-1204 fix 1, 3 and the step 1 line), as plain decisions
+ * with no Android in them, so WakeRulesTest checks them on a computer. WakeReturn does the Android part.
+ *
+ * The one safe rule (owner, 4 Dec 2026): never cover an HDMI input or live TV at power on. Couch TV opens
+ * itself at a wake or a restart only when Couch TV, or the TV's own home, was in front when the TV went off,
+ * and only while nothing else (an input, live TV, another app) has come in front since the wake. Google's own
+ * home is never switched off.
+ *
+ * The same rules are in the TV home app (app.couchtv.launcher.WakeRules); keep the two in step.
+ */
+object WakeRules {
+    /** What was in front. UNKNOWN: nothing says (no usage access, no watch). */
+    enum class Front { OURS, STOCK_HOME, INPUT, OTHER, UNKNOWN }
+
+    const val AMAZON_HOME = "com.amazon.tv.launcher"
+    const val GOOGLE_TV_HOME = "com.google.android.apps.tv.launcherx"
+    const val ANDROID_TV_HOME = "com.google.android.tvlauncher"
+    const val PATCHWALL = "com.mitv.tvhome.atv"
+    val STOCK_HOMES = setOf(AMAZON_HOME, GOOGLE_TV_HOME, ANDROID_TV_HOME, PATCHWALL, "com.google.android.leanbacklauncher")
+
+    /** Windows that are not a screen the person is looking at. */
+    val NOT_SCREENS = setOf("android", "com.android.systemui", "com.google.android.inputmethod.latin")
+
+    /** Where the wait after the screen comes on is spent: the TV brings its input back first (1.1 s on a Xiaomi). */
+    const val WAIT_MS = 2_000L
+    /** Opening by hand this soon after a wake is the TV's own return to Couch TV, not the person. */
+    const val CAME_ON_MS = 12_000L
+    /** The self check looks at this long after a wake. */
+    const val MISS_WINDOW_MS = 5 * 60_000L
+    /** The Fix it card shows at most once a day. */
+    const val CARD_GAP_MS = 24 * 60 * 60_000L
+
+    fun isInput(pkg: String): Boolean {
+        val p = pkg.lowercase()
+        return p == "com.android.tv" || p == "com.google.android.tv" || p.contains("tvinput") || p.contains("hdmi") ||
+            p.contains(".tv.input") || p.contains("livetv") || p.contains("live.tv") || p.contains("inputsource")
+    }
+
+    /** What a package name that came forward is. Null or a system window: UNKNOWN. */
+    fun classify(pkg: String?, ours: Set<String>): Front = when {
+        pkg == null || pkg in NOT_SCREENS -> Front.UNKNOWN
+        pkg in ours -> Front.OURS
+        pkg in STOCK_HOMES -> Front.STOCK_HOME
+        isInput(pkg) -> Front.INPUT
+        else -> Front.OTHER
+    }
+
+    /**
+     * Reopen Couch TV at a wake or a restart?
+     * [wentOff]: what was in front when the TV went off (or last known, after a power cut).
+     * [now]: what is in front 2 s after the wake. [enabled]: "Open Couch TV when the TV comes on" (default on).
+     */
+    fun shouldReopen(wentOff: Front, now: Front, enabled: Boolean): Boolean {
+        if (!enabled) return false
+        if (wentOff != Front.OURS && wentOff != Front.STOCK_HOME) return false
+        return now == Front.STOCK_HOME || now == Front.UNKNOWN
+    }
+
+    /** True when Couch TV is already where the person left it, so there is nothing to open and it counts as "came on". */
+    fun alreadyThere(now: Front) = now == Front.OURS
+
+    /**
+     * The self check: the person opened Couch TV by hand [sinceWake] ms after a wake, and Couch TV had not come
+     * on by itself since that wake ([cameOnSinceWake]). Times are elapsed milliseconds; the first CAME_ON_MS are
+     * the TV's own return and the reopen, never a miss.
+     */
+    fun isMiss(sinceWake: Long, cameOnSinceWake: Boolean): Boolean =
+        !cameOnSinceWake && sinceWake > CAME_ON_MS && sinceWake <= MISS_WINDOW_MS
+
+    /** Show the card now? [misses]: counted so far, including this one. */
+    fun showCard(misses: Int, neverAgain: Boolean, sinceLastCardMs: Long?): Boolean =
+        misses >= 1 && !neverAgain && (sinceLastCardMs == null || sinceLastCardMs >= CARD_GAP_MS)
+
+    /** Latest MOVE_TO_FOREGROUND package from (timestamp, package) pairs, ignoring system windows. */
+    fun lastForeground(events: List<Pair<Long, String>>, sinceMs: Long): String? =
+        events.filter { it.first >= sinceMs && it.second !in NOT_SCREENS }.maxByOrNull { it.first }?.second
+
+    // ------------------------------------------------------------------------------------ brands and words
+
+    enum class Brand { SONY, TCL, HISENSE, XIAOMI, PHILIPS, GOOGLE, FIRE, OTHER }
+
+    fun brand(maker: String?, model: String? = null, fireHome: Boolean = false): Brand {
+        val m = (maker ?: "").lowercase()
+        return when {
+            fireHome || m == "amazon" -> Brand.FIRE
+            m == "sony" -> Brand.SONY
+            m == "tcl" || m.contains("tcl") -> Brand.TCL
+            m == "hisense" -> Brand.HISENSE
+            m == "xiaomi" -> Brand.XIAOMI
+            m.contains("philips") || m == "tp vision" || m == "tpvision" -> Brand.PHILIPS
+            m == "google" -> Brand.GOOGLE
+            else -> Brand.OTHER
+        }
+    }
+
+    /** Which of the ways Android allows an app to open a screen from the background this TV has. */
+    class Means(val overlay: Boolean, val watch: Boolean, val watchBuild: Boolean, val usage: Boolean, val sdk: Int) {
+        /** Android 9 and older let any app start a screen; newer ones need a running watch or "Display over other apps". */
+        val canOpen: Boolean get() = sdk <= 28 || overlay || watch
+    }
+
+    const val PATH_OVERLAY = "Settings, Apps, Special app access, Display over other apps, Couch TV, On."
+    const val PATH_WATCH = "Settings, Accessibility, Couch TV home watch, On."
+    const val PATH_USAGE = "Settings, Apps, Special app access, Usage access, Couch TV, On."
+    const val NOTHING_POSSIBLE = "This TV always switches on to its own home. Press Home, or open Couch TV from your apps."
+
+    /** The power on setting's menu path, where the maker is known to have one. */
+    fun powerOnPath(b: Brand): String? = when (b) {
+        Brand.SONY, Brand.TCL, Brand.PHILIPS -> "Settings, System, Power and energy, Power on behaviour."
+        Brand.HISENSE, Brand.XIAOMI, Brand.OTHER -> "Settings, Device preferences, Power, or Settings, System, Power."
+        Brand.GOOGLE, Brand.FIRE -> null
+    }
+
+    /** The Fix it card: a heading and one step per line. Plain words, Australian spelling, sentence case, no dashes. */
+    class FixPlan(val title: String, val lines: List<String>)
+
+    const val COMPUTER_LINE = "Couch TV Setup on a computer that stays on opens Couch TV every time the TV turns on."
+
+    fun fixPlan(b: Brand, m: Means): FixPlan {
+        val lines = ArrayList<String>()
+        val title = "Couch TV did not open when you switched the TV on"
+        var n = 0
+        powerOnPath(b)?.let { p ->
+            n++; lines.add("Step $n. On the TV, open $p")
+            n++; lines.add("Step $n. Set Power on behaviour to Home screen, not Last input.")
+        }
+        // the Home button watch is a normal step on every Android TV and Google TV (owner, 4 Dec 2026)
+        if (m.watchBuild && !m.watch) { n++; lines.add("Step $n. Turn on Couch TV home watch: $PATH_WATCH") }
+        if (!m.overlay && m.sdk > 28) { n++; lines.add("Step $n. Turn on Display over other apps: $PATH_OVERLAY") }
+        if (!m.usage) { n++; lines.add("Step $n. Optional, so Couch TV can see what was open: $PATH_USAGE") }
+        if (!m.watchBuild) lines.add(COMPUTER_LINE)
+        if (b == Brand.GOOGLE || b == Brand.FIRE) lines.add("Google's or Amazon's own home may show for a moment first. Couch TV then comes back on top.")
+        if (lines.isEmpty()) lines.add(NOTHING_POSSIBLE)
+        return FixPlan(title, lines)
+    }
+
+    /** Step 1's plain "When you switch the TV on" line, matching what this TV will really do. */
+    fun switchOnLine(m: Means, googleTv: Boolean, enabled: Boolean = true): String = when {
+        !enabled -> "When you switch the TV on: Couch TV stays out of the way. Open it from your apps."
+        m.canOpen -> "When you switch the TV on: Couch TV opens again if it was open when the TV went off. If the TV starts on an input or live TV, Couch TV stays out of the way."
+        m.watchBuild -> "When you switch the TV on: " + (if (googleTv) "Google TV" else "your TV's own home") + " shows first. Turn on Couch TV home watch (" + PATH_WATCH.trimEnd('.') + ") and Couch TV comes on by itself."
+        else -> "When you switch the TV on: " + (if (googleTv) "Google TV" else "your TV's own home") + " shows first. " + COMPUTER_LINE
+    }
+
+    /** Step 1's walk through for the Home button watch, a normal step on every TV that has it in this APK. Null when it is on already or this APK has none. */
+    fun watchStepLine(m: Means): String? =
+        if (m.watchBuild && !m.watch) "Turn on Couch TV home watch: $PATH_WATCH" else null
+}

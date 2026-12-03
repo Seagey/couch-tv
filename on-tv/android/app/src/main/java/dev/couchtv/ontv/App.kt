@@ -37,8 +37,9 @@ class App : Application() {
         // after "Make Home open Couch TV" put the watch APK on over this one: switch its watch on and check it (HomeKey)
         HomeKey.resume(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityResumed(a: Activity) { resumed++ }
-            override fun onActivityPaused(a: Activity) { resumed-- }
+            // WakeReturn: where Couch TV was when the TV went off, and the self check (a home or setup screen opening by hand)
+            override fun onActivityResumed(a: Activity) { resumed++; if (a is HomeActivity || a is SetupActivity) WakeReturn.oursResumed(a) }
+            override fun onActivityPaused(a: Activity) { resumed--; if (a is HomeActivity || a is SetupActivity) WakeReturn.oursPaused(a) }
             override fun onActivityCreated(a: Activity, b: Bundle?) {}
             override fun onActivityStarted(a: Activity) {}
             override fun onActivityStopped(a: Activity) {}
@@ -147,8 +148,11 @@ class BridgeService : Service() {
         wifiLock = runCatching { wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "couchtv").apply { acquire() } }.getOrNull()
         multicast = runCatching { wm.createMulticastLock("couchtv-mdns").apply { setReferenceCounted(false); acquire() } }.getOrNull()
         startServer()
-        // Xiaomi: PatchWall opened itself whenever the screen came on (FireHome.onScreenOn checks the switch).
-        if (FireHome.isXiaomi) runCatching { registerReceiver(screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON)) }
+        // Every Android TV: Couch TV comes back when the TV is switched on if it was in front when the TV went off (WakeReturn).
+        // Xiaomi with PatchWall's place on also opens at screen on (FireHome.onScreenOn checks the switch).
+        runCatching { registerReceiver(screenOn, android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN) }) }
+        SelfRepair.schedule(this)
         HisenseAllow.start(this)
         Now.start()
         Thread {
@@ -206,11 +210,16 @@ class BridgeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int { runCatching { foreground() }; startServer(); return START_STICKY }
 
     private val screenOn = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { FireHome.onScreenOn() }
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_SCREEN_ON -> { FireHome.onScreenOn(); WakeReturn.onWake(c, false) }
+                else -> WakeReturn.onScreenOff(c)
+            }
+        }
     }
 
     override fun onDestroy() {
-        if (FireHome.isXiaomi) runCatching { unregisterReceiver(screenOn) }
+        runCatching { unregisterReceiver(screenOn) }
         server?.stop(); server = null
         runCatching { wifiLock?.release() }; runCatching { multicast?.release() }
         super.onDestroy()
@@ -282,6 +291,9 @@ object HisenseAllow {
         }.onFailure { Log.w("couchtv", "hisense rebind watch: ${it.message}") }
     }
 
+    /** The self check's call: keep the allow list right, on a Hisense only. */
+    fun maintain(c: Context) { if (isHisense && PlayRules.changesTvRules(BuildConfig.FLAVOR)) write(c) }
+
     fun write(c: Context) {
         Thread {
             val me = c.packageName
@@ -307,6 +319,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         App.startService(c)
         // Xiaomi with "Couch TV in PatchWall's place": after a restart too (the screen-on receiver is not running yet then).
-        if (i.action == Intent.ACTION_BOOT_COMPLETED) FireHome.onScreenOn()
+        if (i.action == Intent.ACTION_BOOT_COMPLETED) { FireHome.onScreenOn(); WakeReturn.onWake(c, true) }
+        SelfRepair.schedule(c)
     }
 }

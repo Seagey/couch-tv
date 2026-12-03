@@ -203,7 +203,19 @@ class SetupActivity : Activity() {
         return screens.step(1, SetupWords.HOME_TITLE, SetupWords.homeStepLine(k, declined, explainReason()), SetupWords.homeStepButton(k), { homeStepPressed() },
             second = second, secondKind = if (k == SetupSteps.HomeStep.EXPLAIN) SetupLook.Kind.LINK else SetupLook.Kind.GHOST,
             onSecond = { if (shownStep == SetupSteps.HomeStep.EXPLAIN) show(SetupSteps.Screen.HOME_HELP) else show(SetupSteps.Screen.OPEN_STEP) },
+            extra = wakeLines(),
             settings = { show(SetupSteps.Screen.SETTINGS) })
+    }
+
+    /** "When you switch the TV on" (what this TV will really do) and the Home button watch step (WakeRules). */
+    private fun wakeLines(): android.view.View {
+        val m = WakeReturn.means(this)
+        val col = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        val look = SetupLook(this)
+        fun add(t: String) = col.addView(look.line(t, 20f), android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.px(14) })
+        add(WakeRules.switchOnLine(m, HomeRole.googleTv(this), WakeReturn.enabled(this)))
+        WakeRules.watchStepLine(m)?.let { add(it) }
+        return col
     }
 
     private fun homeStepPressed() {

@@ -133,6 +133,7 @@ object FireHome {
             recentsAt = android.os.SystemClock.elapsedRealtime()
         }
         lastPkg = pkg
+        runCatching { WakeReturn.seen(App.instance, pkg) }
         amazonHomeInFront = isAmazonHome(pkg, cls)
     }
 
@@ -219,6 +220,7 @@ object FireHome {
      * computer), switch the accessibility watcher on, and back on when an update or a settings
      * reset switches it off.
      */
+    fun selfEnableWatchNow() = selfEnableWatch()
     private fun selfEnableWatch() {
         val c = App.instance
         // Play: only the person switches the watch on, in Android's settings, after the disclosure (PlayRules)
