@@ -34,7 +34,8 @@ def _dir(data=None):
 
 def default():
     return {"v": 1, "mode": "once", "autostart": False, "port": DEFAULT_PORT, "pairing_key": "", "tvs": [],
-            "allow_sleep": False, "updates": True, "declined": False, "wake_tvs": []}
+            "allow_sleep": False, "updates": True, "declined": False, "wake_tvs": [],
+            "wake_autostart": False}
 
 
 def load(data=None):
@@ -50,6 +51,7 @@ def load(data=None):
     cfg["autostart"] = raw.get("autostart") is True
     cfg["allow_sleep"] = raw.get("allow_sleep") is True
     cfg["updates"] = raw.get("updates") is not False
+    cfg["wake_autostart"] = raw.get("wake_autostart") is True    # the "Keep this computer on" tick made the start up item
     cfg["declined"] = raw.get("declined") is True      # the person turned the helper off themselves: Setup never turns it on again by itself
     port = raw.get("port")
     if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535:
@@ -114,9 +116,10 @@ def _write_private(path, text):
 def save(cfg, data=None):
     p = _dir(data) / FILE
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    _write_private(tmp, json.dumps(cfg, indent=2))
-    os.replace(tmp, p)
+    with _LOCK:       # the helper's threads and its tick save the same file: one at a time, each with its own temp file
+        tmp = p.with_name("%s.%d.%d.tmp" % (p.stem, os.getpid(), threading.get_ident()))
+        _write_private(tmp, json.dumps(cfg, indent=2))
+        os.replace(tmp, p)
     return p
 
 

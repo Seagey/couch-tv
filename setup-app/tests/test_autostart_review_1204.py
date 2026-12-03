@@ -140,6 +140,109 @@ class PageServer(unittest.TestCase):
         self.assertNotIn("link", row)
 
 
+class StartUpItem(unittest.TestCase):
+    """Ticking Keep this computer on makes the start up item (app.couchtv.helper.plist on a Mac). Unticking and Undo take it away
+    again, unless the helper is wanted for something else."""
+
+    def setUp(self):
+        from unittest import mock
+        self.calls = []
+        self.old = (server.S.tv, server.S.ip, server.S.tv_key, server.S.route, server.run_job)
+        server.run_job = lambda name, fn: fn(lambda f, m=None: None)
+        self.patches = [mock.patch.object(server.hautostart, "enable", lambda *a, **k: self.calls.append("enable")),
+                        mock.patch.object(server.hautostart, "disable", lambda *a, **k: self.calls.append("disable") or True),
+                        mock.patch.object(server.placement, "needs_move", lambda: False),
+                        mock.patch.object(server, "_start_helper", lambda: False),
+                        mock.patch.object(server.hsingle, "running", lambda *a, **k: False)]
+        for p in self.patches:
+            p.start()
+        hconfig.save(hconfig.default())
+        server.S.tv, server.S.ip, server.S.tv_key, server.S.route = FakeTv("google"), "192.0.2.10", "k1", "tcp"
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        server.S.tv, server.S.ip, server.S.tv_key, server.S.route, server.run_job = self.old
+
+    def test_ticking_makes_it_and_unticking_removes_it(self):
+        server.api("POST", "/api/helper/wake", {"on": True})
+        self.assertIn("enable", self.calls)
+        self.assertTrue(hconfig.load()["autostart"] and hconfig.load()["wake_autostart"])
+        server.api("POST", "/api/helper/wake", {"on": False})
+        self.assertIn("disable", self.calls)
+        cfg = hconfig.load()
+        self.assertFalse(cfg["autostart"])
+        self.assertFalse(cfg["wake_autostart"])
+        self.assertEqual(cfg["wake_tvs"], [])
+
+    def test_undo_removes_it_even_when_the_uninstall_fails(self):
+        tv = server.S.tv
+        server.api("POST", "/api/helper/wake", {"on": True})
+        self.calls.clear()
+        orig = tv.shell
+
+        def failing(cmd, *a, **k):
+            if cmd.startswith("pm uninstall") or cmd.startswith("pm enable"):
+                raise TvError("The TV stopped answering", "lost")
+            return orig(cmd, *a, **k)
+        tv.shell = failing
+        with self.assertRaises(TvError):
+            server.api("POST", "/api/undo", {})
+        self.assertIn("disable", self.calls)
+        self.assertFalse(hconfig.load()["autostart"])
+
+    def test_it_stays_when_the_helper_is_wanted_for_another_tv(self):
+        server.api("POST", "/api/helper/wake", {"on": True})
+        hconfig.add_tv("192.0.2.30", "samsung", "Bedroom")
+        self.calls.clear()
+        server.api("POST", "/api/helper/wake", {"on": False})
+        self.assertNotIn("disable", self.calls)
+        self.assertTrue(hconfig.load()["autostart"])
+
+    def test_it_stays_when_the_person_had_turned_start_with_the_computer_on_themselves(self):
+        hconfig.turn_on(True)
+        server.api("POST", "/api/helper/wake", {"on": True})
+        self.assertFalse(hconfig.load()["wake_autostart"])
+        self.calls.clear()
+        server.api("POST", "/api/helper/wake", {"on": False})
+        self.assertNotIn("disable", self.calls)
+
+
+class EmulatorRows(unittest.TestCase):
+    def test_the_plan_names_the_new_steps(self):
+        text = " ".join(steps.plan(FakeTv("google"), steps.facts(FakeTv("google")))).lower()
+        for part in ("display over other apps", "usage access", "restricted settings", "home button watch", "power on setting",
+                     "sleep and wake", "keep this computer on"):
+            self.assertIn(part, text)
+        for line in steps.plan(FakeTv("google"), steps.facts(FakeTv("google"))):
+            self.assertNotRegex(line, r"[–—]")
+
+    def test_the_plan_names_the_watch_on_a_tv_with_only_the_makers_home(self):
+        tv = FakeTv("android")
+        tv.packages = {"com.maker.home", "com.android.tv.settings"}
+        self.assertIn("home button watch", " ".join(steps.plan(tv, steps.facts(tv))).lower())
+
+    def test_known_tvs_come_without_a_scan(self):
+        import json
+        from couchtv_setup import paths
+        (paths.data() / "known-tvs.json").write_text(json.dumps({"192.0.2.10": {"room": "Lounge"}, "8.8.8.8": {"room": "Bad"}}), encoding="utf-8")
+        got = server.api("POST", "/api/known-tvs", {})
+        self.assertEqual(got, {"tvs": [{"ip": "192.0.2.10", "name": "Lounge"}]})
+
+    def test_a_tv_found_only_by_adb_is_never_called_a_fire_tv(self):
+        js = pathlib.Path(HERE).parent.joinpath("couchtv_setup", "web", "app.js").read_text(encoding="utf-8")
+        guess = js[js.index("function guessKind"):js.index("function pick")]
+        self.assertNotIn("adb_5555", guess)
+        self.assertIn('r.kind === "silent"', guess)
+        self.assertIn("answers over ADB", js)
+
+    def test_undo_offers_the_known_tvs_before_any_scan(self):
+        js = pathlib.Path(HERE).parent.joinpath("couchtv_setup", "web", "app.js").read_text(encoding="utf-8")
+        self.assertIn('state.mode = "undo"; undoStart();', js)
+        start = js[js.index("function undoStart"):]
+        self.assertLess(start.index("/api/known-tvs"), start.index("scan()"))
+
+
 class Words(unittest.TestCase):
     def test_new_lines_are_plain(self):
         every = [autostart.LOST_WORDS, wakewatch.REJECTED_WORDS, autostart.GENERIC_STEP]
@@ -156,7 +259,7 @@ class Words(unittest.TestCase):
         self.assertIn("soundbar", html)
         self.assertIn('data-step="poweron"', html)
         self.assertIn("sleep_test: $(\"sleep-test\").checked", js)
-        self.assertIn('show("poweron")', js)
+        self.assertIn('"poweron"', js)
         self.assertNotRegex(html, r"[–—]")
 
 

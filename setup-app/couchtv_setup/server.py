@@ -15,6 +15,7 @@ Three locks on the API, because a web page in another tab could otherwise try to
 import hashlib
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -504,9 +505,16 @@ def helper_api(name, body):
             raise TvError("Connect to the TV first.", "no_tv")
         if body.get("on") is False:
             hconfig.remove_wake_tv(ip=S.ip, key=S.tv_key)
+            _wake_release()
             return {"on": False}
         hconfig.add_wake_tv(_wake_entry(tv))
+        before = hconfig.load()
+        had = before["mode"] == "helper" and before["autostart"]
         out = _auto_helper()
+        if not had and hconfig.load()["autostart"]:
+            cfg = hconfig.load()
+            cfg["wake_autostart"] = True            # this tick made the start up item: unticking, Undo and Remove take it away
+            hconfig.save(cfg)
         # the helper may already be running from before: it takes the new TV from helper.json on its next half minute
         return {"on": True, "helper": out}
     if name == "on":
@@ -533,6 +541,21 @@ def helper_api(name, body):
         hconfig.turn_off()
         return helper_state()
     raise TvError("No such step.", "404")
+
+
+def _wake_release():
+    """The last TV the helper opens Couch TV on is gone (unticked, or Undo): take away the start up item the tick made, unless
+    the helper is wanted for something else (a Samsung, LG or Roku TV, or the person turned start with the computer on themselves)."""
+    try:
+        cfg = hconfig.load()
+        if cfg["wake_tvs"] or cfg["tvs"] or not cfg.get("wake_autostart"):
+            return False
+        hautostart.disable()                    # ~/Library/LaunchAgents/app.couchtv.helper.plist on a Mac, the same on other systems
+        cfg["autostart"], cfg["mode"], cfg["wake_autostart"] = False, "once", False
+        hconfig.save(cfg)
+        return True
+    except Exception:
+        return False
 
 
 def _wake_entry(tv):
@@ -610,6 +633,14 @@ def api(method, path, body):
         return {"ok": True}
     if path == "/api/job":
         return S.job
+    if path == "/api/known-tvs":
+        # The TVs this computer has set up before, with no network scan: Take Couch TV off a TV offers these first.
+        out = []
+        for ip, k in _known().items():
+            if isinstance(k, dict) and finder.is_home_address(str(ip)):
+                name = re.sub(r"[\x00-\x1f\x7f<>]", "", str(k.get("room") or k.get("name") or "TV"))[:40] or "TV"
+                out.append({"ip": str(ip), "name": name})
+        return {"tvs": out}
     if path == "/api/scan":
         def scan(p):
             fake = os.environ.get("COUCHTV_SETUP_FAKE_SCAN")
@@ -921,6 +952,7 @@ def api(method, path, body):
                     hconfig.remove_wake_tv(ip=ip, key=key)   # the helper stops opening Couch TV on this TV, even if an uninstall failed
                 except Exception:
                     pass
+                _wake_release()
         return run_job("undo", undo_job)
     if path == "/api/connect/scan":
         return run_job("connect-scan", _connect_scan)

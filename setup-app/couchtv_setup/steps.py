@@ -242,9 +242,16 @@ def plan(tv, f, ambient_off=True, ontv_home_off=True):
                      "for TVs that loop after a restart).")
     if ambient_off and any(p in present and p not in disabled for p in AMBIENT_PKGS):
         items.append("Switch off ambient mode (the adverts and photos the TV shows when idle). It is switched off, not deleted.")
-    if any(p in present for p in STOCK_HOMES):
-        items.append("Switch on Couch TV's Home button watch. It only notices when the TV's own home comes forward and puts "
-                     "Couch TV back on top, so the TV's own home may flash up for a moment. It never reads the screen.")
+    items.append("Switch on Couch TV's Home button watch. It only notices when the TV's own home comes forward and puts "
+                 "Couch TV back on top, so the TV's own home may flash up for a moment. It never reads the screen.")
+    items.append("Let Couch TV open itself when the TV comes on: switch on Display over other apps and Usage access for it, "
+                 "and on Android 13 and newer allow its restricted settings. Undo puts each back.")
+    items.append("Check the TV's Power on setting. Where Setup can read it, it is set to Home screen. Where it does not, you get one "
+                 "step to do on the TV, with the menu for your brand.")
+    items.append("Test a sleep and wake, if you leave that ticked below: the TV turns off and on for a moment (a connected "
+                 "soundbar may too), and Setup checks Couch TV is in front when it wakes.")
+    items.append("Offer one choice at the end: Keep this computer on so Couch TV opens every time the TV turns on. It adds a "
+                 "start up item on this computer, and unticking it, Undo and Remove all take it away.")
     items.append("Leave the TV's own home screen and setup app switched on, so the TV always has them when it starts. "
                  "Nothing is deleted.")
     if f.get("tcl"):

@@ -230,7 +230,30 @@
     job("/api/update", {}, function (f, m) { if (m) text("tv-status", m + "..."); }).then(function () { refreshHome(); }, function (e) { b.disabled = false; b.textContent = "Update"; fail(e); });
   });
   $("help-go").addEventListener("click", function () { openSite(HELP_URL); });
-  $("undo-home").addEventListener("click", function () { $("more-menu").open = false; state.mode = "undo"; scan(); });
+  $("undo-home").addEventListener("click", function () { $("more-menu").open = false; state.mode = "undo"; undoStart(); });
+
+  // Take Couch TV off a TV: the TVs this computer already set up first (no network scan), then the scan if the person asks.
+  function undoStart() {
+    api("/api/known-tvs").then(function (r) {
+      var tvs = (r && r.tvs) || [];
+      if (!tvs.length) return scan();
+      clearTimeout(poll); poll = null;
+      show("find");
+      text("find-status", "TVs this computer has set up. Choose one, or look on your Wi-Fi.");
+      var box = $("found"); box.textContent = "";
+      openRow = null; rows = {};
+      $("find-help").hidden = true; $("find-watch").hidden = true; $("guide").hidden = true;
+      tvs.forEach(function (t) {
+        var card = document.createElement("div"); card.className = "card tvc";
+        var h = document.createElement("h3"); h.textContent = t.name; card.appendChild(h);
+        var small = document.createElement("p"); small.className = "small note"; small.textContent = "Address " + t.ip; card.appendChild(small);
+        var b = document.createElement("button"); b.type = "button"; b.className = "btn go"; b.textContent = "Choose this TV";
+        b.addEventListener("click", function () { pick(t.ip, null); });
+        card.appendChild(b);
+        box.appendChild(card);
+      });
+    }, scan);
+  }
   $("connect-all-go").addEventListener("click", function () { if (window.CouchConnect) window.CouchConnect.open("done"); });
   // a press on an item in More closes the menu
   $("more-menu").addEventListener("click", function (ev) { if (ev.target.closest && ev.target.closest(".tool")) $("more-menu").open = false; });
@@ -528,8 +551,8 @@
     if (known && known.kind) return known.kind;
     var named = (seen && (seen.name || seen.wireless_debugging)) || r.android_remote;
     if (named) return "google";
-    if (r.kind === "silent" || (r.adb_5555 && r.kind === "android")) return "fire";
-    return null;
+    if (r.kind === "silent") return "fire";      // nothing answers at all: a Fire TV before ADB debugging is on
+    return null;                                 // ADB alone does not tell a Fire TV from a Google TV: ask, never claim
   }
 
   function pick(ip, seen) {
@@ -555,14 +578,15 @@
   function undoShortcut(ip, seen, r, guess) {
     api("/api/info").then(function (i) {
       if (i.connected && i.ip === ip && i.facts) return connected({ facts: i.facts, route: i.route });
-      if (r.adb_5555) { state.kind = guess; return allow(); }
+      if (r.adb_5555) { state.kind = guess || "google"; return allow(); }
       askKind(r, guess);
     }, function () { askKind(r, guess); });
   }
 
   function askKind(r, guess) {
     {
-      text("kind-line", guess === "fire" ? "It looks like a Fire TV." : r.kind === "android" ? "It looks like an Android based TV." :
+      text("kind-line", guess === "fire" ? "It looks like a Fire TV." : r.kind === "android" && r.adb_5555 && !guess ?
+        "It answers over ADB, so it is an Android based TV. Pick which kind." : r.kind === "android" ? "It looks like an Android based TV." :
         "It is not answering yet. That is normal for a Fire TV before ADB debugging is on. Pick what it is.");
       document.querySelectorAll("[data-kind]").forEach(function (b) { b.classList.toggle("guess", b.dataset.kind === guess); });
       show("kind");
@@ -962,7 +986,7 @@
     if (box.checked && !a.wake_on) send(true);
   }
 
-  $("power-go").addEventListener("click", function () { var f = state.afterPower; state.afterPower = null; if (f) f(); });
+  $("power-go").addEventListener("click", function () { var to = state.afterPower || "done"; state.afterPower = null; show(to); });
 
   function finish(r, name) {
     var ul = $("done-account"); ul.textContent = "";
@@ -1007,16 +1031,12 @@
     // linked TV: one Connect everything step before the home (Skip for now goes to the home); else straight to the home
     if (state.linked === true && !state.kept) autoHelper();
     var next = state.linked === true && !state.kept && state.accountMode !== "off" && window.CouchConnect ? "connect" : "done";
-    function goOn() {
-      show(next);
-      if (tidyOn() && !state.kept) openTidy(next);   // the optional step between progress and the next screen
-    }
     var pw = r.autostart && r.autostart.power_on;
-    if (pw && pw.status === "manual" && !state.kept) {     // one plain step on the TV, on its own screen
-      text("power-words", pw.words);
-      state.afterPower = goOn;
-      show("poweron");
-    } else goOn();
+    var power = !!(pw && pw.status === "manual" && !state.kept);     // one plain step on the TV, on its own screen after Tidy up
+    if (power) { text("power-words", pw.words); state.afterPower = next; }
+    var landing = power ? "poweron" : next;
+    show(landing);
+    if (tidyOn() && !state.kept) openTidy(landing);   // the optional step between progress and the next screen
   }
 
   // The finish screen follows what is true: ready, installed but not linked, or (no account on this Setup) just ready.
