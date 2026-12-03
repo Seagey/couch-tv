@@ -45,17 +45,38 @@ class SelfRepair : JobService() {
         }
 
         /** The apps ops that let a background start, usage events and the watch through (nothing new is asked for). */
+        private const val PREFS = "couchtv_selfrepair"
+        private const val WAS_ON = "watch_was_on"
+        private const val DECLINED = "watch_declined"
+
+        fun declined(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(DECLINED, false)
+
+        /** The person switched Make Home open Couch TV on again: the watch is wanted again. */
+        fun clearDeclined(c: Context) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DECLINED, false).apply() }
+
+        /** Is the watch in Android's list of switched on accessibility services? */
+        fun watchListed(c: Context): Boolean = runCatching {
+            val cur = android.provider.Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: ""
+            cur.split(':').any { it.startsWith(c.packageName + "/") && it.endsWith("WatchService") }
+        }.getOrDefault(false)
+
         val OPS = listOf("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS", "ACCESS_RESTRICTED_SETTINGS")
 
         fun repair(c: Context) {
             if (!PlayRules.changesTvRules(BuildConfig.FLAVOR)) return
-            // 1. the watch: switch it back on when it is gone, bind it again when it is listed but not running
-            FireHome.selfEnableWatchNow()
-            if (Variant.hasWatch && !WatchService.connected) HisenseAllow.rebindWatch(c)
+            // 1. the watch: switch it back on when it is gone (never against the person's choice), bind it again when it is listed but not running
+            val listed = watchListed(c)
+            val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val choice = FireHomeWindow.watchChoice(listed, p.getBoolean(WAS_ON, false), p.getBoolean(DECLINED, false), App.homeEnabled(c))
+            p.edit().putBoolean(WAS_ON, choice.wasOn).putBoolean(DECLINED, choice.declined).apply()
+            if (choice.enable) FireHome.selfEnableWatchNow()
+            if (Variant.hasWatch && listed && !WatchService.connected) HisenseAllow.rebindWatch(c)
             // 2. Hisense's allow list for starting at boot
             HisenseAllow.maintain(c)
-            // 3. the permissions and the home, over the app's own ADB link, only while it is connected
+            // 3. the permissions and the home, over the app's own ADB link, only while it is connected,
+            //    and only while the home switch or the watch is on (never against a person who switched both off)
             if (!Adb.connected) return
+            if (!App.homeEnabled(c) && !listed) return
             val me = c.packageName
             for (op in OPS) {
                 if (op == "ACCESS_RESTRICTED_SETTINGS" && Build.VERSION.SDK_INT < 33) continue

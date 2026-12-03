@@ -205,7 +205,7 @@ object FireHome {
     /** Cheap to call often: starts the watcher once, only while it is wanted. */
     fun poke() {
         if (!wanted) return
-        selfEnableWatch()
+        if (!SelfRepair.declined(App.instance)) selfEnableWatch()   // never against the person turning it off in Accessibility
         if (WatchService.connected) return   // event-driven: nothing to poll
         if (!(usageAllowed || Adb.everAllowed || Adb.paired)) return
         synchronized(lock) {

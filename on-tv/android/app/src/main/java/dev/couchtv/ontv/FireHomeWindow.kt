@@ -29,4 +29,19 @@ internal object FireHomeWindow {
             else -> null
         }
     }
+
+    /** What the self repair does about the watch (row 4 of the 4 Dec review): [wasOn] it was listed on at an earlier look, [declined] the person has turned it off since. */
+    class WatchChoice(val wasOn: Boolean, val declined: Boolean, val enable: Boolean)
+
+    /**
+     * The watch is put back only when the person did not take it out. Listed: on, and any earlier no is forgotten.
+     * Not listed after it was listed: the person turned it off in Android's Accessibility settings, so it stays off
+     * until they turn it on again or press Make Home open Couch TV again. Never listed: switch it on while the
+     * home switch is on.
+     */
+    fun watchChoice(listed: Boolean, wasOn: Boolean, declined: Boolean, homeOn: Boolean): WatchChoice {
+        if (listed) return WatchChoice(true, false, false)
+        val no = declined || wasOn
+        return WatchChoice(false, no, homeOn && !no)
+    }
 }

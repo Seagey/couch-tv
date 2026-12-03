@@ -54,4 +54,20 @@ class FireHomeWindowTest {
         assertFalse(FireHomeWindow.justRestarted(3 * 60 * 60_000L))
         assertFalse(FireHomeWindow.justRestarted(-1))
     }
+
+    // the self repair never fights the person (row 4 of the 4 Dec review)
+    @Test fun neverSwitchedOnBeforeIsSwitchedOnWhileHomeIsOn() {
+        assertTrue(FireHomeWindow.watchChoice(listed = false, wasOn = false, declined = false, homeOn = true).enable)
+        assertFalse(FireHomeWindow.watchChoice(listed = false, wasOn = false, declined = false, homeOn = false).enable)
+    }
+    @Test fun turnedOffInAccessibilityAfterItWasOnStaysOff() {
+        val c = FireHomeWindow.watchChoice(listed = false, wasOn = true, declined = false, homeOn = true)
+        assertFalse(c.enable); assertTrue(c.declined); assertFalse(c.wasOn)
+        val later = FireHomeWindow.watchChoice(listed = false, wasOn = c.wasOn, declined = c.declined, homeOn = true)
+        assertFalse(later.enable); assertTrue(later.declined)
+    }
+    @Test fun switchedOnAgainByThePersonForgetsTheNo() {
+        val c = FireHomeWindow.watchChoice(listed = true, wasOn = false, declined = true, homeOn = true)
+        assertTrue(c.wasOn); assertFalse(c.declined); assertFalse(c.enable)
+    }
 }
