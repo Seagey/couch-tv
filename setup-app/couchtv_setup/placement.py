@@ -36,7 +36,7 @@ def needs_move(path=None, platform=None, home=None, disk_image=None):
     if p.startswith("/Volumes/"):
         vol = "/Volumes/" + p[len("/Volumes/"):].split("/", 1)[0]
         return bool((disk_image or _disk_image)(vol))
-    down = str(Path(home) if home else Path.home()) + "/Downloads/"
+    down = (str(home) if home else str(Path.home())).rstrip("/") + "/Downloads/"   # a plain string: Path() would turn "/" into "\" when the tests run on Windows
     return p.startswith(down)
 
 
