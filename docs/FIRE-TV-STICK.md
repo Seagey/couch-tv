@@ -6,6 +6,12 @@ Written by [killy10o10](https://github.com/killy10o10/couch-tv), who runs couch-
 done on that stick. Other Fire OS 7 and 8 sticks should behave the same; sticks on **Vega OS**
 have no APKs or ADB: they use a different path ([FIRE-VEGA.md](FIRE-VEGA.md)).
 
+> [!NOTE]
+> On **Fire OS 6** (confirmed on a Fire TV Stick 4K 1st gen, model AFTMM, Android 7.1.2), option C
+> (`couch-tv-ontv-watch.apk`) is the one that brings Home back, using the third grant below
+> (`GET_USAGE_STATS`). Options A and B do not hold the Home key on Fire OS 6 because the
+> accessibility watcher did not hold on that stick.
+
 ![couch-tv on the Fire TV Stick](screens/firestick-home.jpg)
 
 ## The Fire TV extras

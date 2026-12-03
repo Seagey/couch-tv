@@ -538,7 +538,7 @@ And from [Justin1491](https://github.com/Justin1491/couch-tv): the bridge stops 
 
 ### 3 November 2026: Older Fire TV sticks (Fire OS 6)
 
-Both TV apps now install on Android 7.1, so the Fire TV Stick 4K (1st gen) and other Fire OS 6 sticks can run them. Options A and B also take the Home key back on any Fire TV now, the way the "lives on the TV" app already did: `apply.sh` switches on a small Home button watch, and the undo switches it off. Checked on Android 7.1, 9 and 14 emulators with a stand-in for Amazon's home, not yet on a real Fire OS 6 stick: if you have one, please open an issue saying how it went. It came in 0.4.
+Both TV apps now install on Android 7.1, so the Fire TV Stick 4K (1st gen) and other Fire OS 6 sticks can run them. Options A and B take the Home key back on Fire OS 7 and 8 (`apply.sh` switches on a small Home button watch, and the undo switches it off); on Fire OS 6 (later tested on a real AFTMM with Android 7.1.2, #374), the accessibility watcher did not hold, so option C (`couch-tv-ontv-watch.apk`, using usage access) is the one that brings Home back there. Originally checked on Android 7.1, 9 and 14 emulators with a stand-in for Amazon's home. It came in 0.4.
 
 ### 1 November 2026: LG TVs
 
