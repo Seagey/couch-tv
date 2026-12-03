@@ -237,6 +237,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        WakeReturn.oursResumed(this)
         WakeMask.homeChanged()
         // the page's timers and script were paused while another app or the screensaver was in front
         web?.resumeTimers(); web?.onResume()
@@ -283,6 +284,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        WakeReturn.oursPaused(this)
         wakeFrame = null
         try {
             val lp = window.attributes

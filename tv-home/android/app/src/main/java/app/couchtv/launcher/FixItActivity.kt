@@ -1,0 +1,61 @@
+package app.couchtv.launcher
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * The "Fix it" card (AUTOSTART-1204 fix 3): couch-tv did not open when the TV was switched on. The steps for this
+ * TV's brand, one per line, readable from the couch (24 dp, at least 32 px on a TV), with Done and Do not show again.
+ */
+class FixItActivity : Activity() {
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun text(t: String, size: Float, bold: Boolean = false, colour: Int = Color.rgb(20, 24, 40)) = TextView(this).apply {
+        text = t; setTextSize(TypedValue.COMPLEX_UNIT_DIP, size); setTextColor(colour)
+        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT; setLineSpacing(0f, 1.15f)
+    }
+
+    private fun button(t: String, filled: Boolean, on: () -> Unit) = TextView(this).apply {
+        text = t; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22f); gravity = Gravity.CENTER; isFocusable = true; isClickable = true
+        setTextColor(if (filled) Color.WHITE else Color.rgb(20, 24, 40)); typeface = Typeface.DEFAULT_BOLD
+        setPadding(dp(28), dp(12), dp(28), dp(12))
+        fun look(focused: Boolean) {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(40).toFloat()
+                setColor(if (filled) Color.rgb(20, 24, 40) else Color.rgb(232, 236, 244))
+                if (focused) setStroke(dp(4), Color.rgb(255, 196, 0))
+            }
+        }
+        look(false)
+        setOnFocusChangeListener { _, f -> look(f) }
+        setOnClickListener { on() }
+    }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val plan = WakeRules.fixPlan(WakeReturn.brand(), WakeReturn.means(this))
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(44), dp(36), dp(44), dp(36))
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(32).toFloat() }
+        }
+        card.addView(text(plan.title, 32f, bold = true))
+        for (l in plan.lines) card.addView(text(l, 24f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val done = button("Done", true) { finish() }
+        row.addView(done)
+        row.addView(button("Do not show again", false) { WakeReturn.neverAgain(this); finish() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(16) })
+        card.addView(row, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(24) })
+        val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(Color.rgb(196, 214, 238)) }
+        frame.addView(card, android.widget.FrameLayout.LayoutParams(dp(900), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        setContentView(frame)
+        done.requestFocus()
+    }
+}

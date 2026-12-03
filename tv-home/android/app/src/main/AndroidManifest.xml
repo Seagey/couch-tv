@@ -238,6 +238,11 @@
         </service>
         <!-- About every 15 minutes, even after the TV killed the app: switches the Home button
              watch back on if it is listed as on but not running (WatchRepair.kt). -->
+        <!-- The "Fix it" card after couch-tv did not open when the TV was switched on (WakeReturn.kt). -->
+        <activity
+            android:name=".FixItActivity"
+            android:exported="false"
+            android:excludeFromRecents="true" />
         <service
             android:name=".WatchRepair"
             android:exported="false"

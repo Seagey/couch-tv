@@ -92,7 +92,21 @@ class FireWatch : AccessibilityService() {
         }
         wakeMask?.close()
         wakeMask = WakeMask.start(this, handler)
+        // Every Android TV: come back when the TV is switched on, if couch-tv or the TV's own home was in front when it went off (WakeReturn)
+        runCatching {
+            if (wakeReceiver == null) {
+                wakeReceiver = object : BroadcastReceiver() {
+                    override fun onReceive(c: Context, i: Intent) {
+                        if (i.action == Intent.ACTION_SCREEN_ON) WakeReturn.onWake(c, false) else WakeReturn.onScreenOff(c)
+                    }
+                }
+                registerReceiver(wakeReceiver, android.content.IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN) })
+            }
+            if (SystemClock.elapsedRealtime() < BOOT_WINDOW_MS) WakeReturn.onWake(this, true)   // bound just after a restart
+        }
     }
+    private var wakeReceiver: BroadcastReceiver? = null
 
     override fun onUnbind(intent: Intent?): Boolean {
         connected = false
@@ -104,6 +118,7 @@ class FireWatch : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        wakeReceiver?.let { runCatching { unregisterReceiver(it) } }; wakeReceiver = null
         wakeMask?.close()
         super.onDestroy()
     }
@@ -115,6 +130,7 @@ class FireWatch : AccessibilityService() {
         // comes forward, after the launch has settled, Fibe is only ever replaced again by a new open.
         if (pkg != BELL_FIBE_HOME && pkg != null && fibeOpenedOnPurpose && !fibeInGrace()) fibeOpenedOnPurpose = false
         val cls = e.className?.toString()
+        WakeReturn.seen(this, pkg)
         wakeMask?.windowChanged(pkg, cls)
         stockInFront = isStockHome(pkg, cls) &&
             !(pkg == AMAZON_HOME && settingsAllowed()) &&
@@ -194,6 +210,7 @@ class FireWatch : AccessibilityService() {
     class Restore : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) CrashGuard.reset(c)   // a new version gets a fresh try
+            if (i.action == Intent.ACTION_BOOT_COMPLETED) WakeReturn.onWake(c, true)   // restart: couch-tv comes back if it was in front (a window start needs the watch or Display over other apps)
             runCatching { ensure(c) }
         }
     }
