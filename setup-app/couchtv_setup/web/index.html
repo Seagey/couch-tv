@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="tidy.css">
 <link rel="stylesheet" href="smarthome.css">
 <link rel="stylesheet" href="live.css">
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" focusable="false" class="defs"><defs>
@@ -33,14 +34,15 @@
     <div class="s" id="st-2"><span class="n">3</span><span class="t">Design</span></div>
   </nav>
   <div class="who">
-    <span class="chip" id="acct-top" hidden><span class="av" id="acct-av"></span><span id="acct-name"></span></span>
-    <button class="q" id="acct-out" type="button" hidden>Sign out</button>
+    <button class="chip" id="acct-top" type="button" aria-haspopup="true" aria-expanded="false" hidden><span class="av" id="acct-av"></span><span id="acct-name"></span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><use href="#chev"/></svg></button>
+    <div class="acctmenu" id="acct-menu" hidden><button class="q" id="acct-out" type="button">Sign out</button></div>
     <a class="q" id="studio-top" target="_blank" rel="noopener" hidden>Open Couch TV Studio</a>
   </div>
 </header>
 <p class="backnote" id="back-note" hidden></p>
 
 <main>
+  <p class="note" id="move-note" role="status" hidden></p>
   <!-- whose account: asked before the code is used, on any screen -->
   <div class="card flat askcard" id="link-ask" role="alertdialog" aria-labelledby="link-ask-who" hidden>
     <h2 id="link-ask-who" tabindex="-1">Link to this account?</h2>
@@ -146,7 +148,7 @@
     <div class="actions"><button id="nohere-look" type="button" class="primary">Look again</button></div>
     <h2>Type the TV's address</h2>
     <p class="hint">Find the address in the TV's network settings.</p>
-    <div class="row"><input id="ip" placeholder="for example 192.0.2.10" inputmode="decimal" autocomplete="off" aria-label="The TV's address"><button class="primary" id="ip-go" type="button">Use this</button></div>
+    <div class="row"><input id="ip" placeholder="for example 192.0.2.10" inputmode="decimal" autocomplete="off" aria-label="The TV's address"><button class="primary" id="ip-go" type="button">Connect</button></div>
     <details id="manual" class="sub">
       <summary>Where is the address?</summary>
       <ul>
@@ -212,7 +214,7 @@
       <label>The port: the numbers after the colon under <b>IP address &amp; Port</b><input id="pair-port" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="looking…"></label>
     </div>
     <p class="hint" id="pair-status"></p>
-    <div class="actions"><button class="primary" id="pair-go" type="button">Pair</button></div>
+    <div class="actions"><button class="primary" id="pair-go" type="button">Connect</button></div>
   </section>
 
   <!-- the connect port, when the TV does not announce it -->
@@ -423,52 +425,101 @@
     </div>
   </section>
 
-  <!-- done, check -->
-  <section data-step="done" class="finish">
-    <div class="fin">
-      <div>
-        <span class="pill ok" id="fin-badge"><span class="tick-icon sm" id="fin-badge-tick"><svg aria-hidden="true"><use href="#check"/></svg></span><span id="fin-badge-dot" class="dot" hidden></span><span id="fin-badge-text">Your TV is ready</span></span>
-        <h1 id="done-title">Couch TV is on your TV</h1>
-        <p class="lede" id="fin-lede"></p>
-        <p class="notice" id="done-line" aria-live="polite" hidden></p>
-        <details class="sub more"><summary>What was done</summary><ul class="ticks small" id="done-account" hidden></ul></details>
-        <a class="btn go big" id="studio-cta" target="_blank" rel="noopener" hidden><span id="studio-cta-text">Design your own screen</span> <svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></a>
-        <button class="btn go big" id="link-cta" type="button" hidden><span>Link it to your account</span> <svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></button>
-        <p class="cap" id="fin-cap" hidden></p>
-        <div class="card flat linkpanel" id="fl-panel" hidden>
-          <h2>Sign in to link this TV</h2>
-          <div id="fl-ask">
-            <label>The code from the Couch TV website<span class="row"><input id="fl-code" autocomplete="off" placeholder="for example ABCD-EFGH" maxlength="12"><button class="primary" id="fl-go" type="button">Link this TV</button></span></label>
-            <p class="small">No code? <button class="link" id="fl-device" type="button">Sign in on the website instead</button></p>
-            <p class="lead" id="fl-device-code" hidden></p>
+  <!-- the Setup home (mockup 08, 3 Dec 2026): the TV card, four tiles, everything else in More. It is also where a finished setup ends. -->
+  <section data-step="done" class="finish home">
+    <div class="homewrap">
+      <div class="homehead">
+        <h1 id="done-title">Setup</h1>
+        <details class="moremenu" id="more-menu">
+          <summary>More</summary>
+          <div class="menu">
+            <div class="tools">
+              <button class="tool" id="remote-go" type="button"><span><small>Use your phone as the remote</small><b>Phone remote</b></span></button>
+              <button class="tool" id="health-look" type="button"><span><small>Something not right?</small><b>Health report</b></span></button>
+              <button class="tool" id="perms-go" type="button"><span><small>Doorbell card, Screen time, Batteries</small><b>Widget permissions</b></span></button>
+              <button class="tool" id="finish-go" type="button"><span><small>Ask questions on the TV or your computer</small><b id="finish-text">Ask AI</b></span></button>
+              <button class="tool" id="debug-off" type="button"><span><small>Done with the computer?</small><b>Switch debugging off</b></span></button>
+              <button class="tool" id="tidy-go" type="button" hidden><span><small>Clear out what you do not use</small><b>Tidy up your TV</b></span></button>
+              <button class="tool" id="whatdone-go" type="button"><span><small>What was done on this TV</small><b>What was done</b></span></button>
+            </div>
+            <hr>
+            <button class="tool rm" id="undo-home" type="button"><span><b>Take Couch TV off a TV</b></span></button>
           </div>
-          <p class="hint" id="fl-status" aria-live="polite"></p>
-        </div>
-        <p class="hint" id="link-status" aria-live="polite" hidden></p>
-        <div class="actions" id="link-fix" hidden><button class="btn ghost" id="link-fix-go" type="button">Find the TV</button></div>
-        <div class="row2">
-          <button class="btn ghost" id="another-go" type="button">Set up another TV</button>
-          <button class="q" id="finish-go" type="button"><span id="finish-text">Finish</span></button>
-        </div>
-        <p><button class="link" id="check-go" type="button">Check the TV again</button></p>
+        </details>
       </div>
-      <div class="fin-art">
-        <div class="tv stand"><span class="designtag" id="design-tag" hidden></span><img src="img/tv-home.webp" width="1200" height="675" alt="Your Couch TV home screen"></div>
-        <div class="card session" id="session-box" hidden>
-          <h3>TVs set up in this session</h3>
-          <ul id="session-list"></ul>
+      <div class="tvcard" id="tvcard">
+        <div class="pic" aria-hidden="true"></div>
+        <div class="t">
+          <b id="tv-name">Your TV</b>
+          <span class="pill ok" id="fin-badge"><span class="tick-icon sm" id="fin-badge-tick"><svg aria-hidden="true"><use href="#check"/></svg></span><span id="fin-badge-dot" class="dot" hidden></span><span id="fin-badge-text">Your TV is ready</span></span>
+          <small id="tv-status" class="okline" aria-live="polite"></small>
         </div>
+        <button class="pill upd" id="update-go" type="button" hidden>Update</button>
+        <button class="iconbtn" id="check-go" type="button" title="Check the TV again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.4-5.7M20 4v5h-5"/></svg><span class="sr">Check the TV again</span></button>
       </div>
+      <p class="lede" id="fin-lede" hidden></p>
+      <div class="tiles">
+        <button class="tile p" id="connect-all-go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><div><b>Connect everything</b><small>Lights, speakers, calendar</small></div></button>
+        <a class="tile" id="studio-cta" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><div><b id="studio-cta-text">Design my TV</b><small>Opens the editor</small></div></a>
+        <button class="tile" id="link-cta" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><div><b>Link it to your account</b></div></button>
+        <button class="tile" id="another-go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><div><b>Add another TV</b></div></button>
+        <button class="tile" id="help-go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 .3c0 1.7-2.5 2-2.5 3.7M12 17v.1"/></svg><div><b>Help</b></div></button>
+      </div>
+      <p class="notice" id="done-line" aria-live="polite" hidden></p>
+      <div class="card flat linkpanel" id="fl-panel" hidden>
+        <h2>Sign in to link this TV</h2>
+        <div id="fl-ask">
+          <label>The code from the Couch TV website<span class="row"><input id="fl-code" autocomplete="off" placeholder="for example ABCD-EFGH" maxlength="12"><button class="primary" id="fl-go" type="button">Link this TV</button></span></label>
+          <p class="small">No code? <button class="link" id="fl-device" type="button">Sign in on the website instead</button></p>
+          <p class="lead" id="fl-device-code" hidden></p>
+        </div>
+        <p class="hint" id="fl-status" aria-live="polite"></p>
+      </div>
+      <p class="hint" id="link-status" aria-live="polite" hidden></p>
+      <div class="actions" id="link-fix" hidden><button class="btn ghost" id="link-fix-go" type="button">Find the TV</button></div>
     </div>
+  </section>
 
-    <div class="tools">
-      <button class="tool" id="remote-go" type="button"><span><small>Use your phone as the remote</small><b>Add the phone remote</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></button>
-      <button class="tool" id="health-look" type="button"><span><small>Something not right?</small><b>Show the health report</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></button>
-      <button class="tool" id="debug-off" type="button"><span><small>Done with the computer?</small><b>Switch debugging off</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></button>
-      <button class="tool" id="perms-go" type="button"><span><small>Doorbell card, Screen time, Batteries</small><b>Widget permissions</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></button>
-      <button class="tool" id="tidy-go" type="button" hidden><span><small>Clear out what you do not use</small><b>Tidy up your TV</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></button>
-      <button class="tool" id="smart-go" type="button"><span><small>Air con, lights and speakers</small><b>Add your smart home</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></button>
+  <section data-step="whatdone" class="sheet">
+    <h1>What was done</h1>
+    <ul class="ticks small" id="done-account" hidden></ul>
+    <p class="small" id="whatdone-none">Nothing to show yet.</p>
+    <div class="card session" id="session-box" hidden>
+      <h3>TVs set up in this session</h3>
+      <ul id="session-list"></ul>
     </div>
+  </section>
+
+  <section data-step="ask-ai" class="sheet">
+    <h1>Ask AI</h1>
+    <div class="choices" id="askai-choices">
+      <button id="extras-go" type="button"><b>On this computer</b><small>Needs the Couch TV Helper</small></button>
+    </div>
+  </section>
+
+  <!-- Connect everything (mockup 06) and the done screen (mockup 07): connect.js. Nothing here touches a TV. -->
+  <section data-step="connect" class="sheet cnsheet">
+    <h1>Connect everything</h1>
+    <p class="lede">One tap. We use what Setup finds on your Wi-Fi and what is in your account.</p>
+    <button class="bigbtn" id="cn-go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span id="cn-go-text">Connect everything</span></button>
+    <p class="hint" id="cn-looking" aria-live="polite">Looking on your Wi-Fi...</p>
+    <ul class="cnlist" id="cn-list"></ul>
+    <p class="hint" id="cn-status" aria-live="polite"></p>
+    <div class="cnfoot">
+      <button class="link" id="cn-skip" type="button">Skip for now</button>
+      <button class="link" id="smart-go" type="button">Smart home options</button>
+    </div>
+    <div class="cnfoot" id="cn-extra"></div>
+    <p class="small">Skipped a small step? Do it from the editor.
+      <button class="info" type="button" data-info="cn-info" aria-label="More about this">i</button></p>
+    <p class="infotext" id="cn-info" hidden>Speakers show Found. Couch TV cannot play to them yet without Home Assistant. Only things that are connected, or come from your account, are counted.</p>
+  </section>
+
+  <section data-step="connect-done" class="sheet cnsheet">
+    <h1 id="cd-title">All set. Your TV has 0 things connected.</h1>
+    <ul class="cnlist" id="cd-list"></ul>
+    <a class="bigbtn dark" id="cd-editor" target="_blank" rel="noopener">Open the editor</a>
+    <p class="small">Change any of these in the editor, under Your details. <button class="link" id="cd-home" type="button">Setup home</button></p>
   </section>
 
   <!-- the Smart home step (smart.js, smarthome.css; mockups in couch-tv/coord/mockups-1128/B). Nothing here touches a TV. -->
@@ -485,24 +536,29 @@
     <div class="actions"><button class="link" id="ss-skip" type="button">Not now</button></div>
   </section>
 
-  <section data-step="smart" class="sheet wide shome" hidden>
-    <h1>Your smart home</h1>
-    <p class="lead">We looked on your Wi-Fi. Connect the ones you want on your TVs.</p>
-    <p class="hint" id="sh-looking" aria-live="polite">Looking on your Wi-Fi...</p>
+  <section data-step="smart" class="sheet shome smartsimple" hidden>
+    <h1>Smart home</h1>
+    <p class="find" id="sh-looking" aria-live="polite"><span class="spin" aria-hidden="true"></span><span id="sh-looking-text">Finding your smart home on this Wi-Fi...</span></p>
     <ul class="shlist" id="sh-list"></ul>
-    <details class="which" id="sh-matter-box" hidden><summary>Add a Matter device with a code</summary>
-      <p class="small">In Google Home, Apple Home, SmartThings or Alexa, choose the device, then Share or Linked Matter apps. Copy the 11 digit code here.</p>
-      <label>Matter code<span class="row"><input id="sh-matter-code" inputmode="numeric" autocomplete="off" maxlength="40"><button class="primary" id="sh-matter-go" type="button">Add it</button></span></label>
-      <p class="hint" id="sh-matter-status" aria-live="polite"></p>
-    </details>
-    <details class="which" id="sh-addr-box"><summary>Not listed? Type its address</summary>
+    <details class="which" id="sh-addr-box"><summary>Not listed? Add by address</summary>
       <label>Home Assistant address<span class="row"><input id="sh-ha-addr" placeholder="http://homeassistant.local:8123" autocomplete="off"><button id="sh-ha-addr-go" type="button">Connect</button></span></label>
+      <label>Home Assistant token<span class="row"><input id="sh-ha-tok2" type="password" autocomplete="off" placeholder="only if you made one"><button id="sh-ha-tok2-go" type="button">Connect</button></span></label>
       <label>Hue Bridge address<span class="row"><input id="sh-hue-addr" placeholder="the address in the Hue app" autocomplete="off"><button id="sh-hue-addr-go" type="button">Connect</button></span></label>
       <label id="sh-at-label">AirTouch console address<span class="row"><input id="sh-at-addr" placeholder="the address on the AirTouch screen" autocomplete="off"><button id="sh-at-addr-go" type="button">Connect</button></span></label>
+      <div id="sh-matter-box" hidden>
+        <p class="small">In Google Home, Apple Home, SmartThings or Alexa, choose the device, then Share. Copy the 11 digit code here.</p>
+        <label>Matter code<span class="row"><input id="sh-matter-code" inputmode="numeric" autocomplete="off" maxlength="40"><button class="primary" id="sh-matter-go" type="button">Connect</button></span></label>
+        <p class="hint" id="sh-matter-status" aria-live="polite"></p>
+      </div>
     </details>
-    <p class="small">Locks, alarms, garage doors and gates never show on a TV.</p>
     <p class="hint" id="sh-status" aria-live="polite"></p>
-    <div class="actions"><button class="primary" id="sh-next" type="button" disabled>Next: rooms for each TV</button><button class="link" id="sh-skip" type="button">Skip smart home</button><button class="link" id="sh-again" type="button">Look again</button></div>
+    <div class="actions"><button class="bigbtn" id="sh-done0" type="button">Done</button></div>
+    <p class="small">Locks, alarms, garage doors and gates never show on a TV.
+      <button class="info" type="button" data-info="sh-info" aria-label="More about this">i</button>
+      <button class="link" id="sh-again" type="button">Look again</button></p>
+    <p class="infotext" id="sh-info" hidden>Done saves what you connected to your account, then takes you back to the editor. Pick rooms for each TV on the next screen.</p>
+    <button class="link" id="sh-skip" type="button" hidden>Skip smart home</button>
+    <button id="sh-next" type="button" hidden disabled>Next</button>
   </section>
 
   <section data-step="smart-ha" class="sheet shome" hidden>
@@ -514,7 +570,7 @@
       <p class="small">In Home Assistant, open your profile, then Security, then Create token. Copy it here.</p>
       <label>Home Assistant address<input id="sh-ha-base" autocomplete="off"></label>
       <label>Token<input id="sh-ha-token" type="password" autocomplete="off"></label>
-      <div class="actions"><button class="primary" id="sh-ha-token-go" type="button">Use this token</button></div>
+      <div class="actions"><button class="primary" id="sh-ha-token-go" type="button">Connect</button></div>
     </details>
     <p class="hint" id="sh-ha-status" aria-live="polite"></p>
     <p class="small">Your key is locked in your account. Only the TVs you choose get it.</p>
@@ -609,7 +665,7 @@
   <section data-step="helper-on" class="sheet">
     <h1>Couch TV Helper is on.</h1>
     <p class="lead" id="helper-on-line">Look for it in your menu bar.</p>
-    <p class="small">Open Couch TV Studio, pause it or turn it off from there. The TV stays as it is.</p>
+    <p class="small">To pause it or turn it off, click its icon and choose Pause the helper or Turn off extra features. The TV stays as it is.</p>
     <div class="actions"><button class="primary" id="helper-on-done" type="button">Close setup</button></div>
   </section>
 
@@ -652,7 +708,17 @@
   <section data-step="closed" class="sheet">
     <h1>Setup has stopped</h1>
     <p class="lead">You can close this tab.</p>
+    <p><a class="button" id="closed-editor" target="_blank" rel="noopener" hidden>Back to the editor</a></p>
   </section>
+
+  <!-- whenever Setup opens a website page (mockup 10) -->
+  <div class="card opened" id="opened" role="dialog" aria-labelledby="opened-h" hidden>
+    <h2 id="opened-h" tabindex="-1">Opened in your browser</h2>
+    <p class="small">Signed in in another browser window? Copy the link and paste it there.</p>
+    <p class="linkbox" id="opened-url"></p>
+    <div class="row3"><button type="button" id="opened-again">Open again</button><button type="button" class="primary" id="opened-copy">Copy link</button></div>
+    <button class="link" type="button" id="opened-close">Close</button>
+  </div>
 
   <div class="error" id="error" role="alert" hidden>
     <p id="error-text"></p>
@@ -667,6 +733,7 @@
 <script src="app.js"></script>
 <script src="tidy.js"></script>
 <script src="smart.js"></script>
+<script src="connect.js"></script>
 <script src="live.js"></script>
 <script src="perms.js"></script>
 </body>

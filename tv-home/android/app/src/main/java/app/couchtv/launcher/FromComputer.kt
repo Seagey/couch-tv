@@ -32,6 +32,14 @@ class FromComputer : Activity() {
 /** Setup's account link. Answers "couchtv-link ok <first 16 of the link's sha256>" only once it is really kept. */
 class SetupLink : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
+        // "look in the account's inbox now" (Send to TV straight from the website, Setup says a design is waiting). It changes
+        // nothing on this TV by itself: the home asks its own account inbox, exactly like Get my new design. Answers once.
+        if (i.getBooleanExtra("check_inbox", false) && !i.hasExtra("account_link")) {
+            val up = MainActivity.isShowing()
+            MainActivity.checkInbox()
+            if (isOrderedBroadcast) setResult(1, if (up) "couchtv-check asked" else "couchtv-check queued", null)
+            return
+        }
         val kept = AccountLink.readExtras(ctx, i)
         val held = AccountLink.token(AccountLink.kv(ctx))
         val sent = AccountLink.cleanLink(i.getStringExtra("account_link")?.trim())

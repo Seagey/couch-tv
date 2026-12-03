@@ -56,13 +56,16 @@ class Live(unittest.TestCase):
         pg.click("#setup-go")
         pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
         pg.click("#tidy-skip")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])', timeout=30000)
+        uh.reach_done(pg, timeout=30000)
         return pg
 
     def test_ask_ai_money_line_key_sent_once_and_gone(self):
         from couchtv_setup import studio
         pg = self.open()
-        for id_ in ("live-ask-go", "live-agent-go", "live-apps-go", "live-watch-go"):
+        uh.open_more(pg)
+        pg.click("#finish-go")                       # one Ask AI item, one screen with the choices
+        pg.wait_for_selector('section[data-step="ask-ai"]:not([hidden])')
+        for id_ in ("live-ask-go", "live-agent-go", "extras-go"):
             self.assertTrue(pg.is_visible("#" + id_), id_)
         pg.click("#live-ask-go")
         pg.wait_for_selector('section[data-step="live-ask"]:not([hidden])')
@@ -81,7 +84,7 @@ class Live(unittest.TestCase):
         self.assertNotIn("SECRETKEY", pg.content(), "the key is not on the page any more")
         self.assertIn("7Kq2", pg.inner_text('section[data-step="live-ask"]'))
         pg.click("#back")
-        self.assertEqual(step(pg), "done")
+        self.assertEqual(step(pg), "ask-ai")
 
     def test_apps_and_live_read_the_tv(self):
         pg = self.open(width=390)
@@ -101,6 +104,8 @@ class Live(unittest.TestCase):
                 return "Row: 0 _id=4, title=Bluey, package_name=au.net.abc.iview, browsable=1, last_engagement_time_utc_millis=1764300000000"
             return tv_shell(cmd, timeout_s)
         tv.shell = shell
+        pg.click("#connect-all-go")                      # Apps and Now playing sit with Connect everything
+        pg.wait_for_selector('section[data-step="connect"]:not([hidden])')
         pg.click("#live-apps-go")
         pg.wait_for_selector("#apps-list li")
         self.assertIn("Netflix", pg.inner_text("#apps-list"))
@@ -124,6 +129,8 @@ class Live(unittest.TestCase):
 
     def test_own_ai_without_helper_offers_the_tv_app(self):
         pg = self.open()
+        uh.open_more(pg)
+        pg.click("#finish-go")
         pg.click("#live-agent-go")
         pg.wait_for_selector("#agent-pair:not([hidden])")
         self.assertEqual(pg.locator("#agent-desktop").count(), 0, "no lines without a way in")

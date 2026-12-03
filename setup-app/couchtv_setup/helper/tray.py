@@ -9,7 +9,7 @@ from . import menu
 
 COLOURS = {"green": (46, 160, 67), "amber": (230, 160, 20), "grey": (140, 140, 140)}
 CONFIRM = {"off": ("Turn off extra features?", "Couch TV stays on your TV. The helper stops and will not start with this computer."),
-           "remove": ("Remove everything from this computer?", "This deletes the TV key, settings and downloads kept here. Couch TV stays on your TV.")}
+           "remove": ("Remove Couch TV from this computer?", "This deletes the TV key, settings and downloads kept here. Couch TV stays on your TV.")}
 
 
 def icon_image(colour):

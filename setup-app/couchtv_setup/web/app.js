@@ -66,13 +66,14 @@
   // only make sense while something is running (the Allow wait, the progress screen, the blocked screen).
   var nav = [], current = null, flow = 0;
   var TRANSIENT = { allow: 1, work: 1, blocked: 1, closed: 1 };
-  var STAGE = { done: 2, extras: 2, "helper-on": 2 };   // tidy counts as part of Set up your TV
-  var NO_STEPS = { closed: 1, undo: 1, undone: 1 };
+  var STAGE = { whatdone: 2, "ask-ai": 2, done: 2, extras: 2, "helper-on": 2, connect: 2, "connect-done": 2 };   // tidy counts as part of Set up your TV
+  var NO_STEPS = { closed: 1, undo: 1, undone: 1, done: 1 };
   var workKind = "setup";
 
   function show(step, opts) {
     document.querySelectorAll("section").forEach(function (s) { s.hidden = s.dataset.step !== step; });
     $("error").hidden = true;
+    $("opened").hidden = true;
     current = step;
     if (!(opts && opts.back)) {
       // coming back to a screen already walked cuts the way back to it (a screen that is only shown while something
@@ -81,6 +82,7 @@
       if (at >= 0) nav.length = at + 1; else nav.push(step);
     }
     chrome(step);
+    if (step === "done") refreshHome();
     window.scrollTo(0, 0);
     var h = document.querySelector('section[data-step="' + step + '"] h1');
     if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
@@ -90,9 +92,12 @@
     var locked = step === "work";
     var back = $("back");
     back.disabled = locked || step === "welcome" || step === "closed";
+    back.hidden = step === "done";   // the home is where Back leads to, so it has none there
+    if ($("studio-top")) $("studio-top").hidden = step === "done" || !state.studio;
+    if ($("acct-menu")) { $("acct-menu").hidden = true; $("acct-top").setAttribute("aria-expanded", "false"); }
     // Setup has stopped: nothing left to sign out of or close (0.13.15 gate polish)
     if ($("close-top")) $("close-top").hidden = step === "closed";
-    if (step === "closed" && $("acct-out")) $("acct-out").hidden = true;
+    if (step === "closed" && $("acct-top")) { $("acct-top").hidden = true; }
     back.classList.toggle("locked", locked);
     $("back-note").hidden = !locked;
     if (locked) text("back-note", workKind === "setup" ? "Back is off while Couch TV installs." : "Back is off while this runs.");
@@ -164,6 +169,61 @@
   function enter(id, btn) {
     $(id).addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); $(btn).click(); } });
   }
+
+  // ---- opening a website page: always say so, with Open again and Copy link (mockup 10) ----
+  var openedUrl = "";
+  function openSite(url, already) {
+    if (!url) return;
+    openedUrl = url;
+    if (!already) { try { window.open(url, "_blank", "noopener"); } catch (e) {} }
+    text("opened-url", url);
+    $("opened").hidden = false;
+    $("opened-h").focus({ preventScroll: true });
+  }
+  $("opened-again").addEventListener("click", function () { try { window.open(openedUrl, "_blank", "noopener"); } catch (e) {} });
+  $("opened-copy").addEventListener("click", function () {
+    var done = function () { text("opened-copy", "Copied"); setTimeout(function () { text("opened-copy", "Copy link"); }, 1500); };
+    try { navigator.clipboard.writeText(openedUrl).then(done, function () {}); } catch (e) {}
+  });
+  $("opened-close").addEventListener("click", function () { $("opened").hidden = true; });
+  // a link to a page on the website: open it the same way (the address still works as a plain link too)
+  ["studio-cta", "closed-editor", "cd-editor", "studio-top"].forEach(function (id) {
+    var a = $(id);
+    if (a) a.addEventListener("click", function (ev) { if (a.href && a.getAttribute("href") !== "#") { ev.preventDefault(); openSite(a.href); } });
+  });
+  // (i) next to a short line shows the detail
+  document.querySelectorAll("[data-info]").forEach(function (b) {
+    b.addEventListener("click", function () { var t = $(b.dataset.info); t.hidden = !t.hidden; b.setAttribute("aria-expanded", String(!t.hidden)); });
+  });
+  var HELP_URL = "https://couchtv.joshuaseage.com/help/";
+  function editorUrl() { return state.studio ? state.studio + "/design/" : ""; }
+
+  // ---- the Setup home: the TV card says if Couch TV is up to date; Update shows only when a newer or required version exists ----
+  var homeAt = 0;
+  function paintHome(h) {
+    var upd = $("update-go");
+    upd.hidden = !(h && h.update);
+    upd.disabled = false; upd.textContent = "Update";
+    text("tv-status", (h && h.line) || "");
+    $("tv-status").className = h && h.update ? "warnline" : "okline";
+    if (h && h.name && !state.finishName) text("tv-name", h.name);
+  }
+  function refreshHome() {
+    if (!state.facts) { paintHome(null); return; }
+    var mine = ++homeAt;
+    job("/api/home").then(function (h) { if (mine === homeAt) paintHome(h); }, function () {});
+  }
+  $("update-go").addEventListener("click", function () {
+    var b = $("update-go");
+    b.disabled = true; b.textContent = "Updating...";
+    job("/api/update", {}, function (f, m) { if (m) text("tv-status", m + "..."); }).then(function () { refreshHome(); }, function (e) { b.disabled = false; b.textContent = "Update"; fail(e); });
+  });
+  $("help-go").addEventListener("click", function () { openSite(HELP_URL); });
+  $("undo-home").addEventListener("click", function () { $("more-menu").open = false; state.mode = "undo"; scan(); });
+  $("connect-all-go").addEventListener("click", function () { if (window.CouchConnect) window.CouchConnect.open("done"); });
+  // a press on an item in More closes the menu
+  $("more-menu").addEventListener("click", function (ev) { if (ev.target.closest && ev.target.closest(".tool")) $("more-menu").open = false; });
+  window.CouchApp = { openSite: openSite, editorUrl: editorUrl, home: function () { show("done"); }, setClose: null };
 
   // ---- find ----
 
@@ -645,6 +705,7 @@
       return show("stop");
     }
     if (state.mode === "undo") return undoPlan();
+    if (state.afterConnect === "watch" && window.CouchLive) { state.afterConnect = ""; return window.CouchLive.open("live-watch"); }
     state.ontvTakes = !!(f.ontv_home && f.ontv_home.takes_home);
     $("ontv-row").hidden = !state.ontvTakes;
     text("device-line", "Connected to your " + f.name + " (" + (f.fire ? "Fire OS " + (f.fire_os || "") : "Android " + f.android) + "). We will put Couch TV on it and make it the home screen.");
@@ -693,7 +754,7 @@
       var a = $("lk-open"); a.href = d.open;
       if ($("lk-code")) { text("lk-code", d.user_code); $("lk-code-row").hidden = false; }
       if (onCode) onCode(d.user_code);
-      try { window.open(d.open, "_blank", "noopener"); } catch (e) {}
+      openSite(d.open);
       clearInterval(lkTimer);
       lkTimer = setInterval(function () {
         api("/api/device/poll").then(function (r) {
@@ -883,8 +944,10 @@
       "Skip this if you use the phone remote. It needs Wireless debugging on." :
       "Skip this if the phone remote should press keys.");
     renderFinish();
-    show("done");
-    if (tidyOn() && !state.kept) openTidy("done");   // the optional step between progress and Finish
+    // linked TV: one Connect everything step before the home (Skip for now goes to the home); else straight to the home
+    var next = state.linked === true && !state.kept && state.accountMode !== "off" && window.CouchConnect ? "connect" : "done";
+    show(next);
+    if (tidyOn() && !state.kept) openTidy(next);   // the optional step between progress and the next screen
   }
 
   // The finish screen follows what is true: ready, installed but not linked, or (no account on this Setup) just ready.
@@ -894,52 +957,44 @@
     var linked = state.linked === true;
     var cta = $("studio-cta"), lk = $("link-cta");
     cta.hidden = true; lk.hidden = true;
-    $("fin-cap").hidden = true;
     $("fl-panel").hidden = true;
     var badge = $("fin-badge");
-    var finish = $("finish-go");
+    text("tv-name", name);
+    var ordinary = !state.kept && (!accountOn || linked);
+    $("fin-badge").hidden = ordinary;
+    $("fin-lede").hidden = true;
     if (state.kept) {
       badge.className = "pill dim";
       $("fin-badge-tick").hidden = true; $("fin-badge-dot").hidden = true;
       text("fin-badge-text", "Left as it was");
-      text("done-title", "Left as it was");
       text("fin-lede", "Nothing was installed.");
-      finish.className = "btn go big"; text("finish-text", "Finish");
     } else if (!accountOn) {
       badge.className = "pill ok";
       $("fin-badge-tick").hidden = false; $("fin-badge-dot").hidden = true;
       text("fin-badge-text", name + " is ready");
-      text("done-title", "Couch TV is on your TV");
       text("fin-lede", "Couch TV is your home screen. Press Home on your TV remote to see it.");
       // No account link in this Setup: the design reaches the TV by a code made on the website
       if (state.studio) {
         cta.href = state.studio + "/design/"; cta.hidden = false;
-        text("fin-cap", "Make a code there, then enter it in the TV's Home settings."); $("fin-cap").hidden = false;
+       
       }
-      finish.className = "btn go big"; text("finish-text", "Finish");
     } else if (linked) {
       badge.className = "pill ok";
       $("fin-badge-tick").hidden = false; $("fin-badge-dot").hidden = true;
       text("fin-badge-text", name + " is ready");
-      text("done-title", "Couch TV is on your TV");
       text("fin-lede", state.design ? "You now have the " + state.design + " design on your TV." : "Couch TV is your home screen.");
       if (state.studio) {
         cta.href = state.studio + "/design/"; cta.hidden = false;
-        text("fin-cap", "Opens the editor with " + name + " already linked."); $("fin-cap").hidden = false;
       }
-      finish.className = "q"; text("finish-text", "Finish");
     } else {
       badge.className = "pill warn";
       $("fin-badge-tick").hidden = true; $("fin-badge-dot").hidden = false;
       text("fin-badge-text", "Installed. Not linked to your account");
-      text("done-title", "Couch TV is on your TV");
       var can = hasFeature("link-tv");
       text("fin-lede", state.sent ? SENT : can ? "Link it to your account so Send and designs work." : "Couch TV is installed. It was not linked to your account.");
-      if (can) { lk.hidden = false; text("fin-cap", "Nothing on the TV is installed again."); $("fin-cap").hidden = false; }
-      finish.className = "q"; text("finish-text", "Not now");
+      if (can) { lk.hidden = false; }
     }
-    $("design-tag").hidden = !(linked && state.design);
-    if (state.design) text("design-tag", state.design);
+    $("fin-lede").hidden = ordinary || !$("fin-lede").textContent;
     $("tidy-go").hidden = !tidyOn();
     drawSession();
   }
@@ -1038,7 +1093,7 @@
       var a = document.createElement("a"); a.href = d.verify; a.target = "_blank"; a.rel = "noopener";
       a.textContent = "Open the website"; p.appendChild(a);
       p.hidden = false;
-      window.open(d.verify, "_blank", "noopener");
+      openSite(d.verify);
       clearInterval(linkTimer);
       linkTimer = setInterval(function () {
         api("/api/device/poll").then(function (r) {
@@ -1102,10 +1157,12 @@
   });
 
   $("check-go").addEventListener("click", function () {
+    $("check-go").classList.add("spin");
     job("/api/check").then(function (r) {
+      $("check-go").classList.remove("spin");
       var said = (r.ok && r.watch_bound !== false ? "Couch TV came up when Home was pressed. " : "") + homeWords(r);
       text("done-line", said); $("done-line").hidden = !said;
-    }, fail);
+    }, function (e) { $("check-go").classList.remove("spin"); fail(e); });
   });
 
   $("remote-go").addEventListener("click", function () {
@@ -1171,7 +1228,7 @@
   }
   function signedOut() {
     state.account = null;
-    $("acct-top").hidden = true; $("acct-out").hidden = true;
+    $("acct-top").hidden = true; $("acct-menu").hidden = true;
     text("acct-line", ASK_LINE);
     $("acct-ask").hidden = false;
     $("acct-box").hidden = state.accountMode === "off";
@@ -1179,6 +1236,12 @@
     chrome(current || "welcome");
     if (current === "done") renderFinish();
   }
+  $("acct-top").addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    var m = $("acct-menu"); m.hidden = !m.hidden;
+    $("acct-top").setAttribute("aria-expanded", String(!m.hidden));
+  });
+  document.addEventListener("click", function () { if ($("acct-menu")) $("acct-menu").hidden = true; });
   $("acct-out").addEventListener("click", function () { api("/api/sign-out").then(signedOut, fail); });
   // the server knows: signed out when the sign in ran out
   function checkAccount() {
@@ -1191,6 +1254,7 @@
     if (!q) return;
     if (q.id === askId) { if (then) askThen = then; return; }   // the 5 s look may have shown it first
     askId = q.id; askThen = then || null;
+    $("opened").hidden = true;   // the question comes first
     var x = q.account.email + (q.account.name ? ", " + q.account.name : "");   // the name is only what its account says
     text("link-ask-who", "Link as " + x + "?");
     var was = q.instead_of && (q.instead_of.name || q.instead_of.email);
@@ -1231,10 +1295,17 @@
     smartWait = false;
     window.CouchSmart.open("link", smartKind);
   }
+  // A link from the website is kept until it can be acted on: never dropped because Setup is busy installing (the page asks again).
   function takeIntent(a) {
-    if (a.intent !== "smart" || !window.CouchSmart) return;
+    if (!a.intent || current === "work" || (a.intent === "smart" && !window.CouchSmart)) return;
+    var kind = a.smart_kind || "";
     api("/api/helper/intent", { intent: "clear" }).catch(function () {});
-    goSmart(a.smart_kind || "");
+    if (a.intent === "find" || a.intent === "watch") {   // the TV search; Now playing opens its card once the TV is connected
+      state.afterConnect = a.intent === "watch" ? "watch" : "";
+      scan();
+    } else if (a.intent === "helper") {
+      api("/api/info").then(function (i) { if (!(i.helper && i.helper.mode === "helper")) show("extras"); }, function () {});
+    } else if (a.intent === "smart" && window.CouchSmart) goSmart(kind);
   }
   $("ss-skip").addEventListener("click", function () { smartWait = false; closeSetup(); });
   $("ss-go").addEventListener("click", function () {
@@ -1251,7 +1322,7 @@
       var a = document.createElement("a"); a.href = d.verify; a.target = "_blank"; a.rel = "noopener";
       a.textContent = "Open the website"; p.appendChild(a);
       p.hidden = false;
-      window.open(d.verify, "_blank", "noopener");
+      openSite(d.verify);
       clearInterval(ssPoll);
       ssPoll = setInterval(function () {
         api("/api/device/poll").then(function (r) {
@@ -1300,7 +1371,7 @@
       var a = document.createElement("a"); a.href = d.verify; a.target = "_blank"; a.rel = "noopener";
       a.textContent = "Open the website"; p.appendChild(a);
       p.hidden = false;
-      window.open(d.verify, "_blank", "noopener");
+      openSite(d.verify);
       clearInterval(devicePoll);
       devicePoll = setInterval(function () {
         api("/api/device/poll").then(function (r) {
@@ -1340,12 +1411,19 @@
 
   // ---- extra features (Couch TV Helper) ----
   function helperOn(autostart, extra) {
-    return api("/api/helper/on", { autostart: !!autostart }).then(function () {
-      text("helper-on-line", OS === "mac" ? "Look for it in your menu bar." : "Look for it in your tray.");
+    return api("/api/helper/on", { autostart: !!autostart }).then(function (r) {
+      // "start with the computer" is refused from a temporary copy: say why, in one line, instead of leaving it silently off
+      text("helper-on-line", (r && r.move_first ? r.move_first + " Until then it will not start with this computer. " : "") +
+        (OS === "mac" ? "Look for it in your menu bar." : "Look for it in your tray."));
       show("helper-on");
     }, fail);
   }
-  $("finish-go").addEventListener("click", function () { show("extras"); });
+  $("finish-go").addEventListener("click", function () { show("ask-ai"); });
+  $("extras-go").addEventListener("click", function () { show("extras"); });
+  $("whatdone-go").addEventListener("click", function () {
+    $("whatdone-none").hidden = !($("done-account").hidden && $("session-box").hidden);
+    show("whatdone");
+  });
   $("extras-done").addEventListener("click", function () { closeSetup(); });
   $("extras-on").addEventListener("click", function () { helperOn($("extras-autostart").checked); });
   $("helper-on-done").addEventListener("click", function () { closeSetup(); });
@@ -1370,6 +1448,8 @@
     state.studio = i.studio || null;
     if (state.studio) { $("studio-top").href = state.studio + "/"; $("studio-top").hidden = false; }
     $("helper-later").hidden = h.mode === "helper";
+    // opened from Downloads or a disk image: Mac runs it from a temporary copy that goes away. One line, once.
+    if (i.placement && i.placement.move && $("move-note")) { text("move-note", i.placement.line); $("move-note").hidden = false; }
     if (h.intent === "helper" && h.mode !== "helper") show("extras");
   }, function () {});
 })();

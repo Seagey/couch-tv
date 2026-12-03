@@ -185,7 +185,7 @@ class Page(unittest.TestCase):
         pg = self.open({**uh.stub_account(), "/v1/setup/smarthome": {"tvs": [], "choices": {}}}, signed_in=True)
         pg.wait_for_selector('section[data-step="smart"]:not([hidden])')
         self.assertEqual(step(pg), "smart")
-        for bad in ("/api/scan", "/api/find", "/api/setup", "/api/connect"):
+        for bad in ("/api/scan", "/api/find", "/api/setup", "/api/connect/run", "/api/connect/hue"):
             self.assertFalse([p for p in self.h.log if p.startswith(bad)], self.h.log)
         self.assertEqual(server.S.intent, None)        # taken: a reload does not repeat it
 
@@ -216,7 +216,7 @@ class Page(unittest.TestCase):
         acct = {"tvs": [], "choices": {}, "ha": {"connected": True, "climate": 2}}
         pg = self.open({**uh.stub_account(), "/v1/setup/smarthome": acct}, signed_in=True)
         pg.wait_for_selector('section[data-step="smart"]:not([hidden])')
-        pg.wait_for_function("document.getElementById('sh-list').innerText.indexOf('Your air con comes from Home Assistant') >= 0")
+        pg.wait_for_function("document.getElementById('sh-list').innerText.indexOf('From Home Assistant') >= 0")
         txt = pg.inner_text("#sh-list")
         self.assertNotIn("AirTouch", txt)
         self.assertFalse(pg.is_visible("#sh-at-label"))
@@ -224,7 +224,8 @@ class Page(unittest.TestCase):
     def test_the_link_with_a_kind_opens_that_card(self):
         pg = self.open({**uh.stub_account(), "/v1/setup/smarthome": {"tvs": [], "choices": {}}}, kind="matter", signed_in=True)
         pg.wait_for_selector('section[data-step="smart"]:not([hidden])')
-        pg.wait_for_function("document.getElementById('sh-matter-box').open === true")
+        pg.wait_for_selector("#sh-matter-inline")
+        self.assertEqual(pg.evaluate("document.activeElement.id"), "sh-matter-inline")
 
 
 if __name__ == "__main__":

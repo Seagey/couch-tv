@@ -59,7 +59,7 @@ Each widget can be Snug, Normal or Airy inside. The 45 widgets that said "set up
 
 - **Couch TV Helper:** the last screen of Couch TV Setup asks Done, or Add extra features. The helper stays in your menu bar or tray and adds turning the TV on from your phone, Ask AI at home, picks, and the phone remote for a Samsung, LG or Roku TV. Start with this computer is off until you pick it, and Turn off extra features removes it. The link `couchtv://helper/on` opens Setup on that screen.
 - **It updates itself, only when you say so:** a new version must carry Couch TV's signature and checksum, and is used only when you press Update ready, restart.
-- **It sleeps when it can:** it keeps the computer awake only for a Samsung, LG or Roku TV on power, and Let this computer sleep overrides that. Remove everything from this computer deletes what Setup keeps.
+- **It sleeps when it can:** it keeps the computer awake only for a Samsung, LG or Roku TV on power, and Let this computer sleep overrides that. Remove Couch TV from this computer deletes what Setup keeps.
 - **Apps on your TV, in Couch TV Studio:** Setup and the Couch TV app send the package names of the apps on a linked TV, at most 300, for Studio to show first. Nothing about what is signed in inside them.
 - **Fix:** the settings save in Home settings no longer fails when nothing has been kept yet.
 

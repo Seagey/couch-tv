@@ -1071,6 +1071,10 @@ class MainActivity : Activity() {
             return true
         }
 
+        // Setup asked for a look while this page was not ready: true once, then false
+        @JavascriptInterface
+        fun checkInboxPending(): Boolean = takeCheckPending()
+
         // The account's TV inbox, asked from here so the link never reaches the page: the answer (a checked
         // code and title, or a state) comes back through tv.accountInbox. False: no link, or a look is running.
         @JavascriptInterface
@@ -2359,6 +2363,18 @@ class MainActivity : Activity() {
         /** A TV's name, as apply.sh passes it: small letters, digits and dashes. */
         /** Couch TV Setup left a design code: the page, when it is up, gets the design now. */
         fun setupDesign() { shown?.get()?.let { a -> a.main.post { a.js("window.tv && tv.setupDesign && tv.setupDesign()") } } }
+
+        /** Couch TV Setup says a design is waiting in the account's inbox: the page, when it is up, looks now. When it is not up yet (a cold
+         *  start), the ask is kept in [checkPending] and the page takes it as soon as it is ready ([checkInboxPending]). */
+        @Volatile private var checkPending = false
+        fun checkInbox(): Boolean {
+            val a = shown?.get()
+            if (a == null) { checkPending = true; return true }
+            a.main.post { a.js("window.tv && tv.checkInboxNow && tv.checkInboxNow()") }
+            return true
+        }
+        fun isShowing(): Boolean = shown?.get() != null
+        fun takeCheckPending(): Boolean { val p = checkPending; checkPending = false; return p }
         private val TV_NAME = Regex("[a-z0-9-]{1,32}")
 
         private val INPUT_ACTIONS = listOf(

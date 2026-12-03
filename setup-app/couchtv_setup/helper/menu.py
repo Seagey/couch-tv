@@ -66,7 +66,7 @@ def build(state):
     items += [{"id": "-"},
               {"id": "pause", "label": "Resume the helper" if state.get("paused") else "Pause the helper", "enabled": True},
               {"id": "off", "label": "Turn off extra features...", "enabled": True},
-              {"id": "remove", "label": "Remove everything from this computer...", "enabled": True},
+              {"id": "remove", "label": "Remove Couch TV from this computer...", "enabled": True},
               {"id": "quit", "label": "Quit", "enabled": True}]
     return items
 

@@ -105,7 +105,7 @@ open Couch TV and run the phone remote. It has no AI of its own and needs no cod
 computer** is a tick box, off until you pick it. **Turn off extra features** in its menu stops it and
 removes the start-up item. Reopen Setup any time to turn it on again.
 
-It checks for a newer version of itself (the new version must carry Couch TV's signature, and is only used when you press **Update ready, restart**), keeps the computer awake on power only when a Samsung, LG or Roku TV needs it (**Let this computer sleep** overrides that), and **Remove everything from this computer** deletes what Setup keeps here.
+It checks for a newer version of itself (the new version must carry Couch TV's signature, and is only used when you press **Update ready, restart**), keeps the computer awake on power only when a Samsung, LG or Roku TV needs it (**Let this computer sleep** overrides that), and **Remove Couch TV from this computer** deletes what Setup keeps here.
 
 ## What stays on your computer
 

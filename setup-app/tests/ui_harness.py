@@ -20,10 +20,22 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 os.environ.setdefault("COUCHTV_SETUP_HOME", tempfile.mkdtemp())
 
-from couchtv_setup import health, server, steps  # noqa: E402
+from couchtv_setup import connectall, health, homeinfo, server, steps  # noqa: E402
 from faketv import FakeTv  # noqa: E402
 
 LINK = "L" * 40
+
+
+def thing(kind, name, state="ready", step=None, count=1, devices=(), address="http://192.0.2.50:8123"):
+    """One thing as connectall.scan gives it (the address is the kind that must never reach the page)."""
+    return {"kind": kind, "name": name, "count": count, "devices": list(devices), "address": address, "local": {"base": address},
+            "state": state, "step": step}
+
+
+FOUND = [thing("home_assistant", "Home Assistant", "needs_step", {"label": "Sign in once", "action": "ha_sign_in"}),
+         thing("hue", "Philips Hue", "needs_step", {"label": "Press the button on the Hue bridge", "action": "hue_press_button"}, address="192.0.2.51"),
+         thing("sonos", "Sonos speakers", "ready", count=3, devices=("Kitchen", "Lounge", "Study")),
+         thing("chromecast", "Chromecast", "ready")]
 
 
 def row(ip, label, status="ready", model=None, **kw):
@@ -40,7 +52,9 @@ THREE = [row("192.0.2.21", "Lounge TV 2", "ready", "AI PONT"), row("192.0.2.22",
 
 
 class Harness:
-    def __init__(self, rows=None, stub=None, kind="google", slow=0.0, features=None, partial=0.0, known=None, installed=()):
+    def __init__(self, rows=None, stub=None, kind="google", slow=0.0, features=None, partial=0.0, known=None, installed=(), found=None, latest="v0.13.15"):
+        self.found = list(FOUND) if found is None else found   # what the Connect everything scan finds (fake)
+        self.latest = latest                                   # the newest release's tag (fake), or None for offline
         self.installed = installed     # packages the pretend TV already has (an earlier Couch TV)
         self.known = known or {}       # known-tvs.json as Setup has it (the asleep cards come from it)
         self.partial = partial         # seconds the full scan takes after the TVs' own announcements are in
@@ -114,6 +128,8 @@ class Harness:
             mock.patch.object(health, "speed_test", lambda tv: {"cls": "c"}),
             mock.patch.object(steps.time, "sleep", lambda s: None),
             mock.patch.object(server, "_known", lambda: dict(h.known)),
+            mock.patch.object(connectall, "scan", lambda *a, **k: [dict(t) for t in h.found]),
+            mock.patch.object(homeinfo, "latest_tag", lambda *a, **k: h.latest),
             mock.patch.object(server, "_remember", lambda *a, **k: None),
         ]
         if self.features is not None:
@@ -122,6 +138,7 @@ class Harness:
             p.start()
         server.S.tv = server.S.ip = server.S.route = server.S.facts = server.S.profile = None
         server.S.job = {"running": False}
+        server.S.connect_things = {}
         server.S.link = server.studio.Link()
         server.S.tv_seen = server.finder.Seen()   # what an earlier test's scans found must not show here
         self.httpd = server.Httpd(("127.0.0.1", 0), server.Handler)
@@ -145,15 +162,29 @@ class Harness:
             p.stop()
 
 
-def stub_account(name="Sam", design="Couch Original"):
+def stub_account(name="Sam", design="Couch Original", home=None):
     """Couch TV Studio's answers for a signed in account, a TV that registers, and a finished setup."""
     return {"/v1/setup/who": {"account": {"email": "s***@example.test", "name": name}},
             "/v1/setup/handoff": {"token": "T" * 40, "account": {"email": "s***@example.test", "name": name, "design": design}},
-            "/v1/setup/tv": {"tv_id": "tv_abc123", "link": LINK, "code": "CTV1-ABCD", "design": design, "home": None},
+            "/v1/setup/tv": {"tv_id": "tv_abc123", "link": LINK, "code": "CTV1-ABCD", "design": design, "home": home},
             "/v1/setup/done": {"ok": True},
             "/v1/setup/device": {"device_code": "d" * 43, "user_code": "ABCD-EFGH", "interval": 2,
                                  "verify": "https://couchtv.joshuaseage.com/link-setup"},
             "/v1/setup/device/poll": {"token": "T" * 40, "account": {"email": "s***@example.test", "name": name, "design": design}}}
+
+
+def reach_done(pg, timeout=30000):
+    """The Setup home. A linked TV passes Connect everything on the way (Skip for now goes to the home): skip it."""
+    pg.wait_for_selector('section[data-step="done"]:not([hidden]), section[data-step="connect"]:not([hidden])', timeout=timeout)
+    if pg.evaluate("(document.querySelector('section:not([hidden])') || {dataset: {}}).dataset.step") == "connect":
+        pg.click("#cn-skip")
+    pg.wait_for_selector('section[data-step="done"]:not([hidden])', timeout=timeout)
+
+
+def open_more(pg):
+    """The Setup home's More menu, open."""
+    if not pg.evaluate("document.getElementById('more-menu').open"):
+        pg.click("#more-menu > summary")
 
 
 _SHARED = []

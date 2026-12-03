@@ -58,3 +58,52 @@ def find_smart(argv):
         if k is not None:
             return k
     return None
+
+
+# couchtv://find (Find my devices on Wi-Fi: the TV search) and couchtv://watch (Now playing: connect, then its card), also
+# written couchtv://open?step=find|watch|smart|helper. Each opens Setup straight on that step, never on the home list.
+STEP_HOSTS = {"find": "find", "watch": "watch", "nowplaying": "watch", "now-playing": "watch"}
+OPEN_STEPS = ("find", "watch", "smart", "helper")
+
+
+def parse_step(url):
+    """"find" or "watch" for those links, else None. (couchtv://smart and couchtv://helper/on have their own parsers above.)"""
+    try:
+        u = urllib.parse.urlsplit(str(url or "").strip())
+    except ValueError:
+        return None
+    if u.scheme.lower() not in ("couchtv", "couchtv-setup") or u.path.strip("/"):
+        host = u.netloc.lower()
+        if not (host == "open" and u.scheme.lower() in ("couchtv", "couchtv-setup")):
+            return None
+    host = u.netloc.lower()
+    if host == "open":
+        step = (urllib.parse.parse_qs(u.query).get("step") or [""])[0].strip().lower()
+        return step if step in ("find", "watch") else None
+    return STEP_HOSTS.get(host)
+
+
+def find_step(argv):
+    for a in argv[1:]:
+        s = parse_step(a)
+        if s:
+            return s
+    return None
+
+
+def open_smart_from_open(url):
+    """couchtv://open?step=smart|helper written the long way: the same answers parse_smart and parse give."""
+    try:
+        u = urllib.parse.urlsplit(str(url or "").strip())
+    except ValueError:
+        return None
+    if u.scheme.lower() not in ("couchtv", "couchtv-setup") or u.netloc.lower() != "open":
+        return None
+    q = urllib.parse.parse_qs(u.query)
+    step = (q.get("step") or [""])[0].strip().lower()
+    if step == "smart":
+        kind = (q.get("kind") or [""])[0].strip().lower()
+        return ("smart", kind if kind in SMART_KINDS else "")
+    if step == "helper":
+        return ("helper", "")
+    return None
