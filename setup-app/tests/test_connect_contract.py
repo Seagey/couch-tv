@@ -59,6 +59,7 @@ class Contract(unittest.TestCase):
         known = {"192.0.2.9": {"room": "Lounge", "route": "tcp", "tv_id": "tv_1"}}
         self.known = known
         self.patches = [mock.patch.object(live, "music_on", lambda tv: {"on": True}),
+                        mock.patch.object(live, "music_is_on", lambda tv: True),
                         mock.patch.object(live, "live_state", lambda tv, facts: {"keep": {"ok": True}}),
                         mock.patch.object(smarthome, "find", lambda progress=None: {}),
                         mock.patch.object(smarthome, "airtouch_use", lambda a: (_ for _ in ()).throw(OSError("none"))),
@@ -175,6 +176,32 @@ class Contract(unittest.TestCase):
             r = make().connect_kind({"kind": "aircon"})
             self.assertEqual(r, {"ok": True, "state": "connected"})
             self.assertEqual(self.opened, [])
+
+    def test_now_playing_is_connected_only_when_the_tv_reports_it_working(self):
+        for make in (self.window, self.helper):
+            with mock.patch.object(live, "music_is_on", lambda tv: False):
+                r = make().connect_kind({"kind": "nowplaying", "tv_name": "Lounge"})
+            self.assertEqual((r["ok"], r["state"]), (False, "error"), "no read-back, no Connected")
+            with mock.patch.object(live, "live_state", lambda tv, facts: {"keep": {"ok": False}}):
+                r = make().connect_kind({"kind": "keep", "tv_name": "Lounge"})
+            self.assertEqual((r["ok"], r["state"]), (False, "error"))
+
+    def test_a_tv_this_computer_does_not_know_is_tv_unknown_not_connected(self):
+        self.known = {}
+        for make in (self.window, self.helper):
+            r = make().connect_kind({"kind": "nowplaying", "tv_name": "spare bedroom"})
+            self.assertEqual(r["state"], "tv_unknown")
+            self.assertFalse(r["ok"])
+
+    def test_the_window_starts_the_helper_on_connect_and_send_now_the_helper_does_not(self):
+        calls = []
+        d = self.window()
+        d.ctx["auto_helper"] = lambda: calls.append(1)
+        d.connect_kind({"kind": "speakers"})
+        d.send_now({"tv_name": "Nowhere"})
+        self.assertEqual(len(calls), 2)
+        h = self.helper()
+        self.assertNotIn("auto_helper", h.ctx)
 
     def test_hello_lists_connect(self):
         src = open(direct.__file__, encoding="utf-8").read()

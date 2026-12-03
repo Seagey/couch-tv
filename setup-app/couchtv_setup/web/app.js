@@ -223,7 +223,24 @@
   $("connect-all-go").addEventListener("click", function () { if (window.CouchConnect) window.CouchConnect.open("done"); });
   // a press on an item in More closes the menu
   $("more-menu").addEventListener("click", function (ev) { if (ev.target.closest && ev.target.closest(".tool")) $("more-menu").open = false; });
-  window.CouchApp = { openSite: openSite, editorUrl: editorUrl, home: function () { show("done"); }, setClose: null };
+  // ---- the helper turns itself on once a TV is linked or Connect everything is pressed (never before) ----
+  var HELPER_ON = "Couch TV helper is on, so your TV gets your designs straight away.";
+  function helperLine(t) { document.querySelectorAll(".helperline").forEach(function (p) { p.querySelector(".hl-text").textContent = t; p.hidden = !t; }); }
+  function helperToggle(on) { text("helper-toggle-text", on ? "Turn off the helper" : "Turn on the helper"); state.helperOn = !!on; }
+  function autoHelper() {
+    return api("/api/helper/auto").then(function (r) {
+      if (r && r.on) { helperLine(r.move_first ? "Couch TV helper is on for now. " + r.move_first : HELPER_ON); helperToggle(true); }
+      else if (r && r.declined) helperToggle(false);
+    }, function () {});
+  }
+  $("helper-toggle").addEventListener("click", function () {
+    var turnOff = state.helperOn !== false;
+    api(turnOff ? "/api/helper/off" : "/api/helper/on", turnOff ? {} : { autostart: true }).then(function (h) {
+      helperToggle(h.mode === "helper");
+      helperLine(h.mode === "helper" ? HELPER_ON : "");
+    }, fail);
+  });
+  window.CouchApp = { autoHelper: autoHelper, openSite: openSite, editorUrl: editorUrl, home: function () { show("done"); }, setClose: null };
 
   // ---- find ----
 
@@ -945,6 +962,7 @@
       "Skip this if the phone remote should press keys.");
     renderFinish();
     // linked TV: one Connect everything step before the home (Skip for now goes to the home); else straight to the home
+    if (state.linked === true && !state.kept) autoHelper();
     var next = state.linked === true && !state.kept && state.accountMode !== "off" && window.CouchConnect ? "connect" : "done";
     show(next);
     if (tidyOn() && !state.kept) openTidy(next);   // the optional step between progress and the next screen
@@ -1060,6 +1078,7 @@
       if (a.linked || a.sent) {
         state.linked = !!a.linked; state.sent = !a.linked;
         if (a.design) state.design = a.design;
+        if (a.linked) autoHelper();
         var hit = state.session.filter(function (s) { return s.ip === state.ip; })[0];
         if (hit) hit.linked = !!a.linked;
         var ul = $("done-account");
@@ -1448,6 +1467,7 @@
     state.studio = i.studio || null;
     if (state.studio) { $("studio-top").href = state.studio + "/"; $("studio-top").hidden = false; }
     $("helper-later").hidden = h.mode === "helper";
+    helperToggle(h.mode === "helper");
     // opened from Downloads or a disk image: Mac runs it from a temporary copy that goes away. One line, once.
     if (i.placement && i.placement.move && $("move-note")) { text("move-note", i.placement.line); $("move-note").hidden = false; }
     if (h.intent === "helper" && h.mode !== "helper") show("extras");

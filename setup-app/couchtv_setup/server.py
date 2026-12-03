@@ -507,11 +507,32 @@ def helper_api(name, body):
         if moved:
             out["move_first"] = placement.LINE
         return out
+    if name == "auto":
+        return _auto_helper()
     if name == "off":
         hautostart.disable()
         hconfig.turn_off()
         return helper_state()
     raise TvError("No such step.", "404")
+
+
+def _auto_helper():
+    """Turns the helper on by itself, with start with the computer on, so nobody has to hunt for it. Called only after a TV is linked,
+    when Connect everything is pressed, or when the website's connect or send-now finds only this window running: never before.
+    Not when the person turned it off themselves. From a temporary copy (Downloads) the helper still starts for this session and
+    the answer carries the one line about moving the app (the login item needs the move). Never raises."""
+    try:
+        cfg = hconfig.load()
+        if cfg["declined"]:
+            return {"on": False, "declined": True}
+        if cfg["mode"] == "helper" and cfg["autostart"] and hsingle.running():
+            return {"on": True, "already": True}
+        keep = (S.intent, S.smart_kind)      # a link waiting for the page is not lost
+        out = helper_api("on", {"autostart": True})
+        S.intent, S.smart_kind = keep
+        return {"on": out.get("mode") == "helper", "autostart": out.get("autostart"), "move_first": out.get("move_first")}
+    except Exception:
+        return {"on": False}
 
 
 def _start_helper():
@@ -1088,6 +1109,26 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, raw, TYPES.get(f.suffix, "application/octet-stream"))
 
 
+def intent_from_argv(argv):
+    """(intent, smart_kind) for a couchtv:// link in the program's arguments, or None. On a Mac a link that starts Setup arrives as an Apple event, which
+    the built app turns into this argument (the build's --argv-emulation); a link given to Setup while it runs is handed over by /api/helper/intent."""
+    smart = deeplink.find_smart(argv)
+    step = deeplink.find_step(argv)
+    for a in argv[1:]:   # couchtv://open?step=smart|helper is the long way of the two links above
+        long = deeplink.open_smart_from_open(a)
+        if long and long[0] == "smart" and smart is None:
+            smart = long[1]
+        if long and long[0] == "helper":
+            step = step or "helper"
+    if not (deeplink.find(argv) or smart is not None or step):
+        return None
+    if smart is not None:
+        return "smart", smart
+    if step in ("find", "watch"):
+        return step, ""
+    return "helper", ""
+
+
 def _open_step(step, kind=""):
     """The website asked this running Setup to open a step (direct.py /v1/open). The page takes it when it next asks (every few seconds)."""
     if step == "smart":
@@ -1107,7 +1148,7 @@ def _start_direct():
     from . import __version__
     if hsingle.running():
         return
-    ctx = {"connect": _direct_connect, "known": _known, "identity": identity, "rows": _rows, "open": _open_step,
+    ctx = {"auto_helper": lambda: _auto_helper() if not hsingle.running() else None, "connect": _direct_connect, "known": _known, "identity": identity, "rows": _rows, "open": _open_step,
            "key_of": lambda key: hashlib.sha256(f"{key}|{(S.link.account or {}).get('email')}".encode()).hexdigest()[:32]}
     try:
         S.direct, S.direct_port = direct.start(ctx, __version__)[:2]
@@ -1128,24 +1169,10 @@ def main(argv=None):
     if "--helper" in argv:      # Couch TV Helper: the bridge and the menu bar item, no setup page
         from .helper import app as helper_app
         return sys.exit(helper_app.run())
-    smart = deeplink.find_smart(argv)
-    step = deeplink.find_step(argv)
-    for a in argv[1:]:   # couchtv://open?step=smart|helper is the long way of the two links above
-        long = deeplink.open_smart_from_open(a)
-        if long and long[0] == "smart" and smart is None:
-            smart = long[1]
-        if long and long[0] == "helper":
-            step = step or "helper"
-    if deeplink.find(argv) or smart is not None or step:   # a link from the account page or designer: open Setup on that step
-        if smart is not None:
-            S.intent, S.smart_kind = "smart", smart
-            note = json.dumps({"intent": "smart", "kind": smart}).encode()
-        elif step in ("find", "watch"):
-            S.intent = step
-            note = json.dumps({"intent": step}).encode()
-        else:
-            S.intent = "helper"
-            note = b'{"intent":"helper"}'
+    want = intent_from_argv(argv)
+    if want:   # a link from the account page or designer: open Setup on that step
+        S.intent, S.smart_kind = want
+        note = json.dumps({"intent": want[0], "kind": want[1]} if want[0] == "smart" else {"intent": want[0]}).encode()
         try:
             info = json.loads((paths.data() / linkin.RUNNING).read_text(encoding="utf-8"))
             req = urllib.request.Request(f"http://127.0.0.1:{int(info['port'])}/api/helper/intent", data=note,

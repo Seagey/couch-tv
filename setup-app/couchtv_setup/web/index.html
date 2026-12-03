@@ -440,6 +440,7 @@
               <button class="tool" id="finish-go" type="button"><span><small>Ask questions on the TV or your computer</small><b id="finish-text">Ask AI</b></span></button>
               <button class="tool" id="debug-off" type="button"><span><small>Done with the computer?</small><b>Switch debugging off</b></span></button>
               <button class="tool" id="tidy-go" type="button" hidden><span><small>Clear out what you do not use</small><b>Tidy up your TV</b></span></button>
+              <button class="tool" id="helper-toggle" type="button"><span><small>Send straight to your TV</small><b id="helper-toggle-text">Turn off the helper</b></span></button>
               <button class="tool" id="whatdone-go" type="button"><span><small>What was done on this TV</small><b>What was done</b></span></button>
             </div>
             <hr>
@@ -465,6 +466,8 @@
         <button class="tile" id="another-go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><div><b>Add another TV</b></div></button>
         <button class="tile" id="help-go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 .3c0 1.7-2.5 2-2.5 3.7M12 17v.1"/></svg><div><b>Help</b></div></button>
       </div>
+      <p class="small helperline" hidden><span class="hl-text"></span> <button class="info" type="button" data-info="helper-info" aria-label="More about this">i</button></p>
+      <p class="infotext" id="helper-info" hidden>Pause it or turn it off from its icon in the menu bar or tray, or from More.</p>
       <p class="notice" id="done-line" aria-live="polite" hidden></p>
       <div class="card flat linkpanel" id="fl-panel" hidden>
         <h2>Sign in to link this TV</h2>
@@ -510,6 +513,9 @@
       <button class="link" id="smart-go" type="button">Smart home options</button>
     </div>
     <div class="cnfoot" id="cn-extra"></div>
+    <p class="small helperline" hidden><span class="hl-text"></span> <button class="info" type="button" data-info="helper-info2" aria-label="More about this">i</button></p>
+      <p class="infotext" id="helper-info2" hidden>Pause it or turn it off from its icon in the menu bar or tray, or from More.</p>
+
     <p class="small">Skipped a small step? Do it from the editor.
       <button class="info" type="button" data-info="cn-info" aria-label="More about this">i</button></p>
     <p class="infotext" id="cn-info" hidden>Speakers show Found. Couch TV cannot play to them yet without Home Assistant. Only things that are connected, or come from your account, are counted.</p>

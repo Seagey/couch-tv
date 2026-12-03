@@ -176,6 +176,8 @@ def connect_for(kind, tv, open_step, everything=None, helper_running=False):
     if kind == "now_playing":
         from . import live
         live.music_on(tv)
+        if not live.music_is_on(tv):      # connected only when the TV itself reports it working (CONNECT-CONTRACT.md)
+            raise Said("error", "The TV did not let Couch TV see what is playing. Update Couch TV on the TV, then try again.")
         return {"state": "connected"}
     if kind == "keep_watching":
         from . import live
@@ -234,7 +236,17 @@ class Direct:
         except TvError as e:
             raise _said(e) from e
 
+    def _helper_up(self):
+        """Only the Setup window is answering: start the always-on helper now (it answers from then on, with the window closed)."""
+        fn = self.ctx.get("auto_helper")
+        if fn:
+            try:
+                fn()
+            except Exception:
+                pass
+
     def send_now(self, body):
+        self._helper_up()
         lock = None
         try:
             ip, rec = self._target(body)
@@ -304,6 +316,7 @@ class Direct:
         fn = self.ctx.get("connect")
         if not kind or not fn:
             return {"ok": False, "state": "bad_request"}
+        self._helper_up()
         lock = tv = None
         try:
             if kind in self.TV_KINDS:

@@ -119,6 +119,7 @@
     if (busy) return;
     if (ran) return finish();
     busy = true; $("cn-go").disabled = true; say("cn-status", "Connecting...");
+    if (window.CouchApp && window.CouchApp.autoHelper) window.CouchApp.autoHelper();   // the helper comes on with the first Connect
     var todo = rows.filter(function (r) { return r.state === "found"; });
     (function next(i) {
       if (i >= todo.length) {

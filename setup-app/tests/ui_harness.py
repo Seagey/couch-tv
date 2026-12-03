@@ -131,6 +131,8 @@ class Harness:
             mock.patch.object(connectall, "scan", lambda *a, **k: [dict(t) for t in h.found]),
             mock.patch.object(homeinfo, "latest_tag", lambda *a, **k: h.latest),
             mock.patch.object(server, "_remember", lambda *a, **k: None),
+            mock.patch.object(server.hautostart, "enable", lambda *a, **k: None),     # the helper turns itself on after a link: never a real login item
+            mock.patch.object(server.hautostart, "disable", lambda *a, **k: None),
         ]
         if self.features is not None:
             self.patches.append(mock.patch.object(server, "FEATURES", self.features))

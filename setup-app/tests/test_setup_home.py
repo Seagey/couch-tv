@@ -211,12 +211,12 @@ class HomeKeepsEveryFeature(unittest.TestCase):
         html = open(os.path.join(WEB, "index.html"), encoding="utf-8").read()
         menu = re.search(r'<details class="moremenu".*?</details>', html, re.S).group(0)
         ids = re.findall(r'<button class="tool(?: rm)?" id="([\w-]+)"', menu)
-        self.assertEqual(ids, ["remote-go", "health-look", "perms-go", "finish-go", "debug-off", "tidy-go", "whatdone-go", "undo-home"])
+        self.assertEqual(ids, ["remote-go", "health-look", "perms-go", "finish-go", "debug-off", "tidy-go", "helper-toggle", "whatdone-go", "undo-home"])
         self.assertIn("Take Couch TV off a TV", menu)
 
     def test_four_tiles(self):
         html = open(os.path.join(WEB, "index.html"), encoding="utf-8").read()
-        tiles = re.search(r'<div class="tiles">(.*?)</div>\s*<p class="notice"', html, re.S).group(1)
+        tiles = re.search(r'<div class="tiles">(.*?)</div>\s*<p class="small helperline"', html, re.S).group(1)
         for i in ("connect-all-go", "studio-cta", "another-go", "help-go"):
             self.assertIn('id="%s"' % i, tiles)
         self.assertIn("Connect everything", tiles)
@@ -277,7 +277,77 @@ class HomeKeepsEveryFeature(unittest.TestCase):
             self.assertNotRegex(re.sub(r"<[^>]+>", " ", html), r"\b%s" % word)
 
 
+class AutoHelper(unittest.TestCase):
+    """The helper turns itself on after a TV is linked or Connect everything is pressed, never before (3 Dec 2026, owner test)."""
+    def setUp(self):
+        from couchtv_setup.helper import config as hconfig
+        self.hconfig = hconfig
+        self.dir = tempfile.mkdtemp()
+        self.patches = [mock.patch.dict(os.environ, {"COUCHTV_SETUP_HOME": self.dir, "COUCHTV_SETUP_NO_HELPER_START": "1"}),
+                        mock.patch.object(server.hautostart, "enable", lambda *a, **k: None),
+                        mock.patch.object(server.hautostart, "disable", lambda *a, **k: None),
+                        mock.patch.object(server.hsingle, "running", lambda *a, **k: False)]
+        for p in self.patches:
+            p.start()
+            self.addCleanup(p.stop)
+        from couchtv_setup import paths
+        self.paths = paths
+
+    def test_nothing_turns_it_on_by_itself_before_a_link_or_connect(self):
+        self.assertEqual(self.hconfig.load()["mode"], "once")
+        server.api("POST", "/api/home", {})
+        server.api("POST", "/api/info", {})
+        self.assertEqual(self.hconfig.load()["mode"], "once")
+
+    def test_auto_turns_it_on_with_start_with_the_computer(self):
+        with mock.patch.object(server.placement, "needs_move", lambda *a, **k: False):
+            r = server._auto_helper()
+        cfg = self.hconfig.load()
+        self.assertEqual((r["on"], cfg["mode"], cfg["autostart"]), (True, "helper", True))
+        self.assertIsNone(r["move_first"])
+
+    def test_from_downloads_it_still_starts_for_this_session_and_says_to_move(self):
+        with mock.patch.object(server.placement, "needs_move", lambda *a, **k: True):
+            r = server._auto_helper()
+        cfg = self.hconfig.load()
+        self.assertEqual((r["on"], cfg["mode"], cfg["autostart"]), (True, "helper", False))
+        self.assertEqual(r["move_first"], server.placement.LINE)
+
+    def test_a_person_who_turned_it_off_is_not_overruled(self):
+        self.hconfig.turn_on(True)
+        server.helper_api("off", {})
+        self.assertTrue(self.hconfig.load()["declined"])
+        self.assertEqual(server._auto_helper(), {"on": False, "declined": True})
+        self.assertEqual(self.hconfig.load()["mode"], "once")
+        server.helper_api("on", {"autostart": False})          # their own Turn on clears it
+        self.assertFalse(self.hconfig.load()["declined"])
+
+    def test_a_link_waiting_for_the_page_is_kept(self):
+        server.S.intent, server.S.smart_kind = "smart", "hue"
+        with mock.patch.object(server.placement, "needs_move", lambda *a, **k: False):
+            server._auto_helper()
+        self.assertEqual((server.S.intent, server.S.smart_kind), ("smart", "hue"))
+        server.S.intent, server.S.smart_kind = None, ""
+
+    def test_the_route_exists(self):
+        with mock.patch.object(server.placement, "needs_move", lambda *a, **k: False):
+            self.assertTrue(server.api("POST", "/api/helper/auto", {})["on"])
+
+
 class IntentRouting(unittest.TestCase):
+    def test_a_link_in_the_arguments_becomes_the_intent(self):
+        self.assertEqual(server.intent_from_argv(["setup", "couchtv://smart"]), ("smart", ""))
+        self.assertEqual(server.intent_from_argv(["setup", "couchtv://smart?kind=hue"]), ("smart", "hue"))
+        self.assertEqual(server.intent_from_argv(["setup", "couchtv-setup://smart?kind=nope"]), ("smart", ""))
+        self.assertEqual(server.intent_from_argv(["setup", "couchtv://find"]), ("find", ""))
+        self.assertEqual(server.intent_from_argv(["setup", "couchtv://helper/on"]), ("helper", ""))
+        self.assertEqual(server.intent_from_argv(["setup", "couchtv://open?step=smart&kind=ha"]), ("smart", "ha"))
+        self.assertIsNone(server.intent_from_argv(["setup"]))
+
+    def test_the_built_mac_app_turns_a_link_into_an_argument(self):
+        wf = open(os.path.join(os.path.dirname(os.path.dirname(HERE)), ".github", "workflows", "setup-app.yml"), encoding="utf-8").read()
+        self.assertIn('ARGV="--argv-emulation"', wf)    # without it a link that starts Setup on a Mac is lost and the intent is null
+
     def test_website_buttons_land_on_the_right_screen(self):
         self.assertEqual(server.screen_for_intent("smart"), "smart")
         self.assertEqual(server.screen_for_intent("find"), "find")

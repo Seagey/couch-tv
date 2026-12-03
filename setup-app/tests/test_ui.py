@@ -748,6 +748,20 @@ class Page(unittest.TestCase):
             self.assertTrue(pg.is_visible(sel), sel)
         self.assertIn("Take Couch TV off a TV", pg.inner_text("#undo-home"))
 
+    def test_helper_turns_itself_on_after_the_tv_is_linked_with_one_line(self):
+        from couchtv_setup.helper import config as hconfig
+        pg = self.open(uh.Harness(stub=uh.stub_account()))
+        self.sign_in(pg)
+        self.assertNotEqual(hconfig.load()["mode"], "helper", "not before a TV is linked")
+        self.to_plan(pg)
+        pg.click("#setup-go")
+        pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
+        pg.click("#tidy-skip")
+        pg.wait_for_selector('section[data-step="connect"]:not([hidden])', timeout=20000)
+        pg.wait_for_selector("#cn-list ~ .helperline:not([hidden])", timeout=10000)
+        self.assertIn("Couch TV helper is on, so your TV gets your designs straight away.", pg.inner_text("#cn-list ~ .helperline"))
+        self.assertEqual(hconfig.load()["mode"], "helper")
+
     def test_update_button_only_when_a_newer_version_exists(self):
         from unittest import mock
         m = mock.patch.object(uh.server.direct, "CHECK_INBOX_MIN", (0, 13, 15))    # the pretend TV has 0.13.15

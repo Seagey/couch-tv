@@ -31,7 +31,7 @@ def _dir(data=None):
 
 def default():
     return {"v": 1, "mode": "once", "autostart": False, "port": DEFAULT_PORT, "pairing_key": "", "tvs": [],
-            "allow_sleep": False, "updates": True}
+            "allow_sleep": False, "updates": True, "declined": False}
 
 
 def load(data=None):
@@ -47,6 +47,7 @@ def load(data=None):
     cfg["autostart"] = raw.get("autostart") is True
     cfg["allow_sleep"] = raw.get("allow_sleep") is True
     cfg["updates"] = raw.get("updates") is not False
+    cfg["declined"] = raw.get("declined") is True      # the person turned the helper off themselves: Setup never turns it on again by itself
     port = raw.get("port")
     if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535:
         cfg["port"] = port
@@ -92,6 +93,7 @@ def turn_on(autostart=False, data=None):
     """Mode "helper", with a pairing key made on the first time and kept after."""
     cfg = load(data)
     cfg["mode"] = "helper"
+    cfg["declined"] = False
     cfg["autostart"] = bool(autostart)
     cfg["pairing_key"] = cfg["pairing_key"] or secrets.token_urlsafe(18)
     save(cfg, data)
@@ -103,6 +105,7 @@ def turn_off(data=None):
     cfg = load(data)
     cfg["mode"] = "once"
     cfg["autostart"] = False
+    cfg["declined"] = True
     save(cfg, data)
     return cfg
 
