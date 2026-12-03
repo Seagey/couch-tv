@@ -38,6 +38,19 @@ def tv_line(tv):
     return "%s: %s, %s" % (tv.get("name") or "TV", kind, "ready" if tv.get("ready") else "not reachable")
 
 
+def wake_line(w):
+    """One plain line for a TV the helper opens Couch TV on, from what its link is doing right now."""
+    name = w.get("name") or "TV"
+    link = w.get("state") or w.get("link")
+    if link == "rejected":
+        return "%s: open Couch TV Setup and press Connect to link this TV again" % name
+    if link == "reconnecting":
+        return "%s: waiting for the TV to answer" % name
+    if link == "asleep":
+        return "%s: asleep, ready for when it switches on" % name
+    return "%s: opens Couch TV when it switches on" % name
+
+
 def update_line(state):
     u = state.get("update") or {}
     s = u.get("state")
@@ -56,7 +69,7 @@ def build(state):
     for i, tv in enumerate(state.get("tvs") or []):
         items.append({"id": "tv%d" % i, "label": tv_line(tv), "enabled": False})
     for i, w in enumerate(state.get("wake") or []):
-        items.append({"id": "wake%d" % i, "label": "%s: opens Couch TV when it switches on" % (w.get("name") or "TV"), "enabled": False})
+        items.append({"id": "wake%d" % i, "label": wake_line(w), "enabled": False})
     items += [{"id": "-"},
               {"id": "studio", "label": "Open Couch TV Studio", "enabled": True},
               {"id": "setup", "label": "Add or change a TV...", "enabled": True},

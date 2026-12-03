@@ -81,10 +81,18 @@ class Controller:
         self.cfg["wake_tvs"] = hconfig.load(self.data)["wake_tvs"]
         self.wakes.sync(self.cfg["wake_tvs"] if self.cfg["mode"] == "helper" else [])
 
+    def _mark_links(self):
+        """Tell Setup (through the file) which TVs turned this computer's key down, and clear it when they let it in again."""
+        try:
+            for row in self.wakes.snapshot():
+                if row.get("ip"):
+                    hconfig.mark_wake_link(row["ip"], row.get("state") == "rejected", self.data)
+        except Exception:
+            pass
+
     def _wake_moved(self, was, entry):
         """A TV came back on a new address: the file follows it."""
-        hconfig.remove_wake_tv(ip=was, data=self.data)
-        hconfig.add_wake_tv(entry, self.data)
+        hconfig.move_wake_tv(was, entry, self.data)
 
     def toggle_autostart(self):
         self.refresh_wake()
@@ -111,6 +119,7 @@ class Controller:
     def tick(self):
         """Every half minute: hold or release the keep awake assertion (on power, with a Samsung, LG or Roku TV)."""
         self.refresh_wake()
+        self._mark_links()
         self.awake.update(self.cfg)
         self.follow_node()
         self.follow_matter_request()
