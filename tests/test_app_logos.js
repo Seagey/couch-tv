@@ -16,7 +16,7 @@ const sources = fs.readFileSync(path.join(WEB, 'app-logos/SOURCES.md'), 'utf8');
 const ids = Object.keys(LOGOS.logos);
 assert.ok(ids.length >= 15, 'most of the apps have a vector logo: ' + ids.length);
 const withPicture = APP_CATALOGUE.apps.filter((a) => a.icon).map((a) => a.id);
-assert.strictEqual(withPicture.length, 25, 'the 25 apps that have a picture');
+assert.strictEqual(withPicture.length, 26, 'the 26 apps that have a picture');
 
 ids.forEach((id) => {
   const app = CouchApps.get(id);

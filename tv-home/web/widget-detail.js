@@ -568,7 +568,7 @@
 
   // aircon: every room, its temperature, power, mode and fan
   B.aircon = function (o, env) {
-    var demo = !!env.demo, rooms = JSON.parse(JSON.stringify(kit().roomsOf(env)));
+    var demo = !!env.demo, rooms = JSON.parse(JSON.stringify(kit().roomsOf(env, o)));
     if (!rooms.length) return B.setup(o, env);
     var ent = kit().setting(o, env, "entity"), sel = Math.max(0, rooms.map(function (r) { return r.entity; }).indexOf(ent)), joinT = null;
     S.body.appendChild(head("aircon", "Aircon", "", "#0a84ff"));
@@ -721,12 +721,12 @@
   // Camera and doorbell: a still, a new one every two seconds while this is open (never video).
   // The doorbell shows the picture this TV kept from the last ring first, then the door now.
   B.camera = function (o, env) {
-    var H = kit().ha, ha = H.haOf(env), info = ha.info || {}, demo = !!env.demo, door = o.kind === "doorbell";
+    var H = kit().ha, ha = H.haOf(env, o), info = ha.info || {}, demo = !!env.demo, door = o.kind === "doorbell";
     if (!demo && (door ? !info.doorbell : !(info.cameras && info.cameras.length))) return B.setup(o, env);
     S.full = true;
     S.panel.classList.add("cwd-photos");
     var bell = ha.bell, ring = !demo && door && ha.ring && bell && bell.kept ? ha.ring : null;
-    var cams = door ? [{ entity: "doorbell", name: kit().devName(o, env, null, bell && bell.name, "Doorbell") }] : (demo ? [{ entity: "camera.backyard", name: op(o).label || "Backyard" }, { entity: "camera.driveway", name: "Driveway" }] : info.cameras);
+    var cams = door ? [{ entity: "doorbell", name: kit().devName(o, env, null, bell && bell.name, "Doorbell") }] : (demo ? (info.cameras && info.cameras.some(function (c) { return c.entity !== "camera.backyard"; }) ? info.cameras : [{ entity: "camera.backyard", name: op(o).label || "Backyard" }, { entity: "camera.driveway", name: "Driveway" }]) : info.cameras);
     var want = kit().setting(o, env, "cam"), sel = Math.max(0, cams.map(function (c) { return c.entity; }).indexOf(want));
     // the camera this widget shows goes by its own heading (the same as the widget's); the rest by their names
     if (!door && !demo && cams[sel] && cams[sel].entity === want) { cams = cams.slice(); var c0 = {}; for (var ck in cams[sel]) c0[ck] = cams[sel][ck]; c0.name = kit().devName(o, env, "cam", c0.name, "Camera"); cams[sel] = c0; }
@@ -740,11 +740,11 @@
     var picture = function () {
       var c = cams[sel];
       nameEl.textContent = c.name || "Camera";
-      if (demo) { img.style.backgroundImage = kit().cssImg(door ? kit().bgImg("grose-valley") : kit().demoImg(sel ? "camp" : "dog")); subEl.textContent = door ? "Last ring today, 2:14pm. The picture from the ring" : "A new still every 2 seconds"; return; }
+      if (demo) { img.style.backgroundImage = kit().cssImg(door ? kit().bgImg("grose-valley") : kit().demoImg(sel ? "camp" : "dog")); subEl.textContent = door ? "Last ring today, 2:14pm. The picture from the ring" : ""; return; }
       if (showRing && ring) { img.style.backgroundImage = kit().cssImg(ring.src); subEl.textContent = bellWords() + ". The picture from the ring"; return; }
       var last = (ha.stills || {})[c.entity];
       if (last) img.style.backgroundImage = kit().cssImg(last);
-      subEl.textContent = (door ? bellWords() + ". " : "") + (last ? "A new still every 2 seconds" : "Getting a picture");
+      subEl.textContent = (door ? bellWords() + (last ? "" : ". ") : "") + (last ? "" : "Getting a picture");
     };
     var chips = function () {
       while (row.firstChild) row.removeChild(row.firstChild);

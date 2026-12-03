@@ -32,7 +32,7 @@ const KEEP = {
   "Slow mornings are the good ones.": "the Quote widget's fallback line; the quotes are English writing (widget-words.js)",
   "Petrichor": "the Word of the day's fallback word: an English word to learn",
   "The smell of rain on dry ground.": "the Word of the day's fallback meaning, with its English word",
-  "Alex": "a name in Couch TV Studio's demo", "Backyard": "a camera's name in Couch TV Studio's demo", "Driveway": "a camera's name in Couch TV Studio's demo",
+  "Alex": "a name in Couch TV Studio's demo", "Backyard": "a camera's name in Couch TV Studio's demo", "Bedroom": "a sensor's name in Couch TV Studio's demo", "Driveway": "a camera's name in Couch TV Studio's demo",
   "Room ": "an aria label with the room's own name",
   "Inter, sans-serif": "a font name in an svg, never words",
   "Twenty seven minutes past\neleven": "the Word clock in Couch TV Studio's demo: the Word clock writes the time in English words",

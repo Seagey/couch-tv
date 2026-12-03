@@ -56,11 +56,10 @@ const SAME = {
   "folder tall cols 2": "As many as fit is 2 across here, which is what it shows already",
   "folder medium cols 4": "As many as fit is 4 across here (the size that makes the apps biggest), which is what it shows already",
   "folder large cols 2": "As many as fit is 2 across here, which is what it shows already",
-  // App grid: rows only where an app keeps 72 px and its name; a small grid has no names (the help says so)
+  // App grid: rows only where an app keeps 72 px and its name; a small grid shows its names under the icons (two across)
   "appgrid small cols 1": "a small grid fits 2 rows, so its 4 apps go 2 across",
   "appgrid small cols 2": "a small grid fits 2 rows, so its 4 apps go 2 across, which is what it shows already",
   "appgrid small cols 2 vs 1": "a small grid fits 2 rows, so its 4 apps go 2 across",
-  "appgrid small names off": "a small grid shows no names (the help says so)",
   "appgrid medium cols 4": "As many as fit is 4 across on a medium grid (the size that makes the apps biggest), which is what it shows already",
   "appgrid medium cols 2 vs 1": "a medium grid fits 2 rows with names, so its 4 apps go at least 2 across",
   "appgrid large cols 2": "As many as fit is 2 across here, which is what it shows already",
@@ -68,7 +67,7 @@ const SAME = {
   // Quick buttons: a tile holds one button
   "quick tile quick six": "a tile holds one button, and the first is the sleep timer either way"
 };
-const NSAME = 34;   // how many cases SAME names (pinned, so a new one is a decision)
+const NSAME = 33;   // how many cases SAME names (pinned, so a new one is a decision)
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
 const PAGE = '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="widgets.css"></head><body style="margin:0;width:1920px;height:1080px;background:#26303f">' +
   ["icon-sets.js", "design-icons.js", "app-catalogue.js", "widgets.js", "widget-caps.js", "widget-web.js", "widget-detail.js"].map((s) => '<script src="' + s + '"></script>').join("") + "</body></html>";

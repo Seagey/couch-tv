@@ -38,7 +38,6 @@ const SAME = {
   "week wtile place off": "the wide tile names only a place picked for it, never the home's town (the help says so)",
   "countdown tile unit days": "a tile has room for the number alone: days and sleeps are the same number",
   "countdown wtile unit days": "a wide tile has room for the number alone: days and sleeps are the same number",
-  "worldclock tile format 24h @ 10:07:07": "a tile shows the home's time with no am or pm, and 10:07 reads the same in 12 and 24 hour",
   "worldclock tile label Family": "a tile has no room for a heading",
   "worldclock tile label long": "a tile has no room for a heading",
   "worldclock wtile label Family": "a wide tile has no room for a heading",

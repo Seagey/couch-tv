@@ -249,7 +249,7 @@ const CASES = [
   ["a", "zone", null, { zone: "Asia/Tokyo" }, (a, b) => /^rotate\(171 /.test(a.hh) && /^rotate\(231 /.test(b.hh)],
   ["f", "zone", null, { zone: "Asia/Tokyo" }, (a, b) => /0542/.test(a.text.replace(/\s/g, "")) && /0742/.test(b.text.replace(/\s/g, ""))],
   ["wc", "zone", null, { zone: "Asia/Tokyo" }, (a, b) => /Twenty to six/.test(a.text) && /Twenty to eight/.test(b.text)],
-  ["wo", "cities", null, { cities: ["Asia/Tokyo", "Europe/London"] }, (a, b) => /Tokyo/.test(a.text) && /London/.test(a.text) && !/Sydney/.test(a.text) && /Sydney/.test(b.text) && !/Tokyo/.test(b.text)],
+  ["wo", "cities", null, { cities: ["Asia/Tokyo", "Europe/London"] }, (a, b) => /Tokyo/.test(a.text) && /London/.test(a.text) && !/Sydney/.test(a.text) && /Sydney/.test(b.text) && /Tokyo/.test(b.text) && /New York/.test(b.text)],
   ["wo", "format=24h", { cities: ["Asia/Tokyo"] }, { format: "24h" }, (a, b) => /17:42/.test(a.text) && /5:42\s*pm/.test(b.text)],
   ["wo", "label", null, { label: "Family" }, (a, b) => /Family/.test(a.text) && /World clock/.test(b.text) && !/World clock/.test(a.text)],
   ["cd", "label", null, { label: "Ella's party" }, (a, b) => /Ella's party/.test(a.text) && /Christmas/.test(b.text)],
