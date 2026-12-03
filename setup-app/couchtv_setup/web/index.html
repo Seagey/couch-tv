@@ -401,6 +401,7 @@
       <label class="tick"><input type="radio" name="ha-send" id="ha-send-keep" value="keep" checked> Keep what the TV has</label>
     </fieldset>
     <label class="tick" hidden><input type="checkbox" id="ambient"> Switch off ambient mode</label>
+    <label class="tick"><input type="checkbox" id="restart-test"> Also test a full restart. The TV restarts and this takes about two minutes.</label>
     <p class="notice" id="plan-account" hidden></p>
     <p class="small" id="tcl-note" hidden><b>TCL:</b> after setting up, open the TV's <b>Settings, Accessibility</b> and check both Couch TV services are switched on. On TCL TVs that keeps Couch TV as the home after a restart.</p>
     <div class="planact">
@@ -486,6 +487,9 @@
   <section data-step="whatdone" class="sheet">
     <h1>What was done</h1>
     <ul class="ticks small" id="done-account" hidden></ul>
+    <ul class="ticks small" id="done-autostart" hidden></ul>
+    <label class="tick" id="wake-row" hidden><input type="checkbox" id="wake-on"> Keep this computer on so Couch TV opens every time the TV turns on</label>
+    <p class="small" id="wake-line" aria-live="polite" hidden></p>
     <p class="small" id="whatdone-none">Nothing to show yet.</p>
     <div class="card session" id="session-box" hidden>
       <h3>TVs set up in this session</h3>

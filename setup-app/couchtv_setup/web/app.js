@@ -916,11 +916,40 @@
     named.then(function () {
       // names and a weather place are not asked here any more: an account's home details still go on the TV
       return job("/api/setup", { ambient_off: $("ambient").checked, ontv_home_off: $("ontv-off").checked, people: [], weather: null,
+        restart_test: $("restart-test").checked,
         replace_ha: !$("ha-row").hidden && $("ha-send-yes").checked },
         working("Setting up " + name, "setup"));
     })
       .then(function (r) { finish(r, name); }, function (e) { show("plan"); fail(e); });
   });
+
+  // What setup did so Couch TV comes on when the TV does: the sleep and wake test, the permissions, the TV's Power on step,
+  // and the one choice to keep this computer on (ticked for you when the test did not pass).
+  function autostartLines(a) {
+    var ul = $("done-autostart"); ul.textContent = "";
+    var row = $("wake-row"), box = $("wake-on"), say = $("wake-line");
+    say.hidden = true;
+    if (!a) { ul.hidden = true; row.hidden = true; return; }
+    var lines = [];
+    if (a.test) lines.push(a.test.words);
+    if (a.restart) lines.push(a.restart.words);
+    (a.grants || []).forEach(function (g) { if (g.status === "done") lines.push(g.words); });
+    if (a.power_on && a.power_on.status !== "already" && a.power_on.status !== "not_needed") lines.push(a.power_on.words);
+    lines.forEach(function (l) { var li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
+    ul.hidden = !lines.length;
+    row.hidden = false;
+    box.onchange = null;
+    box.checked = !!(a.wake_on || a.wake_default);
+    function send(on) {
+      api("/api/helper/wake", { on: on }).then(function () {
+        say.textContent = on ? "Couch TV Helper will open Couch TV when the TV turns on. Keep this computer on and plugged in." :
+          "This computer will not open Couch TV when the TV turns on.";
+        say.hidden = false;
+      }, fail);
+    }
+    box.onchange = function () { send(box.checked); };
+    if (box.checked && !a.wake_on) send(true);
+  }
 
   function finish(r, name) {
     var ul = $("done-account"); ul.textContent = "";
@@ -950,6 +979,7 @@
     state.design = (r.account && r.account.design) || null;
     state.sent = !linked && !!(r.account && r.account.sent);   // the TV was told; it says "linked" when it checks in
     state.finishName = name;
+    autostartLines(r.autostart);
     var notice = r.kept_ontv ? "Couch TV's other app (the on-TV app) is still your home screen, and nothing was installed." :
       homeWords({ ok: r.front, watch_bound: r.watch_bound, warning: r.warning, other_front: r.other_front });
     text("done-line", notice);
@@ -1157,7 +1187,7 @@
     $("ambient").checked = false; $("ontv-off").checked = true; $("undo-debug").checked = false;
     $("ha-send-keep").checked = true;
     $("helper-tv-autostart").checked = true;
-    ["plan-list", "done-account", "undo-list", "guide-steps", "found", "fl-device-code", "session-list-x"].forEach(function (id) { if ($(id)) $(id).textContent = ""; });
+    ["plan-list", "done-account", "done-autostart", "undo-list", "guide-steps", "found", "fl-device-code", "session-list-x"].forEach(function (id) { if ($(id)) $(id).textContent = ""; });
     text("plan-name", "this TV"); text("done-line", ""); text("link-status", ""); text("fl-status", ""); text("pair-status", ""); text("tls-status", "");
     text("health-text", ""); text("health-status", ""); text("undo-details", "");
     ["done-line", "done-account", "link-status", "link-fix", "fl-panel", "guide", "ontv-row", "ha-row", "tcl-note", "plan-account", "fl-device-code"].forEach(function (id) { $(id).hidden = true; });
@@ -1411,6 +1441,7 @@
       var items = [];
       if (p.switch_back_on.length) items.push("Switch back on what Couch TV switched off (" + p.switch_back_on.length + ").");
       items.push("Switch off Couch TV's Home button watch and make " + (p.home_name || "the TV's own home") + " the home again.");
+      items.push("Put back the permissions and the Power on setting that Couch TV changed, and stop this computer opening Couch TV for this TV.");
       if (p.home_installed) items.push("Remove the Couch TV home app.");
       if (p.ontv_installed) items.push("Remove the Couch TV phone remote app.");
       if (!p.home_installed && !p.ontv_installed) items.push("Couch TV is not on this TV, so there is nothing to remove.");

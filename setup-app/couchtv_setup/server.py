@@ -465,7 +465,7 @@ def _studio_url():
 def helper_state():
     cfg = hconfig.load()
     return {"mode": cfg["mode"], "autostart": hautostart.is_enabled(), "intent": S.intent, "smart_kind": S.smart_kind,
-            "can_autostart": True, "tvs": cfg["tvs"]}
+            "can_autostart": True, "tvs": cfg["tvs"], "wake_tvs": cfg["wake_tvs"]}
 
 
 def helper_api(name, body):
@@ -490,6 +490,19 @@ def helper_api(name, body):
             raise TvError("That TV does not need the helper.", "bad_kind")
         hconfig.add_tv(ip, kind, str(body.get("name") or ""))
         return {"ok": True}
+    if name == "wake":
+        # "Keep this computer on so Couch TV opens every time the TV turns on": this TV is added to the helper (and the helper turned on),
+        # or taken out. The one choice on the last screen; no technical step.
+        tv = S.tv
+        if tv is None:
+            raise TvError("Connect to the TV first.", "no_tv")
+        if body.get("on") is False:
+            hconfig.remove_wake_tv(ip=S.ip, key=S.tv_key)
+            return {"on": False}
+        hconfig.add_wake_tv(_wake_entry(tv))
+        out = _auto_helper()
+        # the helper may already be running from before: it takes the new TV from helper.json on its next half minute
+        return {"on": True, "helper": out}
     if name == "on":
         want = body.get("autostart") is True
         moved = want and placement.needs_move()   # a start with the computer that points at a temporary copy would break
@@ -514,6 +527,21 @@ def helper_api(name, body):
         hconfig.turn_off()
         return helper_state()
     raise TvError("No such step.", "404")
+
+
+def _wake_entry(tv):
+    """What the helper needs to find this TV again: the address, the way in, and how it is known by name."""
+    k = _known().get(S.ip) or {}
+    return {"ip": S.ip, "route": S.route, "port": getattr(tv, "port", 5555), "name": k.get("room") or k.get("name") or "TV",
+            "key": S.tv_key or k.get("key"), "sid": k.get("sid"), "heard": k.get("heard")}
+
+
+def _wake_on(tv):
+    """Is this TV already one the helper opens Couch TV on?"""
+    try:
+        return any(t["ip"] == S.ip or (S.tv_key and t.get("key") == S.tv_key) for t in hconfig.load()["wake_tvs"])
+    except Exception:
+        return False
 
 
 def _auto_helper():
@@ -784,6 +812,7 @@ def api(method, path, body):
         weather = body.get("weather") if isinstance(body.get("weather"), dict) else None
         ambient_off = bool(body.get("ambient_off", False))   # off unless asked (the Tidy up step owns this switch)
         ontv_off = bool(body.get("ontv_home_off", True))
+        restart_test = body.get("restart_test") is True      # asked in the plan screen, off unless ticked
 
         def setup(progress):
             if not ontv_off and steps.ontv_home(tv)["takes_home"]:
@@ -809,6 +838,16 @@ def api(method, path, body):
                     studio.report_done(S.link, False, None, tvprofile.clean(S.profile), linked=acct["extras"].get("said", False))
                 raise
             r["apk"] = {k: apk[k] for k in ("version", "sha256", "checked")}
+            if r.get("front"):
+                from . import autostart       # the real test: a sleep and wake, with the repair if Couch TV did not come back
+                progress(0.985, "Testing a sleep and wake")
+                r.setdefault("autostart", {})["test"] = autostart.test_and_repair(tv)
+                if restart_test:
+                    progress(0.99, "Testing a full restart")
+                    r["autostart"]["restart"] = autostart.restart_test(tv, True)
+                r["autostart"]["wake_default"] = (r["autostart"]["test"]["status"] in ("failed", "unchecked")
+                                                  or (r["autostart"].get("restart") or {}).get("status") == "failed")
+                r["autostart"]["wake_on"] = _wake_on(tv)
             if r.get("front"):
                 progress(0.99, "Measuring how smoothly this TV draws Couch TV")
                 try:
@@ -866,7 +905,16 @@ def api(method, path, body):
         return steps.undo_plan(need_tv())
     if path == "/api/undo":
         tv = need_tv()
-        return run_job("undo", lambda p: steps.undo(tv, p))
+        ip, key = S.ip, S.tv_key
+
+        def undo_job(p):
+            out = steps.undo(tv, p)
+            try:
+                hconfig.remove_wake_tv(ip=ip, key=key)       # the helper stops opening Couch TV on this TV
+            except Exception:
+                pass
+            return out
+        return run_job("undo", undo_job)
     if path == "/api/connect/scan":
         return run_job("connect-scan", _connect_scan)
     if path == "/api/connect/run":

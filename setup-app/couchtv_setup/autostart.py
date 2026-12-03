@@ -1,0 +1,304 @@
+"""Coming on by itself when the TV is switched on (4 Dec 2026, lane "fix 2" of coord/AUTOSTART-1204.md).
+
+What Setup does here, all of it safe and undoable, over the ADB link it already has:
+
+  1. Couch TV's home keeps "Display over other apps" (app op SYSTEM_ALERT_WINDOW), so Android lets it open itself
+     from the background after the TV wakes.
+  2. "Usage access" (GET_USAGE_STATS) for both Couch TV apps, on every Android TV (it used to be Fire TV only), so the
+     app can see what was in front when the TV came back.
+  3. Android 13 and newer: "restricted settings" allowed (ACCESS_RESTRICTED_SETTINGS), so the Home button watch is not
+     switched off again by Android (couch-tv issue 368).
+  4. The TV's "Power on behaviour" (Home screen or Last input): read and set to Home screen where ADB can, and where
+     it cannot, the exact menu for the brand, in one plain step.
+  5. A real test: sleep, wake, look at what is in front. If Couch TV is not, run the repair and say so. An optional
+     full restart test only when the person agreed.
+  6. Undo reverses every one of these (undo()).
+
+Never done here: switching off Google's own home (that made a Sony restart in a loop), and nothing is tested or
+changed unless Couch TV was in front first, so an HDMI input or live TV is never covered.
+Every command is fixed text in this file. Nothing from the page or the TV is put into a shell command, except a
+setting's own old value, which is checked against a short pattern first.
+"""
+import re
+import time
+
+from . import steps
+from .tv import TvError
+
+HOME = steps.HOME_PKG
+ONTV = steps.ONTV_PKG
+RECORD_FILE = steps.RECORD_DIR + "/autostart"
+ANDROID_13 = 33                                   # "restricted settings" came with Android 13 (API 33)
+VALUE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,40}$")
+# What was changed, noted on the TV so Undo can reverse exactly that.
+OVERLAY, USAGE, RESTRICTED, POWER_ON = "overlay", "usage", "restricted", "poweron"
+
+# Power on behaviour as a plain setting. No TV is known to keep it in a setting ADB can see (Sony and TCL keep it in
+# their own menus), so these are probes: read only until a key exists AND holds one of exactly these two words, then
+# it is written with the other word, and the old value is noted for Undo. Anything else is left alone.
+POWER_KEYS = (
+    ("global", "power_on_behavior", "home", "last_input"),
+    ("secure", "power_on_behavior", "home", "last_input"),
+    ("global", "tv_power_on_behavior", "home", "last_input"),
+)
+
+MENU = "Settings, System, Power and energy, Power on behaviour, then choose Home screen."
+BRAND_STEP = {
+    "sony": "On the TV: " + MENU,
+    "tcl": "On the TV: " + MENU,
+}
+GENERIC_STEP = ("On the TV: open Settings, System, Power and energy, and look for Power on behaviour (some brands call it "
+                "Power on source or Start up). Choose Home screen, not Last input. If your TV has no such item, it already "
+                "starts on its home and there is nothing to change.")
+
+
+def _ints(text):
+    try:
+        return int((text or "").strip() or 0)
+    except ValueError:
+        return 0
+
+
+def _op_is(tv, pkg, op, want="allow"):
+    out = tv.shell(f"appops get {pkg} {op}") or ""
+    return bool(re.search(r"\b" + op + r"\b[^\n]*:\s*" + want + r"\b", out))
+
+
+def _installed(tv):
+    return steps._packages(tv)
+
+
+def _record(tv):
+    out = tv.shell(f"cat {RECORD_FILE} 2>/dev/null") or ""
+    return [w for w in out.split() if w]
+
+
+def _write_record(tv, words):
+    if words:
+        tv.shell(f"mkdir -p {steps.RECORD_DIR}; printf '%s\\n' {' '.join(words)} > {RECORD_FILE}")
+    else:
+        tv.shell(f"rm -f {RECORD_FILE}")
+
+
+def _note(words, token):
+    if token not in words:
+        words.append(token)
+
+
+# ---- 1 to 3: what lets Couch TV open itself ----
+
+def grant(tv, present=None):
+    """Overlay and usage access for the home app, usage access for the phone remote app, and (Android 13 and newer)
+    restricted settings for both. Each is read back. Answers {"results": [{id, label, status, words}], "lines": [words]}."""
+    present = steps._packages(tv) if present is None else present
+    sdk = _ints(tv.prop("ro.build.version.sdk"))
+    noted = _record(tv)
+    plan = []
+    if HOME in present:
+        plan += [(OVERLAY, HOME, "SYSTEM_ALERT_WINDOW", "Display over other apps"),
+                 (USAGE, HOME, "GET_USAGE_STATS", "Usage access")]
+    if ONTV in present:
+        plan.append((USAGE, ONTV, "GET_USAGE_STATS", "Usage access (phone remote app)"))
+    if sdk >= ANDROID_13:
+        for pkg in (HOME, ONTV):
+            if pkg in present:
+                plan.append((RESTRICTED, pkg, "ACCESS_RESTRICTED_SETTINGS", "Allow restricted settings"))
+    results = []
+    for kind, pkg, op, label in plan:
+        token = f"{kind}:{pkg}"
+        if _op_is(tv, pkg, op):
+            results.append({"id": token, "label": label, "status": "already", "words": label + " was already on."})
+            continue
+        tv.shell(f"appops set {pkg} {op} allow")
+        if _op_is(tv, pkg, op):
+            _note(noted, token)
+            results.append({"id": token, "label": label, "status": "done", "words": label + " is on."})
+        else:
+            results.append({"id": token, "label": label, "status": "refused",
+                            "words": label + " did not switch on this time and nothing changed. Setup tries again each time it runs."})
+    if sdk and sdk < ANDROID_13:
+        results.append({"id": RESTRICTED, "label": "Allow restricted settings", "status": "not_needed",
+                        "words": "This TV is older than Android 13, so restricted settings do not apply."})
+    _write_record(tv, noted)
+    return {"results": results, "lines": [r["words"] for r in results if r["status"] in ("done", "refused")]}
+
+
+# ---- 4: the TV's own Power on behaviour ----
+
+def power_steps(facts_or_tv):
+    """The one plain step for this TV's brand."""
+    text = " ".join(str(facts_or_tv.get(k, "")) for k in ("maker", "brand")).lower()
+    for brand, words in BRAND_STEP.items():
+        if brand in text:
+            return words
+    return GENERIC_STEP
+
+
+def power_on(tv, fire=None):
+    """Read the setting where ADB can see it. {"status": "not_needed" | "already" | "set" | "manual", "words": ...}.
+    manual: ADB cannot read or set it on this TV; words is the menu path, one step."""
+    maker = tv.prop("ro.product.manufacturer")
+    brand = tv.prop("ro.product.brand")
+    if fire is None:
+        fire = maker.lower() == "amazon"
+    if fire:
+        return {"status": "not_needed", "words": "Fire TV always switches on to its own home, so there is no Power on setting to change."}
+    noted = _record(tv)
+    for ns, key, home, last in POWER_KEYS:
+        have = (tv.shell(f"settings get {ns} {key}") or "").strip()
+        if have == home:
+            return {"status": "already", "words": "The TV's Power on behaviour is already Home screen."}
+        if have == last:
+            tv.shell(f"settings put {ns} {key} {home}")
+            if (tv.shell(f"settings get {ns} {key}") or "").strip() == home:
+                _note(noted, f"{POWER_ON}:{ns}:{key}:{last}")
+                _write_record(tv, noted)
+                return {"status": "set", "words": "Set the TV's Power on behaviour to Home screen (it was Last input). Undo puts it back."}
+            tv.shell(f"settings put {ns} {key} {last}")        # a half change is put back
+            break
+    return {"status": "manual", "words": power_steps({"maker": maker, "brand": brand})}
+
+
+# ---- 5: the real test ----
+
+def _front_has(tv, pkg):
+    return pkg in steps.front(tv)
+
+
+def _wait_front(tv, pkg, seconds):
+    for _ in range(seconds):
+        if _front_has(tv, pkg):
+            return True
+        time.sleep(1)
+    return _front_has(tv, pkg)
+
+
+def sleep_wake(tv, pkg=HOME, settle=6, wait=15):
+    """Sleep, wait, wake, look. Only when Couch TV is in front first (nothing else on the screen is ever covered or put to
+    sleep by surprise). {"status": "ok" | "failed" | "skipped" | "unchecked", "front": ..., "words": ...}."""
+    try:
+        if not _front_has(tv, pkg):
+            return {"status": "skipped", "front": steps.front(tv),
+                    "words": "Couch TV was not on screen, so the sleep and wake test did not run. Press Home and run it again."}
+        tv.key("SLEEP")
+        time.sleep(settle)
+        tv.key("WAKEUP")
+        time.sleep(2)
+        ok = _wait_front(tv, pkg, wait)
+        return {"status": "ok" if ok else "failed", "front": steps.front(tv),
+                "words": ("Tested a sleep and wake: Couch TV was in front when the TV woke up." if ok else
+                          "Tested a sleep and wake: the TV woke up on its own home, not Couch TV.")}
+    except TvError:
+        return {"status": "unchecked", "front": "",
+                "words": "The TV went to sleep and Setup could not reach it afterwards to look. Switch the TV on and press Home."}
+
+
+def rebind_watch(tv, present=None):
+    """The Home button watch taken out of the accessibility list and put back, the way Setup does it at install."""
+    present = steps._packages(tv) if present is None else present
+    if HOME not in present or not any(p in present for p in steps.STOCK_HOMES):
+        return False
+    cur = tv.shell("settings get secure enabled_accessibility_services").strip()
+    parts = [s for s in cur.split(":") if s and s != "null"]
+    rest = [s for s in parts if not (s.startswith(HOME + "/") and "FireWatch" in s)]
+    if len(rest) != len(parts):
+        if rest:
+            tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest)}")
+        else:
+            tv.shell("settings delete secure enabled_accessibility_services")
+        time.sleep(2)
+    tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest + [steps.WATCH])}")
+    tv.shell("settings put secure accessibility_enabled 1")
+    return True
+
+
+def repair(tv):
+    """What fixes a TV that woke on its own home: the home choice, the permissions, the watch."""
+    present = steps._packages(tv)
+    tv.shell(f"cmd package set-home-activity {steps.HOME_ACT}")
+    if steps.facts_tcl(tv):
+        tv.shell(f"appops set {HOME} AUTO_START allow")
+    grant(tv, present)
+    rebind_watch(tv, present)
+    if present & set(steps.STOCK_HOMES):
+        steps.wait_watch_bound(tv, 6)
+
+
+def test_and_repair(tv):
+    """The sleep and wake test, and if Couch TV did not come back, the repair and one more test.
+    status: ok | repaired | failed | skipped | unchecked."""
+    first = sleep_wake(tv)
+    if first["status"] != "failed":
+        return first
+    try:
+        repair(tv)
+        tv.key("HOME")
+        time.sleep(2)
+    except TvError:
+        return dict(first, status="unchecked", words="Couch TV did not come back after the sleep and wake, and the TV stopped answering "
+                                                      "during the repair. Switch the TV on, press Home, and run the test again.")
+    again = sleep_wake(tv)
+    if again["status"] == "ok":
+        return dict(again, status="repaired",
+                    words="Couch TV did not come back the first time the TV woke, so Setup repaired it (the home choice and the "
+                          "Home button watch) and tested again. It comes back now.")
+    if again["status"] == "failed":
+        return dict(again, status="failed",
+                    words="Couch TV did not come back after the TV woke, even after a repair. Keep this computer on and Couch TV "
+                          "opens every time the TV turns on (the choice below is switched on for you).")
+    return again
+
+
+def restart_test(tv, agree, wait_back=None, back_s=240, front_s=120):
+    """Only when the person said yes. Restarts the TV, waits for it, and looks at what is in front. Never raises.
+    status: ok | failed | skipped | unchecked."""
+    if agree is not True:
+        return {"status": "skipped", "words": "The restart test was not run."}
+    try:
+        if not _front_has(tv, HOME):
+            return {"status": "skipped", "words": "Couch TV was not on screen, so the restart test did not run. Press Home and run it again."}
+        try:
+            tv.shell("reboot", 10)
+        except TvError:
+            pass                                  # the link drops as the TV goes down: expected
+        wait_back = wait_back or getattr(tv, "reconnect", lambda: None)
+        up = False
+        waited = 0
+        while waited < back_s:
+            time.sleep(5)
+            waited += 5
+            try:
+                wait_back()
+                if (tv.shell("getprop sys.boot_completed") or "").strip() == "1":
+                    up = True
+                    break
+            except Exception:
+                continue
+        if not up:
+            return {"status": "unchecked", "words": "The TV did not come back to Setup within four minutes, so the restart test could "
+                                                    "not look. Switch the TV on and check what it shows."}
+        ok = _wait_front(tv, HOME, front_s)
+        return {"status": "ok" if ok else "failed",
+                "words": ("Tested a full restart: Couch TV was in front when the TV came back." if ok else
+                          "Tested a full restart: the TV came back on its own home, not Couch TV. Keep this computer on and Couch TV "
+                          "opens every time the TV turns on, even after a restart.")}
+    except TvError:
+        return {"status": "unchecked", "words": "The TV stopped answering during the restart test. Switch it on and check what it shows."}
+
+
+# ---- 6: undo ----
+
+def undo(tv):
+    """Every change above back to what it was. Safe when nothing was done."""
+    noted = _record(tv)
+    for pkg in (HOME, ONTV):
+        for op in ("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS", "ACCESS_RESTRICTED_SETTINGS"):
+            tv.shell(f"appops set {pkg} {op} default")
+    back = []
+    for w in noted:
+        parts = w.split(":")
+        if parts[0] == POWER_ON and len(parts) == 4 and parts[1] in ("global", "secure", "system") and all(VALUE_RE.match(p) for p in parts[2:]):
+            tv.shell(f"settings put {parts[1]} {parts[2]} {parts[3]}")
+            back.append("Power on behaviour put back")
+    tv.shell(f"rm -f {RECORD_FILE}")
+    return back
