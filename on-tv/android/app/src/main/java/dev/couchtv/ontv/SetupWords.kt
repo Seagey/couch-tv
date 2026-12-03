@@ -222,6 +222,12 @@ object SetupWords {
     const val KEYS_STRIP_BUTTON = "Set it up"
     const val KEYS_STRIP_FIRE = "On this TV the phone remote opens apps and changes the volume. Arrow keys and typing need a home computer."
 
+    /** Settings, Open Couch TV when the TV comes on (WakeReturn.setEnabled). Not shown in the Play build. */
+    const val WAKE_ITEM = "Open Couch TV when the TV comes on"
+    fun wakeSub(on: Boolean) = if (on) "On" else "Off"
+    const val WAKE_LINE = "When you switch the TV on, Couch TV opens again if it was open when the TV went off. If the TV starts on an input or live TV, Couch TV stays out of the way."
+    const val WAKE_ON_BUTTON = "Turn on"
+    const val WAKE_OFF_BUTTON = "Turn off"
     const val UNDO_ITEM = "Undo Couch TV"
     const val UNDO_SUB = "Back to normal"
     const val UNDO_TITLE = "Put this TV back to normal"

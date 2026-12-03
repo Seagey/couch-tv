@@ -135,6 +135,7 @@ class SetupActivity : Activity() {
             override fun keys() { keyIndex = firstKeyStep(); show(SetupSteps.Screen.KEYS) }
             override fun undo() { show(SetupSteps.Screen.UNDO_CONFIRM) }
             // Play: the Home button watch disclosure first (DisclosureActivity); other builds: Android's settings
+            override fun wake() { WakeReturn.setEnabled(this@SetupActivity, !WakeReturn.enabled(this@SetupActivity)); refresh() }
             override fun accessibility() { DisclosureActivity.openAccessibility(this@SetupActivity) }
         })
         settings.helpQr.setImageBitmap(SettingsScreen.helpQr())
@@ -536,6 +537,7 @@ class SetupActivity : Activity() {
         settings.setPhones(Auth.phoneCount())
         val fireBlocked = FireHome.isFireTv && (Adb.lastError ?: "").contains(Adb.FIRE_BLOCKED)
         settings.setStrip(SetupSettings.keyStrip(Adb.connected, fireBlocked))
+        settings.setWake(WakeReturn.enabled(this), WakeReturn.available())
         settings.setWatchLine(SetupSettings.showWatchLine(Variant.hasWatch,
             HomeKeyRules.watching(WatchService.connected, FireHome.isFireTv, android.os.Build.VERSION.SDK_INT, FireHome.usageAllowed)))
     }

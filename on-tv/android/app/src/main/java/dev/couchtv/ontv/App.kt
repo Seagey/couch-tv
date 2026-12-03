@@ -115,8 +115,11 @@ class App : Application() {
         fun homeEnabled(c: Context) = c.packageManager.getComponentEnabledSetting(ComponentName(c, "${c.packageName}.HomeAlias")) ==
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
-        fun setHomeEnabled(c: Context, on: Boolean) = c.packageManager.setComponentEnabledSetting(ComponentName(c, "${c.packageName}.HomeAlias"),
-            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+        fun setHomeEnabled(c: Context, on: Boolean) {
+            if (on) runCatching { SelfRepair.clearDeclined(c) }   // asked for again: the watch is wanted again
+            c.packageManager.setComponentEnabledSetting(ComponentName(c, "${c.packageName}.HomeAlias"),
+                if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+        }
     }
 }
 
@@ -151,7 +154,8 @@ class BridgeService : Service() {
         // Every Android TV: Couch TV comes back when the TV is switched on if it was in front when the TV went off (WakeReturn).
         // Xiaomi with PatchWall's place on also opens at screen on (FireHome.onScreenOn checks the switch).
         runCatching { registerReceiver(screenOn, android.content.IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN) }) }
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN)
+            addAction(Intent.ACTION_DREAMING_STARTED); addAction(Intent.ACTION_DREAMING_STOPPED) }) }
         SelfRepair.schedule(this)
         HisenseAllow.start(this)
         Now.start()
@@ -213,6 +217,8 @@ class BridgeService : Service() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
                 Intent.ACTION_SCREEN_ON -> { FireHome.onScreenOn(); WakeReturn.onWake(c, false) }
+                Intent.ACTION_DREAMING_STARTED -> WakeReturn.dream(c, true)
+                Intent.ACTION_DREAMING_STOPPED -> WakeReturn.dream(c, false)
                 else -> WakeReturn.onScreenOff(c)
             }
         }

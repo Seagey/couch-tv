@@ -7,7 +7,7 @@ package dev.couchtv.ontv
  * inside Phone remote, shown only on a TV that still needs it.
  */
 object SetupSettings {
-    enum class Item { EDIT, PHONE, UNDO, HELP }
+    enum class Item { EDIT, PHONE, WAKE, UNDO, HELP }
 
     /** The yellow strip under the phone remote: none (keys work), steps (the walk-through) or fire (Amazon blocks it). */
     enum class Strip { NONE, STEPS, FIRE }

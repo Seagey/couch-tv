@@ -958,6 +958,20 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun homeState(): String = HomeRole.state(this@MainActivity)
 
+        /** Step 1's plain "When you switch the TV on" line (WakeRules.switchOnLine): what this TV will really do. */
+        @JavascriptInterface
+        fun switchOnLine(): String = try {
+            val google = runCatching { packageManager.getPackageInfo(WakeRules.GOOGLE_TV_HOME, 0); true }.getOrDefault(false)
+            WakeRules.switchOnLine(WakeReturn.means(this@MainActivity), google, WakeReturn.enabled(this@MainActivity))
+        } catch (e: Exception) { "" }
+
+        /** Home settings, Open Couch TV when the TV comes on (WakeReturn): is it on? */
+        @JavascriptInterface
+        fun wakeOn(): Boolean = WakeReturn.enabled(this@MainActivity)
+
+        @JavascriptInterface
+        fun setWakeOn(on: Boolean): Boolean { WakeReturn.setEnabled(this@MainActivity, on); return on }
+
         /** Asks Android to make couch-tv the home (its own chooser). False when this TV has none. */
         @JavascriptInterface
         fun requestHome(): Boolean {

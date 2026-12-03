@@ -8517,6 +8517,7 @@
     var hs = homeState(), homeRows = [];
     if (hs === "ask") homeRows.push({ kind: "action", key: "make-home", label: t("home_row"), sub: t("home_row_sub"), act: requestHome });
     else if (hs === "google_tv") homeRows.push(info("make-home", t("home_row"), "", t("home_google_tv")));
+    homeRows = homeRows.concat(wakeRows());
     var u = updRead();
     if (u && u.supported) homeRows.push({ kind: "action", key: "upd-about", label: UPD_ROW, sub: updLine(u), act: openUpdate });
     homeRows = homeRows.concat(hkRows());
@@ -9089,6 +9090,20 @@
     if (e === "update_busy") return t("hk_wait_update");
     if (e === "other_key" || e === "not_newer" || e === "space" || e === "adb" || e === "slow") return t("hk_err_" + e);
     return t("hk_err");
+  }
+  // "When you switch the TV on" (what this TV will really do, from the app's WakeRules) and the on/off row for
+  // Open Couch TV when the TV comes on. Only with the launcher behind the page; English words from the app.
+  function wakeRows() {
+    var line = "";
+    try { if (TV && TV.switchOnLine) line = String(TV.switchOnLine()); } catch (e) {}
+    if (!line) return [];
+    var rows = [info("wake-line", "When you switch the TV on", "", line.replace(/^When you switch the TV on: /, ""))];
+    var on = true;
+    try { on = !!TV.wakeOn(); } catch (e) {}
+    rows.push({ kind: "toggle", key: "wake-on", label: "Open Couch TV when the TV comes on", value: on ? t("on") : t("off"), act: function () {
+      try { TV.setWakeOn(!on); } catch (e) {}
+    } });
+    return rows;
   }
   function hkRows() {
     var h = hkRead(), v = h && h.view;
