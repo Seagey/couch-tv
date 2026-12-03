@@ -17,7 +17,7 @@ os.environ.setdefault("COUCHTV_SETUP_HOME", tempfile.mkdtemp())
 from couchtv_setup import connectall, direct, live, server, smarthome  # noqa: E402
 
 # the editor's CONNECT map: TVD_EDITOR, else the designer app next to this repo (tools/tv-designer/app/editor-1203.js); skipped if missing
-EDITOR = os.environ.get("TVD_EDITOR") or os.path.join(HERE, "..", "..", "..", "tv-designer", "app", "editor-1203.js")
+EDITOR = os.environ.get("TVD_EDITOR") or os.path.join(HERE, "..", "..", "..", "..", "tv-designer", "app", "editor-1203.js")
 
 
 def editor_kinds():
