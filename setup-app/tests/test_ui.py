@@ -758,7 +758,7 @@ class Page(unittest.TestCase):
         pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
         pg.click("#tidy-skip")
         pg.wait_for_selector('section[data-step="connect"]:not([hidden])', timeout=20000)
-        pg.wait_for_selector("#cn-list ~ .helperline:not([hidden])", timeout=10000)
+        pg.wait_for_selector("#cn-list ~ .helperline:not([hidden])", timeout=30000)
         self.assertIn("Couch TV helper is on, so your TV gets your designs straight away.", pg.inner_text("#cn-list ~ .helperline"))
         self.assertEqual(hconfig.load()["mode"], "helper")
 

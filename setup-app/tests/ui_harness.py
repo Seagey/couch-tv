@@ -69,7 +69,8 @@ class Harness:
         self.log = []                  # api paths the page called
 
     def start(self):
-        env = {"COUCHTV_SETUP_NO_BROWSER": "1", "COUCHTV_SETUP_NO_HELPER_START": "1", "COUCHTV_SETUP_STUDIO": ""}
+        # an isolated data folder per page server: the helper's config, lock and "turned off" flag are never another test's
+        env = {"COUCHTV_SETUP_HOME": tempfile.mkdtemp(), "COUCHTV_SETUP_NO_BROWSER": "1", "COUCHTV_SETUP_NO_HELPER_START": "1", "COUCHTV_SETUP_STUDIO": ""}
         if self.stub is not None:
             f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
             json.dump(self.stub, f)
@@ -131,6 +132,8 @@ class Harness:
             mock.patch.object(connectall, "scan", lambda *a, **k: [dict(t) for t in h.found]),
             mock.patch.object(homeinfo, "latest_tag", lambda *a, **k: h.latest),
             mock.patch.object(server, "_remember", lambda *a, **k: None),
+            mock.patch.object(server.hsingle, "running", lambda *a, **k: False),      # no real helper, no real lock
+            mock.patch.object(server, "_start_helper", lambda: False),
             mock.patch.object(server.hautostart, "enable", lambda *a, **k: None),     # the helper turns itself on after a link: never a real login item
             mock.patch.object(server.hautostart, "disable", lambda *a, **k: None),
         ]

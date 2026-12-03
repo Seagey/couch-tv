@@ -129,6 +129,7 @@ class Live(unittest.TestCase):
 
     def test_own_ai_without_helper_offers_the_tv_app(self):
         pg = self.open()
+        uh.server.helper_api("off", {})       # the helper comes on by itself after a link; this test is about a person who turned it off
         uh.open_more(pg)
         pg.click("#finish-go")
         pg.click("#live-agent-go")
