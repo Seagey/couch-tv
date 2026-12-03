@@ -118,7 +118,9 @@ object WakeRules {
                 /** The Play build: it opens at power on through Home presses only, and has no overlay or usage permission to ask for. */
                 val play: Boolean = false,
                 /** Whether this TV has the Settings screen for each (an intent that resolves), so the card lists a path only where it exists. */
-                val overlayScreen: Boolean = true, val usageScreen: Boolean = true, val accessScreen: Boolean = true) {
+                val overlayScreen: Boolean = true, val usageScreen: Boolean = true, val accessScreen: Boolean = true,
+                /** The TV's Settings screen resolves, for the Power settings button. */
+                val settingsScreen: Boolean = true) {
         /** Android 9 and older let any app start a screen; newer ones need a running watch or "Display over other apps". */
         val canOpen: Boolean get() = sdk <= 28 || overlay || watch
     }
@@ -130,9 +132,9 @@ object WakeRules {
 
     /** The power on setting's menu path, where the maker is known to have one. */
     fun powerOnPath(b: Brand): String? = when (b) {
-        Brand.SONY, Brand.TCL, Brand.PHILIPS -> "Settings, System, Power and energy, Power on behaviour."
+        Brand.SONY, Brand.TCL, Brand.PHILIPS, Brand.GOOGLE -> "Settings, System, Power and energy, Power on behaviour."
         Brand.HISENSE, Brand.XIAOMI, Brand.OTHER -> "Settings, Device preferences, Power, or Settings, System, Power."
-        Brand.GOOGLE, Brand.FIRE -> null
+        Brand.FIRE -> null
     }
 
     /** The Fix it card: a heading and one step per line. Plain words, Australian spelling, sentence case, no dashes. */
@@ -153,7 +155,8 @@ object WakeRules {
         // the Play build has neither permission, and a TV without the screen has no path to it
         if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) { n++; lines.add("Step $n. Turn on Display over other apps: $PATH_OVERLAY") }
         if (!m.play && !m.usage && m.usageScreen) { n++; lines.add("Step $n. Optional, so Couch TV can see what was open: $PATH_USAGE") }
-        if (!m.watchBuild) lines.add(COMPUTER_LINE)
+        // always: with every permission on, this is still the sure way (and the Power on step above is what is left to check)
+        lines.add(COMPUTER_LINE)
         if (b == Brand.GOOGLE || b == Brand.FIRE) lines.add("Google's or Amazon's own home may show for a moment first. Couch TV then comes back on top.")
         if (lines.isEmpty()) lines.add(NOTHING_POSSIBLE)
         return FixPlan(title, lines)

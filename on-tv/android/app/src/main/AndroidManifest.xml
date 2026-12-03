@@ -59,6 +59,7 @@
         <intent><action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION" /></intent>
         <intent><action android:name="android.settings.USAGE_ACCESS_SETTINGS" /></intent>
         <intent><action android:name="android.settings.ACCESSIBILITY_SETTINGS" /></intent>
+        <intent><action android:name="android.settings.SETTINGS" /></intent>
     </queries>
 
     <application

@@ -155,6 +155,24 @@ class WakeRulesTest {
         assertFalse(lines.contains(WakeRules.PATH_OVERLAY)); assertFalse(lines.contains(WakeRules.PATH_USAGE)); assertFalse(lines.contains(WakeRules.PATH_WATCH))
         assertNull(WakeRules.watchStepLine(means(accessScreen = false)))
     }
+    @Test fun cardStillGivesStepsWhenEveryPermissionIsOn() {
+        val all = means(overlay = true, watch = true, usage = true)
+        for (b in listOf(Brand.GOOGLE, Brand.SONY, Brand.TCL, Brand.HISENSE)) {
+            val lines = WakeRules.fixPlan(b, all).lines
+            assertTrue("$b has a Power on step", lines.any { it.contains("Power on behaviour") || it.contains("Power") })
+            assertTrue("$b has the computer line", lines.contains(WakeRules.COMPUTER_LINE))
+        }
+        assertTrue(WakeRules.fixPlan(Brand.GOOGLE, all).lines.any { it.contains("Set Power on behaviour to Home screen") })
+        for (b in Brand.values()) assertTrue("$b card is never only a title and a note", WakeRules.fixPlan(b, all).lines.contains(WakeRules.COMPUTER_LINE))
+    }
+    @Test fun noMissWhenAHomePressComesAfterARuleThatLeftTheTvAlone() {
+        // the rule rightly left an input or an app alone: a Home press 20 s, 2 min or 4 min later is the person, not a miss
+        for (ms in listOf(13_000L, 20_000L, 120_000L, 5 * 60_000L)) assertFalse("at $ms", WakeRules.isMiss(ms, false, false))
+        // and nothing counts after the five minute window or inside the TV's own 12 s
+        assertFalse(WakeRules.isMiss(6 * 60_000L, false, true)); assertFalse(WakeRules.isMiss(12_000, false, true))
+        // the rule never wants to open over an input or an app
+        for (now in listOf(Front.INPUT, Front.OTHER, Front.UNKNOWN)) for (off in Front.values()) assertFalse(WakeRules.shouldReopen(off, now, true))
+    }
     @Test fun brands() {
         assertEquals(Brand.SONY, WakeRules.brand("Sony"))
         assertEquals(Brand.TCL, WakeRules.brand("TCL"))

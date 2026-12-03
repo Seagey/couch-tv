@@ -30,6 +30,7 @@ class FixItActivity : Activity() {
             }
             fixes.add(look.pill("Open Accessibility", SetupLook.Kind.GHOST, small = true, on = { DisclosureActivity.openAccessibility(this) }))
         }
+        if (WakeRules.powerOnPath(WakeReturn.brand(this)) != null && m.settingsScreen) fixes.add(look.pill("Open Settings", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.settingsIntent()) }))
         if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(look.pill("Open Display over other apps", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.overlayIntent(this)) }))
         if (!m.play && !m.usage && m.usageScreen) fixes.add(look.pill("Open Usage access", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.usageIntent()) }))
         fixes.chunked(2).forEach { row -> card.addView(look.actions(*row.toTypedArray()), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(8) }) }

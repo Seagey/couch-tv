@@ -211,6 +211,7 @@ object WakeReturn {
     fun overlayIntent(c: Context) = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${c.packageName}"))
     fun usageIntent() = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
     fun accessIntent() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+    fun settingsIntent() = Intent(Settings.ACTION_SETTINGS)
 
     fun means(c: Context): WakeRules.Means = WakeRules.Means(
         overlay = runCatching { Settings.canDrawOverlays(c) }.getOrDefault(false),
@@ -221,7 +222,8 @@ object WakeReturn {
         play = false,
         overlayScreen = screenExists(c, overlayIntent(c)),
         usageScreen = screenExists(c, usageIntent()),
-        accessScreen = screenExists(c, accessIntent()))
+        accessScreen = screenExists(c, accessIntent()),
+        settingsScreen = screenExists(c, settingsIntent()))
 
     fun brand(): WakeRules.Brand = WakeRules.brand(Build.MANUFACTURER, Build.MODEL,
         Build.MANUFACTURER.equals("Amazon", ignoreCase = true))

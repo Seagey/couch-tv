@@ -57,6 +57,7 @@ class FixItActivity : Activity() {
                 fixes.add(button("Turn on the watch now", true) { FireWatch.ensure(this); finish() })
             fixes.add(button("Open Accessibility", false) { open(WakeReturn.accessIntent()) })
         }
+        if (WakeRules.powerOnPath(WakeReturn.brand()) != null && m.settingsScreen) fixes.add(button("Open Settings", false) { open(WakeReturn.settingsIntent()) })
         if (!m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(button("Open Display over other apps", false) { open(WakeReturn.overlayIntent(this)) })
         if (!m.usage && m.usageScreen) fixes.add(button("Open Usage access", false) { open(WakeReturn.usageIntent()) })
         fixes.chunked(2).forEach { r ->
