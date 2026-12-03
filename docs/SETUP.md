@@ -369,8 +369,9 @@ Good to know:
 - It may switch off the Google TV home. If it does, switch **Google TV Home** and **Setup** back
   on (Settings, Apps, See all apps, Show system apps, Enable) before you restart the TV: on some
   Google TVs a restart without them loops ([why](TROUBLESHOOTING.md#if-your-tv-loops-after-a-restart)). The app does
-  not get your `config.json`. Change the look and the people in
-  [Settings on the TV](../README.md#settings-on-the-tv).
+  not get your `config.json`. Change the look in
+  [Settings on the TV](../README.md#settings-on-the-tv) and add the names on your phone, with no
+  account ([People](TV-HOME.md#people)).
 - If a Google TV update brings the Google home back, run **Setup Launcher** again.
 - To undo, use the TV-remote steps in [Undo](#undo-put-the-google-home-screen-back).
 

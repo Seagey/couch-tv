@@ -1145,6 +1145,12 @@
     // people added, renamed or removed in Home settings with no bridge to keep them
     var lst = kept("tvhome.people.list");
     if (lst && Array.isArray(lst.people) && (lst.pending || ALONE)) people = lst.people;
+    // with no computer a kids profile is set up in config.json alone: it stays with its person however
+    // the names were changed on the phone (savePeopleList keeps names, not kids_mode)
+    if (ALONE) people = people.map(function (p) {
+      var c = (CFG.people || []).filter(function (x) { return x && p && x.id === p.id && x.kids_mode; })[0];
+      return c ? Object.assign({}, p, { kids_mode: c.kids_mode }) : p;
+    });
     setPeople(localPeopleOrder(people, OFFLINE));
     newApps = kept("tvhome.apps.new") || [];
   }
@@ -6639,7 +6645,8 @@
   // also on the computer (/api/settings), so the phone and the TV agree.
   var ST_KEY = "tvhome.settings";
   // Slimmed 27 Nov 2026 (mockup 3): four sections and More. People, photos, town, Wi-Fi and the linking
-  // codes are the account's job now, so Location and People are gone from the TV. SECS is what More opens
+  // codes are the account's job now, so Location and People are gone from the TV (with no computer, names
+  // can still be changed on the phone's page, no account: phonePeopleEdit). SECS is what More opens
   // (football and updates are spliced in before the last one, About, below).
   var PRIMARY = [["phone", "bolt"], ["picture", "look"], ["remote", "apps"], ["thistv", "screen"], ["more", "chevron"]];
   var SECS = [["language", "globe"], ["weather", "cloud"], ["designer", "designer"], ["about", "info"]];
@@ -10775,8 +10782,9 @@
     phonePage: function (op, arg) { return phonePageOp(op, arg); } };
   function phonePageOp(op, arg) {
     var later = function () { setTimeout(function () { if (zone !== "settings") restart(); else { SET.dirty = true; renderSettings(); } }, 300); };
-    if (op === "read") return { ok: true, settings: ST, people: NOBODY ? [] : PEOPLE.map(function (p) { return { id: p.id, name: p.name }; }),
+    if (op === "read") return { ok: true, settings: ST, people: phonePeopleView(),
       weather: WXCFG && WXCFG.place ? { place: WXCFG.place } : null };
+    if (op === "people") return phonePeopleEdit(arg);
     if (op === "patch") {
       var pl = arg && arg.place;
       if (pl === null) delete ST.place;
@@ -10802,6 +10810,78 @@
     if (op === "guest") { guestSet(String(arg || "")); return { ok: true, guest: { name: CouchAtHome.guestFull(String(arg || "")) } }; }
     if (op === "code") { if (window.CouchPhonePage) window.CouchPhonePage.showCode(String(arg || ""), 180); return { ok: true }; }
     return { ok: false, error: "unknown" };
+  }
+
+  // ---------------- who watches, changed on the phone's page with no computer (PhoneServer.kt, /api/people) ----------------
+  // No account needed. A person from a Couch TV account is changed in the account: the next send would
+  // undo a change made here.
+  function accountsOwn(p) { return typeof CouchDesignCode !== "undefined" && !!CouchDesignCode.fromAccount && CouchDesignCode.fromAccount(p); }
+  function phonePeopleView() {
+    return NOBODY ? [] : PEOPLE.map(function (p) {
+      var o = { id: p.id, name: p.name };
+      if (accountsOwn(p)) o.account = true;
+      if (p.kids_mode) o.kids_mode = true;
+      return o;
+    });
+  }
+  // One change at a time, made to the list as this TV has it now, so a phone showing an old list never
+  // writes over anyone. Everything else a person carries (colour, kid, guest, kids_mode) stays with them.
+  function phonePeopleEdit(a) {
+    a = a || {};
+    var list = NOBODY ? [] : PEOPLE.map(function (p) { return Object.assign({}, p); });
+    var no = function (msg) { return { ok: false, error: msg }; };
+    var done = function () { return { ok: true, people: phonePeopleView() }; };
+    var i = list.map(function (p) { return p.id; }).indexOf(String(a.id || "")), p = list[i];
+    var name = cleanName(String(a.name || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " "));
+    var taken = function () {
+      var low = name.toLowerCase();
+      return list.some(function (x) { return x !== p && String(x.name).toLowerCase() === low; });
+    };
+    if (a.op === "add") {
+      p = null;
+      if (!name) return no("Type a name first.");
+      if (list.length >= 12) return no("Twelve people is the most.");
+      if (taken()) return no("There is already someone called " + name + ".");
+      list.push({ id: newPersonId(name, list), name: name });
+    } else if (a.op === "rename" || a.op === "remove" || a.op === "move") {
+      if (!p) return no("That person is not on the TV any more.");
+      if (a.op === "move") {
+        var j = i + (a.by === -1 ? -1 : a.by === 1 ? 1 : 0);
+        if (j === i || j < 0 || j >= list.length) return done();
+        list[i] = list[j]; list[j] = p;
+      } else {
+        if (accountsOwn(p)) return no("That name comes from your Couch TV account. Change it there.");
+        if (a.op === "rename") {
+          if (!name) return no("Type a name first.");
+          if (name === p.name) return done();
+          if (taken()) return no("There is already someone called " + name + ".");
+          p.name = name;
+        } else {
+          if (p.kids_mode) return no("Kids mode is set up for " + p.name + ", so they stay on this TV.");
+          if (list.length < 2) return no("Keep at least one person. You can rename them instead.");
+          list.splice(i, 1);
+        }
+      }
+    } else return no("unknown");
+    phonePeopleKeep(list);
+    return done();
+  }
+  // Kept and drawn at once, with no restart, so the next change from the phone finds the page ready.
+  function phonePeopleKeep(list) {
+    // with no computer Keep watching is Android's own list, the same for everyone: someone new has it too
+    var shared = OFFLINE ? data.showsBy[PEOPLE[0].id] : null, was = who, dirty = SET.dirty;
+    if (zone === "pmenu") closePop();
+    setPeople(list);
+    if (shared) PEOPLE.forEach(function (p) { data.showsBy[p.id] = shared; });
+    if (who !== was) s = 0;
+    savePeopleList();
+    if (zone !== "settings") SET.dirty = dirty;
+    pi = whoIndex();
+    if (zone === "people" && !peopleOn()) zone = "grid";
+    if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("people", PEOPLE.map(function (p) { return [p.id, p.name]; }));
+    kidSync();
+    if (zone === "settings") renderSettings();
+    else if (zone === "grid" || zone === "shelf" || zone === "people" || zone === "quick") paintFocus();
   }
 
   // ---------------- the web widgets (widget-web.js): headlines, scores, markets, the commute ----------------

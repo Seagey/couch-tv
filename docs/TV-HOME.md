@@ -253,7 +253,15 @@ same order as holding OK on the dock and the phone's Arrange apps.
 
 ### People
 
-Add, rename, remove and reorder who is watching.
+Who is watching is no longer changed in Home settings on the TV (since 0.13.16). Change the names:
+
+- **Couch TV home with no computer** (option A): on your phone, with no account. On the TV open
+  Settings, **Set up from your phone**, scan the code, then **People**: add, rename, remove and
+  reorder, up to 12. The last person stays (rename them instead). This is on the phone page from the
+  first release after 0.13.24.
+- **With a computer or the on-TV app** (options B and C): the phone remote, TV, **People**.
+- **With a Couch TV account** (optional): add them under Your home, and a design you send to the TV
+  brings them. Those names are changed in the account, and the phone page shows them as they are.
 
 ### Quick buttons
 
