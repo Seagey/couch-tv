@@ -31,7 +31,7 @@ def _dir(data=None):
 
 def default():
     return {"v": 1, "mode": "once", "autostart": False, "port": DEFAULT_PORT, "pairing_key": "", "tvs": [],
-            "allow_sleep": False, "updates": True, "declined": False}
+            "allow_sleep": False, "updates": True, "declined": False, "wake_tvs": []}
 
 
 def load(data=None):
@@ -55,7 +55,31 @@ def load(data=None):
     if isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9_-]{12,128}", key):
         cfg["pairing_key"] = key
     cfg["tvs"] = clean_tvs(raw.get("tvs"))
+    cfg["wake_tvs"] = clean_wake_tvs(raw.get("wake_tvs"))
     return cfg
+
+
+def clean_wake_tvs(tvs):
+    """Android and Google TVs the helper opens Couch TV on when they wake (wakewatch.py). Each: ip, name, route ("tcp" or "tls"),
+    port, and key, sid, heard (how the TV is found again when its address changes)."""
+    out, seen = [], set()
+    for t in tvs if isinstance(tvs, list) else []:
+        if not isinstance(t, dict):
+            continue
+        ip = str(t.get("ip") or "")
+        if not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", ip) or ip in seen:
+            continue
+        seen.add(ip)
+        port = t.get("port")
+        port = port if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535 else 5555
+        row = {"ip": ip, "route": "tls" if t.get("route") == "tls" else "tcp", "port": port,
+               "name": re.sub(r"[\x00-\x1f\x7f<>]", "", str(t.get("name") or ""))[:40] or "TV"}
+        for k in ("key", "sid", "heard"):
+            v = re.sub(r"[\x00-\x1f\x7f<>]", "", str(t.get(k) or ""))[:60]
+            if v:
+                row[k] = v
+        out.append(row)
+    return out
 
 
 def clean_tvs(tvs):
@@ -182,6 +206,23 @@ def write_bridge_config(known, cfg, data=None):
     p = _dir(data) / BRIDGE_FILE
     _write_private(p, json.dumps(bridge_config(known, cfg), indent=2))
     return p
+
+
+def add_wake_tv(entry, data=None):
+    """An Android or Google TV for the helper to open Couch TV on. A TV already there (same key, or same address) is replaced."""
+    cfg = load(data)
+    key = entry.get("key")
+    keep = [t for t in cfg["wake_tvs"] if t["ip"] != entry.get("ip") and not (key and t.get("key") == key)]
+    cfg["wake_tvs"] = clean_wake_tvs(keep + [entry])
+    save(cfg, data)
+    return cfg
+
+
+def remove_wake_tv(ip=None, key=None, data=None):
+    cfg = load(data)
+    cfg["wake_tvs"] = [t for t in cfg["wake_tvs"] if not ((ip and t["ip"] == ip) or (key and t.get("key") == key))]
+    save(cfg, data)
+    return cfg
 
 
 def needs_helper(kind):

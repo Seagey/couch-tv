@@ -5,7 +5,7 @@ import threading
 import webbrowser
 
 from .. import __version__, linkin, paths
-from . import autostart, bridge_proc, keepawake, menu, remove, status, update
+from . import autostart, bridge_proc, keepawake, menu, remove, status, update, wakewatch
 from . import config as hconfig
 
 
@@ -18,7 +18,7 @@ def setup_command(frozen=None, exe=None):
 
 class Controller:
     def __init__(self, data=None, sup=None, known=None, autostart_mod=autostart, opener=webbrowser.open,
-                 spawn=subprocess.Popen, knock=status.knock, awake=None, updater=update):
+                 spawn=subprocess.Popen, knock=status.knock, awake=None, updater=update, wakes=None):
         self.data = data
         self.cfg = hconfig.load(data)
         self.known = known if known is not None else self._known()
@@ -26,6 +26,7 @@ class Controller:
         self.autostart = autostart_mod
         self.opener, self.spawn, self.knock = opener, spawn, knock
         self.awake = awake or keepawake.KeepAwake()
+        self.wakes = wakes if wakes is not None else wakewatch.WakeSet(on_move=self._wake_moved)
         self.updater = updater
         self.update_state = {"state": "up_to_date", "version": __version__}
         self.quit_event = threading.Event()
@@ -49,7 +50,9 @@ class Controller:
     def state(self):
         st = status.snapshot(self.cfg, self.known, self.sup, self.autostart.is_enabled(), self.knock)
         st["update"] = dict(self.update_state)
-        st["awake"] = {"needed": any(t["kind"] in hconfig.KINDS for t in self.cfg["tvs"]), "allow_sleep": self.cfg["allow_sleep"]}
+        st["awake"] = {"needed": any(t["kind"] in hconfig.KINDS for t in self.cfg["tvs"]) or bool(self.cfg.get("wake_tvs")),
+                       "allow_sleep": self.cfg["allow_sleep"]}
+        st["wake"] = self.wakes.snapshot()
         if self.matter_words:
             st["matter"] = self.matter_words        # N13b: what Matter's first set up is doing, or why it did not work
         return st
@@ -72,7 +75,19 @@ class Controller:
     def open_setup(self):
         self.spawn(setup_command())
 
+    def refresh_wake(self):
+        """Setup (another program) adds and removes the TVs the helper opens Couch TV on: take the list from the file, so a save
+        here never puts an old list back, and start or stop the watchers to match."""
+        self.cfg["wake_tvs"] = hconfig.load(self.data)["wake_tvs"]
+        self.wakes.sync(self.cfg["wake_tvs"] if self.cfg["mode"] == "helper" else [])
+
+    def _wake_moved(self, was, entry):
+        """A TV came back on a new address: the file follows it."""
+        hconfig.remove_wake_tv(ip=was, data=self.data)
+        hconfig.add_wake_tv(entry, self.data)
+
     def toggle_autostart(self):
+        self.refresh_wake()
         on = not self.autostart.is_enabled()
         if on:
             self.autostart.enable()
@@ -88,12 +103,14 @@ class Controller:
             self.sup.pause()
 
     def toggle_sleep(self):
+        self.refresh_wake()
         self.cfg["allow_sleep"] = not self.cfg["allow_sleep"]
         hconfig.save(self.cfg, self.data)
         self.awake.update(self.cfg)
 
     def tick(self):
         """Every half minute: hold or release the keep awake assertion (on power, with a Samsung, LG or Roku TV)."""
+        self.refresh_wake()
         self.awake.update(self.cfg)
         self.follow_node()
         self.follow_matter_request()
@@ -189,6 +206,7 @@ class Controller:
 
     def remove_everything(self):
         """Stops the helper, then deletes what Setup keeps on this computer. The TV is not touched."""
+        self.wakes.stop()
         self.awake.release()
         remove.everything(stop=(self.sup.stop if self.sup else None))
         self.cfg = hconfig.default()
@@ -198,12 +216,14 @@ class Controller:
         """Stops the bridge, removes the login item, sets the mode back to "once". The TV is not touched."""
         if self.sup:
             self.sup.stop()
+        self.wakes.stop()
         self.awake.release()
         self.autostart.disable()
         self.cfg = hconfig.turn_off(self.data)
         self.quit()
 
     def quit(self):
+        self.wakes.stop()
         self.awake.release()
         if self.sup:
             self.sup.stop()
