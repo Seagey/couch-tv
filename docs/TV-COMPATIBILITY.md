@@ -14,6 +14,7 @@ TVs, see their pages, and so has Hisense VIDAA; Philips Titan OS has answered a 
 |---|---|---|---|
 | Google TV (Chromecast with Google TV, Google TV Streamer, Sony, TCL, Hisense) | Yes | Yes | Partial |
 | Older Android TV (Android 7.1 to 11) | Yes | Yes | Yes |
+| Android 7.0 TV | Yes. Couch TV Studio designs need a release after 0.13.24: older ones cannot reach the design server or download updates on Android 7.0 ([why](TROUBLESHOOTING.md#a-design-code-says-could-not-reach-the-design-server-or-check-the-tv-is-online)) | Not reported | Not reported |
 | Android 6 TV (Xiaomi Mi TV 4A, PatchWall) | Works with couch-tv 0.13 or later | Not reported | Works with couch-tv 0.13 or later, set up from a computer |
 | Xiaomi TV Stick 4K (Android TV 11) | Yes (reported by a user, not tested by us) | Not reported | Not reported |
 | XGIMI projector (Android TV 11, XK03H) | Yes, through `apply.sh` (reported by a user, not tested by us) | Not reported | Yes (reported by a user: phone remote, keys, typing and apps; use `apply.sh` for the Home button) |

@@ -12,6 +12,11 @@ Nothing on the TV changes before step 3 is a yes: no pairing, no "Allow USB debu
 nothing installed, nothing switched off. Never ask for streaming passwords: they sign in to
 Netflix and the rest themselves, on the TV.
 
+**couch-tv is already on the TV and one thing does not work** (a design code, the phone remote, the
+Home button)? Do not start steps 1 to 4. Go to [When couch-tv is already on the TV](#when-couch-tv-is-already-on-the-tv)
+below: it has the known causes and **when to stop**. Read [When to stop](#when-to-stop) before you
+retry anything.
+
 **Allowed before the yes** (they change nothing on the TV and install nothing outside the repo
 folder): checking versions, creating the Python virtual environment inside the repo folder
 (`.venv`) with the packages in `bridge/requirements.txt`, `scripts/find-tvs.py`, and
@@ -624,6 +629,55 @@ tried, and say that Samsung, LG, VIDAA, VIZIO, Panasonic and Roku cannot do it (
 plugged in fixes that). It needs the same read back and the same clear yes as everything else
 before it touches a TV: `sync/install.sh` changes each TV, and `calibrate` and `play` make both TVs
 pause, jump and play. `sync.py dry` only reads and is fine before the yes.
+
+## When couch-tv is already on the TV
+
+First ask, and write down, three facts: the TV's model, its **exact** Android version (the TV's
+Settings, About, or Settings, Device Preferences, About; "7.0" and "7.1.2" are different answers), and
+the Couch TV version (Home settings, About). Then find their problem below.
+
+**A design code (or Get a design from your phone, or a design sent from the account) says "Could not
+reach the design server", "Could not reach Couch TV Studio" or "Check the TV is online".** Getting a
+design needs no computer, no ADB, no Developer options, no pairing and no debugging of any kind: the TV
+asks the design server over https and that is all. So do **not** run `find-tvs.py`, `check-tv.py`,
+`apply.sh` or `adb` for it, and do not look for Wireless debugging. Go down this list and stop at the
+first that fits ([docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md#a-design-code-says-could-not-reach-the-design-server-or-check-the-tv-is-online)):
+1. **Android 7.0 with Couch TV 0.13.24 or older:** the known cause. Android 7.0 does not trust the
+   design server's certificate authority (Let's Encrypt), and nothing set on the TV changes that. The
+   fix is a Couch TV newer than 0.13.24. Look at [the Releases page](https://github.com/Seagey/couch-tv/releases):
+   if there is one, install its `couch-tv-home.apk` (or `couch-tv-ontv.apk` for the on-TV app) **from a
+   computer or a USB stick**, because the TV's own Updates cannot download it on Android 7.0 (GitHub's
+   download server uses Let's Encrypt too). From a computer that is ADB: on a TV older than Android 11,
+   switch on USB debugging (Developer options) and check port 5555 with `check-tv.py <tv address>`
+   (many TVs open it with USB debugging alone); then `adb install -r`. If 5555 stays closed, use the USB
+   stick. If there is no release newer than 0.13.24 yet, say so plainly and **stop**: there is nothing
+   to do on this TV until there is.
+2. **The TV's clock is wrong** (the year or the date): a wrong date breaks every secure connection. They
+   set the date and time in the TV's settings and try again.
+3. **The message names an HTTP number** (Couch TV newer than 0.13.24 does): the server's side. Try again
+   later; if it stays, report it.
+4. Anything else: report it (below) and stop.
+
+**Android 10 or older has no Wireless debugging.** It came in Android 11. On an older TV never ask them
+to look for it, and never ask twice: use USB debugging (some TVs also list Network debugging or ADB
+debugging) and port 5555 instead.
+
+## When to stop
+
+Stop, say plainly what you found, and offer the report below, when any of these is true:
+- The same step failed twice with the same result. Do not try it a third time or a third way.
+- The fix needs something that does not exist yet (a newer release, a switch the TV does not have).
+- The TV has no Wireless debugging and port 5555 stays closed after USB debugging is on and the TV has
+  restarted once: ADB over the network is not possible on this TV. Say so; a USB stick still installs an
+  APK.
+- They have tried for a while and are tired of it. A clear "this TV cannot do X yet" is a good answer.
+
+**Report to GitHub and stop.** Write the issue for them to paste at
+[github.com/Seagey/couch-tv/issues/new](https://github.com/Seagey/couch-tv/issues/new), in their own
+language if they like, then stop. Put in: the TV model, the exact Android version, the Couch TV
+version and how it was installed (Releases, Couch TV Setup, a computer), what they tried, and the
+exact words on the TV. Leave out addresses, Wi-Fi names, `config.json`, `.env`, tokens and keys.
+Opening the issue is theirs: never post it for them.
 
 ## Rules while you work
 
