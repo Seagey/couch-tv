@@ -1612,7 +1612,7 @@
   // Who serves this page. The on-TV app (no mode): everything. A home computer ("bridge", for a Samsung,
   // LG, Roku or any TV it runs): the TV's own name, Ask AI, the TV's keys, updates and phones are set up on
   // that computer, so they are left out. The Couch TV home app with no computer ("launcher"): there is no
-  // phone remote, so people are changed on the TV.
+  // phone remote, and people come from the Couch TV account.
   var MODE = 'on-tv';
   var NO_ATHOME = false;
   function applyMode(m, home) {
@@ -1644,7 +1644,7 @@
       $('photos-where').textContent = 'They go straight from this phone to your home computer, which makes them screen size and keeps them for the TV.';
     } else {
       $('to-remote').style.display = 'none';
-      $('people-how').textContent = 'Add, rename, remove and reorder people on the TV: Home settings, People. Each person gets their own Keep watching.';
+      $('people-how').textContent = 'People are set up in your free Couch TV account at couchtv.joshuaseage.com/account, under Your home. A design you send from that account to this TV can bring them. Each person gets their own Keep watching.';
       $('people-links').style.display = 'none';
       $('home-off').style.display = 'none';
       $('tv').style.display = 'none';
