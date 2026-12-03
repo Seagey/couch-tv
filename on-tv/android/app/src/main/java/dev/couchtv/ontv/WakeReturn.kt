@@ -5,6 +5,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -18,33 +19,55 @@ import android.util.Log
  * Coming back on when the TV is switched on, for every Android TV (AUTOSTART-1204 fix 1 and 3). The Android
  * half; the decisions are WakeRules (plain, tested on a computer). The Xiaomi pattern from FireHome.onScreenOn,
  * with the one safe rule: Couch TV only reopens when it, or the TV's own home, was in front when the TV went off
- * (or was last known to be, after a power cut), and nothing else has come in front since. An HDMI input or live
- * TV is never covered. Usage access is used where granted to see what is in front; without it the app goes by
- * its own last known state (and the watch, where it runs).
+ * (or was last known to be, after a power cut), and the TV's own home is positively what is in front now. An HDMI
+ * input or live TV is never covered, and when nothing says what is in front, Couch TV stays out of the way (the
+ * computer route covers those TVs). Usage access is used where granted to see what is in front; without it the
+ * app goes by what the watch saw.
  *
- * Also the self check: opening Couch TV by hand 12 s to 5 min after a wake, when it did not come on by itself,
- * counts one miss and shows the Fix it card (FixItActivity). No report is sent anywhere: this app has no
- * problem report or telemetry route to put it in.
+ * "In front when the TV went off" is frozen at the screen off (or just before a screensaver starts) in its own
+ * pref, front_at_off, and only that is read at the wake: the wake's own resume and pause of Couch TV, and the
+ * watch's first events, cannot overwrite it. At a restart the last known front is used, and the usage query
+ * looks back to boot.
+ *
+ * Not in the Play build (PlayRules.opensAtPowerOn): there the watch brings Couch TV back on a Home press only,
+ * which is all the disclosure covers.
+ *
+ * Also the self check: opening Couch TV by hand 12 s to 5 min after a wake, when the rule wanted to open it and
+ * it did not come on, counts one miss and shows the Fix it card (FixItActivity), only while Couch TV is in front.
+ * No report is sent anywhere: TvReport.kt only hands the design page the TV's memory and kind, it has no route to
+ * our server for a missed start.
  */
 object WakeReturn {
     private const val TAG = "couchtv.wake"
     private const val PREFS = "couchtv_wake"
     private val main = Handler(Looper.getMainLooper())
-    @Volatile private var wakeAt = -1L      // elapsedRealtime of the last wake or boot; -1 never
+    @Volatile private var wakeAt = -1L      // elapsedRealtime of the last wake or boot; -1 never, or the feature is off
     @Volatile private var cameOnAt = -1L    // elapsedRealtime Couch TV came on since that wake; -1 not yet
+    @Volatile private var wanted = false    // the rule wanted to open Couch TV at this wake
     @Volatile private var missCounted = false
     @Volatile private var lastWake = -100_000L
+    @Volatile private var pausedAt = -100_000L
+    @Volatile private var dreaming = false
+    @Volatile private var dreamStoppedAt = -100_000L
     private val ours get() = setOf(BuildConfig.APPLICATION_ID)
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Settings, "Open Couch TV when the TV comes on", on unless switched off. */
-    fun enabled(c: Context) = prefs(c).getBoolean("enabled", true)
+    /** Settings, "Open Couch TV when the TV comes on", on unless switched off. Never on in the Play build. */
+    fun available() = PlayRules.opensAtPowerOn(BuildConfig.FLAVOR)
+    fun enabled(c: Context) = available() && prefs(c).getBoolean("enabled", true)
     fun setEnabled(c: Context, on: Boolean) = prefs(c).edit().putBoolean("enabled", on).apply()
 
+    private fun front(c: Context, key: String): WakeRules.Front =
+        runCatching { WakeRules.Front.valueOf(prefs(c).getString(key, null) ?: "") }.getOrDefault(WakeRules.Front.UNKNOWN)
+
+    /** The running state: what was last seen in front. Also what a restart goes by (nothing wrote over it while the TV was off). */
     private fun save(c: Context, f: WakeRules.Front) = prefs(c).edit().putString("front", f.name).apply()
-    fun lastFront(c: Context): WakeRules.Front =
-        runCatching { WakeRules.Front.valueOf(prefs(c).getString("front", null) ?: "") }.getOrDefault(WakeRules.Front.UNKNOWN)
+    fun lastFront(c: Context): WakeRules.Front = front(c, "front")
+
+    /** The state frozen when the TV went off. Only onScreenOff and dream write it; only the wake reads and clears it. */
+    private fun saveOff(c: Context, f: WakeRules.Front) = prefs(c).edit().putString("front_at_off", f.name).apply()
+    private fun takeOff(c: Context): WakeRules.Front = front(c, "front_at_off").also { prefs(c).edit().remove("front_at_off").apply() }
 
     private fun interactive(c: Context) = c.getSystemService(PowerManager::class.java)?.isInteractive != false
 
@@ -53,14 +76,20 @@ object WakeReturn {
     /** One of Couch TV's screens came to the front. */
     fun oursResumed(c: Context) { save(c, WakeRules.Front.OURS); onFront(c) }
 
-    /** One of Couch TV's screens went back. While the screen is still on, something else is in front now. */
+    /**
+     * One of Couch TV's screens went back. While the screen is on (and not just woken, and no screensaver), something
+     * else is in front now.
+     */
     fun oursPaused(c: Context) {
+        pausedAt = SystemClock.elapsedRealtime()
         main.postDelayed({
-            if (interactive(c) && !App.inForeground && lastFront(c) == WakeRules.Front.OURS) save(c, WakeRules.Front.OTHER)
+            val sinceWake = SystemClock.elapsedRealtime() - lastWake
+            if (interactive(c) && !dreaming && sinceWake > WakeRules.QUIET_AFTER_WAKE_MS &&
+                !App.inForeground && lastFront(c) == WakeRules.Front.OURS) save(c, WakeRules.Front.OTHER)
         }, 700)
     }
 
-    /** The watch saw this screen come forward (FireHome.seen). */
+    /** The watch saw this screen come forward (FireHome.seen). A screensaver window says nothing (classify: UNKNOWN). */
     fun seen(c: Context, pkg: String?) {
         val f = WakeRules.classify(pkg, ours)
         if (f != WakeRules.Front.UNKNOWN) { save(c, f); seenPkg = pkg; seenAt = SystemClock.elapsedRealtime() }
@@ -73,47 +102,77 @@ object WakeReturn {
             .checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.packageName) == AppOpsManager.MODE_ALLOWED
     }.getOrDefault(false)
 
-    /** What is in front [sinceWake] ms after a wake: usage events where granted, else what the watch saw since, else unknown. */
-    private fun currentFront(c: Context): WakeRules.Front {
+    /** The newest real screen in the last [lookBackMs] by usage events, or null. */
+    private fun usageFront(c: Context, lookBackMs: Long): String? = runCatching {
+        val usm = c.getSystemService(UsageStatsManager::class.java)
+        val now = System.currentTimeMillis()
+        val events = usm.queryEvents(now - lookBackMs, now)
+        val e = UsageEvents.Event()
+        val list = ArrayList<Pair<Long, String>>()
+        while (events.getNextEvent(e)) if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) list.add(e.timeStamp to e.packageName)
+        WakeRules.lastForeground(list, 0L)
+    }.getOrNull()
+
+    /**
+     * What is in front now: Couch TV, else the newest real screen by usage events (at a restart looking back to boot),
+     * else what the watch saw since the wake. Nothing says: UNKNOWN, and Couch TV stays out of the way.
+     */
+    private fun currentFront(c: Context, boot: Boolean): WakeRules.Front {
         if (App.inForeground) return WakeRules.Front.OURS
-        val sinceWake = SystemClock.elapsedRealtime() - wakeAt
+        val now = SystemClock.elapsedRealtime()
         if (usageAllowed(c)) {
-            val f = runCatching {
-                val usm = c.getSystemService(UsageStatsManager::class.java)
-                val now = System.currentTimeMillis()
-                val events = usm.queryEvents(now - sinceWake - 3_000, now)
-                val e = UsageEvents.Event()
-                val list = ArrayList<Pair<Long, String>>()
-                while (events.getNextEvent(e)) if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) list.add(e.timeStamp to e.packageName)
-                WakeRules.lastForeground(list, 0L)
-            }.getOrNull()
-            if (f != null) return WakeRules.classify(f, ours)
+            usageFront(c, WakeRules.lookBackMs(boot, now - wakeAt, now))?.let { return WakeRules.classify(it, ours) }
         }
-        if (seenAt >= wakeAt && seenAt > 0) return WakeRules.classify(seenPkg, ours)
+        if (seenAt > 0 && (boot || seenAt >= wakeAt)) return WakeRules.classify(seenPkg, ours)
         return WakeRules.Front.UNKNOWN
     }
 
     // ------------------------------------------------------------------------------------- off, on, boot
 
-    /** The screen went off (or the TV is shutting down): remember if Couch TV was in front. */
-    fun onScreenOff(c: Context) { if (App.inForeground) save(c, WakeRules.Front.OURS) }
+    /** What is in front as the TV goes off: Couch TV, else usage events where granted, else the last known state. */
+    private fun frontNow(c: Context): WakeRules.Front {
+        if (App.inForeground) return WakeRules.Front.OURS
+        if (usageAllowed(c)) usageFront(c, WakeRules.BOOT_LOOKBACK_MS)?.let { return WakeRules.classify(it, ours) }
+        return lastFront(c)
+    }
+
+    /** A screensaver (ambient mode) is starting or stopping. The state is frozen before it starts: it covers Couch TV, it does not replace it. */
+    fun dream(c: Context, started: Boolean) {
+        if (!available()) return
+        if (!started) { dreaming = false; dreamStoppedAt = SystemClock.elapsedRealtime(); return }
+        dreaming = true
+        // Couch TV paused only because the screensaver came on top of it
+        if (lastFront(c) == WakeRules.Front.OTHER && SystemClock.elapsedRealtime() - pausedAt < 3_000) save(c, WakeRules.Front.OURS)
+        saveOff(c, frontNow(c))
+    }
+
+    /** The screen went off (or the TV is shutting down): freeze what was in front. A screensaver ahead of the off already did. */
+    fun onScreenOff(c: Context) {
+        if (!available()) return
+        if (dreaming || SystemClock.elapsedRealtime() - dreamStoppedAt < 3_000) return
+        saveOff(c, frontNow(c))
+    }
 
     /** The screen came on, or the TV finished starting (boot = true). */
     fun onWake(c: Context, boot: Boolean) {
+        if (!available()) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastWake < 4_000) return
-        lastWake = now; wakeAt = now; cameOnAt = -1; missCounted = false
-        if (!enabled(c)) return
-        main.postDelayed({ decide(c, boot) }, WakeRules.WAIT_MS)
+        lastWake = now; dreaming = false
+        cameOnAt = -1; missCounted = false; wanted = false
+        // Feature off: nothing opens, and nothing is counted as a miss
+        if (!enabled(c)) { wakeAt = -1; return }
+        wakeAt = now
+        val wentOff = if (boot) lastFront(c) else takeOff(c)
+        main.postDelayed({ decide(c, boot, wentOff) }, WakeRules.WAIT_MS)
     }
 
-    private fun decide(c: Context, boot: Boolean) {
-        val wentOff = lastFront(c)
-        val now = currentFront(c)
+    private fun decide(c: Context, boot: Boolean, wentOff: WakeRules.Front) {
+        val now = currentFront(c, boot)
         if (WakeRules.alreadyThere(now)) { cameOnAt = SystemClock.elapsedRealtime(); return }
         if (WakeRules.shouldReopen(wentOff, now, enabled(c))) {
             Log.i(TAG, "${if (boot) "restart" else "wake"}: Couch TV was ${wentOff.name.lowercase()} when the TV went off and ${now.name.lowercase()} is in front: opening it")
-            cameOnAt = SystemClock.elapsedRealtime()
+            wanted = true   // came on = Couch TV really arriving in front (onFront), not just asking
             App.openHome()
         } else Log.i(TAG, "wake: left alone (went off ${wentOff.name}, in front ${now.name})")
     }
@@ -125,31 +184,46 @@ object WakeReturn {
         if (wakeAt < 0) return
         val since = SystemClock.elapsedRealtime() - wakeAt
         if (since <= WakeRules.CAME_ON_MS) { if (cameOnAt < 0) cameOnAt = SystemClock.elapsedRealtime(); return }
-        if (WakeRules.isMiss(since, cameOnAt >= 0) && !missCounted) { missCounted = true; recordMiss(c) }
+        if (WakeRules.isMiss(since, cameOnAt >= 0, wanted) && !missCounted) { missCounted = true; recordMiss(c) }
     }
 
     private fun recordMiss(c: Context) {
+        if (!enabled(c)) return
         val p = prefs(c)
         val misses = p.getInt("misses", 0) + 1
         val last = p.getLong("card_at", 0L)
         val gap = if (last == 0L) null else System.currentTimeMillis() - last
         p.edit().putInt("misses", misses).apply()
-        Log.i(TAG, "opened by hand after a wake, and it did not come on by itself: miss $misses")
+        Log.i(TAG, "opened by hand after a wake, the rule wanted it open and it did not come on by itself: miss $misses")
         if (WakeRules.showCard(misses, p.getBoolean("never_again", false), gap)) {
-            p.edit().putLong("card_at", System.currentTimeMillis()).apply()
-            main.postDelayed({ runCatching { c.startActivity(Intent(c, FixItActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, 1_500)
+            main.postDelayed({
+                // never over an app: only while Couch TV is still what is in front
+                if (App.inForeground && interactive(c)) {
+                    p.edit().putLong("card_at", System.currentTimeMillis()).apply()
+                    runCatching { c.startActivity(Intent(c, FixItActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            }, 1_500)
         }
     }
     fun neverAgain(c: Context) = prefs(c).edit().putBoolean("never_again", true).apply()
 
     // --------------------------------------------------------------------------------- this TV's means
 
+    private fun screenExists(c: Context, i: Intent) = runCatching { c.packageManager.resolveActivity(i, 0) != null }.getOrDefault(false)
+    fun overlayIntent(c: Context) = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${c.packageName}"))
+    fun usageIntent() = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+    fun accessIntent() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+
     fun means(c: Context): WakeRules.Means = WakeRules.Means(
         overlay = runCatching { Settings.canDrawOverlays(c) }.getOrDefault(false),
         watch = WatchService.connected,
         watchBuild = Variant.hasWatch,
         usage = usageAllowed(c),
-        sdk = Build.VERSION.SDK_INT)
+        sdk = Build.VERSION.SDK_INT,
+        play = Variant.play,
+        overlayScreen = screenExists(c, overlayIntent(c)),
+        usageScreen = screenExists(c, usageIntent()),
+        accessScreen = screenExists(c, accessIntent()))
 
     fun brand(c: Context) = WakeRules.brand(Build.MANUFACTURER, Build.MODEL, FireHome.isFireTv)
 }

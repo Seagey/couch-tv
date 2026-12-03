@@ -29,6 +29,8 @@ class PlayRulesTest {
     @Test fun playChangesNoTvRulesAndTakesNoPictures() {
         assertFalse(PlayRules.switchesWatchOnItself("play"))
         assertFalse(PlayRules.changesTvRules("play"))
+        assertFalse("Play opens through Home presses only, not at power on", PlayRules.opensAtPowerOn("play"))
+        assertTrue(PlayRules.opensAtPowerOn("github"))
         assertFalse(PlayRules.screenshots("play"))
         assertFalse(PlayRules.opensBrowser("play"))
         assertFalse(PlayRules.askAi("play"))

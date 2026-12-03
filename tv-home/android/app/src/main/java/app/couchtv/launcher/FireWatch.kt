@@ -97,11 +97,17 @@ class FireWatch : AccessibilityService() {
             if (wakeReceiver == null) {
                 wakeReceiver = object : BroadcastReceiver() {
                     override fun onReceive(c: Context, i: Intent) {
-                        if (i.action == Intent.ACTION_SCREEN_ON) WakeReturn.onWake(c, false) else WakeReturn.onScreenOff(c)
+                        when (i.action) {
+                            Intent.ACTION_SCREEN_ON -> WakeReturn.onWake(c, false)
+                            Intent.ACTION_DREAMING_STARTED -> WakeReturn.dream(c, true)
+                            Intent.ACTION_DREAMING_STOPPED -> WakeReturn.dream(c, false)
+                            else -> WakeReturn.onScreenOff(c)
+                        }
                     }
                 }
                 registerReceiver(wakeReceiver, android.content.IntentFilter().apply {
-                    addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN) })
+                    addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN)
+                    addAction(Intent.ACTION_DREAMING_STARTED); addAction(Intent.ACTION_DREAMING_STOPPED) })
             }
             if (SystemClock.elapsedRealtime() < BOOT_WINDOW_MS) WakeReturn.onWake(this, true)   // bound just after a restart
         }
