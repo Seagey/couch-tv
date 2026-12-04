@@ -171,16 +171,20 @@ class Cheap(unittest.TestCase):
 class WatchTv(WakeTv):
     """The TV drops Couch TV's watch from the accessibility list. `fixes`: the app puts it back on the broadcast."""
 
-    def __init__(self, fixes=True, listed=False, **kw):
+    def __init__(self, fixes=True, listed=False, declined=False, **kw):
         super().__init__("google", **kw)
         self.fixes = fixes
+        self.declined = declined
         self.a11y = WATCH if listed else "null"
 
     def _one(self, c):
         if c.startswith("am broadcast -n app.couchtv.launcher/.SetupLink --ez watch_back true"):
+            if self.declined:
+                return 'Broadcast completed: result=1, data="couchtv-watch declined"'
             if self.fixes:
                 self.a11y = WATCH
-            return "Broadcast completed: result=0"
+                return 'Broadcast completed: result=1, data="couchtv-watch on"'
+            return 'Broadcast completed: result=1, data="couchtv-watch off"' if self.fixes is False else "Broadcast completed: result=0"
         if c.startswith("dumpsys activity exit-info"):
             return "\n".join(f"line {i}" for i in range(100))
         return super()._one(c)
@@ -271,6 +275,28 @@ class WatchRepair(unittest.TestCase):
             w.clk.t += 900
         self.assertEqual(len(tv.broadcasts()), 10)
         self.assertTrue(w.watch_off)
+
+    def test_declined_stops_the_tries_with_no_line_and_no_count(self):
+        tv = WatchTv(fixes=False, declined=True)
+        w = watched(tv, watch=True)
+        for _ in range(30):
+            w.step()
+            w.clk.t += 900
+        self.assertEqual(len(tv.broadcasts()), 1)          # asked once, then left alone
+        self.assertFalse(w.watch_off)
+        self.assertEqual(w.watch_tries, [])
+        self.assertNotEqual(w.last_words, wakewatch.WATCH_WORDS)
+        tv.a11y = WATCH                                   # the person switched it back on: tries are open again
+        w.clk.t += 900
+        w.step()
+        self.assertFalse(w.watch_declined)
+
+    def test_on_is_read_back_and_off_counts_a_try(self):
+        tv = WatchTv(fixes=True)
+        w = watched(tv, watch=True)
+        w.step()
+        self.assertEqual(len(w.watch_tries), 1)
+        self.assertFalse(w.watch_off)
 
     def test_the_menu_and_the_file_say_the_plain_line(self):
         line = menu.wake_line({"name": "Lounge", "state": "watching", "watch_off": True})

@@ -140,6 +140,7 @@ class WakeWatcher:
         self.watch_seen = bool(self.entry.get("watch"))   # Setup set this TV up with the Home button watch (or it was seen listed)
         self.watch_tries = []        # when the watch was last put back (clock seconds): at most 3 an hour and 10 a day
         self._exit_saved = False
+        self.watch_declined = False  # the app said the person switched the watch off themselves
         self.exit_info = ""
         self.watch_off = False       # the TV keeps switching the watch off: one plain line, no more tries until the bounds clear
         self.next_watch = 0
@@ -478,10 +479,11 @@ class WakeWatcher:
         if self._watch_listed():
             self.watch_seen = True
             self.watch_off = False
+            self.watch_declined = False  # the person switched it back on themselves
             self._exit_saved = False
             return
-        if not self.watch_seen:
-            return                       # Setup did not set this TV up with the watch (or the person never wanted it)
+        if not self.watch_seen or self.watch_declined:
+            return                       # Setup did not set this TV up with the watch, or the person switched it off themselves
         if not self._exit_saved:
             self._exit_saved = True      # what stopped the app, saved once per time it goes missing
             info = (self.tv.shell(f"dumpsys activity exit-info {HOME_PKG}") or "").strip().splitlines()[-40:]
@@ -494,7 +496,14 @@ class WakeWatcher:
             self.last_words = WATCH_WORDS
             return
         self.watch_tries.append(now)
-        self.tv.shell(WATCH_BROADCAST)
+        said = re.search(r"couchtv-watch (on|off|declined)", self.tv.shell(WATCH_BROADCAST) or "")
+        if said and said.group(1) == "declined":
+            # The person switched the watch off themselves: no more tries for this TV, no warning line, and not counted against the bounds
+            self.watch_tries.pop()
+            self.watch_declined = True
+            self.watch_off = False
+            self._save_log("the person switched the watch off themselves", "declined")
+            return
         self.sleep(4)
         if self._watch_listed():
             self.watch_off = False
