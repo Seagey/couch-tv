@@ -325,6 +325,13 @@ def read_bridge_state(data=None):
         return {"port": None, "external": False}
 
 
+def bridge_target(cfg=None, data=None):
+    """(port, external): where the helper's bridge answers this run, and whether that bridge is somebody else's (then nothing is sent to it)."""
+    cfg = cfg or load(data)
+    st = read_bridge_state(data)
+    return st["port"] or cfg["port"], st["external"]
+
+
 def write_bridge_state(port, external, data=None):
     try:
         bridge_state_path(data).write_text(json.dumps({"port": int(port), "external": bool(external)}), encoding="utf-8")

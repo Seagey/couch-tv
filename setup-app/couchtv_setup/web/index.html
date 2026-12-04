@@ -82,7 +82,7 @@
               <li class="no">TVs that need the Couch TV Helper, a small app on this computer. Setup finds them and offers it.</li>
               <li class="no">Samsung, LG and Roku use the Couch TV Helper. Setup shows you which.</li>
             </ul>
-            <p class="small">Plug a Google TV box into any TV to get everything. This computer is only needed today. Nothing is deleted from the TV. Nothing about you is sent anywhere.</p>
+            <p class="small">Plug a Google TV box into any TV to get everything. This computer is only needed today, unless you keep it on to open Couch TV every time the TV is switched on. Nothing is deleted from the TV. Nothing about you is sent anywhere.</p>
           </details>
         </div>
       </details>
@@ -393,7 +393,7 @@
         <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Lets Couch TV open itself when the TV comes on: Display over other apps and Usage access.</li>
         <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Checks the TV's Power on setting, and gives you one step to do on the TV if Setup does not find it.</li>
         <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Tests a sleep and wake, if you leave it ticked below.</li>
-        <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Offers one tick at the end: keep this computer on, so Couch TV opens when the TV turns on to its home. Nothing is added to this computer until you press Done.</li>
+        <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Keep this computer on, so Couch TV opens when the TV turns on to its home: when the tests say it is needed, Setup adds a start-up item to this computer, runs the Couch TV Helper and keeps this computer awake while it is plugged in. You can untick it any time.</li>
         <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Keeps your apps, logins and settings. Nothing is deleted.</li>
         <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>You can take it off again any time.</li>
       </ul>
@@ -729,8 +729,7 @@
     </ul>
     <p class="small" id="helper-tv-once" hidden></p>
     <h2>Computer off?</h2>
-    <p>Couch TV stays on the TV. Open it from the app row.</p>
-    <p>The phone remote comes back when this computer is on.</p>
+    <p id="helper-tv-off">Couch TV stays on the TV. Open it from the app row. The phone remote comes back when this computer is on.</p>
     <label class="tick"><input type="checkbox" id="helper-tv-autostart" checked> Start with this computer</label>
     <div class="card flat" id="helper-pin-box" hidden>
       <h2>Type the PIN on the TV</h2>
