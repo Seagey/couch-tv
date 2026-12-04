@@ -340,9 +340,10 @@
     })();
   }
 
-  var HELPER_NAMES = { samsung: "Samsung", lg: "LG", roku: "Roku" };
+  var HELPER_NAMES = { samsung: "Samsung", lg: "LG", roku: "Roku", vidaa: "VIDAA", panasonic: "Panasonic", philips: "Philips", vizio: "VIZIO", tivo: "TiVo OS" };
+  var PIN_KINDS = { vidaa: 1, panasonic: 1, philips: 1, vizio: 1 };   // these TVs show a PIN to type back
   function helperKind(t) {
-    return ({ Tizen: "samsung", webOS: "lg", "Roku OS": "roku" })[t.other] || null;
+    return t.helper_kind || ({ Tizen: "samsung", webOS: "lg", "Roku OS": "roku", VIDAA: "vidaa" })[t.other] || null;
   }
 
   function pillEl(label, cls) {
@@ -410,7 +411,7 @@
       var note = document.createElement("p"); note.className = "small note";
       card.appendChild(note);
       if (t.status === "other") {
-        note.textContent = kind ? "" : "Couch TV goes on this TV another way. See the guide on GitHub.";
+        note.textContent = kind ? "" : "Couch TV goes on this TV with a Google TV box plugged in, or through the guide on GitHub.";
         if (kind) {
           var hb = document.createElement("button"); hb.type = "button"; hb.className = "btn ghost";
           hb.textContent = "Set up the helper";
@@ -565,10 +566,9 @@
       state.look = r;
       if (r.kind === "samsung" || r.kind === "lg" || r.kind === "roku") {
         var names = { samsung: "Samsung", lg: "LG", roku: "Roku" };
-        text("stop-title", "A " + names[r.kind] + " needs another way");
-        text("stop-text", "Couch TV can go on a " + names[r.kind] + ", but not from this app: it needs a computer at home " +
-          "that stays on and opens Couch TV each time the TV is switched on, and the Home button still opens " +
-          names[r.kind] + "'s own menu. The guide on GitHub walks through it.");
+        text("stop-title", "A " + names[r.kind] + " uses the Couch TV Helper");
+        text("stop-text", "Couch TV goes on a " + names[r.kind] + " through a computer at home that stays on. The helper, a small part of this app, " +
+          "opens Couch TV each time the TV is switched on. Go back to the list of TVs, pick it, and press Set up the helper.");
         text("stop-more", "Or plug a Google TV box (for example the Google TV Streamer) into the TV's HDMI: this app can set that up, and it gets everything.");
         return show("stop");
       }
@@ -1569,9 +1569,36 @@
   $("extras-done").addEventListener("click", function () { closeSetup(); });
   $("extras-on").addEventListener("click", function () { helperOn($("extras-autostart").checked); });
   $("helper-on-done").addEventListener("click", function () { closeSetup(); });
+  // A TV that shows a PIN (VIDAA, Panasonic, Philips, VIZIO): the PIN box opens on this same screen, so nobody hunts for a second page.
+  function askPin(t, tries) {
+    var st = $("helper-pin-status");
+    api("/api/helper/pair", { ip: t.ip, kind: t.kind }).then(function (r) {
+      if (r && r.step === "pin") { $("helper-pin-box").hidden = false; st.textContent = ""; $("helper-pin").focus(); }
+      else helperDone();
+    }, function (e) {
+      if (e && e.code === "helper_starting" && tries < 6) { setTimeout(function () { askPin(t, tries + 1); }, 2500); return; }
+      $("helper-pin-box").hidden = true; fail(e);
+    });
+  }
+  function helperDone() {
+    $("helper-pin-box").hidden = true;
+    text("helper-on-line", OS === "mac" ? "Look for it in your menu bar." : "Look for it in your tray.");
+    show("helper-on");
+  }
+  $("helper-pin-go").addEventListener("click", function () {
+    var t = state.helperTv, st = $("helper-pin-status");
+    st.textContent = "Sending the PIN...";
+    api("/api/helper/pair", { ip: t.ip, kind: t.kind, pin: $("helper-pin").value }).then(function (r) {
+      if (r && r.paired) { $("helper-pin").value = ""; helperDone(); } else st.textContent = "The TV did not take that. Type the PIN again.";
+    }, function (e) { st.textContent = (e && e.message) || "The TV did not take that. Type the PIN again."; });
+  });
   $("helper-tv-go").addEventListener("click", function () {
     var t = state.helperTv;
-    api("/api/helper/add-tv", t).then(function () { return helperOn($("helper-tv-autostart").checked); }, fail);
+    $("helper-pin-box").hidden = true;
+    api("/api/helper/add-tv", t).then(function () {
+      if (!PIN_KINDS[t.kind]) return helperOn($("helper-tv-autostart").checked);
+      return api("/api/helper/on", { autostart: $("helper-tv-autostart").checked }).then(function () { askPin(t, 0); });
+    }, fail);
   });
   $("helper-later-go").addEventListener("click", function () { show("extras"); });
 

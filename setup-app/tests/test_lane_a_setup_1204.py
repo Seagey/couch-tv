@@ -12,6 +12,7 @@ os.environ.setdefault("COUCHTV_SETUP_HOME", tempfile.mkdtemp())
 import ui_harness as uh  # noqa: E402
 from couchtv_setup import autostart, server  # noqa: E402
 from couchtv_setup.helper import config as hconfig  # noqa: E402
+from unittest import mock  # noqa: E402
 
 PW, BROWSER = uh.chromium()
 
@@ -155,6 +156,97 @@ class Words(unittest.TestCase):
         for old in ("(not yet tried on a real Roku)", "Not through this app", "Vega OS cannot install apps", "The last screen asks", "off until you pick it"):
             self.assertNotIn(old, readme)
         self.assertIn("Keep this computer on so Couch TV opens when the TV turns on to its home", readme)
+
+
+class OtherTvs(unittest.TestCase):
+    """Row 4: VIDAA, Panasonic, Philips, VIZIO and TiVo OS are found by their ports and go to the Couch TV Helper."""
+
+    def test_classify_in_check_tvs_order(self):
+        from couchtv_setup import finder
+        self.assertEqual(finder.classify_other({36669}), "vidaa")
+        self.assertEqual(finder.classify_other({36668}), "vidaa")
+        self.assertEqual(finder.classify_other({55000}), "panasonic")
+        self.assertEqual(finder.classify_other({1925}), "philips")
+        self.assertEqual(finder.classify_other({1926, 1925}), "philips")
+        self.assertEqual(finder.classify_other({56789}), "tivo")
+        self.assertEqual(finder.classify_other({9000}), None)                 # port 9000 alone is not a VIZIO
+        self.assertEqual(finder.classify_other({9000}, vizio_ok=True), "vizio")
+        self.assertEqual(finder.classify_other({7345}, vizio_ok=True), "vizio")
+        self.assertEqual(finder.classify_other({36669, 55000}), "vidaa")      # check-tv.py's order
+        self.assertEqual(finder.classify_other(set()), None)
+
+    def test_only_the_addresses_given_are_knocked_and_a_vizio_needs_the_smartcast_read(self):
+        from couchtv_setup import finder
+        asked = []
+        up = {("192.0.2.31", 36669), ("192.0.2.32", 9000), ("192.0.2.33", 9000), ("192.0.2.34", 55000)}
+
+        def knock(ip, port):
+            asked.append(ip)
+            return (ip, port) in up
+        got = finder.find_others(["192.0.2.31", "192.0.2.32", "192.0.2.33", "192.0.2.34", "8.8.8.8"], knock_fn=knock,
+                                 smartcast_fn=lambda ip, p: ip == "192.0.2.33")
+        self.assertEqual(got, {"192.0.2.31": "vidaa", "192.0.2.33": "vizio", "192.0.2.34": "panasonic"})
+        self.assertNotIn("8.8.8.8", asked)
+        self.assertEqual(set(asked), {"192.0.2.31", "192.0.2.32", "192.0.2.33", "192.0.2.34"})
+
+    def test_merge_lists_them_as_needing_the_helper_and_leaves_android_alone(self):
+        from couchtv_setup import finder
+        rows = finder.merge([], [("192.0.2.31", 36669), ("192.0.2.35", 6466), ("192.0.2.35", 55000), ("192.0.2.36", 8002)], {}, {}, {},
+                            {"192.0.2.31": "vidaa", "192.0.2.35": "panasonic", "192.0.2.36": "panasonic"})
+        by = {r["ip"]: r for r in rows}
+        self.assertEqual((by["192.0.2.31"]["status"], by["192.0.2.31"]["helper_kind"]), ("other", "vidaa"))
+        self.assertNotIn("192.0.2.35", by if by["192.0.2.35"]["status"] == "other" else {})     # an Android TV is set up as before
+        self.assertIsNone(by["192.0.2.35"]["helper_kind"])
+        self.assertIsNone((by.get("192.0.2.36") or {}).get("helper_kind"))                                  # a Samsung port wins: not called a Panasonic
+
+    def test_the_helper_knows_the_kinds_and_the_bridge_gets_them(self):
+        data = tempfile.mkdtemp()
+        for n, kind in enumerate(("vidaa", "panasonic", "philips", "vizio", "tivo")):
+            self.assertTrue(hconfig.needs_helper(kind))
+            hconfig.add_tv("192.0.2." + str(41 + n), kind, kind.capitalize() + " TV", data)
+        cfg = hconfig.load(data)
+        self.assertEqual(sorted(t["kind"] for t in cfg["tvs"]), ["panasonic", "philips", "tivo", "vidaa", "vizio"])
+        bridge = hconfig.bridge_config({}, cfg)
+        self.assertEqual(sorted(t["kind"] for t in bridge["tvs"]), ["panasonic", "philips", "tivo", "vidaa", "vizio"])
+        self.assertEqual(hconfig.bridge_tv_id({}, cfg, "192.0.2.41"), "vidaa-tv")
+        self.assertIsNone(hconfig.bridge_tv_id({}, cfg, "192.0.2.99"))
+        self.assertFalse(hconfig.needs_helper("android"))
+
+    def test_the_pin_goes_to_the_helpers_bridge_on_this_computer(self):
+        import io
+        import json as _json
+        hconfig.add_tv("192.0.2.45", "vidaa", "Den TV")
+        sent = []
+
+        class Said(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def urlopen(req, timeout=None):
+            sent.append((req.full_url, _json.loads(req.data.decode()), req.headers.get("Authorization")))
+            return Said(_json.dumps({"ok": True, "step": "pin"} if not _json.loads(req.data.decode()) else {"ok": True, "paired": True}).encode())
+        with mock.patch.object(server.urllib.request, "urlopen", urlopen), mock.patch.object(server, "_known", lambda: {}):
+            first = server.api("POST", "/api/helper/pair", {"ip": "192.0.2.45", "kind": "vidaa"})
+            second = server.api("POST", "/api/helper/pair", {"ip": "192.0.2.45", "kind": "vidaa", "pin": "1234"})
+        self.assertEqual(first, {"step": "pin"})
+        self.assertEqual(second, {"paired": True})
+        self.assertTrue(sent[0][0].startswith("http://127.0.0.1:") and "/api/vidaa/pair?tv=den-tv" in sent[0][0])
+        self.assertEqual(sent[1][1], {"pin": "1234"})
+        self.assertTrue(sent[0][2].startswith("Bearer "))
+        from couchtv_setup.tv import TvError
+        for bad in ({"ip": "192.0.2.45", "kind": "roku"}, {"ip": "192.0.2.45", "kind": "vidaa", "pin": "ab; rm"}, {"ip": "8.8.8.8", "kind": "vidaa"},
+                    {"ip": "192.0.2.99", "kind": "vidaa"}):
+            with self.assertRaises(TvError):
+                server.api("POST", "/api/helper/pair", bad)
+
+    def test_the_page_shows_the_pin_box_on_the_helper_screen(self):
+        root = os.path.dirname(HERE)
+        html = open(os.path.join(root, "couchtv_setup", "web", "index.html"), encoding="utf-8").read()
+        js = open(os.path.join(root, "couchtv_setup", "web", "app.js"), encoding="utf-8").read()
+        self.assertIn('id="helper-pin-box"', html.split('data-step="helper-tv"')[1].split("</section>")[0])
+        for kind in ("vidaa", "panasonic", "philips", "vizio", "tivo"):
+            self.assertIn(kind, js)
+        self.assertIn("/api/helper/pair", js)
 
 
 if __name__ == "__main__":

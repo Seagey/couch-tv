@@ -64,6 +64,9 @@ class FakeTv:
         self.refuse_reopen = False   # a reopen is turned down (Allow was not pressed)
         self.reopen_timeouts = []
         self.no_system_marker = False  # a TV that gives no pid and no start count
+        self.role_booting = 0          # asks of the Home role that still fail after a restart of the system (boot_completed is already 1)
+        self.role_unknown = False      # Android 11: `cmd role` prints "Unknown command"; the shortcut service answers instead
+        self.no_service_check = False
 
     # what the steps call
     def prop(self, name):
@@ -171,7 +174,18 @@ class FakeTv:
             if not self.refuse_home:
                 self.chosen = act
             return "Success"
+        if c.startswith("cmd role get-role-holders"):
+            if self.role_unknown:
+                return "Unknown command: role"
+            if self.role_booting > 0:
+                self.role_booting -= 1
+                return "Can't find service: role"
+            return (self.chosen or self.home).split("/")[0]
+        if c == "service check role":
+            return "Service role: not found" if self.role_booting > 0 or self.no_service_check else "Service role: found"
         if c.startswith("cmd shortcut get-default-launcher"):
+            if self.role_booting > 0:
+                return "Can't find service: shortcut"
             return "Launcher: ComponentInfo{" + (self.chosen or self.home) + "}"
         if c.startswith("pm disable dev.couchtv.ontv/"):
             if getattr(self, "refuse_alias", False):

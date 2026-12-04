@@ -160,7 +160,7 @@ class Menu(unittest.TestCase):
         self.assertEqual(menu.dot(self.state(paused=True)), "grey")
         self.assertEqual(menu.headline(self.state(paused=True)), "Paused")
         self.assertEqual(menu.headline(self.state(running=False)), "Starting")
-        self.assertEqual(menu.headline(self.state(tvs=[])), "Running. No TV added yet.")
+        self.assertEqual(menu.headline(self.state(tvs=[])), "Running. No TV added.")
         self.assertIn("Resume the helper", menu.labels(menu.build(self.state(paused=True))))
 
     def test_every_line_is_short_and_has_no_dashes(self):

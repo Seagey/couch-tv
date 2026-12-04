@@ -8,7 +8,8 @@ State (from helper.status.snapshot):
 Items: {"id", "label", "enabled", "checked"} or {"id": "-"} for a separator. Lines are 14 words or fewer.
 """
 
-KIND_NAMES = {"android": "Google TV", "samsung": "Samsung", "lg": "LG", "roku": "Roku", "fire": "Fire TV"}
+KIND_NAMES = {"android": "Google TV", "samsung": "Samsung", "lg": "LG", "roku": "Roku", "fire": "Fire TV", "vidaa": "VIDAA",
+              "panasonic": "Panasonic", "philips": "Philips", "vizio": "VIZIO", "tivo": "TiVo OS"}
 STUDIO_URL = "https://couchtv.joshuaseage.com"
 
 

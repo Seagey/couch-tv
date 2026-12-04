@@ -728,6 +728,13 @@
     <p>Couch TV stays on the TV. Open it from the app row.</p>
     <p>The phone remote comes back when this computer is on.</p>
     <label class="tick"><input type="checkbox" id="helper-tv-autostart" checked> Start with this computer</label>
+    <div class="card flat" id="helper-pin-box" hidden>
+      <h2>Type the PIN on the TV</h2>
+      <p class="small">The TV is showing a PIN. Type it here.</p>
+      <label>PIN <input id="helper-pin" inputmode="numeric" autocomplete="off" maxlength="8"></label>
+      <div class="actions"><button class="primary" id="helper-pin-go" type="button">Send the PIN</button></div>
+      <p class="hint" id="helper-pin-status" aria-live="polite"></p>
+    </div>
     <div class="actions"><button class="primary" id="helper-tv-go" type="button">Set up the helper</button></div>
   </section>
 

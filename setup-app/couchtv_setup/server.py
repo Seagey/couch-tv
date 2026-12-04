@@ -498,6 +498,8 @@ def helper_api(name, body):
             raise TvError("That TV does not need the helper.", "bad_kind")
         hconfig.add_tv(ip, kind, str(body.get("name") or ""))
         return {"ok": True}
+    if name == "pair":
+        return _helper_pair(body)
     if name == "wake":
         # "Keep this computer on so Couch TV opens every time the TV turns on": this TV is added to the helper (and the helper turned on),
         # or taken out. The one choice on the last screen; no technical step.
@@ -535,6 +537,46 @@ def helper_api(name, body):
         hconfig.turn_off()
         return helper_state()
     raise TvError("No such step.", "404")
+
+
+PIN_KINDS = ("vidaa", "panasonic", "philips", "vizio")
+
+
+def _helper_pair(body):
+    """A TV that shows a PIN (VIDAA, Panasonic, Philips, VIZIO): the helper's bridge asks the TV to show it ({}), then takes it back
+    ({"pin": ...}), so the person types the PIN on the same screen. Answers {"step": "pin" | "none"} or {"paired": true}. The bridge is
+    on this computer only; Setup sends its own pairing key."""
+    ip, kind = home_ip(body), str(body.get("kind") or "")
+    if kind not in PIN_KINDS:
+        raise TvError("That TV does not ask for a PIN.", "bad_kind")
+    cfg = hconfig.load()
+    tv_id = hconfig.bridge_tv_id(_known(), cfg, ip)
+    if not tv_id:
+        raise TvError("Set up the helper for this TV first.", "no_helper_tv")
+    payload = {}
+    pin = body.get("pin")
+    if pin is not None:
+        pin = str(pin).strip()
+        if not re.fullmatch(r"[0-9]{3,8}", pin):
+            raise TvError("Type the digits the TV shows.", "bad_pin")
+        payload["pin"] = pin
+    req = urllib.request.Request(f"http://127.0.0.1:{cfg['port']}/api/{kind}/pair?tv={urllib.parse.quote(tv_id)}",
+                                 data=json.dumps(payload).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Authorization": "Bearer " + (cfg.get("pairing_key") or "")})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            out = json.loads(r.read(20000).decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            said = json.loads(e.read(5000).decode("utf-8", "replace"))
+        except Exception:
+            said = {}
+        raise TvError(str(said.get("error") or said.get("message") or "The TV did not take that. Try the PIN again.")[:200], "pair_refused") from None
+    except Exception:
+        raise TvError("The helper is still starting. Try again in a moment.", "helper_starting") from None
+    if out.get("paired"):
+        return {"paired": True}
+    return {"step": out.get("step") or "pin"}
 
 
 def _apply_wake(tv, allow_helper=False):

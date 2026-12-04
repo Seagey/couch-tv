@@ -26,6 +26,7 @@ PART = 64 * 1024
 B64_STEP = 32 * 1024
 B64_UNPACK = 64
 TRIES = 3
+REOPEN_PART_S = 4          # the least each part of a quick reopen may take
 
 
 # What a TV that is off, asleep or restarting gives back, as opposed to a TV that answered and turned the key down.
@@ -54,6 +55,15 @@ def key_refused(exc, reached=None):
     if any(w in text for w in _UNREACHABLE_WORDS):
         return reached is True and ("timed out" in text or "timeout" in text) and "reset" not in text
     return reached is True
+
+
+def _is_timeout(exc):
+    """The attempt ran out of time (a socket timeout, adb-shell's own timeout, or its "never got one of the expected responses")."""
+    root = errors.root(exc)
+    if isinstance(root, (TimeoutError, socket.timeout)) or type(exc).__name__ == "AdbTimeoutError" or type(root).__name__ == "AdbTimeoutError":
+        return True
+    text = errors.detail(exc).lower()
+    return "timed out" in text or "timeout" in text or "never got one of the expected responses" in text
 
 
 def tls_reset(exc):
@@ -126,6 +136,9 @@ class Tv:
             if errors.is_local_network_block(e, dest=self.ip):
                 raise TvError(errors.blocked_message(), errors.LOCAL_NETWORK_CODE, errors.detail(e)) from e
             reached = self._knock(min(5, wait_s)) if short else self._knock()
+            if short and _is_timeout(e):
+                # A quick reopen that ran out of time on a port that answers is a slow TV, not a "no": never "Press Allow" or "Pair again"
+                raise TvError(errors.ASLEEP, "lost", errors.detail(e), refused=False) from e
             refused = key_refused(e, reached)
             if not refused and self.route == "tls" and reached is True and tls_reset(e):
                 # Windows: a TV that turns the client certificate down resets the link before Python reads
@@ -165,7 +178,8 @@ class Tv:
         nothing is paired again), and the "Press Allow" or "pair again" error when the TV turns this computer down."""
         self.close()
         self.dev = None
-        self._open(max(1, timeout_s / 2), short=True)      # the connect and the Allow wait each take at most half
+        # the connect and the Allow wait each take about half, but never less than 4 s: a slow TV (just booted) needs that to answer
+        self._open(max(REOPEN_PART_S, timeout_s / 2), short=True)
 
     def _retry(self, fn):
         last = None

@@ -3,9 +3,9 @@
 helper.json, in Setup's own folder:
     {"v": 1, "mode": "once" | "helper", "autostart": bool, "port": 5400, "pairing_key": "...",
      "allow_sleep": false (keep the computer awake on power for Samsung, LG, Roku), "updates": true,
-     "tvs": [{"ip": "192.0.2.20", "kind": "samsung" | "lg" | "roku", "name": "Living room TV"}]}
+     "tvs": [{"ip": "192.0.2.20", "kind": "samsung" | "lg" | "roku" | "vidaa" | "panasonic" | "philips" | "vizio" | "tivo", "name": "Living room TV"}]}
 
-"tvs" holds only the TVs that need the helper (Samsung, LG, Roku). Android TVs come from known-tvs.json,
+"tvs" holds only the TVs that need the helper (Samsung, LG, Roku, VIDAA, Panasonic, Philips, VIZIO, TiVo OS). Android TVs come from known-tvs.json,
 which Setup already keeps. The pairing key is made once and kept, so the phone remote stays paired.
 """
 import json
@@ -22,10 +22,11 @@ _LOCK = threading.RLock()     # the helper's watcher threads and its tick both w
 FILE = "helper.json"
 BRIDGE_FILE = "helper-bridge-config.json"
 MODES = ("once", "helper")
-KINDS = ("samsung", "lg", "roku")
+KINDS = ("samsung", "lg", "roku", "vidaa", "panasonic", "philips", "vizio", "tivo")
 DEFAULT_PORT = 5400
 # the port a TV of each kind answers on, so the menu can say "ready" without asking the bridge
-TV_PORTS = {"android": 5555, "samsung": 8002, "lg": 3001, "roku": 8060}
+TV_PORTS = {"android": 5555, "samsung": 8002, "lg": 3001, "roku": 8060, "vidaa": 36669, "panasonic": 55000, "philips": 1926,
+            "vizio": 7345, "tivo": 56789}
 
 
 def _dir(data=None):
@@ -153,6 +154,14 @@ def add_tv(ip, kind, name="", data=None):
     cfg["tvs"] = clean_tvs([t for t in cfg["tvs"] if t["ip"] != ip] + [{"ip": ip, "kind": kind, "name": name}])
     save(cfg, data)
     return cfg
+
+
+def bridge_tv_id(known, cfg, ip):
+    """The id the bridge gives the TV at this address in bridge_tvs (its ?tv= name), or None."""
+    for row in bridge_tvs(known, cfg):
+        if row.get("ip") == ip:
+            return row["id"]
+    return None
 
 
 def bridge_tvs(known, cfg):
@@ -292,5 +301,5 @@ def remove_wake_tv(ip=None, key=None, data=None):
 
 
 def needs_helper(kind):
-    """Samsung, LG and Roku TVs only open Couch TV through the helper."""
+    """Samsung, LG, Roku, VIDAA, Panasonic, Philips, VIZIO and TiVo OS TVs only open Couch TV through the helper."""
     return kind in KINDS

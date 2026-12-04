@@ -566,7 +566,7 @@ def system_restarted(tv, before, limit=None):
             after = _read_marker(tv, deadline)
             if boot != "1":
                 return True
-            return bool(before and after and after != before)
+            return bool(before and after != before)        # it answered: a marker that went empty after a non-empty one is a restart
         except TvError as e:
             if e.code in REFUSED_CODES or e.extra.get("refused") is True:
                 raise
@@ -577,14 +577,33 @@ def system_restarted(tv, before, limit=None):
             raise _lost(str(err)[:200]) from None
 
 
+_ROLE_BAD = re.compile(r"unknown command|can't find service|cannot find service|not found|exception|error|no such", re.I)
+
+
+def _role_ready(tv, deadline):
+    """After a restart of the Android system, boot_completed stays 1 and the package manager answers before the role service does.
+    True when the Home role answers sensibly: `cmd role get-role-holders android.app.role.HOME` names a holder, else (Android 11 may
+    say "Unknown command") `cmd shortcut get-default-launcher` names the launcher, else `service check role` finds the service."""
+    out = _ask(tv, "cmd role get-role-holders android.app.role.HOME", _left(deadline, 8)).strip()
+    if out and not _ROLE_BAD.search(out):
+        return True
+    out = _ask(tv, "cmd shortcut get-default-launcher", _left(deadline, 8))
+    if re.search(r"ComponentInfo\{[^}]+/[^}]+\}|Launcher:\s*\S", out) and not _ROLE_BAD.search(out):
+        return True
+    chk = _ask(tv, "service check role", _left(deadline, 8))
+    return bool(re.search(r"(?i)service role: found", chk))
+
+
 def wait_system_ready(tv, limit=None):
-    """Waits until the TV's system is back: sys.boot_completed is 1 and the package manager answers. Every call is one quick try,
-    a dropped connection is reopened, and the whole wait stops at `limit` seconds (wall clock): then TvError "lost"."""
+    """Waits until the TV's system is back: sys.boot_completed is 1, the package manager answers (a line starting package:/), and the
+    Home role answers. Every call is one quick try, a dropped connection is reopened, and the whole wait stops at `limit` seconds (wall
+    clock): then TvError "lost"."""
     deadline = time.time() + (RESTART_READY_S if limit is None else limit)
     while True:
         try:
             if (_ask(tv, "getprop sys.boot_completed", _left(deadline, 8)).strip() == "1"
-                    and "package:" in _ask(tv, "pm path android", _left(deadline, 8))):
+                    and re.search(r"(?m)^package:/", _ask(tv, "pm path android", _left(deadline, 8)))
+                    and _role_ready(tv, deadline)):
                 time.sleep(3)                 # services settle a moment after the package manager answers
                 return True
         except TvError as e:

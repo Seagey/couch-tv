@@ -615,7 +615,7 @@ class Page(unittest.TestCase):
         pg.click("#setup-start")
         pg.wait_for_selector("#find-help:not([hidden])")
         self.assertEqual(pg.locator("#found .tvc").count(), 0)
-        self.assertIn("No TV found yet.", visible_text(pg))
+        self.assertIn("No TV found.", visible_text(pg))
         pg.click("#nohere-go")
         pg.wait_for_selector('section[data-step="nohere"]:not([hidden])')
         self.assertTrue(pg.is_visible("#ip"))
@@ -658,7 +658,8 @@ class Page(unittest.TestCase):
 
     def test_a_tv_that_needs_the_helper_keeps_its_action(self):
         rows = [uh.row("192.0.2.61", "Den TV", "other", other="Tizen", android=False),
-                uh.row("192.0.2.62", "Other TV", "other", other="VIDAA", android=False)]
+                uh.row("192.0.2.62", "Other TV", "other", other="VIDAA", android=False),
+                uh.row("192.0.2.63", "Odd TV", "other", other="Somethingelse", android=False)]
         pg = self.open(uh.Harness(rows=rows))
         pg.click("#setup-start")
         pg.wait_for_selector("#found .tvc")
@@ -668,8 +669,9 @@ class Page(unittest.TestCase):
         self.assertIn("Your Samsung TV needs the helper.", pg.inner_text("#helper-tv-title"))
         pg.click("#back")
         self.assertEqual(step(pg), "find")
-        self.assertIn("Found. Can't install from here yet", pg.locator("#found .tvc").nth(1).inner_text())
-        self.assertEqual(pg.locator("#found .tvc").nth(1).get_by_role("link", name="Open the guide").count(), 1)
+        self.assertIn("Needs the Helper", pg.locator("#found .tvc").nth(1).inner_text())      # VIDAA now has the helper too
+        self.assertEqual(pg.locator("#found .tvc").nth(1).get_by_role("button", name="Set up the helper").count(), 1)
+        self.assertEqual(pg.locator("#found .tvc").nth(2).get_by_role("link", name="Open the guide").count(), 1)
 
     def test_the_address_box_is_on_the_help_page(self):
         pg = self.open(uh.Harness(rows=[]))
