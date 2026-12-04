@@ -19,18 +19,18 @@ from faketv import GOOGLE_HOME, FakeTv  # noqa: E402
 HOME = steps.HOME_PKG
 ONTV = steps.ONTV_PKG
 APK = "/x/couch-tv-home.apk"
+# steps.time and autostart.time are the one shared time module, so patch it once. Two patches of the same
+# attribute, stopped in start order, left time.sleep a no-op for every later test module (0.13.26 CI).
 _SLEEP = mock.patch.object(steps.time, "sleep", lambda s: None)
-_SLEEP2 = mock.patch.object(autostart.time, "sleep", lambda s: None)
 
 
 def setUpModule():
+    assert steps.time is autostart.time
     _SLEEP.start()
-    _SLEEP2.start()
 
 
 def tearDownModule():
     _SLEEP.stop()
-    _SLEEP2.stop()
 
 
 class AutoTv(FakeTv):
