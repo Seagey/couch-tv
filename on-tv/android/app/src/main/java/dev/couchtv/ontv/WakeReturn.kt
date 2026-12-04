@@ -65,7 +65,21 @@ object WakeReturn {
     /** Settings, "Open Couch TV when the TV comes on", on unless switched off. Never on in the Play build. */
     fun available() = PlayRules.opensAtPowerOn(BuildConfig.FLAVOR)
     fun enabled(c: Context) = available() && prefs(c).getBoolean("enabled", true)
-    fun setEnabled(c: Context, on: Boolean) = prefs(c).edit().putBoolean("enabled", on).apply()
+    fun setEnabled(c: Context, on: Boolean) { prefs(c).edit().putBoolean("enabled", on).apply(); publishSwitchOn(c) }
+
+    /**
+     * Tells the computer (Helper, bridge) whether this TV should open Couch TV at switch on: Settings.Global couchtv_open_on_switch_on,
+     * "1" or "0" (WakeRules.openOnSwitchOnValue). Needs WRITE_SECURE_SETTINGS from Setup; without it nothing is written and nothing breaks.
+     */
+    fun publishSwitchOn(c: Context) {
+        runCatching {
+            if (Variant.play) return   // the Play build never opens at switch on
+            if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) return
+            val v = WakeRules.openOnSwitchOnValue(enabled(c), ownsWake(c)) ?: return
+            if (android.provider.Settings.Global.getString(c.contentResolver, WakeRules.OPEN_ON_SWITCH_ON_KEY) != v)
+                android.provider.Settings.Global.putString(c.contentResolver, WakeRules.OPEN_ON_SWITCH_ON_KEY, v)
+        }
+    }
 
     private fun front(c: Context, key: String): WakeRules.Front =
         runCatching { WakeRules.Front.valueOf(prefs(c).getString(key, null) ?: "") }.getOrDefault(WakeRules.Front.UNKNOWN)

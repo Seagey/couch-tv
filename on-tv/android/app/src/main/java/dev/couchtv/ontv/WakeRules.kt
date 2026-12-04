@@ -96,6 +96,14 @@ object WakeRules {
         else -> iAmConfiguredHome
     }
 
+    /**
+     * The computer (Couch TV Setup's Helper, the bridge) reads this Settings.Global key and does nothing at switch on when it is "0".
+     * Written when the person changes "Open Couch TV when the TV comes on" and once at app start. With both Couch TV apps on the TV
+     * only the one that holds the home writes it ([ownsWake]); null means write nothing. Same text in both apps: keep them in step.
+     */
+    const val OPEN_ON_SWITCH_ON_KEY = "couchtv_open_on_switch_on"
+    fun openOnSwitchOnValue(enabled: Boolean, ownsWake: Boolean): String? = if (!ownsWake) null else if (enabled) "1" else "0"
+
     /** True when Couch TV is already where the person left it, so there is nothing to open and it counts as "came on". */
     fun alreadyThere(now: Front) = now == Front.OURS
 

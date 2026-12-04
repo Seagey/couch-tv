@@ -36,6 +36,7 @@ class App : Application() {
         instance = this
         // after "Make Home open Couch TV" put the watch APK on over this one: switch its watch on and check it (HomeKey)
         HomeKey.resume(this)
+        WakeReturn.publishSwitchOn(this)   // the computer reads whether to open Couch TV at switch on
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             // WakeReturn: where Couch TV was when the TV went off, and the self check (a home or setup screen opening by hand)
             override fun onActivityResumed(a: Activity) { resumed++; if (a is HomeActivity || a is SetupActivity) WakeReturn.oursResumed(a) }

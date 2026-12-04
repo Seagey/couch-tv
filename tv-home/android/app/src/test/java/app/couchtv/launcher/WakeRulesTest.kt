@@ -143,6 +143,14 @@ class WakeRulesTest {
         assertTrue(WakeRules.switchOnLine(means(), false).contains("your TV's own home shows first"))
         assertTrue(WakeRules.switchOnLine(means(watch = true), true, enabled = false).contains("out of the way"))
     }
+    // ---- the switch the computer reads (Settings.Global couchtv_open_on_switch_on)
+    @Test fun theSwitchOnKeyIsWrittenAsOneOrZeroOnlyByTheAppThatHoldsTheHome() {
+        assertEquals("couchtv_open_on_switch_on", WakeRules.OPEN_ON_SWITCH_ON_KEY)
+        assertEquals("1", WakeRules.openOnSwitchOnValue(enabled = true, ownsWake = true))
+        assertEquals("0", WakeRules.openOnSwitchOnValue(enabled = false, ownsWake = true))
+        assertNull("the other Couch TV app holds the home: write nothing", WakeRules.openOnSwitchOnValue(enabled = true, ownsWake = false))
+        assertNull(WakeRules.openOnSwitchOnValue(enabled = false, ownsWake = false))
+    }
     // ---- row 6 (4 Dec review): a screen permission alone never sees the front, so it never opens
     @Test fun canOpenNeedsAScreenWayAndAWayToSeeTheFront() {
         assertFalse("overlay alone is blind", means(overlay = true).canOpen)
