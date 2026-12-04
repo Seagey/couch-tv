@@ -246,4 +246,59 @@ object WakeRules {
     /** Step 1's walk through for the Home button watch, a normal step on every TV that has it in this APK. Null when it is on already or this APK has none. */
     fun watchStepLine(m: Means): String? =
         if (m.watchBuild && !m.watch && m.accessScreen) "Turn on Home button watch: $PATH_WATCH" else null
+
+    // ------------------------------------------------------------------------- "Fix it for me" (27 Jan 2027)
+
+    /**
+     * The card's "Fix it for me" button talks to Couch TV Setup's Helper on the computer through three global settings (no network
+     * listener, no discovery). The Helper writes HELPER_KEY (the TV's own clock, seconds) every 30 s while it is looking after this TV;
+     * the card writes REQUEST_KEY (its time in ms) and the Helper answers in RESULT_KEY as "<request>:<ok|power|failed>".
+     * Same text in the on-TV app and the TV home app: keep the two in step.
+     */
+    const val HELPER_KEY = "couchtv_helper_seen"
+    const val REQUEST_KEY = "couchtv_fix_request"
+    const val RESULT_KEY = "couchtv_fix_result"
+    /** A heartbeat younger than this means a computer is looking after this TV right now (the Helper beats every 30 s). */
+    const val HELPER_FRESH_S = 120L
+    /** The card waits this long for the answer (the repair takes about 10 s, and the Helper looks every 5 s). */
+    const val FIX_WAIT_MS = 45_000L
+
+    /** [seenSec]: the heartbeat as read, [nowSec]: this TV's clock. A beat a little ahead of the clock still counts; a long way ahead (the clock moved) does not. */
+    fun helperFresh(seenSec: Long?, nowSec: Long): Boolean = seenSec != null && nowSec - seenSec in -10L..HELPER_FRESH_S
+
+    private val SECONDS = Regex("^\\d{9,12}$")
+    fun parseSeen(value: String?): Long? = value?.trim()?.takeIf { SECONDS.matches(it) }?.toLong()
+
+    /**
+     * Show the big "Fix it for me" button? Never when the person switched "Open Couch TV when the TV comes on" Off or chose Do not
+     * show again, never in the Play build (it does not open at power on), only for the app that holds the home role
+     * ([ownsWake]), only while a computer is looking after the TV ([helperFresh]), and only if this app can write the request ([canWrite]).
+     */
+    fun canOfferFix(helperFresh: Boolean, enabled: Boolean, neverAgain: Boolean, play: Boolean, ownsWake: Boolean, canWrite: Boolean): Boolean =
+        helperFresh && enabled && !neverAgain && !play && ownsWake && canWrite
+
+    enum class FixCode { OK, POWER, FAILED }
+
+    /** The answer for request [id], or null while the answer is not there (or is for another request). */
+    fun parseResult(value: String?, id: String): FixCode? {
+        val v = value?.trim() ?: return null
+        val at = v.indexOf(':')
+        if (at <= 0 || v.substring(0, at) != id) return null
+        return when (v.substring(at + 1)) { "ok" -> FixCode.OK; "power" -> FixCode.POWER; "failed" -> FixCode.FAILED; else -> null }
+    }
+
+    const val FIX_BUTTON = "Fix it for me"
+    const val FIX_LINE = "Your computer will fix this. It takes about 10 seconds."
+    const val FIX_WORKING = "Your computer is fixing it now."
+    const val SHOW_STEPS = "Show me the steps"
+    const val FIX_OK = "Fixed. Couch TV will open next time."
+    const val FIX_POWER = "Nearly fixed. One setting is left that only the TV can change: Power on behaviour, then Home screen."
+    const val FIX_FAILED = "Your computer could not finish this. Show me the steps."
+    const val FIX_SILENT = "Your computer did not answer. Check it is on, or show me the steps."
+    fun fixWords(code: FixCode?): String = when (code) {
+        FixCode.OK -> FIX_OK
+        FixCode.POWER -> FIX_POWER
+        FixCode.FAILED -> FIX_FAILED
+        null -> FIX_SILENT
+    }
 }

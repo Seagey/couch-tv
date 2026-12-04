@@ -5,6 +5,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -61,6 +64,9 @@ class FixItActivity : Activity() {
     private var stepButtons: List<View> = emptyList()
     private var bottomButtons: List<View> = emptyList()
     private var stepScroll: android.widget.ScrollView? = null
+    private val ui = Handler(Looper.getMainLooper())
+    private var asking = false
+    override fun onDestroy() { ui.removeCallbacksAndMessages(null); super.onDestroy() }
     private fun scrollSteps(dir: Int): Boolean {
         val sv = stepScroll ?: return false
         if (!sv.canScrollVertically(dir)) return false
@@ -70,7 +76,7 @@ class FixItActivity : Activity() {
         if (e.action == KeyEvent.ACTION_DOWN) {
             val f = currentFocus
             val up = e.keyCode == KeyEvent.KEYCODE_DPAD_UP; val down = e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-            if (f != null && f in bottomButtons) {
+            if (f != null && f in bottomButtons && stepScroll?.visibility == View.VISIBLE) {
                 if (up) { if (stepButtons.isNotEmpty()) stepButtons.last().requestFocus() else scrollSteps(-1); return true }
                 if (down) { scrollSteps(1); return true }
             }
@@ -129,13 +135,60 @@ class FixItActivity : Activity() {
         row.addView(done)
         val never = button("Do not show again", false) { WakeReturn.neverAgain(this); finish() }
         row.addView(never, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(16) })
-        stepButtons = fixes; bottomButtons = listOf(done, never); stepScroll = scroll
+        // A computer is looking after this TV (Couch TV Setup's Helper, heartbeat under two minutes old): the big first button asks it to
+        // fix this, the steps wait behind "Show me the steps". No fresh heartbeat (or any rule against it): the card is as it was.
+        val helper = WakeReturn.canOfferFix(this)
+        stepButtons = if (helper) emptyList() else fixes; bottomButtons = listOf(done, never); stepScroll = scroll
+        var fixBtn: View? = null
+        if (helper) {
+            scroll.visibility = View.GONE
+            val lineV = text(WakeRules.FIX_LINE, 24f)
+            val status = text("", 24f).apply { visibility = View.GONE }
+            val fix = button(WakeRules.FIX_BUTTON, true) {}
+            fix.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
+            val show = button(WakeRules.SHOW_STEPS, false) {}
+            fixBtn = fix
+            fun reveal() {
+                if (scroll.visibility == View.VISIBLE) return
+                scroll.visibility = View.VISIBLE; stepButtons = fixes; show.visibility = View.GONE
+            }
+            fun say(t: String) { status.text = t; status.visibility = View.VISIBLE }
+            show.setOnClickListener { reveal(); (fixes.firstOrNull() ?: done).requestFocus() }
+            fix.setOnClickListener {
+                if (asking) return@setOnClickListener
+                val id = WakeReturn.requestFix(this)
+                if (id == null) { say(WakeRules.FIX_SILENT); reveal(); return@setOnClickListener }
+                asking = true; say(WakeRules.FIX_WORKING)
+                val t0 = SystemClock.elapsedRealtime()
+                ui.post(object : Runnable {
+                    override fun run() {
+                        val a = WakeReturn.fixAnswer(this@FixItActivity, id)
+                        val late = SystemClock.elapsedRealtime() - t0 > WakeRules.FIX_WAIT_MS
+                        if (a == null && !late) { ui.postDelayed(this, 1000); return }
+                        asking = false
+                        if (a == null) WakeReturn.withdrawFix(this@FixItActivity)
+                        say(WakeRules.fixWords(a))
+                        if (a == WakeRules.FixCode.OK) { fix.visibility = View.GONE; show.visibility = View.GONE; done.requestFocus() }
+                        else { reveal(); fix.requestFocus() }
+                    }
+                })
+            }
+            val block = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+            block.addView(lineV, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            block.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            val brow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(14), dp(14), dp(14), dp(4)); clipChildren = false; clipToPadding = false }
+            brow.addView(fix)
+            brow.addView(show, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(16) })
+            block.addView(brow)
+            card.addView(block, 1)
+        }
         card.addView(row, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
         val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(Color.rgb(196, 214, 238)); setPadding(0, dp(24), 0, dp(24)); clipChildren = false; clipToPadding = false }
         frame.addView(card, android.widget.FrameLayout.LayoutParams(dp(900), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(frame)
         // Focus: the first fix button when it is on screen at the top of the steps; otherwise Done (it is always on screen), and
         // Up reaches the buttons by scrolling. The steps always start at the top, so the first lines are never hidden.
+        if (helper) { card.post { fixBtn?.requestFocus() }; return }
         scroll.post {
             scroll.scrollTo(0, 0)
             val f = fixes.firstOrNull()

@@ -19,7 +19,8 @@ import re
 import threading
 import time
 
-from .. import steps
+from .. import autostart, steps
+from ..tv import TvError
 
 HOME_PKG, ONTV_PKG = steps.HOME_PKG, steps.ONTV_PKG
 OURS = (HOME_PKG, ONTV_PKG)
@@ -32,6 +33,15 @@ RELOCATE_EVERY_S = 3600       # and then at most once an hour
 REJECTED_CODES = ("not_allowed", "not_paired")
 PKG_RE = steps.PKG_RE
 REJECTED_WORDS = "Open Couch TV Setup and press Connect to link this TV again."
+# The card on the TV (FixItActivity, "Fix it for me") talks to this watcher through three fixed global settings, no network
+# listener, nothing from the TV put in a command except a number checked against a pattern:
+#   HEARTBEAT_KEY  written by this watcher, the TV's own clock in seconds, about every 30 s while the TV is awake: "a computer is here".
+#   REQUEST_KEY    written by the card when the person presses Fix it for me: its time in milliseconds. Read on every poll.
+#   RESULT_KEY     written here when the fix is done: "<request>:<ok|power|failed>". The card shows plain words for it.
+HEARTBEAT_KEY, REQUEST_KEY, RESULT_KEY = "couchtv_helper_seen", "couchtv_fix_request", "couchtv_fix_result"
+HEARTBEAT_EVERY = 30      # seconds between heartbeats (the card counts one under two minutes old as fresh)
+REQUEST_MAX_AGE = 180     # a request older than this (the card was closed long ago) is cleared and not acted on
+REQUEST_RE = re.compile(r"^\d{10,16}$")
 STATES = ("watching", "asleep", "looking", "opened", "left", "reconnecting", "rejected")
 
 
@@ -101,6 +111,8 @@ class WakeWatcher:
         self.state = "reconnecting"
         self.opened = 0              # how many times Couch TV was opened by this watcher
         self.last_words = ""
+        self.next_beat = 0
+        self.fixed = 0               # how many Fix it for me requests this watcher answered
         self._stop = threading.Event()
 
     # ---- the link ----
@@ -201,14 +213,18 @@ class WakeWatcher:
             was_down = self.down_since is not None
             self.down_since = None
             self.homes = home_packages(self.tv)
+            self.next_beat = 0
+            self._grant()
             self.last = "awake"
             if was_down:
                 return self._woke()
         try:
-            wake = wakefulness(self.tv)
+            wake, req = self._look()
         except Exception:
             self._drop()
             return "down"
+        if req and wake != "asleep":
+            self._fix(req)
         if wake == "dream":
             return "idle"              # the screen saver: leaving it is not a wake
         if wake is None:
@@ -224,6 +240,64 @@ class WakeWatcher:
         self.last = "asleep"
         self.state = "asleep"
         return "idle"
+
+    # ---- the card on the TV: heartbeat, and Fix it for me ----
+
+    def _look(self):
+        """One short ask: the power state, a Fix it for me request if there is one (and the TV's clock to judge its age by), and, about
+        every HEARTBEAT_EVERY seconds, the heartbeat. Answers (wakefulness, request id or None)."""
+        cmd = f"dumpsys power | grep -m1 mWakefulness=; settings get global {REQUEST_KEY}; date +%s"
+        now = self.clock()
+        if now >= self.next_beat:
+            cmd += f"; settings put global {HEARTBEAT_KEY} $(date +%s)"
+            self.next_beat = now + HEARTBEAT_EVERY
+        out = self.tv.shell(cmd) or ""
+        m = re.search(r"mWakefulness=(\w+)", out)
+        wake = None
+        if m:
+            w = m.group(1).lower()
+            wake = "awake" if w == "awake" else "dream" if w == "dreaming" else "asleep"
+        rest = [l.strip() for l in out.splitlines() if l.strip() and "mWakefulness=" not in l]
+        req = None
+        if len(rest) >= 2 and REQUEST_RE.match(rest[0]) and rest[1].isdigit():
+            age = int(rest[1]) - int(rest[0]) // 1000
+            if -60 <= age <= REQUEST_MAX_AGE:
+                req = rest[0]
+            else:
+                self.tv.shell(f"settings delete global {REQUEST_KEY}")     # stale: the card was closed long ago
+        return wake, req
+
+    def _grant(self):
+        """The card can only write its request with the secure settings grant, which Setup gives the home app already: give it to
+        the phone remote app too (the same grant, fixed text), only where that app is on this TV."""
+        try:
+            have = steps._packages(self.tv)
+            for pkg in OURS:
+                if pkg in have:
+                    self.tv.shell(f"pm grant {pkg} android.permission.WRITE_SECURE_SETTINGS")
+        except TvError:
+            raise
+        except Exception:
+            pass
+
+    def _fix(self, req):
+        """The same repair Setup runs (the permissions, the Home button watch, the home choice) and the Power on step, then the answer.
+        ok: done. power: done, and one thing is left that only the TV's own menu can set. failed: it did not hold. Never opens a screen."""
+        code = "failed"
+        try:
+            autostart.repair(self.tv)
+            have = steps._packages(self.tv)
+            held = all(autostart._op_is(self.tv, HOME_PKG, op) for op in ("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS")) if HOME_PKG in have else True
+            if held:
+                code = "power" if autostart.power_on(self.tv)["status"] == "manual" else "ok"
+        except TvError:
+            raise
+        except Exception:
+            code = "failed"
+        self.tv.shell(f"settings delete global {REQUEST_KEY}")
+        self.tv.shell(f"settings put global {RESULT_KEY} {req}:{code}")
+        self.fixed += 1
+        self.last_words = "Fixed Couch TV opening at power on, as the TV asked." if code != "failed" else "Could not finish the fix the TV asked for."
 
     def _woke(self):
         """The TV woke: watch the front for a few seconds, and open Couch TV only when it settles on the TV's own home."""

@@ -285,4 +285,53 @@ class WakeRulesTest {
         val withHandOpen = missedWake() + WakeRules.Ev(ago - 1_000, FG, "dev.couchtv.ontv")
         assertTrue(WakeRules.lookBack(withHandOpen, ago, 0L, me, true)!!.wanted)
     }
+
+    // ---- "Fix it for me" (27 Jan 2027): the heartbeat and the request rules
+    @Test fun aHeartbeatUnderTwoMinutesOldIsFresh() {
+        assertTrue(WakeRules.helperFresh(1_000L, 1_000L))
+        assertTrue(WakeRules.helperFresh(1_000L, 1_000L + 119))
+        assertTrue(WakeRules.helperFresh(1_000L, 1_000L + 120))
+        assertFalse(WakeRules.helperFresh(1_000L, 1_000L + 121))
+    }
+    @Test fun noHeartbeatOrOneFarAheadOfTheClockIsNotFresh() {
+        assertFalse(WakeRules.helperFresh(null, 5_000L))
+        assertTrue(WakeRules.helperFresh(5_005L, 5_000L))     // a few seconds ahead: the clocks are not exact
+        assertFalse(WakeRules.helperFresh(9_000L, 5_000L))    // the TV's clock moved back: not trusted
+    }
+    @Test fun theHeartbeatIsReadOnlyAsSeconds() {
+        assertEquals(1_800_000_000L, WakeRules.parseSeen("1800000000"))
+        assertEquals(1_800_000_000L, WakeRules.parseSeen(" 1800000000\n"))
+        for (bad in listOf(null, "", "null", "abc", "1; reboot", "12", "1800000000000000")) assertNull("$bad", WakeRules.parseSeen(bad))
+    }
+    @Test fun theBigButtonShowsOnlyWhenEveryRuleAllowsIt() {
+        fun offer(fresh: Boolean = true, enabled: Boolean = true, never: Boolean = false, play: Boolean = false, owns: Boolean = true, write: Boolean = true) =
+            WakeRules.canOfferFix(fresh, enabled, never, play, owns, write)
+        assertTrue(offer())
+        assertFalse("no fresh heartbeat", offer(fresh = false))
+        assertFalse("the switch is Off", offer(enabled = false))
+        assertFalse("Do not show again", offer(never = true))
+        assertFalse("Play build", offer(play = true))
+        assertFalse("the other Couch TV app holds the home", offer(owns = false))
+        assertFalse("cannot write the request", offer(write = false))
+    }
+    @Test fun anAnswerCountsOnlyForItsOwnRequest() {
+        assertEquals(WakeRules.FixCode.OK, WakeRules.parseResult("1800000000123:ok", "1800000000123"))
+        assertEquals(WakeRules.FixCode.POWER, WakeRules.parseResult("1800000000123:power", "1800000000123"))
+        assertEquals(WakeRules.FixCode.FAILED, WakeRules.parseResult("1800000000123:failed\n", "1800000000123"))
+        assertNull(WakeRules.parseResult("1800000000122:ok", "1800000000123"))     // an old answer
+        assertNull(WakeRules.parseResult("1800000000123:maybe", "1800000000123"))
+        assertNull(WakeRules.parseResult("", "1800000000123"))
+        assertNull(WakeRules.parseResult(null, "1800000000123"))
+        assertNull(WakeRules.parseResult(":ok", ""))
+    }
+    @Test fun theFixWordsArePlain() {
+        assertEquals("Fixed. Couch TV will open next time.", WakeRules.fixWords(WakeRules.FixCode.OK))
+        assertEquals("Your computer will fix this. It takes about 10 seconds.", WakeRules.FIX_LINE)
+        for (w in listOf(WakeRules.FIX_BUTTON, WakeRules.FIX_LINE, WakeRules.FIX_WORKING, WakeRules.SHOW_STEPS, WakeRules.FIX_OK,
+                         WakeRules.FIX_POWER, WakeRules.FIX_FAILED, WakeRules.FIX_SILENT)) {
+            assertFalse(w, w.contains('–') || w.contains('—'))
+            assertFalse(w, w.contains("Beta") || w.contains("Experimental"))
+        }
+        for (c in listOf(WakeRules.FixCode.OK, WakeRules.FixCode.POWER, WakeRules.FixCode.FAILED, null)) assertTrue(WakeRules.fixWords(c).isNotEmpty())
+    }
 }
