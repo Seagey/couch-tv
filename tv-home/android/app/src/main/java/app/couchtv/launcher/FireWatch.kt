@@ -70,6 +70,7 @@ class FireWatch : AccessibilityService() {
 
     override fun onServiceConnected() {
         connected = true
+        runCatching { clearDeclined(applicationContext) }   // bound again: the person switched it on (we never switch it on against a no)
         // Key filtering is switched on at run time and only on Xiaomi and KTC/JVC, so no other TV sees key presses here.
         if (catchesHomeKey()) runCatching {
             serviceInfo = serviceInfo.also { it.flags = it.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS }
@@ -101,6 +102,10 @@ class FireWatch : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         connected = false
+        // Android unbinds the service when the person switches it off in Accessibility (screen on). A force stop or a crash kills the
+        // process with no unbind, and a standby kill happens with the screen off, so those are not the person's no (row 24, 4 Dec review).
+        val screenOn = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive == true }.getOrDefault(false)
+        if (unbindIsChoice(screenOn, SystemClock.elapsedRealtime() - ownChangeAt)) runCatching { markDeclined(applicationContext) }
         handler.removeCallbacks(recheck)
         recheckPending = false
         wakeMask?.close()
@@ -210,6 +215,44 @@ class FireWatch : AccessibilityService() {
     companion object {
         /** Set while Android has this service bound. */
         @Volatile var connected = false
+
+        private const val PREFS = "couchtv_firewatch"
+        private const val DECLINED = "watch_declined"
+        /** Within this long of our own write to the accessibility list, an unbind is our own rebind, not the person. */
+        const val OWN_CHANGE_MS = 15_000L
+        @Volatile var ownChangeAt = -1_000_000L
+        /** Call right before this app takes the watch out of Android's list and puts it back. */
+        fun ownChange() { ownChangeAt = SystemClock.elapsedRealtime() }
+
+        /** The person turned the watch off (unbound with the screen on, or Couch TV's own switch): it is never switched back on by itself. */
+        fun declined(c: Context): Boolean = runCatching { c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(DECLINED, false) }.getOrDefault(false)
+        fun markDeclined(c: Context) { c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DECLINED, true).apply() }
+        /** The person switched it on again (Couch TV's own switch, or Accessibility): the watch is wanted again. */
+        fun clearDeclined(c: Context) { c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DECLINED, false).apply() }
+
+        /** The watch was unbound: is that the person switching it off? Yes when the screen is on and it was not our own rebind. */
+        fun unbindIsChoice(screenOn: Boolean, sinceOwnChangeMs: Long): Boolean = screenOn && sinceOwnChangeMs > OWN_CHANGE_MS
+
+        /** Is the watch in Android's list of switched on accessibility services? */
+        fun listed(c: Context): Boolean = runCatching {
+            (Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: "").split(':')
+                .any { it == "${c.packageName}/${FireWatch::class.java.name}" || it == "${c.packageName}/.FireWatch" }
+        }.getOrDefault(false)
+
+        /** What the computer's `watch_back` message is answered with: "declined" (the person turned it off), "on" (listed), or "off" (could not be put back here). */
+        fun watchBackAnswer(declined: Boolean, listedAfter: Boolean): String = when { declined -> "declined"; listedAfter -> "on"; else -> "off" }
+
+        /**
+         * Couch TV Setup's Helper found the watch missing (Android takes it out of the list when the app is force stopped) and asks
+         * for it back through SetupLink, which also starts a stopped app with no screen. Never against the person's own off.
+         */
+        fun watchBack(c: Context): String {
+            if (declined(c)) return watchBackAnswer(true, false)
+            ensure(c)
+            // listed but not bound after the app was stopped: look again once Android has had its chance to bind it
+            Handler(Looper.getMainLooper()).postDelayed({ rebindIfUnbound(c.applicationContext) }, 10_000L)
+            return watchBackAnswer(false, listed(c))
+        }
         private const val FRONT_CHECK_MS = 800L   // Android 10: how long to wait before checking the move worked
         private const val DEBOUNCE_MS = 1200L   // one jump per press, not one per event
         private const val BOOT_WINDOW_MS = 2 * 60_000L
@@ -229,6 +272,7 @@ class FireWatch : AccessibilityService() {
                     val list = (Settings.Secure.getString(cr, "enabled_accessibility_services") ?: "").split(':').filter { it.isNotEmpty() && it != "null" }
                     if (list.none { it == me || it == "${c.packageName}/.FireWatch" } || connected) return@runCatching
                     Log.i("couchtv.firewatch", "listed but not bound: rebinding the Home button watch")
+                    ownChange()
                     val rest = list.filter { it != me && it != "${c.packageName}/.FireWatch" }
                     Settings.Secure.putString(cr, "enabled_accessibility_services", rest.joinToString(":"))
                     Thread.sleep(2000)
@@ -351,6 +395,7 @@ class FireWatch : AccessibilityService() {
 
         /** Puts the watcher back on, only where a computer granted secure settings and the TV has a stock home. */
         fun ensure(c: Context) {
+            if (declined(c)) return   // the person turned it off: never switched back on by itself
             if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) return
             if (STOCK_HOMES.none { p -> runCatching { c.packageManager.getPackageInfo(p, 0) }.isSuccess }) return
             runCatching {

@@ -107,7 +107,7 @@ CAPS.kinds().forEach((k) => {
   if (c.route) ok(!/(set up|set|typed|picked|added) on (the|this) TV|on the TV or in/i.test(c.route.needs.concat(c.route.how).join(" | ")), k + ": the route never says set up on the TV");
 });
 ["Roku OS", "tvOS"].forEach((p) => ["clock", "weather", "welcome"].forEach((k) => { const s = CAPS.steps(k, p); ok(/Couch TV Studio and send the design again/.test(s[s.length - 1]), k + " on " + p + ": says where to change it"); }));
-ok(CAPS.need("clock", "Vega OS") === "no" && /not possible/i.test(CAPS.steps("clock", "Vega OS")[0]), "a Fire TV on Vega OS: not possible, and says so");
+ok(CAPS.need("clock", "Vega OS") === "no" && /designs show on/i.test(CAPS.steps("clock", "Vega OS")[0]), "a Fire TV on Vega OS: says where designs do show");
 
 // 3. sizes: the shape of tools/tv-designer/app/grid.js W[kind]; named sizes smallest first, none under min
 CAPS.kinds().forEach((k) => {

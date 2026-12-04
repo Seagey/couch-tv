@@ -63,6 +63,19 @@ class SelfRepair : JobService() {
             cur.split(':').any { it.startsWith(c.packageName + "/") && it.endsWith("WatchService") }
         }.getOrDefault(false)
 
+        /** What the Helper's `watch_back` message is answered with: "declined" (the person turned it off), "on" (listed), or "off" (could not be put back here, for instance the build has no watch). */
+        fun watchBackAnswer(declined: Boolean, listedAfter: Boolean): String = when { declined -> "declined"; listedAfter -> "on"; else -> "off" }
+
+        /** Couch TV Setup's Helper asks for the watch back through SetupLink (starts a stopped app with no screen). Never against the person's own off. */
+        fun watchBack(c: Context): String {
+            if (declined(c)) return watchBackAnswer(true, false)
+            if (PlayRules.changesTvRules(BuildConfig.FLAVOR)) {
+                FireHome.selfEnableWatchNow()
+                if (Variant.hasWatch && watchListed(c) && !WatchService.connected) HisenseAllow.rebindWatch(c)
+            }
+            return watchBackAnswer(false, watchListed(c))
+        }
+
         val OPS = listOf("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS", "ACCESS_RESTRICTED_SETTINGS")
 
         fun repair(c: Context) {

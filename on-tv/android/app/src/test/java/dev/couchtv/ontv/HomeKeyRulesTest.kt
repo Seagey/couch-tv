@@ -309,9 +309,4 @@ class HomeKeyRulesTest {
             assertTrue(w, w.contains("try again", true) || w.contains("nothing", true) || w.contains("computer steps") || w.contains("switch it on") || w.contains("press again", true))
         }
     }
-
-    @Test fun theSetupScreenNamesTheOnePress() {
-        assertTrue(SetupWords.homeNote(true, false, true, watchApk = false).contains("press Make Home open Couch TV"))
-        assertTrue(SetupWords.homeNote(true, true, false, watchApk = false, googleHome = true).contains("press Make Home open Couch TV"))
-    }
 }

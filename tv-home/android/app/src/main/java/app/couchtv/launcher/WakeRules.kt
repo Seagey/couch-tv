@@ -223,7 +223,12 @@ object WakeRules {
                 /** Google TV (the Google TV home is installed): its Power on menu reads "Power-on behaviour" and "Google TV home screen". */
                 val googleTv: Boolean = false) {
         /** Android 9 and older let any app start a screen; newer ones need a running watch or "Display over other apps". */
-        val canOpen: Boolean get() = sdk <= 28 || overlay || watch
+        /**
+         * Couch TV opens at switch on only when it can start a screen (Android 9 and older, "Display over other apps", or the
+         * watch) AND can tell the TV's own home from an input or an app (Usage access, or the watch, which sees the windows).
+         * With the screen permission alone the front is never known, so the rule never opens: it is not counted as able.
+         */
+        val canOpen: Boolean get() = (sdk <= 28 || overlay || watch) && (usage || watch)
     }
 
     const val PATH_RESTRICTED = "Settings, Apps, Couch TV, the three dots menu at the top, Allow restricted settings. If the three dots are not there, try to switch the next step on once, then come back."
@@ -262,7 +267,7 @@ object WakeRules {
         if (m.watchBuild && !m.watch && m.accessScreen) { n++; lines.add("Step $n. Turn on Home button watch: $PATH_WATCH") }
         // the Play build has neither permission, and a TV without the screen has no path to it
         if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) { n++; lines.add("Step $n. Turn on Display over other apps: $PATH_OVERLAY") }
-        if (!m.play && !m.usage && m.usageScreen) { n++; lines.add("Step $n. Optional, so Couch TV can see what was open: $PATH_USAGE") }
+        if (!m.play && !m.usage && m.usageScreen) { n++; lines.add("Step $n. " + (if (m.watch) "Optional, so Couch TV can see what was open: " else "Turn on Usage access, so Couch TV can see what was open: ") + PATH_USAGE) }
         // always: with every permission on, this is still the sure way (and the Power on step above is what is left to check)
         lines.add(COMPUTER_LINE)
         if (b == Brand.GOOGLE || b == Brand.FIRE) lines.add("Google's or Amazon's own home may show for a moment first. Couch TV then comes back on top.")

@@ -185,7 +185,7 @@ object UpdateRules {
      */
     fun how(watch: Boolean): String =
         if (watch) "This is the Home button version of Couch TV. Update it with Update to (Let the phone press keys on), or press Make Home open Couch TV again after a Downloader update. Your settings stay."
-        else "Couch TV cannot install an update by itself on this TV right now. Put the new version on the same way as before, over this one. Your settings stay."
+        else "Put the new version on the same way as before, over this one. Your settings stay."
 
     /** The exact steps, one per row on the TV. */
     fun steps(watch: Boolean): List<String> =

@@ -1531,7 +1531,7 @@
     $('home-note').textContent = !on ? 'The TV keeps its own home until you choose. Everything else on this page works either way.'
       : held || (h.fire_tv && h.watch) ? 'Press Home on the TV remote to check.'
       : h.fire_tv ? 'On a Fire TV, Keep Couch TV on Home brings it back. It is in the Home button version of Couch TV: switch on Couch TV home watch in the TV\'s Settings, Accessibility.'
-      : 'Press Home on the TV remote. If the TV asks which app to use, pick Couch TV with the TV remote, then Always (or Set as default). The TV asks that itself; a phone cannot answer it.';
+      : 'Press Home on the TV remote. If the TV asks which app to use, pick Couch TV with the TV remote, then Always (or Set as default). The TV asks that itself, so answer it with the TV remote.';
     $('home-on').style.display = on ? 'none' : '';
     $('home-off').style.display = on && MODE !== 'launcher' ? '' : 'none';
   }
@@ -1708,7 +1708,7 @@
     if (a.connected) { s.className = 'status ok'; s.textContent = 'The phone can press keys.'; }
     else if (a.state === 'waiting_for_allow' || a.state === 'connecting') { s.className = 'status'; s.textContent = 'On the TV\'s "Allow USB debugging?", tick Always allow, then Down, Left, press Allow.'; }
     else if (a.unanswered) { s.className = 'status bad'; s.textContent = 'No answer. If the TV never asked "Allow USB debugging?", restart it and retry.'; }
-    else { s.className = 'status bad'; s.textContent = 'The phone can\'t press keys yet.' + (a.error ? ' ' + a.error : ''); }
+    else { s.className = 'status bad'; s.textContent = 'One more step lets the phone press keys.' + (a.error ? ' ' + a.error : ''); }
   }
   // Who serves this page. The on-TV app (no mode): everything. A home computer ("bridge", for a Samsung,
   // LG, Roku or any TV it runs): the TV's own name, Ask AI, the TV's keys, updates and phones are set up on
@@ -1931,9 +1931,9 @@
   // Couch TV version: the same update as the TV's Home settings, Updates (Update.kt). With the TV's own
   // ADB connected, Update to installs it; otherwise the steps, and the help page for them.
   var UPD_ERR = {
-    net: "Can't reach GitHub. Check the TV's Wi-Fi and try again.",
+    net: "Couch TV is not reaching GitHub. Check the TV's Wi-Fi and try again.",
     bad: 'The download did not check out, so nothing was installed.',
-    other_key: 'This copy of Couch TV was built on another computer, so it cannot take this update.',
+    other_key: 'This copy of Couch TV was built on another computer, so this update needs the computer steps.',
     space: 'Not installed: the TV is short of space. Free some space on the TV, then try again.',
     adb: 'Couch TV lost its connection to this TV, so nothing was installed. Try again, or use the steps below.',
     failed: 'Android did not install the update. Nothing changed.'

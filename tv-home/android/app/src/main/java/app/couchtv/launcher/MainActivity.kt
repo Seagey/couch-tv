@@ -972,7 +972,11 @@ class MainActivity : Activity() {
         fun wakeOn(): Boolean = WakeReturn.enabled(this@MainActivity)
 
         @JavascriptInterface
-        fun setWakeOn(on: Boolean): Boolean { WakeReturn.setEnabled(this@MainActivity, on); return on }
+        fun setWakeOn(on: Boolean): Boolean {
+            WakeReturn.setEnabled(this@MainActivity, on)
+            if (on) runCatching { FireWatch.clearDeclined(this@MainActivity) }   // asked for again: the watch is wanted again (row 24)
+            return on
+        }
 
         /** Asks Android to make couch-tv the home (its own chooser). False when this TV has none. */
         @JavascriptInterface

@@ -46,6 +46,8 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
     private lateinit var watchRow: View
     private lateinit var wakeRow: View
     lateinit var wakeButton: TextView; private set
+    /** The panel's line: what this TV will really do at switch on (WakeRules.switchOnLine), set by [setWake]. */
+    lateinit var wakeLine: TextView; private set
 
     init {
         root = FrameLayout(c).apply { setBackgroundColor(SetupLook.WALL); clipChildren = false }
@@ -95,7 +97,8 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
         stripButton.visibility = if (s == Strip.STEPS) View.VISIBLE else View.GONE
     }
     /** The Open Couch TV when the TV comes on row: its state, and hidden where the build never opens at power on (Play). */
-    fun setWake(on: Boolean, available: Boolean = true) {
+    fun setWake(on: Boolean, available: Boolean = true, line: String? = null) {
+        if (line != null) wakeLine.text = line
         subs[Item.WAKE]?.text = SetupWords.wakeSub(on)
         wakeButton.text = if (on) SetupWords.WAKE_OFF_BUTTON else SetupWords.WAKE_ON_BUTTON
         wakeRow.visibility = if (available) View.VISIBLE else View.GONE
@@ -216,7 +219,7 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
 
     private fun wakePanel() = column().apply {
         addView(h2(SetupWords.WAKE_ITEM))
-        addView(para(SetupWords.WAKE_LINE))
+        wakeLine = para(""); addView(wakeLine)
         wakeButton = look.pill(SetupWords.WAKE_OFF_BUTTON, SetupLook.Kind.INK, couch = true) { on.wake() }
         addView(look.actions(wakeButton))
     }

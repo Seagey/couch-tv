@@ -138,10 +138,29 @@ class WakeRulesTest {
     }
     @Test fun switchOnLineMatchesWhatTheTvWillReallyDo() {
         assertTrue(WakeRules.switchOnLine(means(watch = true), true).contains("opens again if it was open"))
-        assertTrue(WakeRules.switchOnLine(means(sdk = 26), false).contains("opens again"))   // Android 9 and older start screens freely
+        assertTrue(WakeRules.switchOnLine(means(sdk = 26, usage = true), false).contains("opens again"))   // Android 9 and older start screens freely
         assertTrue(WakeRules.switchOnLine(means(), true).startsWith("When you switch the TV on: Google TV shows first"))
         assertTrue(WakeRules.switchOnLine(means(), false).contains("your TV's own home shows first"))
         assertTrue(WakeRules.switchOnLine(means(watch = true), true, enabled = false).contains("out of the way"))
+    }
+    // ---- row 6 (4 Dec review): a screen permission alone never sees the front, so it never opens
+    @Test fun canOpenNeedsAScreenWayAndAWayToSeeTheFront() {
+        assertFalse("overlay alone is blind", means(overlay = true).canOpen)
+        assertFalse("Android 9 with no usage access and no watch is blind", means(sdk = 26).canOpen)
+        assertTrue(means(overlay = true, usage = true).canOpen)
+        assertTrue(means(watch = true).canOpen)
+        assertTrue(means(sdk = 26, usage = true).canOpen)
+        assertFalse("usage access alone cannot start a screen", means(usage = true).canOpen)
+    }
+    @Test fun overlayAloneIsToldTheTruthAndUsageAccessIsAStepNotAnOption() {
+        val m = means(overlay = true)
+        assertFalse(WakeRules.switchOnLine(m, true).contains("opens again"))
+        val usageLine = WakeRules.fixPlan(Brand.SONY, m).lines.first { it.contains(WakeRules.PATH_USAGE) }
+        assertFalse(usageLine, usageLine.contains("Optional"))
+        assertTrue(usageLine, usageLine.contains("Turn on Usage access"))
+        // with the watch on, the watch sees the windows, so Usage access really is optional
+        val withWatch = WakeRules.fixPlan(Brand.SONY, means(watch = true)).lines.first { it.contains(WakeRules.PATH_USAGE) }
+        assertTrue(withWatch, withWatch.contains("Optional"))
     }
     @Test fun playBuildAsksForNothingItLacksAndSaysItDoesNotOpenAtPowerOn() {
         for (b in Brand.values()) {

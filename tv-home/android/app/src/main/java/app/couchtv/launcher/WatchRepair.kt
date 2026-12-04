@@ -84,6 +84,7 @@ class WatchRepair : JobService() {
             val me = "${c.packageName}/${FireWatch::class.java.name}"
             val rest = (Settings.Secure.getString(cr, "enabled_accessibility_services") ?: "")
                 .split(':').filter { it.isNotEmpty() && it != "null" && it != me && it != "${c.packageName}/.FireWatch" }
+            FireWatch.ownChange()   // taking it out and back in unbinds it: that is not the person's no
             Settings.Secure.putString(cr, "enabled_accessibility_services", rest.joinToString(":"))
             Thread.sleep(2000)
             Settings.Secure.putString(cr, "enabled_accessibility_services", (rest + me).joinToString(":"))

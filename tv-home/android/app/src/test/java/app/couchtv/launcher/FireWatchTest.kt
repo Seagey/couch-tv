@@ -1,5 +1,6 @@
 package app.couchtv.launcher
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,5 +34,23 @@ class FireWatchTest {
 
     @Test fun neverSawTheHomeLeavesItAlone() {
         assertFalse(again(false, 0, 0, 5_000))
+    }
+}
+
+/** The Helper's `watch_back` message (SetupLink) and the person's own off (rows 3 and 24 of the 4 Dec review). */
+class WatchBackRulesTest {
+    @Test fun answersSayWhatHappened() {
+        assertEquals("declined", FireWatch.watchBackAnswer(declined = true, listedAfter = false))
+        assertEquals("declined", FireWatch.watchBackAnswer(declined = true, listedAfter = true))
+        assertEquals("on", FireWatch.watchBackAnswer(declined = false, listedAfter = true))
+        assertEquals("off", FireWatch.watchBackAnswer(declined = false, listedAfter = false))
+    }
+
+    // Android drops the watch when the app is force stopped (no unbind, or an unbind with the screen off): never the person's no.
+    @Test fun onlyAnUnbindWithTheScreenOnAndNotOurOwnRebindIsThePersonsNo() {
+        assertTrue(FireWatch.unbindIsChoice(screenOn = true, sinceOwnChangeMs = 60_000))
+        assertFalse("our own rebind", FireWatch.unbindIsChoice(screenOn = true, sinceOwnChangeMs = 2_000))
+        assertFalse("a standby kill", FireWatch.unbindIsChoice(screenOn = false, sinceOwnChangeMs = 60_000))
+        assertFalse("never set", FireWatch.unbindIsChoice(screenOn = false, sinceOwnChangeMs = 1_000_000_000L))
     }
 }
