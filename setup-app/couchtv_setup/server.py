@@ -507,20 +507,7 @@ def helper_api(name, body):
             hconfig.remove_wake_tv(ip=S.ip, key=S.tv_key)
             _wake_release()
             return {"on": False}
-        if hconfig.load()["declined"]:
-            if body.get("allow_helper") is not True:
-                return {"on": False, "declined": True}      # the person turned the helper off: only an explicit tick turns it back on
-            hconfig.turn_on(False)
-        hconfig.add_wake_tv(_wake_entry(tv))
-        before = hconfig.load()
-        had = before["mode"] == "helper" and before["autostart"]
-        out = _auto_helper(by_wake=True)
-        if not had and hconfig.load()["autostart"]:
-            cfg = hconfig.load()
-            cfg["wake_autostart"] = True            # this tick made the start up item: unticking, Undo and Remove take it away
-            hconfig.save(cfg)
-        # the helper may already be running from before: it takes the new TV from helper.json on its next half minute
-        return {"on": True, "helper": out}
+        return _apply_wake(tv, body.get("allow_helper") is True)
     if name == "on":
         want = body.get("autostart") is True
         moved = want and placement.needs_move()   # a start with the computer that points at a temporary copy would break
@@ -547,6 +534,26 @@ def helper_api(name, body):
         hconfig.turn_off()
         return helper_state()
     raise TvError("No such step.", "404")
+
+
+def _apply_wake(tv, allow_helper=False):
+    """The Keep this computer on tick, applied: this TV is added to the helper's watch list and the helper is turned on (with start
+    with the computer on). Used by the tick on every screen and by the end of setup itself (autostart.wake_default), so the helper
+    watches this TV without anyone pressing Done. A person who turned the helper off is left alone unless they tick it again."""
+    if hconfig.load()["declined"]:
+        if allow_helper is not True:
+            return {"on": False, "declined": True}      # the person turned the helper off: only an explicit tick turns it back on
+        hconfig.turn_on(False)
+    hconfig.add_wake_tv(_wake_entry(tv))
+    before = hconfig.load()
+    had = before["mode"] == "helper" and before["autostart"]
+    out = _auto_helper(by_wake=True)
+    if not had and hconfig.load()["autostart"]:
+        cfg = hconfig.load()
+        cfg["wake_autostart"] = True            # this tick made the start up item: unticking, Undo and Remove take it away
+        hconfig.save(cfg)
+    # the helper may already be running from before: it takes the new TV from helper.json on its next half minute
+    return {"on": True, "helper": out}
 
 
 def _wake_release():
@@ -906,8 +913,14 @@ def api(method, path, body):
                     progress(0.99, "Testing a full restart")
                     r["autostart"]["restart"] = autostart.restart_test(tv, True)
                 r["autostart"]["wake_default"] = autostart.wake_default(tv, r["autostart"]["test"], r["autostart"].get("restart"))
-                r["autostart"]["wake_on"] = _wake_on(tv)
                 r["autostart"]["helper_declined"] = bool(hconfig.load()["declined"])
+                if r["autostart"]["wake_default"] and not r["autostart"]["helper_declined"] and not _wake_on(tv):
+                    # Switch-on by the Helper is part of setup (4 Dec 2026): applied here, not when someone presses Done
+                    try:
+                        _apply_wake(tv)
+                    except Exception:
+                        pass
+                r["autostart"]["wake_on"] = _wake_on(tv)
             if r.get("front"):
                 progress(0.99, "Measuring how smoothly this TV draws Couch TV")
                 try:

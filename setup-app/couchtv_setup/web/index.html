@@ -467,7 +467,7 @@
       </div>
       <p class="lede" id="fin-lede" hidden></p>
       <div class="card flat" id="wake-row" hidden>
-        <label class="tick"><input type="checkbox" id="wake-on"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+        <label class="tick"><input type="checkbox" id="wake-on" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
         <p class="small" id="wake-explain"></p>
         <div class="actions"><button class="btn go" id="wake-done" type="button"><span>Done</span></button></div>
         <p class="small" id="wake-line" aria-live="polite" hidden></p>
@@ -502,6 +502,10 @@
     <p class="lede" id="power-words" aria-live="polite"></p>
     <p class="small">This setting lives in the TV's own menu. It is what makes Couch TV the first thing you see when the TV turns on.</p>
     <p class="hint" id="power-why" aria-live="polite" hidden></p>
+    <div class="card flat wake-copy" hidden>
+      <label class="tick"><input type="checkbox" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+      <p class="small wake-copy-line" aria-live="polite" hidden></p>
+    </div>
     <div class="actions">
       <button class="btn go" id="power-go" type="button"><span>Done</span></button>
       <button class="btn ghost" id="power-again" type="button" hidden><span>Open it on the TV again</span></button>
@@ -534,6 +538,10 @@
     <p class="hint" id="cn-looking" aria-live="polite">Looking on your Wi-Fi...</p>
     <ul class="cnlist" id="cn-list"></ul>
     <p class="hint" id="cn-status" aria-live="polite"></p>
+    <div class="card flat wake-copy" hidden>
+      <label class="tick"><input type="checkbox" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+      <p class="small wake-copy-line" aria-live="polite" hidden></p>
+    </div>
     <div class="cnfoot">
       <button class="link" id="cn-skip" type="button">Skip for now</button>
       <button class="link" id="smart-go" type="button">Smart home options</button>
@@ -550,6 +558,10 @@
   <section data-step="connect-done" class="sheet cnsheet">
     <h1 id="cd-title">All set. Your TV has 0 things connected.</h1>
     <ul class="cnlist" id="cd-list"></ul>
+    <div class="card flat wake-copy" hidden>
+      <label class="tick"><input type="checkbox" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+      <p class="small wake-copy-line" aria-live="polite" hidden></p>
+    </div>
     <a class="bigbtn dark" id="cd-editor" target="_blank" rel="noopener">Open the editor</a>
     <p class="small">Change any of these in the editor, under Your details. <button class="link" id="cd-home" type="button">Setup home</button></p>
   </section>

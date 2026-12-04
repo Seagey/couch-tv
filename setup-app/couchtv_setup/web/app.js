@@ -960,12 +960,21 @@
   });
 
   // What setup did so Couch TV comes on when the TV does: the sleep and wake test, the permissions, the TV's Power on step,
-  // and the one choice to keep this computer on, shown ticked on the finish screen and applied only on Done or Close setup.
+  // and the one choice to keep this computer on. Setup applies it itself when the tests say it is needed (the answer's wake_on), so the
+  // helper watches this TV without anyone pressing Done. The same tick shows on the Setup home, Power on, Connect everything and All set.
+  function wakeBoxes() { return Array.prototype.slice.call(document.querySelectorAll(".wake-box")); }
+  function wakeSay(t) {
+    var say = $("wake-line");
+    say.textContent = t; say.hidden = !t;
+    document.querySelectorAll(".wake-copy-line").forEach(function (p) { p.textContent = t; p.hidden = !t; });
+  }
+  function wakeSet(on) { wakeBoxes().forEach(function (b) { b.checked = on; }); }
   function autostartLines(a) {
     var ul = $("done-autostart"); ul.textContent = "";
-    var row = $("wake-row"), box = $("wake-on"), say = $("wake-line");
-    say.hidden = true;
-    if (!a) { ul.hidden = true; row.hidden = true; return; }
+    var row = $("wake-row"), box = $("wake-on");
+    var copies = document.querySelectorAll(".wake-copy");
+    wakeSay("");
+    if (!a) { ul.hidden = true; row.hidden = true; copies.forEach(function (c) { c.hidden = true; }); state.wakeApply = null; return; }
     var lines = [];
     if (a.test) lines.push(a.test.words);
     if (a.restart) lines.push(a.restart.words);
@@ -974,38 +983,42 @@
     lines.forEach(function (l) { var li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
     ul.hidden = !lines.length;
     row.hidden = false;
+    copies.forEach(function (c) { c.hidden = false; });
     var declined = !!a.helper_declined;
-    state.wakeDone = !!a.wake_on;             // already set up for this TV: the tick shows what is true, nothing waits
-    box.onchange = null;
-    box.checked = !declined && !!(a.wake_on || a.wake_default);
+    state.wakeDone = !!a.wake_on;             // already applied for this TV: the tick shows what is true, nothing waits
+    wakeBoxes().forEach(function (b) { b.onchange = null; });
+    wakeSet(!declined && !!(a.wake_on || a.wake_default));
     text("wake-explain", declined ?
       "The helper is off on this computer. Ticking this turns it on, adds it to this computer's start up items and keeps this computer awake while it is plugged in." :
       "Ticking this adds Couch TV Helper to this computer's start up items and keeps this computer awake while it is plugged in. Untick it any time.");
     $("wake-done").hidden = state.wakeDone;
     state.wakeAllow = declined;
     function say_(on) {
-      say.textContent = on ? "Couch TV Helper will open Couch TV when the TV turns on to its home. Keep this computer on and plugged in." :
-        "This computer will not open Couch TV when the TV turns on.";
-      say.hidden = false;
+      wakeSay(on ? "Couch TV Helper will open Couch TV when the TV turns on to its home. Keep this computer on and plugged in." :
+        "Couch TV opens when you press Home. Tick this any time to have this computer open it at switch on.");
     }
-    // Nothing is applied until the person presses Done (or Close setup) with the tick as they want it.
+    function leftAlone() { wakeSet(false); wakeSay("The helper is off on this computer, so this was left as it is."); }
+    // Applied at once when the answer says so; otherwise when the person presses Done, Close setup or ticks it on any screen.
     state.wakeApply = function () {
       if (state.wakeDone) return Promise.resolve();
       state.wakeDone = true;
       $("wake-done").hidden = true;
       if (!box.checked) { say_(false); return Promise.resolve(); }
       return api("/api/helper/wake", { on: true, allow_helper: state.wakeAllow }).then(function (r) {
-        if (r && r.declined) { say.textContent = "The helper is off on this computer, so this was left as it is."; say.hidden = false; box.checked = false; }
-        else say_(true);
+        if (r && r.declined) leftAlone(); else say_(true);
       }, function (e) { state.wakeDone = false; $("wake-done").hidden = false; fail(e); });
     };
-    box.onchange = function () {
-      if (!state.wakeDone) return;
-      api("/api/helper/wake", { on: box.checked, allow_helper: state.wakeAllow && box.checked }).then(function (r) {
-        if (r && r.declined) { box.checked = false; say.textContent = "The helper is off on this computer, so this was left as it is."; say.hidden = false; return; }
-        say_(box.checked);
-      }, fail);
-    };
+    wakeBoxes().forEach(function (b) {
+      b.onchange = function () {
+        wakeSet(b.checked);
+        if (!state.wakeDone) { if (b.checked) state.wakeApply(); return; }
+        api("/api/helper/wake", { on: b.checked, allow_helper: state.wakeAllow && b.checked }).then(function (r) {
+          if (r && r.declined) { leftAlone(); return; }
+          say_(b.checked);
+        }, fail);
+      };
+    });
+    if (state.wakeDone && !declined) say_(true);
     $("wake-done").onclick = function () { state.wakeApply(); };
   }
 
