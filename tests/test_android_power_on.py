@@ -176,6 +176,29 @@ class Rule(unittest.TestCase):
         self.assertTrue(self.go([HOME, HOME], switch="1").opened())
         self.assertTrue(self.go([HOME, HOME], switch="null").opened())   # missing counts as on
 
+    def test_the_switch_is_read_after_boot_not_before(self):
+        t = self.go([HOME, HOME], boot=["0", "1"])
+        sw = next(i for i, c in enumerate(t.sent) if "couchtv_open_on_switch_on" in c)
+        last_boot = max(i for i, c in enumerate(t.sent) if "sys.boot_completed" in c)
+        self.assertGreater(sw, last_boot)
+
+    def test_an_adb_error_reading_the_switch_skips_the_wake(self):
+        t = Fake(dict(CFG, open_on_power_on=True), fronts=[HOME, HOME])
+        orig = t.adb
+
+        async def adb(*a, **k):
+            if "couchtv_open_on_switch_on" in " ".join(a):
+                raise RuntimeError("adb: dropped")
+            return await orig(*a, **k)
+        t.adb = adb
+        run(t._open_on_wake())
+        self.assertFalse(t.opened())
+
+    def test_the_front_is_read_again_right_before_the_start(self):
+        t = Fake(dict(CFG, open_on_power_on=True), fronts=[HOME, HOME, "com.netflix.ninja", "com.netflix.ninja"])
+        run(t._open_on_wake())
+        self.assertFalse(t.opened())         # it moved to an app after the home settled: never opened over it
+
     def test_after_a_lost_link_waits_four_minutes_and_looks_for_two(self):
         t = Fake(dict(CFG, open_on_power_on=True), fronts=[HOME, HOME], boot=["0"])
         t._wake_after_loss = True

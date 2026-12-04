@@ -302,14 +302,14 @@ the dock, Keep watching and in Home settings. A TV that never sends a moving poi
 
 Getting a design needs no computer, no ADB and no debugging switch: the TV asks Couch TV Studio's
 design server over a secure (https) connection, and that is all. So when the TV is online and the
-design still will not come, it is one of these:
+design still does not come, it is one of these:
 
 | What is going on | How to tell | What to do |
 |---|---|---|
-| **Android 7.0 and Couch TV 0.13.24 or older** (a Sony Bravia, 3 Dec 2026) | The TV's Settings, About (on some TVs under Device Preferences) says Android 7.0, not 7.1; Couch TV's Home settings, About says 0.13.24 or older | Android 7.0 does not trust Let's Encrypt, the authority behind the design server's certificate, so the secure connection fails. Proven on an Android 7.0 emulator: the design server fails, a GitHub page loads. Couch TV newer than 0.13.24 carries Let's Encrypt's root itself and works. **The TV's own Updates cannot download it on Android 7.0** (GitHub's download server uses Let's Encrypt too): install the new `couch-tv-home.apk` from a computer with ADB (docs/SETUP.md) or from a USB stick with a file manager app on the TV. A release from the Releases page installs over the old one and keeps its settings. Android 7.1 and newer are not affected. |
+| **Android 7.0 and Couch TV 0.13.24 or older** (a Sony Bravia, 3 Dec 2026) | The TV's Settings, About (on some TVs under Device Preferences) says Android 7.0, not 7.1; Couch TV's Home settings, About says 0.13.24 or older | Android 7.0 does not trust Let's Encrypt, the authority behind the design server's certificate, so the secure connection fails. Proven on an Android 7.0 emulator: the design server fails, a GitHub page loads. Couch TV newer than 0.13.24 carries Let's Encrypt's root itself and works. **The TV's own Updates do not download it on Android 7.0** (GitHub's download server uses Let's Encrypt too): install the new `couch-tv-home.apk` from a computer with ADB (docs/SETUP.md) or from a USB stick with a file manager app on the TV. A release from the Releases page installs over the old one and keeps its settings. Android 7.1 and newer are not affected. |
 | The TV's date or time is wrong | Look at the TV's own clock | A wrong date breaks every secure connection. Set the date and time (automatic) in the TV's settings, then try again. Couch TV newer than 0.13.24 says so itself when the year is wrong. |
 | The design server answered with an error | Couch TV newer than 0.13.24 shows the error number (HTTP 500 and so on) | The server's side. Try again in a few minutes; if it stays, open an issue with the number. |
-| The TV really is offline, or the network blocks the server | Other apps cannot load either, or a network filter is in place | Fix the connection, or let `tvdesigner.sites.underseage.studio` through the filter. |
+| The TV really is offline, or the network blocks the server | Other apps do not load either, or a network filter is in place | Fix the connection, or let `tvdesigner.sites.underseage.studio` through the filter. |
 
 From the release after 0.13.24 the message says which one it is, in the TV's language. Still stuck:
 open an issue with the TV model, the Android version (7.0, 7.1.2, ...), the Couch TV version and the

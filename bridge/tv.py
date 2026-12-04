@@ -576,9 +576,6 @@ class TV:
             if not await self._power_link():
                 self._power_note("TV came on, no ADB link to look with, left alone")
                 return
-            if await self._own_switch_off():
-                self._power_note("TV came on, the TV's own switch is off, left alone")
-                return
             for _ in range(boot_polls):
                 boot = (await self.adb("shell", "getprop sys.boot_completed", timeout=8) or "").strip()
                 if boot == "1":
@@ -586,6 +583,10 @@ class TV:
                 await asyncio.sleep(poll)
             else:
                 self._power_note("TV came on, still starting, left alone")
+                return
+            # read after boot: an adb error raises (this wake is skipped); a read that worked with no value means the switch is on
+            if await self._own_switch_off():
+                self._power_note("TV came on, the TV's own switch is off, left alone")
                 return
             homes = await self._home_packages()
             prev, tried = None, 0
@@ -602,6 +603,10 @@ class TV:
                         return
                     if tried < 2:
                         tried += 1
+                        if await self._read_front() != pkg:
+                            prev = None    # the screen moved on while deciding: look again, never open over it
+                            await asyncio.sleep(poll)
+                            continue
                         if await self._open_couch_tv():
                             await asyncio.sleep(poll)
                             if await self._read_front() in OURS:
