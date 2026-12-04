@@ -272,12 +272,12 @@ class FireWatch : AccessibilityService() {
          * Couch TV Setup's Helper found the watch missing (Android takes it out of the list when the app is force stopped) and asks
          * for it back through SetupLink, which also starts a stopped app with no screen. Never against the person's own off.
          */
-        fun watchBack(c: Context): String {   // blocks up to about 9 s: call it from a worker thread (SetupLink's goAsync)
+        fun watchBack(c: Context): String {   // blocks about 6 s at most (a foreground broadcast has 10 s, cold start included): call it from a worker thread (SetupLink's goAsync)
             if (declined(c)) return watchBackAnswer(true, false, false)
             ensure(c)
-            var bound = waitConnected(4_000)
-            // listed but not bound (a stopped app): take it out and put it back once, then look again
-            if (!bound && listed(c)) { rebindNow(c); bound = waitConnected(2_500) }
+            var bound = waitConnected(3_000)
+            // listed but not bound (a stopped app): take it out and put it back once (2 s), then look again; not bound by about 6 s in total is "off"
+            if (!bound && listed(c)) { rebindNow(c); bound = waitConnected(1_000) }
             return watchBackAnswer(false, listed(c), connected)
         }
         private fun waitConnected(ms: Long): Boolean {

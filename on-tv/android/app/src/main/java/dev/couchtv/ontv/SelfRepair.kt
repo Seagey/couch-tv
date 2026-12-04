@@ -67,13 +67,13 @@ class SelfRepair : JobService() {
         fun watchBackAnswer(declined: Boolean, listedAfter: Boolean, connected: Boolean): String = when { declined -> "declined"; listedAfter && connected -> "on"; else -> "off" }
 
         /** Couch TV Setup's Helper asks for the watch back through SetupLink (starts a stopped app with no screen). Never against the person's own off. */
-        fun watchBack(c: Context): String {   // blocks up to about 8 s: call it from a worker thread (SetupLink's goAsync)
+        fun watchBack(c: Context): String {   // blocks about 6 s at most (a foreground broadcast has 10 s, cold start included): call it from a worker thread (SetupLink's goAsync)
             if (declined(c)) return watchBackAnswer(true, false, false)
             if (PlayRules.changesTvRules(BuildConfig.FLAVOR)) {
                 val wasListed = watchListed(c)   // before switching it on: a watch we have just listed binds by itself, a listed one that is not bound is rebound
                 FireHome.selfEnableWatchNow()
-                var bound = waitConnected(4_000)
-                if (shouldRebind(wasListed, Variant.hasWatch, bound)) { HisenseAllow.rebindWatch(c); bound = waitConnected(4_000) }
+                var bound = waitConnected(3_000)
+                if (shouldRebind(wasListed, Variant.hasWatch, bound)) { HisenseAllow.rebindWatch(c); bound = waitConnected(3_000) }   // about 6 s in total, then "off"
             }
             return watchBackAnswer(false, watchListed(c), WatchService.connected)
         }

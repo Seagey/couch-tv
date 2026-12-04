@@ -100,4 +100,16 @@ class WatchBackTest {
         WakeReturn.setEnabled(ctx, true)
         assertEquals("1", android.provider.Settings.Global.getString(cr, WakeRules.OPEN_ON_SWITCH_ON_KEY))
     }
+
+    // Fix it for me: pressing it is the person asking for the watch, so an old "off" is cleared before the request goes to the Helper
+    @Test fun fixItForMeClearsTheNoBeforeTheRequestIsSent() {
+        org.junit.Assume.assumeFalse("the Play build has no Fix it for me", Variant.play)
+        shadowOf(ctx as Application).grantPermissions("android.permission.WRITE_SECURE_SETTINGS")
+        android.provider.Settings.Global.putString(ctx.contentResolver, WakeRules.HELPER_KEY, (System.currentTimeMillis() / 1000).toString())
+        WakeReturn.setEnabled(ctx, true)
+        SelfRepair.markDeclined(ctx)
+        val id = WakeReturn.requestFix(ctx)
+        assertTrue("the request was written", id != null)
+        assertFalse("the no is cleared", SelfRepair.declined(ctx))
+    }
 }

@@ -114,4 +114,15 @@ class WatchLinkTest {
         WakeReturn.setEnabled(ctx, true)
         assertEquals("1", Settings.Global.getString(cr, WakeRules.OPEN_ON_SWITCH_ON_KEY))
     }
+
+    // Fix it for me: pressing it is the person asking for the watch, so an old "off" is cleared before the request goes to the Helper
+    @Test fun fixItForMeClearsTheNoBeforeTheRequestIsSent() {
+        shadowOf(ctx as Application).grantPermissions("android.permission.WRITE_SECURE_SETTINGS")
+        android.provider.Settings.Global.putString(ctx.contentResolver, WakeRules.HELPER_KEY, (System.currentTimeMillis() / 1000).toString())
+        WakeReturn.setEnabled(ctx, true)
+        FireWatch.markDeclined(ctx)
+        val id = WakeReturn.requestFix(ctx)
+        assertTrue("the request was written", id != null)
+        assertFalse("the no is cleared", FireWatch.declined(ctx))
+    }
 }

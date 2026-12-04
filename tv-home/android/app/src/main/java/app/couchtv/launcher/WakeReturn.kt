@@ -392,6 +392,7 @@ object WakeReturn {
     /** The person pressed Fix it for me: re-check every rule, then ask the Helper. The request id, or null when it was not asked. */
     fun requestFix(c: Context): String? {
         if (!canOfferFix(c)) return null
+        runCatching { FireWatch.clearDeclined(c) }   // pressing Fix it for me is the person asking for the watch: the Helper's repair must not be refused by an old no
         val id = System.currentTimeMillis().toString()
         return runCatching {
             Settings.Global.putString(c.contentResolver, WakeRules.RESULT_KEY, "")
