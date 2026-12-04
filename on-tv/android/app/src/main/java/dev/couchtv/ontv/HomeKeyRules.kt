@@ -81,7 +81,7 @@ object HomeKeyRules {
      */
     fun installScript(pkg: String, services: String?, tcl: Boolean, homeOn: Boolean, reopen: Boolean): String {
         val after = switchOnLines(pkg, services, tcl, homeOn).toMutableList()
-        if (reopen) after += "am start -n $pkg/.SetupActivity"
+        if (reopen) after += "am start -n $pkg/.SetupActivity --ez couchtv_own_open true"
         val tail = after.joinToString("; ") { "$it > /dev/null 2>&1" }
         val body = "pm install -r $TMP_APK > $TMP_LOG 2>&1; rm -f $TMP_APK; grep -qx Success $TMP_LOG && { $tail; }"
         // the body is in double quotes for the outer sh: it holds single quotes of its own

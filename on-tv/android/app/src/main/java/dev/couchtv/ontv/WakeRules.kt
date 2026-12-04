@@ -132,6 +132,13 @@ object WakeRules {
         return if (first.kind == StartKind.HAND) BootVerdict.HAND_FIRST else BootVerdict.CAME_ON
     }
 
+    /** At a restart, starts noted before decide only count if Couch TV stayed on screen: when the TV's own home, an input or another app is in front at decide, they did not. */
+    fun startsKept(starts: List<Start>, frontAtBoot: Front): List<Start> =
+        if (frontAtBoot == Front.STOCK_HOME || frontAtBoot == Front.INPUT || frontAtBoot == Front.OTHER) emptyList() else starts
+
+    /** A miss counted by the look back for this boot is not counted again when the boot call arrives late. */
+    fun keepMissCounted(boot: Boolean, lookBackCountedIt: Boolean): Boolean = boot && lookBackCountedIt
+
     /** A boot is judged once per process: BOOT_COMPLETED and the watch binding both call it, and the second call must not reset what was seen. */
     fun shouldJudgeBoot(boot: Boolean, alreadyJudged: Boolean): Boolean = !(boot && alreadyJudged)
 

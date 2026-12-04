@@ -44,6 +44,8 @@ object WakeReturn {
     @Volatile private var wanted = false    // the rule wanted to open Couch TV at this wake
     @Volatile private var missCounted = false
     @Volatile private var wakeIsRestart = false   // the last wake was the TV finishing a restart
+    @Volatile private var lookBackCounted = false   // the look back already counted a miss for this boot
+    @Volatile private var fromLookBack = false
     @Volatile private var bootJudged = false      // this process already judged its boot (BOOT_COMPLETED and the watch binding both call onWake)
     private val starts = java.util.concurrent.CopyOnWriteArrayList<WakeRules.Start>()   // every start of Couch TV since the process began, with who made it
     @Volatile private var lastWake = -100_000L
@@ -192,7 +194,8 @@ object WakeReturn {
         if (now - lastWake < 4_000) return
         lastWake = now; dreaming = false
         if (boot) bootJudged = true
-        cameOnAt = -1; missCounted = false; wanted = false
+        cameOnAt = -1; missCounted = WakeRules.keepMissCounted(boot, lookBackCounted); wanted = false
+        if (!boot) { lookBackCounted = false; fromLookBack = false }
         wakeIsRestart = boot
         // Feature off: nothing opens, and nothing is counted as a miss
         if (!enabled(c)) { wakeAt = -1; return }
@@ -220,6 +223,7 @@ object WakeReturn {
     private fun decide(c: Context, boot: Boolean, wentOff: WakeRules.Front) {
         if (!ownsWake(c)) { Log.i(TAG, "wake: the other Couch TV app holds the home, staying quiet"); return }
         val now = currentFront(c, boot)
+        if (boot && WakeRules.startsKept(starts.toList(), now).isEmpty()) starts.clear()   // those starts did not stay on screen
         if (WakeRules.alreadyThere(now)) {
             // Couch TV is in front already. After a restart that only counts as coming on by itself when the first start was ours or the TV's home role.
             if (boot && WakeRules.bootVerdict(starts.toList()) == WakeRules.BootVerdict.HAND_FIRST) {
@@ -282,7 +286,7 @@ object WakeReturn {
         p.edit().putLong("lookback_wake", lb.wakeAt).apply()   // each wake is judged once
         Log.i(TAG, "looked back: a wake ${(now - lb.wakeAt) / 1000} s ago, the rule ${if (lb.wanted) "wanted" else "did not want"} Couch TV open")
         if (!lb.wanted) return false
-        wakeAt = SystemClock.elapsedRealtime() - (now - lb.wakeAt); cameOnAt = -1; wanted = true; missCounted = false
+        wakeAt = SystemClock.elapsedRealtime() - (now - lb.wakeAt); cameOnAt = -1; wanted = true; missCounted = false; fromLookBack = true
         return true
     }
     private const val LOOK_BACK_MS = 24 * 60 * 60_000L
@@ -298,7 +302,7 @@ object WakeReturn {
             if (cameOnAt < 0) cameOnAt = SystemClock.elapsedRealtime()
             return
         }
-        if (WakeRules.isMiss(since, cameOnAt >= 0 && !handFirst, wanted, handFirst) && !missCounted) { missCounted = true; recordMiss(c) }
+        if (WakeRules.isMiss(since, cameOnAt >= 0 && !handFirst, wanted, handFirst) && !missCounted) { missCounted = true; if (fromLookBack) lookBackCounted = true; recordMiss(c) }
     }
 
     /**

@@ -74,7 +74,7 @@ class HomeKeyRulesTest {
         assertTrue(install > 0 && gate > install)
         // everything that switches the watch on is behind the Success check, in this order
         val order = listOf("appops set $pkg AUTO_START allow", "enabled_accessibility_services 'com.a/.Talk:$me'",
-            "accessibility_enabled 1", "set-home-activity $pkg/.HomeAlias", "am start -n $pkg/.SetupActivity")
+            "accessibility_enabled 1", "set-home-activity $pkg/.HomeAlias", "am start -n $pkg/.SetupActivity --ez couchtv_own_open true")
         var at = gate
         for (o in order) { val i = s.indexOf(o); assertTrue("$o after the check", i > at); at = i }
         // the copy goes either way
@@ -117,7 +117,7 @@ class HomeKeyRulesTest {
                 "settings put secure enabled_accessibility_services $other:$me",
                 "settings put secure accessibility_enabled 1",
                 "cmd package set-home-activity $pkg/.HomeAlias",
-                "am start -n $pkg/.SetupActivity"), got)
+                "am start -n $pkg/.SetupActivity --ez couchtv_own_open true"), got)
             // the copy went, and the log holds what pm said
             assertFalse(java.io.File(tmp, "couch-tv-homekey.apk").exists())
             assertEquals("Success", java.io.File(tmp, "couch-tv-homekey.txt").readText().trim())

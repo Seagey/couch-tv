@@ -717,7 +717,7 @@ def phone_remote(tv, apk_path, f, progress=lambda fr, msg=None: None):
     tv.shell(f"appops set {ONTV_PKG} SYSTEM_ALERT_WINDOW allow")
     from . import autostart       # usage access on every Android TV (it was Fire TV only), and restricted settings on Android 13 and newer
     autostart.grant(tv, _packages(tv) | {ONTV_PKG})
-    tv.shell(f"am start -n {ONTV_PKG}/.SetupActivity")
+    tv.shell(f"am start -n {ONTV_PKG}/.SetupActivity --ez {OWN_OPEN_EXTRA} true")
     time.sleep(3)
     # Installing an app can make Android drop couch-tv as the chosen home (seen on a TCL): say it again.
     tv.shell(f"cmd package set-home-activity {HOME_ACT}")

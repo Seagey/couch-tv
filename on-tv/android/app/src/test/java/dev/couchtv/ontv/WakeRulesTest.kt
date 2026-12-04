@@ -420,4 +420,21 @@ class WakeRulesTest {
         assertEquals(WakeRules.BootVerdict.HAND_FIRST, WakeRules.bootVerdict(listOf(st(8_000, HAND), st(9_000, OWN))))
         assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(listOf(st(8_000, OWN), st(9_000, HAND))))
     }
+
+    @Test fun startsThatDidNotStayOnScreenAreForgotten() {
+        val home = listOf(st(5_000, HOME))
+        // system starts Couch TV as home, the TV's boot controller puts Google's home on top, then a hand open
+        val kept = WakeRules.startsKept(home, WakeRules.Front.STOCK_HOME)
+        assertEquals(WakeRules.BootVerdict.HAND_FIRST, WakeRules.bootVerdict(kept + st(70_000, HAND)))
+        assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(kept + st(70_000, OWN)))
+        assertEquals("another app or an input in front is the same", emptyList<WakeRules.Start>(), WakeRules.startsKept(home, WakeRules.Front.INPUT))
+        assertEquals(home, WakeRules.startsKept(home, WakeRules.Front.OURS))
+        assertEquals("nothing known: keep them", home, WakeRules.startsKept(home, WakeRules.Front.UNKNOWN))
+        assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(WakeRules.startsKept(home, WakeRules.Front.OURS) + st(70_000, HAND)))
+    }
+    @Test fun aMissTheLookBackCountedIsNotCountedAgainAtTheBootCall() {
+        assertTrue(WakeRules.keepMissCounted(boot = true, lookBackCountedIt = true))
+        assertFalse(WakeRules.keepMissCounted(boot = true, lookBackCountedIt = false))
+        assertFalse("a screen on wake is a new wake", WakeRules.keepMissCounted(boot = false, lookBackCountedIt = true))
+    }
 }
