@@ -466,9 +466,9 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
 
     private fun power(state: String): Response {
         when (state) {
-            "on" -> if (!Tv.powerOn()) throw ApiError(503, "The TV app cannot wake a sleeping TV. Turn it on with its own remote.")
+            "on" -> if (!Tv.powerOn()) throw ApiError(503, "Turn the TV on with its remote. With Couch TV Setup on a computer that stays on, the phone turns the TV on too.")
             "off" -> if (Tv.isOn) Tv.powerOff()
-            "toggle" -> if (Tv.isOn) Tv.powerOff() else if (!Tv.powerOn()) throw ApiError(503, "The TV app cannot wake a sleeping TV.")
+            "toggle" -> if (Tv.isOn) Tv.powerOff() else if (!Tv.powerOn()) throw ApiError(503, "Turn the TV on with its remote. With Couch TV Setup on a computer that stays on, the phone turns the TV on too.")
             else -> throw ApiError(400, "state must be on, off or toggle")
         }
         Now.push()

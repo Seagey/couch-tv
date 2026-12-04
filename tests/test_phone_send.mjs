@@ -57,7 +57,7 @@ eq(sentWords({ ok: true, listening: false }), "Sent. Open the Couch TV home on t
 eq(sentWords({ ok: true, listening: true }), WORDS.sent);
 eq(sentWords({ ok: true }), WORDS.sent, "an older home computer that does not say: Sent");
 ok(!canSend("roku") && !canSend("appletv") && canSend("samsung") && canSend("android") && canSend(undefined), "no Send a design on a Roku or an Apple TV");
-eq(WORDS.cannot, "This TV can't take a design from the phone: type the code on the TV, in Settings, More, Designs, Get a design.");
+eq(WORDS.cannot, "On this TV, type the code on the TV: Settings, More, Designs, Get a design.");
 const sheets = fs.readFileSync(path.join(root, "remote/src/Sheets.jsx"), "utf8");
 ok(/if \(r\.ok\) setCode\(''\)/.test(sheets), "on a failure the code stays in the box");
 const api = fs.readFileSync(path.join(root, "remote/src/api.js"), "utf8");

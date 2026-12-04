@@ -77,6 +77,7 @@ class WatchRepair : JobService() {
         }
 
         fun repair(c: Context) {
+            WakeReturn.publishSwitchOn(c)   // the home may have moved to the other Couch TV app: say who opens at switch on
             if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) return
             if (!needsRepair(c)) return
             Log.i(TAG, "the Home button watch is not running: switching it back on")
@@ -84,6 +85,7 @@ class WatchRepair : JobService() {
             val me = "${c.packageName}/${FireWatch::class.java.name}"
             val rest = (Settings.Secure.getString(cr, "enabled_accessibility_services") ?: "")
                 .split(':').filter { it.isNotEmpty() && it != "null" && it != me && it != "${c.packageName}/.FireWatch" }
+            FireWatch.ownChange()   // taking it out and back in unbinds it: that is not the person's no
             Settings.Secure.putString(cr, "enabled_accessibility_services", rest.joinToString(":"))
             Thread.sleep(2000)
             Settings.Secure.putString(cr, "enabled_accessibility_services", (rest + me).joinToString(":"))

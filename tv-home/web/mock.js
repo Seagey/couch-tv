@@ -213,7 +213,7 @@
       up.self = true; up.help_url = "https://couchtv.joshuaseage.com/help/update-couch-tv/";
       if (!self) up.manual = true;
       up.code = "8180170";
-      up.how = "Couch TV cannot install an update by itself on this TV right now. Put the new version on the same way as before, over this one. Your settings stay.";
+      up.how = "Put the new version on the same way as before, over this one. Your settings stay.";
       // the real app's eight steps (UpdateRules.kt), so a preview shows how long the page really is
       up.steps = [
         "Press Home, then open Downloader from your apps. Not there? Find Downloader by AFTVnews in the TV's app store and install it first.",

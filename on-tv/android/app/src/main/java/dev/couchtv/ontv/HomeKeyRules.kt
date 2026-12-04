@@ -193,9 +193,9 @@ object HomeKeyRules {
 
     fun errorWords(error: String, fireTv: Boolean = false): String = when (error) {
         "" -> ""
-        "net" -> "Can't reach GitHub. Check the TV's Wi-Fi and try again."
+        "net" -> "Couch TV is not reaching GitHub. Check the TV's Wi-Fi and try again."
         "bad" -> "The download did not check out, so nothing was installed."
-        "other_key" -> "This copy of Couch TV was built on another computer, so it cannot take GitHub's version. Use the computer steps."
+        "other_key" -> "This copy of Couch TV was built on another computer, so GitHub's version needs the computer steps."
         "not_newer" -> "This TV has a newer Couch TV than the one on GitHub, so nothing was installed. Try again after the next release."
         "space" -> "Not installed: the TV is short of space. Free some space, then try again."
         "adb" -> "Couch TV lost its link to the TV, so nothing changed. Press Let the phone press keys, then try again."

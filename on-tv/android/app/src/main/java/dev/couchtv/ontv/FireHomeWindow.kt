@@ -54,5 +54,17 @@ internal object FireHomeWindow {
      * rebind or repair. A force stop or a crash kills the process with no unbind at all, and a standby kill happens
      * with the screen off.
      */
-    fun unbindIsChoice(screenOn: Boolean, sinceOwnChangeMs: Long): Boolean = screenOn && sinceOwnChangeMs > OWN_CHANGE_MS
+    /** The unbind follows the TV's Accessibility settings screen within this long, and the entry must still be missing [CONFIRM_MS] later. */
+    const val SETTINGS_WINDOW_MS = 30_000L
+    const val CONFIRM_MS = 5_000L
+
+    /**
+     * Could this unbind be the person switching the watch off? Only with the screen on, not our own rebind, the TV's Accessibility settings
+     * screen the last window seen, and within [SETTINGS_WINDOW_MS] of it. A rewrite of the list by the Helper, Setup, another app or a boot tool is not.
+     */
+    fun unbindMayBeChoice(screenOn: Boolean, sinceOwnChangeMs: Long, lastWindowWasAccessibilitySettings: Boolean, sinceLastWindowMs: Long): Boolean =
+        screenOn && sinceOwnChangeMs > OWN_CHANGE_MS && lastWindowWasAccessibilitySettings && sinceLastWindowMs in 0..SETTINGS_WINDOW_MS
+
+    /** Still missing from Android's list a few seconds later: the person's no. Put back by somebody else: not. */
+    fun confirmChoice(listedAgain: Boolean): Boolean = !listedAgain
 }

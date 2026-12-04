@@ -66,7 +66,7 @@
   // Fire TV on Vega OS, Philips on Titan OS, VIZIO and unknown TVs: their couch-tv (where there is one)
   // does not draw Couch TV Studio designs.
   var NO_HOME = "Designs don't show on this TV.";
-  var NOT_HERE = ["Not possible on this TV: designs show on Google TV, Android TV, Fire TV, Samsung, LG, Hisense, Philips (older), TiVo OS, Panasonic, Roku and Apple TV."];
+  var NOT_HERE = ["Designs show on Google TV, Android TV, Fire TV with Fire OS, Samsung, LG, Hisense, Philips (older), TiVo OS, Panasonic, Roku and Apple TV.", "This TV runs Vega OS, Titan OS or VIZIO OS, or is one Couch TV does not know: plug in a Google TV box to show designs."];
   var NOT_NATIVE = "Shows on Google TV, Android TV and Fire TV.";
   var NATIVE_PHOTO = { photo: true, artframe: true };
   var NATIVE_CHANGE = "To change this widget, change it in Couch TV Studio and send the design again.";
@@ -88,7 +88,7 @@
     });
     return out;
   }
-  var DEFAULT_NOTE = { works: "Works with nothing to set up.", setup: "Works once it is set up.", computer: "Needs a home computer that stays on, running Couch TV.", no: "Not possible on this TV." };
+  var DEFAULT_NOTE = { works: "Works with nothing to set up.", setup: "Works once it is set up.", computer: "Needs a home computer that stays on, running Couch TV.", no: "Shows on Google TV, Android TV and Fire TV." };
   // the usual three: works on the Android home, needs the home computer on a web TV, works on a VIDAA
   // (the website home with no computer, or the computer)
   var EVERY = function () { return plat("works", "computer", "works", { web: "Works while the home computer is on (it runs Couch TV for this TV)." }); };
@@ -117,14 +117,14 @@
   // the time widgets: nothing to set up, and their own settings are on the TV too (Hold OK, Edit on the TV)
   var EDIT_TV = "To change how it looks: hold OK on the widget, then pick Edit on the TV. Or change it in Couch TV Studio.";
   var CLOCK_STEPS = ["Nothing to set up.", EDIT_TV];
-  var NOT_YET = ["Nothing to set up: Couch TV cannot show this."];
+  var NOT_YET = ["Nothing to set up: this shows on the Couch TV home once it is ready."];
   var WATCH = {
     // the Couch TV home app alone reads Android's own Continue watching list (MainActivity.kt readWatchNext,
     // app.js refreshNow when there is no computer), the same for everyone; the on-TV app or a home computer
     // keeps each person's own
     android: ["Nothing more to set up: Couch TV's home shows the shows Android keeps under Continue watching.", OPEN, "Make Show Keep watching On, if it is Off.", "Start a show in Netflix, YouTube or most apps, then come back to the home: the show is waiting here."],
     web: ["Keep the home computer on: it runs Couch TV for this TV.", "Start a show from Couch TV's home (Netflix, YouTube and some others).", "Come back to the home: the show is waiting here."],
-    vidaa: ["Needs a home computer that stays on, running Couch TV. The website home cannot do this.", "Start a show from Couch TV's home.", "Come back to the home: the show is waiting here."]
+    vidaa: ["Needs a home computer that stays on, running Couch TV. It takes the home computer to do this.", "Start a show from Couch TV's home.", "Come back to the home: the show is waiting here."]
   };
   // smart home is set up on the TV itself (Settings, More, Designs, Smart home): the launcher
   // talks to Home Assistant on a Google TV, Android TV or Fire TV; on a TV whose home a computer runs,
@@ -135,7 +135,7 @@
     return {
       android: ["Needs Home Assistant, the smart home app, running at home. Not in it yet? Smart home, Add a device we don't list, shows how.", OPEN, SH_CONNECT, pick].concat(after || []).slice(0, 5),
       web: ["Needs Home Assistant running at home, and the home computer on: it talks to Home Assistant for this TV.", OPEN, SH_CONNECT, pick].concat(after || []).slice(0, 5),
-      vidaa: ["Needs a home computer that stays on, running Couch TV: the website home cannot reach Home Assistant.", OPEN, SH_CONNECT, pick]
+      vidaa: ["Needs a home computer that stays on, running Couch TV, to reach Home Assistant.", OPEN, SH_CONNECT, pick]
     };
   }
   var SMART_HOME = shSteps("rooms and scenes", ["Press Home: they show here."]);
@@ -169,7 +169,7 @@
   var HA_NEED = "Home Assistant (a smart home app) running at home";
   // the smart home widgets (group C): set up on the TV (Settings, More, Designs, Smart home)
   function haSteps(what) { return shSteps(what, [].slice.call(arguments, 1)); }
-  var HA_PLAT = function () { return plat("setup", "computer", "computer", { android: "Set up on the TV: Settings, More, Designs, Smart home. No computer needed.", web: "The home computer talks to Home Assistant for this TV.", vidaa: "Needs a home computer: the website home cannot reach Home Assistant." }); };
+  var HA_PLAT = function () { return plat("setup", "computer", "computer", { android: "Set up on the TV: Settings, More, Designs, Smart home. No computer needed.", web: "The home computer talks to Home Assistant for this TV.", vidaa: "Needs a home computer that stays on to reach Home Assistant." }); };
 
   var C = {
     // ---------- time ----------
@@ -270,13 +270,13 @@
     // ---------- watching ----------
     keep: { name: "Keep watching", status: "setup", what: "The show you were watching (or the person picked for it), ready to carry on", needs: [WATCH_NEED],
       setup: setup("tv", WATCH), until: "\"Nothing to keep watching yet\": shows you start on this TV appear here", build: "",
-      ok: "Opens Keep watching: every show on the go, each with Resume", platforms: plat("setup", "computer:partial", "computer", { web: "Only shows started from Couch TV's home.", vidaa: "Only with a home computer: the website home cannot." }), sizes: sz(["tile", "wtile", "small", "medium"], [2, 2]) },
+      ok: "Opens Keep watching: every show on the go, each with Resume", platforms: plat("setup", "computer:partial", "computer", { web: "Only shows started from Couch TV's home.", vidaa: "Only with a home computer that stays on." }), sizes: sz(["tile", "wtile", "small", "medium"], [2, 2]) },
     keeprow: { name: "Keep watching row", status: "setup", what: "Two to five shows, with how far you got", needs: [WATCH_NEED],
       setup: setup("tv", WATCH), until: "\"Nothing to keep watching yet\"", build: "",
-      ok: "OK on a poster plays it. Hold OK, then Open, for the whole list", platforms: plat("setup", "computer:partial", "computer", { web: "Only shows started from Couch TV's home.", vidaa: "Only with a home computer: the website home cannot." }), sizes: sz(["medium", "wide", "hero"], [6, 2]) },
+      ok: "OK on a poster plays it. Hold OK, then Open, for the whole list", platforms: plat("setup", "computer:partial", "computer", { web: "Only shows started from Couch TV's home.", vidaa: "Only with a home computer that stays on." }), sizes: sz(["medium", "wide", "hero"], [6, 2]) },
     upnext: { name: "Up next", status: "setup", what: "One show filling the space, with Resume and Start over. Beside Scores it shows your last game", needs: [WATCH_NEED],
       setup: setup("tv", WATCH), until: "\"Nothing to keep watching yet\", or \"No game to pick up\"", build: "",
-      ok: "Resume plays it. Hold OK, then Open, for the whole list", platforms: plat("setup", "computer:partial", "computer", { web: "Only shows started from Couch TV's home.", vidaa: "Only with a home computer: the website home cannot." }), sizes: sz(["medium", "wide", "xl", "hero", "full"], [8, 4]) },
+      ok: "Resume plays it. Hold OK, then Open, for the whole list", platforms: plat("setup", "computer:partial", "computer", { web: "Only shows started from Couch TV's home.", vidaa: "Only with a home computer that stays on." }), sizes: sz(["medium", "wide", "xl", "hero", "full"], [8, 4]) },
     // made on the TV from its own Keep watching (widget-web.js picks): no outside service, nothing leaves
     picks: { name: "Picks for you", status: "setup", what: "Shows the others at home are watching, and your own shows left part way, each ready to play",
       needs: [WATCH_NEED],
@@ -284,34 +284,34 @@
         web: WATCH.web.concat(["Picks come from what everyone at home has on the go: add people in Home settings, People."]),
         vidaa: WATCH.vidaa.concat(["Picks come from what everyone at home has on the go: add people in Home settings, People."]) }),
       until: "\"No picks yet\" until shows are on the go on this TV", build: "",
-      ok: "Opens every pick with Play. OK on a poster plays it", platforms: plat("setup", "computer:partial", "computer", { web: "Only shows started from Couch TV's home.", vidaa: "Only with a home computer: the website home cannot." }), sizes: sz(["small", "medium", "wide"], [4, 3]) },
+      ok: "Opens every pick with Play. OK on a poster plays it", platforms: plat("setup", "computer:partial", "computer", { web: "Only shows started from Couch TV's home.", vidaa: "Only with a home computer that stays on." }), sizes: sz(["small", "medium", "wide"], [4, 3]) },
 
     // ---------- apps ----------
     app: { name: "One app", status: "works", what: "One app as a big icon", needs: ["The app installed on this TV"],
       setup: setup("tv", { android: ["Go to More apps at the end of your apps, then open App Store.", "Find the app and install it.", "Press Home: it shows in this widget."],
         web: ["Install the app from the TV's own app store.", "Keep the home computer on: it opens apps for Couch TV."],
-        vidaa: ["Install the app from the TV's own app store.", "Needs a home computer to open it: the website home cannot open apps."] }),
+        vidaa: ["Install the app from the TV's own app store.", "Needs a home computer that stays on to open it."] }),
       until: "\"This app is not on this TV\"", build: "",
-      ok: "Opens the app", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer: the website home cannot open apps." }), sizes: sz(["tile", "small"], [2, 2]) },
+      ok: "Opens the app", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer that stays on to open apps." }), sizes: sz(["tile", "small"], [2, 2]) },
     folder: { name: "App folder", status: "works", what: "A box of apps with a name", needs: ["The apps, picked in Couch TV Studio or on the TV, and installed on this TV"],
       setup: setup("designer", inStudio("pick the apps for it").concat(["Or on the TV: hold OK on an app to change, move or remove it, or on Add app to add one."])), until: "Apps this TV does not have are dimmed: \"Not on this TV\"", build: "",
-      ok: "Opens the folder full screen, every app big", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer: the website home cannot open apps." }), sizes: sz(["tile", "small", "tall", "medium", "large"], [2, 2]) },
+      ok: "Opens the folder full screen, every app big", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer that stays on to open apps." }), sizes: sz(["tile", "small", "tall", "medium", "large"], [2, 2]) },
     dock: { name: "Dock", status: "works", what: "A row of your apps", needs: ["Nothing: it shows this TV's apps"],
       setup: setup("nothing", ["Nothing to set up. Hold OK on an app to change, move or remove it."].concat(APPS_ORDER.slice(0))), until: "Always shows the TV's apps", build: "",
-      ok: "OK on an app opens it. The All apps tile at the end, when it is on, opens every app", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer: the website home cannot open apps." }), sizes: sz([], [6, 2], [["row8", "Short row", 8, 2], ["row12", "Row", 12, 2], ["row18", "Full row", 18, 2]]) },
+      ok: "OK on an app opens it. The All apps tile at the end, when it is on, opens every app", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer that stays on to open apps." }), sizes: sz([], [6, 2], [["row8", "Short row", 8, 2], ["row12", "Row", 12, 2], ["row18", "Full row", 18, 2]]) },
     appgrid: { name: "App grid", status: "works", what: "Rows of apps with their names", needs: ["Nothing: it shows this TV's apps"],
       setup: setup("nothing", ["Nothing to set up. Hold OK on an app to change, move or remove it."].concat(APPS_ORDER.slice(0))), until: "Always shows the TV's apps", build: "",
-      ok: "OK on an app opens it", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer: the website home cannot open apps." }), sizes: sz(["small", "medium", "large", "xl"], [4, 4]) },
+      ok: "OK on an app opens it", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer that stays on to open apps." }), sizes: sz(["small", "medium", "large", "xl"], [4, 4]) },
     games: { name: "Games", status: "works", what: "Game apps as tall tiles", needs: ["Game apps installed on this TV"],
       setup: setup("designer", inStudio("pick the game apps").concat(["Or on the TV: hold OK on a game to change, move or remove it."])), until: "Games this TV does not have are dimmed: \"Not on this TV\"", build: "",
-      ok: "OK on a game opens it", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer: the website home cannot open apps." }), sizes: sz(["small", "medium", "wide"], [4, 3]) },
+      ok: "OK on a game opens it", platforms: plat("works", "computer", "computer", { vidaa: "Needs a home computer that stays on to open apps." }), sizes: sz(["small", "medium", "wide"], [4, 3]) },
 
     // ---------- music ----------
     nowplaying: { name: "Now playing", status: "setup", what: "The song playing on this TV: cover, song and artist", needs: [MUSIC_NEED],
       // any music app through the on-TV app or a home computer; Couch TV's home alone reads only Spotify's
       // media session (SpotifyPlayer.kt, home.spotify_player), so the computer is not the one way
       setup: setup("tv", { android: ["On your computer, open Couch TV Setup and connect to this TV.", "Pick Live from this TV, then Turn on Now playing. It lets Couch TV see the song playing in any music app on this TV.", "Play music in Spotify or any music app: the song shows here."],
-        web: ["Not possible on this TV: it does not say what is playing."], vidaa: ["Not possible on this TV: it does not say what is playing."] }),
+        web: ["Shows on Google TV, Android TV and Fire TV: those TVs say what is playing. Plug in a Google TV box to get it here."], vidaa: ["Shows on Google TV, Android TV and Fire TV: those TVs say what is playing. Plug in a Google TV box to get it here."] }),
       until: "\"Nothing playing\" while nothing plays", build: "",
       ok: "Opens the player: back, play or pause, next, volume", platforms: plat("setup", "no", "no", { web: "This TV does not say what is playing.", vidaa: "This TV does not say what is playing." }), sizes: sz(["tile", "wtile", "small", "medium", "large"], [2, 2]) },
     soundscape: { name: "Soundscape", status: "works", what: "Rain, fire, waves or soft noise, played by the home", needs: ["Nothing: the sounds come with Couch TV"],
@@ -358,14 +358,14 @@
         return { android: [c10].concat(st.android.slice(1)), web: st.web, vidaa: st.vidaa };
       })()),
       until: "\"Needs Home Assistant\", and where it is set up", build: "",
-      ok: "Opens the pool: switch the pump, the heater and the lights", platforms: plat("setup", "computer", "computer", { android: "Home Assistant: set up on the TV. Connect 10: through your Couch TV account, on a TV linked to it.", web: "Home Assistant or Connect 10: the home computer talks to it for this TV.", vidaa: "Needs a home computer: the website home cannot reach Home Assistant." }), sizes: sz(["tile", "wtile", "small", "medium", "wide", "large"], [2, 2]) },
+      ok: "Opens the pool: switch the pump, the heater and the lights", platforms: plat("setup", "computer", "computer", { android: "Home Assistant: set up on the TV. Connect 10: through your Couch TV account, on a TV linked to it.", web: "Home Assistant or Connect 10: the home computer talks to it for this TV.", vidaa: "Needs a home computer that stays on to reach Home Assistant." }), sizes: sz(["tile", "wtile", "small", "medium", "wide", "large"], [2, 2]) },
     // the launcher reads Android's own Bluetooth battery levels (tv-home/android Batteries.kt)
     battery: { name: "Batteries", status: "setup", what: "The remotes, game controllers and headphones paired with this TV, and the charge left in each, as rings",
       needs: ["A Google TV, Android TV or Fire TV, with Bluetooth remotes or controllers that report their charge"],
       setup: setup("tv", {
         android: ["Pair the remote or controller with the TV as usual (Settings, Remotes and accessories).", "Move to the Batteries widget and press OK.", "On Android 12 and newer, pick Ask Android now, then Allow on Android's question. Older TVs ask nothing.", "The rings show the charge, lowest first. They update every few minutes."],
-        web: ["Not possible on this TV: only Android shares the charge of paired remotes. A Google TV box or Fire TV stick plugged in shows it."],
-        vidaa: ["Not possible on this TV: only Android shares the charge of paired remotes. A Google TV box or Fire TV stick plugged in shows it."] }),
+        web: ["Shows on Google TV, Android TV and Fire TV: only Android shares the charge of paired remotes. A Google TV box or Fire TV stick plugged in shows it."],
+        vidaa: ["Shows on Google TV, Android TV and Fire TV: only Android shares the charge of paired remotes. A Google TV box or Fire TV stick plugged in shows it."] }),
       until: "\"Allow nearby devices\" on Android 12 and newer, or \"No charge to show\" when nothing paired reports one", build: "",
       ok: "Opens every paired device and its charge, and asks Android once on Android 12 and newer",
       platforms: plat("setup", "no", "no", { android: "Remotes, controllers and headphones paired by Bluetooth that report their charge.", web: "Only Android shares the charge of paired remotes.", vidaa: "Only Android shares the charge of paired remotes." }),
@@ -385,9 +385,9 @@
       setup: setup("tv", {
         android: ["Find your calendar's private address on a phone or computer. Google Calendar: the calendar's Settings, Secret address.", OPEN, "Go down to Designs, pick At home, then Add a calendar link.", "Type the address, or paste it with Type on the TV in the phone remote. Today's events show within a minute."],
         web: ["Find your calendar's private address on a phone or computer. Google Calendar: the calendar's Settings, Secret address.", OPEN, "Go down to Designs, pick At home, then Add a calendar link.", "Type the address with the TV remote's keyboard. The home computer reads the calendar for this TV, so keep it on."],
-        vidaa: ["Needs a home computer that stays on, running Couch TV. The website home cannot read a calendar.", "Find your calendar's private address. Google Calendar: the calendar's Settings, Secret address.", OPEN, "Go down to Designs, pick At home, then Add a calendar link, and type the address."] }),
+        vidaa: ["Needs a home computer that stays on, running Couch TV. It takes the home computer to read a calendar.", "Find your calendar's private address. Google Calendar: the calendar's Settings, Secret address.", OPEN, "Go down to Designs, pick At home, then Add a calendar link, and type the address."] }),
       until: "\"Add your calendar\"; then \"Nothing on today or tomorrow\" (or today, or this week, as picked) when the calendar is clear", build: "",
-      ok: "Opens the day: every event on a timeline, then the rest of the week", platforms: plat("setup", "computer", "computer", { android: "The TV reads the calendar itself. The address stays on this TV, never in a design.", web: "The home computer reads the calendar for this TV.", vidaa: "Needs a home computer: the website home cannot read a calendar." }),
+      ok: "Opens the day: every event on a timeline, then the rest of the week", platforms: plat("setup", "computer", "computer", { android: "The TV reads the calendar itself. The address stays on this TV, never in a design.", web: "The home computer reads the calendar for this TV.", vidaa: "Needs a home computer that stays on to read a calendar." }),
       sizes: sz(["tile", "wtile", "small", "tall", "medium", "large"], [2, 2]) },
     note: { name: "Family note", status: "setup", what: "A sticky note typed at home, with who it is from", needs: [NOTE_NEED],
       setup: setup("tv", typed(["Pick Write a note, type it, then press OK. Pick From to say who it is from."])), until: "\"Write a note\", and where", build: "",
@@ -418,9 +418,9 @@
       setup: setup("designer", {
         android: ["Nothing to set up: the headlines come from the best source for your country (ABC News in Australia).", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick News source: ABC News, SBS, The Guardian, BBC or RNZ, and How many headlines.", "Or in Couch TV Studio on your phone: tap the widget and pick them there, then send the design."],
         web: ["Keep the home computer on: it reads the news feed for this TV.", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick News source: ABC News, SBS, The Guardian, BBC or RNZ, and How many headlines.", "Or in Couch TV Studio on your phone: tap the widget and pick them there, then send the design."],
-        vidaa: ["Needs a home computer that stays on, running Couch TV. The website home cannot read news feeds.", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick News source and How many headlines."] }),
-      until: "\"Getting the headlines\" for a moment. If the feed cannot be read, it says so and tries again in a few minutes", build: "",
-      ok: "Opens the headlines: the latest six, with how long ago each came out", platforms: plat("works", "computer", "computer", { android: "Couch TV on the TV reads the feed: no computer needed.", vidaa: "Needs a home computer: the website home cannot read news feeds." }), sizes: sz(["wtile", "small", "tall", "medium"], [4, 2]) },
+        vidaa: ["Needs a home computer that stays on, running Couch TV. It takes the home computer to read news feeds.", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick News source and How many headlines."] }),
+      until: "\"Getting the headlines\" for a moment. If the feed is not reachable, it says so and tries again in a few minutes", build: "",
+      ok: "Opens the headlines: the latest six, with how long ago each came out", platforms: plat("works", "computer", "computer", { android: "Couch TV on the TV reads the feed: no computer needed.", vidaa: "Needs a home computer that stays on to read news feeds." }), sizes: sz(["wtile", "small", "tall", "medium"], [4, 2]) },
     // ESPN's public scoreboards, asked by the TV itself (free, no key; unofficial, so they may change)
     sports: { name: "Scores", status: "works", beta: "Unofficial source: a free feed that may change. Couch TV can pause it for every TV, and then the widget says the feed is paused.", what: "This round's games with their scores, live ones first: AFL, NRL, A-League, Premier League, NBA, Big Bash or cricket",
       needs: ["Nothing: the TV reads the scores itself (the NRL unless you pick another)"],
@@ -437,9 +437,9 @@
       setup: setup("designer", {
         android: ["Nothing to set up: it shows the ASX 200, the Australian dollar and Bitcoin.", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick Shares and prices and type up to six codes with commas between, like BHP.AX, CBA.AX. Show the price turns the price on or off."],
         web: ["Keep the home computer on: it reads the prices for this TV.", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick Shares and prices and type up to six codes with commas between, like BHP.AX, CBA.AX. Show the price turns the price on or off."],
-        vidaa: ["Needs a home computer that stays on, running Couch TV. The website home cannot read share prices.", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick Shares and prices and type up to six codes, like BHP.AX."] }),
-      until: "\"Getting the prices\" for a moment. If they cannot be read, it says so and tries again in a few minutes", build: "",
-      ok: "Opens the watchlist: each price, today's move and today's line", platforms: plat("works", "computer", "computer", { android: "Couch TV on the TV reads the prices: no computer needed.", vidaa: "Needs a home computer: the website home cannot read share prices." }), sizes: sz(["tile", "wtile", "small", "tall"], [2, 2]) },
+        vidaa: ["Needs a home computer that stays on, running Couch TV. It takes the home computer to read share prices.", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick Shares and prices and type up to six codes, like BHP.AX."] }),
+      until: "\"Getting the prices\" for a moment. If they are not reachable, it says so and tries again in a few minutes", build: "",
+      ok: "Opens the watchlist: each price, today's move and today's line", platforms: plat("works", "computer", "computer", { android: "Couch TV on the TV reads the prices: no computer needed.", vidaa: "Needs a home computer that stays on to read share prices." }), sizes: sz(["tile", "wtile", "small", "tall"], [2, 2]) },
     // OSRM's free route server with OpenStreetMap roads, asked by the TV itself: the usual drive, no live
     // traffic (that needs a paid map service). Both places stay on the TV (Location, and Commute in
     // Couch TV Studio's section of Home settings), never in a design
@@ -458,7 +458,7 @@
         web: inStudio("type the words (no numbers or web addresses). For guest names, pick Guest name from: Bookings calendar").concat([
           "On the TV: Settings, More, Designs, At home, Guests, and type your bookings calendar link. The home computer reads it, so keep it on.",
           "Set Check in from and Check out by. Airbnb's link has no names: type each guest's first name once under Next guest."]),
-        vidaa: inStudio("type the words (no numbers or web addresses)").concat(["Guest names from a bookings calendar need a home computer that stays on, running Couch TV. The website home cannot read a calendar."]) }),
+        vidaa: inStudio("type the words (no numbers or web addresses)").concat(["Guest names from a bookings calendar need a home computer that stays on, running Couch TV. It takes the home computer to read a calendar."]) }),
       until: "Always shows the words. With guest names on and no bookings link yet: \"Add your bookings calendar\", and where", build: "",
       ok: "Nothing: it is to look at", platforms: EVERY(), sizes: sz(["wline", "wtile", "medium", "wide"], [4, 1]) },
     // TV settings (Phase 3 item 17): one small tile that opens the TV's own settings; also an app in a folder or
@@ -468,11 +468,11 @@
       setup: setup("nothing", ["Nothing to set up. OK on it opens the TV's own settings."]),
       until: "Always shows", build: "",
       ok: "Opens the TV's own settings", platforms: plat("works", "computer:partial", "works:partial", { web: "On a TV without the Couch TV app it says to press the remote's own Settings key.", vidaa: "On Vidaa it says to press the remote's own Settings key." }), sizes: sz(["tile", "wtile"], [2, 2]) },
-    quick: { name: "Quick buttons", status: "works", what: "Sleep timer, picture mode, look, input and more", needs: ["Nothing: buttons this TV cannot do are left out"],
+    quick: { name: "Quick buttons", status: "works", what: "Sleep timer, picture mode, look, input and more", needs: ["Nothing: buttons this TV does not have are left out"],
       setup: setup("tv", { android: [OPEN, "Go down to Quick buttons and press OK.", "OK shows or hides a button. Hold OK on one to move it along.", "Or pick this widget's own buttons in Couch TV Studio."],
         web: [OPEN, "Go down to Quick buttons and press OK.", "OK shows or hides a button. Picture mode and input need a Google TV, Android TV or Fire TV."],
         vidaa: [OPEN, "Go down to Quick buttons and press OK.", "OK shows or hides a button. Picture mode and input need a Google TV, Android TV or Fire TV."] }),
-      until: "Buttons this TV cannot do are left out", build: "",
+      until: "Buttons this TV does not have are left out", build: "",
       ok: "OK on a button does it: the sleep timer, the next picture mode, the next look, the input list", platforms: plat("works", "computer:partial", "works:partial", { web: "Some buttons (picture mode, input) need a Google TV, Android TV or Fire TV.", vidaa: "Some buttons (picture mode, input) need a Google TV, Android TV or Fire TV." }), sizes: sz(["line", "wline", "tile", "wtile"], [2, 1]) },
     wifi: { name: "Guest Wi-Fi", status: "setup", what: "Your guest network, its password and a code a phone camera joins with", needs: [WIFI_NEED],
       setup: setup("tv", typed(["Pick Network name and type the guest network's name, then Password.", "Guests point their phone camera at the code on the widget."])),
@@ -484,8 +484,8 @@
     screentime: { name: "Screen time", status: "setup", what: "Time in apps on this TV today, against a daily goal", needs: [SCREEN_NEED],
       setup: setup("tv", {
         android: ["Ask whoever set up Couch TV to switch on screen time from their computer (it allows one Android permission).", OPEN, "Or go down to Designs, pick At home, then Allow screen time, and switch on Home.", "Pick Daily goal for the time left each day."],
-        web: ["Not possible on this TV: only Google TV, Android TV and Fire TV share screen time."],
-        vidaa: ["Not possible on this TV: only Google TV, Android TV and Fire TV share screen time."] }),
+        web: ["Shows on Google TV, Android TV and Fire TV: only they share screen time."],
+        vidaa: ["Shows on Google TV, Android TV and Fire TV: only they share screen time."] }),
       until: "\"Allow screen time on this TV\", and where", build: "",
       ok: "Opens today's screen time, app by app", platforms: plat("setup", "no", "no", { android: "Counts every app on this TV, not one person.", web: "This TV does not share screen time.", vidaa: "This TV does not share screen time." }),
       sizes: sz(["tile", "wtile", "small", "medium"], [2, 2]) },
@@ -772,7 +772,7 @@
       st("more", "All apps at the end", "toggle", true, "A tile at the end that opens every app.", "design", ALL, true)],
     appgrid: [APPS_IN("Apps", "None picked shows this TV's own apps. Hold OK on an app to change, move or remove it."), ACROSS(),
       st("names", "Show app names", "toggle", true, "Shown on a small grid two across, not three or four across.", "design", ALL, true)],
-    quick: [st("quick", "Buttons", "choice", [], "Up to six. None picked shows the home's own quick buttons. Buttons this TV cannot do are left out.", "design", ALL, true,
+    quick: [st("quick", "Buttons", "choice", [], "Up to six. None picked shows the home's own quick buttons. Buttons this TV does not have are left out.", "design", ALL, true,
       { options: QUICK_OPTS, many: true, max: 6 })],
     stack: [st("turn", "Next widget", "choice", 20, "When the stack moves on to its next widget.", "design", ALL, true,
       { options: [[20, "Every 20 seconds"], [10, "Every 10 seconds"], [30, "Every 30 seconds"], [60, "Every minute"], [0, "By the time of day"]] })]
@@ -855,7 +855,7 @@
     "Pick who is watching in Couch TV Studio (Your details). The shows come from the Couch TV app on your TV, or from the Helper in Couch TV Setup on a home computer that stays on.");
   route(["app"], ["An app picked in Couch TV Studio, from the apps installed on your TV"],
     "In Couch TV Studio, tap the widget and pick the app. It lists the apps your TV has.");
-  route(["quick"], ["Nothing: buttons this TV cannot do are left out"], "Pick the buttons in Couch TV Studio. A button your TV cannot do is left out.");
+  route(["quick"], ["Nothing: buttons this TV does not have are left out"], "Pick the buttons in Couch TV Studio. A button your TV does not have is left out.");
   route(["nowplaying"], ["Now playing switched on from Couch TV Setup on your computer"],
     "Open Couch TV Setup on your computer and turn on Live from this TV. Switch it on or off any time on your account page.");
   route(["speakers"], ["Home Assistant (a smart home app) running at home, or AirPlay 2 speakers and a Mac at home that stays on, running Couch TV", "Your speakers, picked in " + YD],

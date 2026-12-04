@@ -36,6 +36,7 @@ class App : Application() {
         instance = this
         // after "Make Home open Couch TV" put the watch APK on over this one: switch its watch on and check it (HomeKey)
         HomeKey.resume(this)
+        WakeReturn.publishSwitchOn(this)   // the computer reads whether to open Couch TV at switch on
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             // WakeReturn: where Couch TV was when the TV went off, and the self check (a home or setup screen opening by hand)
             override fun onActivityResumed(a: Activity) { resumed++; if (a is HomeActivity || a is SetupActivity) WakeReturn.oursResumed(a) }
@@ -119,6 +120,7 @@ class App : Application() {
             if (on) runCatching { SelfRepair.clearDeclined(c) }   // asked for again: the watch is wanted again
             c.packageManager.setComponentEnabledSetting(ComponentName(c, "${c.packageName}.HomeAlias"),
                 if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            runCatching { WakeReturn.publishSwitchOn(c) }   // who holds the home may have changed
         }
     }
 }

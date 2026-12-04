@@ -539,7 +539,7 @@ class SetupActivity : Activity() {
         settings.setPhones(Auth.phoneCount())
         val fireBlocked = FireHome.isFireTv && (Adb.lastError ?: "").contains(Adb.FIRE_BLOCKED)
         settings.setStrip(SetupSettings.keyStrip(Adb.connected, fireBlocked))
-        settings.setWake(WakeReturn.enabled(this), WakeReturn.available())
+        settings.setWake(WakeReturn.enabled(this), WakeReturn.available(), WakeRules.switchOnLine(WakeReturn.means(this), HomeRole.googleTv(this), WakeReturn.enabled(this)))
         settings.setWatchLine(SetupSettings.showWatchLine(Variant.hasWatch,
             HomeKeyRules.watching(WatchService.connected, FireHome.isFireTv, android.os.Build.VERSION.SDK_INT, FireHome.usageAllowed)))
     }

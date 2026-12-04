@@ -145,8 +145,7 @@ object Adb {
 
     // Fire OS 6.7.1.1, 7.6.6.9, 8.1.0.3 and newer block an app from using the TV's own ADB (Amazon's fix for
     // CVE-2024-27350). Nothing on the TV changes that; a home computer running the bridge still can.
-    const val FIRE_BLOCKED = "Amazon switched this off in a Fire TV update, so Couch TV cannot press keys on this Fire TV by itself. " +
-        "For keys and typing from the phone, you need a home computer running Couch TV."
+    const val FIRE_BLOCKED = "Amazon switched this off in a Fire TV update. For keys and typing from the phone, use Couch TV Setup on a computer that stays on."
 
     /**
      * Runs the library's connect with our own watchdog (its timeout plus 10 s). If it hangs, the

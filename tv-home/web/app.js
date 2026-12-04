@@ -7294,7 +7294,7 @@
       rows.push(info("inbox-gone", b.state === "error" ? (b.msg || "Could not reach Couch TV Studio.") : "That code ran out."));
       rows.push({ kind: "action", key: "inbox-new", label: "Show a new code", act: openPhoneInbox });
     }
-    rows.push({ kind: "action", key: "inbox-type", label: "Type the code on the TV instead", sub: "If your phone can't scan the code", act: function () {
+    rows.push({ kind: "action", key: "inbox-type", label: "Type the code on the TV instead", sub: "If your phone does not scan the code", act: function () {
       stopInbox(); SET.sub = null; SET.keyFocus = "design-get"; typeDesignCode("");
     } });
     return rows;
@@ -10031,7 +10031,7 @@
     }, function (e) {
       CAL.busy = false;
       var why = String((e && e.message) || "");
-      CAL.err = /blocked/.test(why) ? "This TV cannot read that calendar by itself. It needs the Couch TV app on this TV or a home computer." : /http 40[134]/.test(why) ? "The calendar said no. Check the link is the private address and still works." : "The calendar did not answer. Couch TV tries again soon.";
+      CAL.err = /blocked/.test(why) ? "This TV reads that calendar with the Couch TV app on this TV or a home computer." : /http 40[134]/.test(why) ? "The calendar said no. Check the link is the private address and still works." : "The calendar did not answer. Couch TV tries again soon.";
       CAL.at = Date.now() - CAL_MS + 2 * 60000;   // try again in two minutes
       ahChanged();
       if (zone === "settings") renderSettings();
@@ -10067,7 +10067,7 @@
     }, function (e) {
       STAY.busy = false;
       var why = String((e && e.message) || "");
-      STAY.err = /blocked/.test(why) ? "This TV cannot read that calendar by itself. It needs the Couch TV app on this TV or a home computer." : /http 40[134]/.test(why) ? "The calendar said no. Check the link is the private address and still works." : "The calendar did not answer. Couch TV tries again soon.";
+      STAY.err = /blocked/.test(why) ? "This TV reads that calendar with the Couch TV app on this TV or a home computer." : /http 40[134]/.test(why) ? "The calendar said no. Check the link is the private address and still works." : "The calendar did not answer. Couch TV tries again soon.";
       STAY.at = Date.now() - CAL_MS + 2 * 60000;
       ahChanged();
       if (zone === "settings") renderSettings();
@@ -10394,7 +10394,7 @@
     // screen time
     rows.push(head("Screen time"));
     var s = screenNow(), goal = (r.screen || {}).goal || 0;
-    rows.push(info("ah-screen", "Today", s.ok ? CouchAtHome.hm(s.minutes) : "", s.ok ? "Time in apps on this TV today." : s.why === "access" ? "This TV has not allowed Couch TV to read screen time yet." : s.why === "tv" ? "This TV does not share screen time: it needs a Google TV, Android TV or Fire TV." : s.why === "ontv" ? "Screen time needs Couch TV set up once from a computer, with the free Setup app. The app put on with just a phone cannot read it." : "Needs the Couch TV home app 0.13.2 or newer: Home settings, Updates."));
+    rows.push(info("ah-screen", "Today", s.ok ? CouchAtHome.hm(s.minutes) : "", s.ok ? "Time in apps on this TV today." : s.why === "access" ? "This TV has not allowed Couch TV to read screen time yet." : s.why === "tv" ? "This TV does not share screen time: it needs a Google TV, Android TV or Fire TV." : s.why === "ontv" ? "Screen time needs Couch TV set up once from a computer, with the free Setup app. The app put on from a phone needs that Setup step to read it." : "Needs the Couch TV home app 0.13.2 or newer: Home settings, Updates."));
     rows.push({ kind: "cycle", key: "ah-goal", label: "Daily goal", value: goal ? CouchAtHome.hm(goal) : t("off"), act: function () {
       ahEdit(function (x) { var g = CouchAtHome.GOALS, i = g.indexOf((x.screen || {}).goal || 0); x.screen = { goal: g[(i + 1) % g.length] }; });
     } });
@@ -10545,7 +10545,7 @@
     token: "Home Assistant did not accept that key. Make a new one and paste all of it.",
     unreachable: "The TV could not reach Home Assistant at that address. Check it is on and on the same Wi-Fi. If homeassistant.local does not work, use its number address from Home Assistant: Settings, System, Network.",
     not_ha: "Something answered at that address, but it is not Home Assistant. Check the address and the port (usually 8123).",
-    refused: "This copy of the home cannot set up smart home.", bridge: "The home computer did not answer. Check Couch TV is running on it.",
+    refused: "This copy of the home needs a newer Couch TV to set up smart home.", bridge: "The home computer did not answer. Check Couch TV is running on it.",
     timeout: "That took too long. Try again.", check: "Connect first, then pick what shows.", picks: "That could not be kept. Pick again." };
   function shPicksFrom(st) { return HP().fromStatus(st); }
   function shSection(p) { return HP().section(p); }

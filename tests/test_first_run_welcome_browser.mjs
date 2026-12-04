@@ -69,7 +69,7 @@ try {
   await freshTv();
   ok(await shown(), "a fresh TV opens on the welcome");
   const words = await page.evaluate(() => document.getElementById("welcome").textContent);
-  ok(/Welcome to Couch TV/.test(words) && /I have a design code/.test(words) && /Use Couch Original/.test(words), "its words (" + words.slice(0, 120) + ")");
+  ok(/Welcome to Couch TV/.test(words) && /I have a design code/.test(words) && /Use Couch original/.test(words), "its words (" + words.slice(0, 120) + ")");
   ok(words.includes("couchtv.joshuaseage.com") && await page.evaluate(() => !!document.querySelector("#welcome-qr svg")), "the Studio address and its QR code");
   ok(!/[–—]|Beta|Experimental|coming soon/i.test(words), "no dashes, Beta, Experimental or coming soon");
   ok(await focusIs() === 0, "the focus starts on I have a design code");

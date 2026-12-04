@@ -93,7 +93,7 @@
         msg.textContent = w('Asking the TV…');
         realFetch('/api/pair/start' + (TVQ ? '?tv=' + TVQ : ''), { method: 'POST' }).then(function (r) { return r.json(); })
           .then(function (j) { msg.textContent = w(j.ok ? 'The code is on the TV now.' : (j.error || 'The TV did not answer.')); })
-          .catch(function () { msg.textContent = w('Can’t reach the TV.'); });
+          .catch(function () { msg.textContent = w('The phone is not reaching the TV.'); });
       };
       document.getElementById('ctv-go').onclick = function () {
         var code = (pin.value || '').replace(/\D/g, '');
@@ -102,7 +102,7 @@
         realFetch('/api/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: code, name: (navigator.platform || 'Phone') }) })
           .then(function (r) { return r.json(); })
           .then(function (j) { if (j.ok && j.token) { save(j.token); msg.textContent = w('Paired.'); location.reload(); } else msg.textContent = w(j.error || 'That did not work.'); })
-          .catch(function () { msg.textContent = w('Can’t reach the TV.'); });
+          .catch(function () { msg.textContent = w('The phone is not reaching the TV.'); });
       };
       pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('ctv-go').click(); });
     });
@@ -132,7 +132,7 @@
     pairWith(pinFromQr, function (j) {
       if (j.ok && j.token) { save(j.token); location.reload(); }
       else { autoPairing = false; showPairing(j.error || 'That code from the TV has run out. Scan the code on the TV again, or type the 6 digit code shown there.'); }
-    }).catch(function () { autoPairing = false; showPairing('Can’t reach the TV. Check this phone is on the same Wi-Fi as the TV.'); });
+    }).catch(function () { autoPairing = false; showPairing('The phone is not reaching the TV. Check this phone is on the same Wi-Fi as the TV.'); });
   }
 
   window.couchTv = { token: function () { return token; }, pair: showPairing };
