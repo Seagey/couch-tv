@@ -711,7 +711,7 @@
       st("dayline", "Show the day", "toggle", true, "Like Friday evening, under the time.", "design", ALL, true)
     ],
     worldclock: [
-      st("cities", "Cities", "choice", [], "Up to four, shown in the order picked. A small size shows only as many as fit at a readable size; a bigger size shows all four. None picked shows this TV's own town first, then London, New York and Tokyo.", "design", ALL, true, { options: CITY_OPTS, many: true, max: 4 }),
+      st("cities", "Cities", "choice", [], "Up to four, in the order picked. A small size shows as many as fit; a bigger one shows all four. None picked shows this TV's town, London, New York and Tokyo.", "design", ALL, true, { options: CITY_OPTS, many: true, max: 4 }),
       CLOCK_FMT(),
       HEADING("Shows over the cities on the bigger sizes. Empty says World clock.")
     ],

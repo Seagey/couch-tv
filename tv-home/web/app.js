@@ -133,6 +133,8 @@
   var IDLE_PHOTO_STEPS = [0, 5, 10, 15, 30, 60];
   var IDLE_PHOTO_SECONDS = 0, idlePhotoTimer = null, idlePhotoActive = false;
   var WX_AMBIENT = true, WX_SUN_GRADE = true;
+  function wxAmbientOk(v) { return v === true || v === false || v === "snow" || v === "rain"; }
+  function wxFixed() { return WX_AMBIENT === "snow" || WX_AMBIENT === "rain"; }   // an effect that shows whatever the weather is
   // Now playing (#31), on unless switched off; the navigation sound: system, soft or off (#32)
   var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "keep_watching",
     SPOTIFY = {
@@ -1025,7 +1027,8 @@
     WX_SHOW = ST.wx_show !== false;
     WX_F = (ST.wx_unit || HOME.wx_unit) === "f";   // Home settings, else home.wx_unit in config.json
     WX_EVERY = [15, 30, 60].indexOf(ST.wx_every) >= 0 ? ST.wx_every : 30;
-    WX_AMBIENT = typeof ST.ambient_weather === "boolean" ? ST.ambient_weather : HOME.ambient_weather === true;   // off unless chosen
+    // off unless chosen: true follows the real weather, "snow" or "rain" shows that effect all the time (old designs only have true and false)
+    WX_AMBIENT = wxAmbientOk(ST.ambient_weather) ? ST.ambient_weather : wxAmbientOk(HOME.ambient_weather) ? HOME.ambient_weather : false;
     WX_SUN_GRADE = typeof ST.ambient_sun_grade === "boolean" ? ST.ambient_sun_grade : HOME.ambient_sun_grade === true;
     SHAB_ON = typeof ST.shabbat === "boolean" ? ST.shabbat : HOME.shabbat === true;   // Shabbat times: off unless chosen
     SHAB_LOOK = typeof ST.shabbat_look === "boolean" ? ST.shabbat_look : HOME.shabbat_look !== false;   // with the times, unless switched off
@@ -2826,12 +2829,13 @@
     var a = window.AmbientWeather;
     if (!a) return;
     a.setLighter(LIGHTER || OLD_ENGINE);
-    a.setEnabled(WX_AMBIENT && WX_SHOW && !LOOP);
+    a.setForce(wxFixed() ? WX_AMBIENT : null);
+    a.setEnabled(!!WX_AMBIENT && (WX_SHOW || wxFixed()) && !LOOP);
     a.setSunGradeEnabled(WX_SUN_GRADE && !LIGHTER && !OLD_ENGINE && !LOOP);
     // g01: the two full screen layers (the weather canvas and the lighting tint) only while one of them is in
     // use. Left in the page empty, they sat over the scenes and made the browser give the panels and tiles
     // above them layers of their own: 5.8 ms of main thread commit per arrow press at 6x CPU throttle, 0.8 without
-    document.documentElement.classList.toggle("amb-fx", ((WX_AMBIENT && WX_SHOW) || WX_SUN_GRADE) && !LIGHTER && !OLD_ENGINE && !LOOP);
+    document.documentElement.classList.toggle("amb-fx", ((WX_AMBIENT && (WX_SHOW || wxFixed())) || WX_SUN_GRADE) && !LIGHTER && !OLD_ENGINE && !LOOP);
     updateAmbientWeather();
   }
 
@@ -6892,8 +6896,8 @@
       inputTile: false,                                       // the Inputs tile never shows with a design (inputsTileItem)
       inputs: !!p.dock,                                       // pinned input tiles: in the design's dock (design.js dock), not in its app widgets
       wxNumbers: wx,
-      location: wx || has(PLACE_USE) || WX_AMBIENT || WX_SUN_GRADE,
-      weather: wx || WX_AMBIENT || WX_SUN_GRADE,
+      location: wx || has(PLACE_USE) || WX_AMBIENT === true || WX_SUN_GRADE,
+      weather: wx || WX_AMBIENT === true || WX_SUN_GRADE,
       apps: !!p.dock,
       people: !!(p.people || has(PEOPLE_USE)),
       quick: !!(p.quick || has(["quick"])),
@@ -6990,11 +6994,18 @@
     rows.push(info("phone-note", t("set_phone2_head"), "", t("set_phone2_sub")));
     return rows;
   }
+  // How the home is running (Home settings, This TV, Running). With no home computer, but a computer with Couch TV Setup looking
+  // after this TV (the TV's couchtv_helper_seen is fresh), it says that computer opens Couch TV at switch on.
+  function runWord() {
+    var run = ALONE || ON_TV ? "run_alone" : OFFLINE ? "run_off" : data.bridge === false ? "run_quiet" : "run_bridge";
+    if (run === "run_alone") { try { if (TV && TV.helperSeen && TV.helperSeen()) run = "run_helper"; } catch (e) {} }
+    return run;
+  }
   // This TV: its name from the account when it has one, the version, and how it is running.
   function thisTvRows() {
     var ver = "";
     try { ver = TV && TV.version ? TV.version() : ""; } catch (e) {}
-    var run = ALONE || ON_TV ? "run_alone" : OFFLINE ? "run_off" : data.bridge === false ? "run_quiet" : "run_bridge";
+    var run = runWord();
     var rows = [];
     if (thisTvName()) rows.push(info("tv-name", "Name", thisTvName()));
     // Open Couch TV when the TV comes on: here at the top of This TV, not under More, Help and reset (emulator round 3, bug 6)
@@ -7163,8 +7174,10 @@
         else updateAmbientWeather();
         clock();
       } },
-      { kind: "toggle", key: "wx-ambient", label: t("wx_ambient"), sub: t("wx_ambient_sub"), value: WX_AMBIENT ? t("on") : t("off"), act: function () {
-        WX_AMBIENT = !WX_AMBIENT; ST.ambient_weather = WX_AMBIENT; saveSettings();
+      { kind: "cycle", key: "wx-ambient", label: t("wx_ambient"), sub: t("wx_ambient_sub"),
+        value: WX_AMBIENT === "snow" ? t("wx_ambient_snow") : WX_AMBIENT === "rain" ? t("wx_ambient_rain") : WX_AMBIENT ? t("wx_ambient_real") : t("off"), act: function () {
+        WX_AMBIENT = !WX_AMBIENT ? true : WX_AMBIENT === true ? "snow" : WX_AMBIENT === "snow" ? "rain" : false;   // Off, Match the real weather, Always snow, Always rain
+        ST.ambient_weather = WX_AMBIENT; saveSettings();
         ambientSync();
       } },
       { kind: "toggle", key: "wx-sun-grade", label: t("wx_sun_grade"), sub: t("wx_sun_grade_sub"), value: WX_SUN_GRADE ? t("on") : t("off"), act: function () {
@@ -8515,7 +8528,7 @@
     try { ver = TV && TV.version ? TV.version() : ""; } catch (e) {}
     // the on-TV app (couch-tv-ontv.apk, put on with just a phone) serves this page from the TV itself:
     // there is no computer, so it never says "With the computer" (a TCL beginner test, 19 Nov 2026)
-    var run = ALONE || ON_TV ? "run_alone" : OFFLINE ? "run_off" : data.bridge === false ? "run_quiet" : "run_bridge";
+    var run = runWord();
     var hs = homeState(), homeRows = [];
     if (hs === "ask") homeRows.push({ kind: "action", key: "make-home", label: t("home_row"), sub: t("home_row_sub"), act: requestHome });
     else if (hs === "google_tv") homeRows.push(info("make-home", t("home_row"), "", t("home_google_tv")));

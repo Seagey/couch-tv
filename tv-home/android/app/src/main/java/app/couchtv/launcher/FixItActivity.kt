@@ -29,6 +29,29 @@ class FixItActivity : Activity() {
         typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT; setLineSpacing(0f, 1.15f)
     }
 
+    /** "Get Couch TV Setup" with its QR on white: the code on the left, the two lines beside it. Null if the code cannot be drawn. */
+    private fun getSetupSide(): View? {
+        val m = runCatching { Qr.matrix(WakeRules.GET_SETUP_URL) }.getOrNull() ?: return null
+        val q = 4; val n = m.size + q * 2; val scale = 8
+        val bmp = android.graphics.Bitmap.createBitmap(n * scale, n * scale, android.graphics.Bitmap.Config.RGB_565)
+        bmp.eraseColor(Color.WHITE)
+        val px = IntArray(scale * scale) { Color.BLACK }
+        for (y in m.indices) for (x in m.indices) if (m[y][x]) bmp.setPixels(px, 0, scale, (x + q) * scale, (y + q) * scale, scale, scale)
+        val box = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(14).toFloat(); setStroke(dp(2), Color.rgb(20, 24, 40)) }
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            addView(android.widget.ImageView(this@FixItActivity).apply { setImageBitmap(bmp); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(84), dp(84)))
+        }
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        words.addView(text(WakeRules.GET_SETUP_TITLE, 20f, bold = true))
+        words.addView(text(WakeRules.GET_SETUP_LINE, 16f, colour = Color.rgb(68, 66, 76)), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(box); addView(words, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(14) })
+        }
+    }
+
     private fun button(t: String, filled: Boolean, on: () -> Unit) = TextView(this).apply {
         text = t; setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f); gravity = Gravity.CENTER; isFocusable = true; isClickable = true
         setTextColor(if (filled) Color.WHITE else Color.rgb(20, 24, 40)); typeface = Typeface.DEFAULT_BOLD
@@ -61,6 +84,7 @@ class FixItActivity : Activity() {
     // of the remote's geometric Up and Down. So from the bottom bar: Up goes to the last button in the steps (the list scrolls to show
     // it), or scrolls the steps up when there is no button; Down scrolls the steps down. Down from the last step button scrolls on,
     // then comes back to Done. Between the step buttons, Up and Down are the list's own.
+    private var getSetup: View? = null     // the Get Couch TV Setup QR beside Done: only while no computer is looking after this TV
     private var stepButtons: List<View> = emptyList()
     private var bottomButtons: List<View> = emptyList()
     private var stepScroll: android.widget.ScrollView? = null
@@ -136,6 +160,8 @@ class FixItActivity : Activity() {
         row.addView(done)
         val never = button("Do not show again", false) { WakeReturn.neverAgain(this); finish() }
         row.addView(never, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(16) })
+        // The steps that need no computer come with a way to get one: a QR for Couch TV Setup (mockup 6). Gone when the computer is found.
+        if (!WakeReturn.canOfferFix(this)) getSetupSide()?.let { q -> row.addView(q, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(28) }); getSetup = q }
         // A computer is looking after this TV (Couch TV Setup's Helper, heartbeat under two minutes old): the big first button asks it to
         // fix this, the steps wait behind "Show me the steps". No fresh heartbeat (or any rule against it): the card is as it was.
         val helper = WakeReturn.canOfferFix(this)
@@ -144,6 +170,7 @@ class FixItActivity : Activity() {
         // The block with the big button. At first, when the computer is already there; or later, when a card that opened before the
         // computer's heartbeat was written finds it (a TV just out of standby): then the steps stay as they are.
         fun addHelper(initial: Boolean) {
+            getSetup?.visibility = View.GONE
             if (initial) scroll.visibility = View.GONE
             val lineV = text(WakeRules.FIX_LINE, 24f)
             val status = text("", 24f).apply { visibility = View.GONE }

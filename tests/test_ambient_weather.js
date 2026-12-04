@@ -148,4 +148,30 @@ assert.strictEqual(AmbientWeather.getType(), "rain");
 AmbientWeather.setLighter(true);
 AmbientWeather.setLighter(false);
 
+// Test 6: an effect that shows all the time ("snow" or "rain"), whatever the weather says
+AmbientWeather.setWeather({ code: 0, temp: 24 }, null);
+AmbientWeather.setForce("snow");
+assert.strictEqual(AmbientWeather.getType(), "snow", "Always snow shows snow with no weather at all");
+AmbientWeather.setWeather({ code: 0, temp: 24 }, null);
+assert.strictEqual(AmbientWeather.getType(), "snow", "Always snow stays on a clear day");
+AmbientWeather.setWeather({ code: 61, temp: 18 }, null);
+assert.strictEqual(AmbientWeather.getType(), "snow", "Always snow wins over real rain");
+assert(lighting._classes.has("wx-snow-tint"), "the snow tint is on");
+AmbientWeather.setWeather(null, null);
+assert.strictEqual(AmbientWeather.getType(), "snow", "Always snow stays with the weather switched off");
+AmbientWeather.setForce("rain");
+assert.strictEqual(AmbientWeather.getType(), "rain", "Always rain");
+AmbientWeather.setWeather({ code: 71, temp: -2 }, null);
+assert.strictEqual(AmbientWeather.getType(), "rain", "Always rain wins over real snow");
+AmbientWeather.setForce("fog");   // only rain and snow can be always on: anything else means the real weather
+assert.strictEqual(AmbientWeather.getType(), "clear", "an unknown value goes back to the real weather");
+AmbientWeather.setWeather({ code: 71, temp: -2 }, null);
+assert.strictEqual(AmbientWeather.getType(), "snow", "Match the real weather follows the real weather again");
+AmbientWeather.setForce("rain");
+AmbientWeather.setEnabled(false);
+AmbientWeather.setWeather({ code: 0, temp: 24 }, null);
+assert(!lighting._classes.has("has-weather-tint"), "Off stays off even with an effect chosen");
+AmbientWeather.setEnabled(true);
+AmbientWeather.setForce(null);
+
 console.log("All AmbientWeather tests passed successfully!");

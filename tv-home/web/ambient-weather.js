@@ -15,6 +15,7 @@
   var sunGradeEnabled = false;
   var lighterMode = false;
 
+  var forced = null;        // "rain" or "snow": shown all the time, whatever the weather says
   var currentType = "clear"; // "rain", "snow", "fog", "storm", "clear"
   var particles = [];
   var fogNodes = [];
@@ -316,6 +317,8 @@
     setWeather: function (weatherData, sunPos) {
       if (sunPos) applySolarColorGrading(sunPos);
 
+      if (forced) { setWeatherType(forced); return; }
+
       var testWx = getQueryParam("test_wx");
       var code = (testWx !== null && isFinite(Number(testWx))) ? Number(testWx) : (weatherData ? weatherData.code : null);
 
@@ -351,6 +354,14 @@
       if (currentType !== "clear" && enabled && !lighterMode) {
         startLoop();
       }
+    },
+
+    setForce: function (type) {
+      var want = (type === "rain" || type === "snow") ? type : null;
+      if (want === forced) return;
+      forced = want;
+      if (!forced) setWeatherType("clear");   // the next reading (setWeather) puts the real weather back
+      else setWeatherType(forced);
     },
 
     setEnabled: function (val) {

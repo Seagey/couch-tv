@@ -3250,7 +3250,7 @@ def clean_settings(s):
         out["ambient_music"] = s["ambient_music"]
     if isinstance(s.get("sun_sync"), bool):
         out["sun_sync"] = s["sun_sync"]
-    if isinstance(s.get("ambient_weather"), bool):
+    if isinstance(s.get("ambient_weather"), bool) or s.get("ambient_weather") in ("snow", "rain"):
         out["ambient_weather"] = s["ambient_weather"]
     if isinstance(s.get("ambient_sun_grade"), bool):
         out["ambient_sun_grade"] = s["ambient_sun_grade"]

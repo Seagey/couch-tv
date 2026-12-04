@@ -74,6 +74,7 @@ class SetupScreens(val look: SetupLook) {
     }
 
     companion object {
+        const val GET_SETUP_TAG = "get-setup"
         /** A QR code (Qr.kt, the same code as the home page draws), black on white with a quiet zone. */
         fun qrBitmap(text: String): Bitmap? = runCatching {
             val m = Qr.matrix(text); val q = 4; val n = m.size + q * 2; val scale = 8
@@ -83,6 +84,19 @@ class SetupScreens(val look: SetupLook) {
             for (y in m.indices) for (x in m.indices) if (m[y][x]) bmp.setPixels(px, 0, scale, (x + q) * scale, (y + q) * scale, scale, scale)
             bmp
         }.getOrNull()
+    }
+
+    /** "Get Couch TV Setup" with its QR: the box on the left, the two lines beside it (mockup 6). Null when the code cannot be drawn. */
+    fun getSetupSide(): View? {
+        val qr = qrBitmap(WakeRules.GET_SETUP_URL) ?: return null
+        val col = LinearLayout(look.c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        col.addView(look.line(WakeRules.GET_SETUP_TITLE, 20f, SetupLook.INK).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD })
+        col.addView(look.line(WakeRules.GET_SETUP_LINE, 16f), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(4) })
+        return LinearLayout(look.c).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; tag = GET_SETUP_TAG
+            addView(qrBox(qr, 84))
+            addView(col, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = look.px(14) })
+        }
     }
 
     /** A QR code on white, rounded, with room round it. */

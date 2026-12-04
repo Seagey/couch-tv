@@ -23,6 +23,7 @@ class FixItActivity : Activity() {
     // of the remote's geometric Up and Down. So from the bottom bar: Up goes to the last button in the steps (the list scrolls to show
     // it), or scrolls the steps up when there is no button; Down scrolls the steps down. Down from the last step button scrolls on,
     // then comes back to Done. Between the step buttons, Up and Down are the list's own.
+    private var getSetup: View? = null     // the Get Couch TV Setup QR beside Done: only while no computer is looking after this TV
     private var stepButtons: List<View> = emptyList()
     private var bottomButtons: List<View> = emptyList()
     private var stepScroll: android.widget.ScrollView? = null
@@ -105,6 +106,7 @@ class FixItActivity : Activity() {
         // The block with the big button. At first, when the computer is already there; or later, when a card that opened before the
         // computer's heartbeat was written finds it (a TV just out of standby): then the steps stay as they are.
         fun addHelper(initial: Boolean) {
+            getSetup?.visibility = View.GONE
             if (initial) scroll.visibility = View.GONE
             val lineV = look.line(WakeRules.FIX_LINE, 24f)
             val status = look.line("", 24f).apply { visibility = View.GONE }
@@ -164,8 +166,13 @@ class FixItActivity : Activity() {
             }, WakeRules.HELPER_LOOK_EVERY_MS)
         }
         // room round the bar so the card's clipping (which keeps the steps off it) never cuts a focus ring; the margins keep it lined up
-        card.addView(look.actions(done, never).apply { setPadding(look.px(12), look.px(12), look.px(12), look.px(12)) },
-            LinearLayout.LayoutParams(-2, -2).apply { leftMargin = -look.px(12); topMargin = 0; bottomMargin = -look.px(8) })   // the bottom bar: fixed, always its full height
+        val bar = look.actions(done, never).apply { setPadding(look.px(12), look.px(12), look.px(12), look.px(12)) }
+        // The steps that need no computer come with a way to get one: a QR for Couch TV Setup (mockup 6). Gone when the computer is found.
+        if (!helper) SetupScreens(look).getSetupSide()?.let { q ->
+            bar.addView(android.view.View(this), LinearLayout.LayoutParams(look.px(28), 1))
+            bar.addView(q); getSetup = q
+        }
+        card.addView(bar, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = -look.px(12); topMargin = 0; bottomMargin = -look.px(8) })   // the bottom bar: fixed, always its full height
         setContentView(look.screen(card, null))
         // the first button on the card gets focus (the first fix, else Done)
         // Focus: the first fix button when it is on screen at the top of the steps; otherwise Done (it is always on screen), and

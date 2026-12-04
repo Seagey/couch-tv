@@ -538,7 +538,8 @@ def _home(h):
     # false: the clips never pause when the home sits idle, and the home never starts the screensaver
     if isinstance(h.get("scene_clips_idle"), bool):
         out["scene_clips_idle"] = h["scene_clips_idle"]
-    if isinstance(h.get("ambient_weather"), bool):
+    # true: rain, snow and fog follow the real weather; "snow" or "rain": that effect shows all the time; false: off
+    if isinstance(h.get("ambient_weather"), bool) or h.get("ambient_weather") in ("snow", "rain"):
         out["ambient_weather"] = h["ambient_weather"]
     if isinstance(h.get("ambient_sun_grade"), bool):
         out["ambient_sun_grade"] = h["ambient_sun_grade"]

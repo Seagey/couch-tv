@@ -206,6 +206,7 @@ class SetupActivity : Activity() {
             second = second, secondKind = if (k == SetupSteps.HomeStep.EXPLAIN) SetupLook.Kind.LINK else SetupLook.Kind.GHOST,
             onSecond = { if (shownStep == SetupSteps.HomeStep.EXPLAIN) show(SetupSteps.Screen.HOME_HELP) else show(SetupSteps.Screen.OPEN_STEP) },
             extra = wakeLines(),
+            side = if (WakeRules.showsGetSetup(WakeRules.switchOnLine(WakeReturn.means(this), HomeRole.googleTv(this), WakeReturn.enabled(this)))) screens.getSetupSide() else null,
             settings = { show(SetupSteps.Screen.SETTINGS) })
     }
 

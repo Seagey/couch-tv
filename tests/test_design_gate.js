@@ -178,6 +178,17 @@ assert.ok(heavy.clean.objects.filter((o) => o.shade).length <= L.glow, "glows ar
 const keys = sandbox.window.CouchDesign.cost({ home: { ambient_weather: true, clock_style: "liquid", glass_amount: 4 }, objects: [{ id: "a", type: "text", text: "x", shade: "glow" }] }).map((i) => i[2]);
 for (const k of ["weatherfx", "liquid", "glassamount", "glow"]) assert.ok(keys.includes(k), "cost counts " + k);
 
+// ---- home.ambient_weather: true follows the real weather, "snow" or "rain" shows that effect all the time, false is off
+for (const v of [true, false, "snow", "rain"]) assert.strictEqual(plain(S({ home: { ambient_weather: v } })).home.ambient_weather, v, "ambient_weather " + v + " is kept");
+for (const v of ["hail", "yes", 1, null, "Snow", ["snow"]]) assert.strictEqual((plain(S({ home: { ambient_weather: v } })).home || {}).ambient_weather, undefined, "ambient_weather " + JSON.stringify(v) + " is dropped");
+for (const v of ["snow", "rain"]) {
+  const trimmed = C({ home: { ambient_weather: v, ambient_sun_grade: true, moving_tiles: true, clock_style: "liquid", glass_amount: 5, glass_icons: true },
+    background: { image: "backgrounds/grose-valley.jpg", blur: 40 },
+    objects: Array.from({ length: 40 }, (_, i) => ({ id: "k" + i, type: "text", text: "Hi", size: 60, shade: "glow", shadow: "strong", x: i * 40, y: 900 })) });
+  assert.strictEqual((trimmed.clean.home || {}).ambient_weather, undefined, "always " + v + " goes first on a design too heavy for the TV");
+}
+assert.ok(sandbox.window.CouchDesign.cost({ home: { ambient_weather: "snow" } }).map((i) => i[2]).includes("weatherfx"), "cost counts always snow");
+
 // ---- clock.at "scene" (Couch TV Studio's Couch Original): each scene's own clock place, behind its hills
 assert.strictEqual(plain(S({ elements: { clock: { at: "scene", behind: true } } })).elements.clock.at, "scene");
 assert.strictEqual(plain(S({ elements: { clock: { at: "anywhere" } } })).elements, undefined, "only at: scene is kept");

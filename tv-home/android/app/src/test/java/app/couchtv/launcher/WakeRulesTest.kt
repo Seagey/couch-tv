@@ -461,4 +461,15 @@ class WakeRulesTest {
         assertFalse(WakeRules.keepMissCounted(boot = true, lookBackCountedIt = false))
         assertFalse("a screen on wake is a new wake", WakeRules.keepMissCounted(boot = false, lookBackCountedIt = true))
     }
+    @Test fun getCouchTvSetupQrWordsAndWhereItShows() {
+        assertEquals("https://couchtv.joshuaseage.com/get/", WakeRules.GET_SETUP_URL)
+        assertEquals("Get Couch TV Setup", WakeRules.GET_SETUP_TITLE)
+        assertEquals("Scan to put it on a computer.", WakeRules.GET_SETUP_LINE)
+        assertFalse(WakeRules.GET_SETUP_LINE.contains('–') || WakeRules.GET_SETUP_LINE.contains('—'))
+        // Step 1 shows it where its switch on line points at a computer, and not where Couch TV opens by itself
+        assertTrue(WakeRules.showsGetSetup(WakeRules.switchOnLine(means(watchBuild = false), true)))
+        assertTrue(WakeRules.showsGetSetup(WakeRules.switchOnLine(means(play = true), false)))
+        assertFalse(WakeRules.showsGetSetup(WakeRules.switchOnLine(means(), true, enabled = false)))
+        assertFalse(WakeRules.showsGetSetup(""))
+    }
 }

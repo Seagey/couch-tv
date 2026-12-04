@@ -61,7 +61,8 @@
       if (snap.scene_seconds > 0) home.scene_seconds = Math.round(snap.scene_seconds);
       ["glass", "clock_style"].forEach(function (k) { if (typeof snap[k] === "string") home[k] = snap[k]; });
       if (snap.digits === "arab" || snap.digits === "latin") home.digits = snap.digits;
-      ["glass_icons", "ambient_weather", "ambient_sun_grade", "lighter", "keep_watching", "now_playing", "moving_tiles"].forEach(function (k) { if (typeof snap[k] === "boolean") home[k] = snap[k]; });
+      ["glass_icons", "ambient_sun_grade", "lighter", "keep_watching", "now_playing", "moving_tiles"].forEach(function (k) { if (typeof snap[k] === "boolean") home[k] = snap[k]; });
+      if (typeof snap.ambient_weather === "boolean" || snap.ambient_weather === "snow" || snap.ambient_weather === "rain") home.ambient_weather = snap.ambient_weather;   // true: the real weather; "snow" or "rain": always
       // the Night dock's style (classic, or the Mac-style wave)
       if (snap.dock_style === "mac" || snap.dock_style === "classic") home.dock = snap.dock_style;
       if (snap.glass_amount > 0) home.glass_amount = snap.glass_amount;

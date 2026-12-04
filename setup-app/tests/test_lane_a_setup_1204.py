@@ -64,6 +64,15 @@ class LinkedJourney(unittest.TestCase):
             pg.wait_for_timeout(200)
         self.fail(f"#wake-line never said {words!r}: {pg.inner_text('#wake-line')!r}")
 
+    def shown(self, pg, section, words):
+        """The line on this screen is on show (not only in the page's text) and says `words`."""
+        line = pg.locator(f'section[data-step="{section}"] .wake-copy-line')
+        for _ in range(50):
+            if line.is_visible() and words in line.inner_text():
+                return
+            pg.wait_for_timeout(200)
+        self.fail(f"the line on {section} is not on show with {words!r}: visible={line.is_visible()} text={line.inner_text()!r}")
+
     def box(self, pg, section):
         return pg.locator(f'section[data-step="{section}"] .wake-box')
 
@@ -76,10 +85,21 @@ class LinkedJourney(unittest.TestCase):
         self.assertEqual(hconfig.load()["mode"], "helper")
         self.assertTrue(self.box(pg, "poweron").is_visible())
         self.assertTrue(self.box(pg, "poweron").is_checked())
+        # untick and tick again on this screen: each says its own line, on show
+        self.box(pg, "poweron").uncheck()
+        self.shown(pg, "poweron", "Couch TV opens when you press Home")
+        self.box(pg, "poweron").check()
+        self.shown(pg, "poweron", "Couch TV Helper will open")
+        self.assertEqual(len(hconfig.load()["wake_tvs"]), 1)
         pg.click("#power-go")
         pg.wait_for_selector('section[data-step="connect"]:not([hidden])', timeout=30000)
         self.assertTrue(self.box(pg, "connect").is_visible())
         self.assertTrue(self.box(pg, "connect").is_checked())
+        self.box(pg, "connect").uncheck()
+        self.shown(pg, "connect", "Couch TV opens when you press Home")
+        self.box(pg, "connect").check()
+        self.shown(pg, "connect", "Couch TV Helper will open")
+        self.assertEqual(len(hconfig.load()["wake_tvs"]), 1)
         pg.click("#cn-go")
         pg.wait_for_selector('section[data-step="connect-done"]:not([hidden])', timeout=30000)
         self.assertTrue(self.box(pg, "connect-done").is_visible())
@@ -87,13 +107,24 @@ class LinkedJourney(unittest.TestCase):
         # it can be unticked here, and the TV leaves the helper's list
         self.box(pg, "connect-done").uncheck()
         self.says(pg, "Couch TV opens when you press Home")
+        self.shown(pg, "connect-done", "Couch TV opens when you press Home")
         self.assertEqual(hconfig.load()["wake_tvs"], [])
         self.box(pg, "connect-done").check()
         self.says(pg, "Couch TV Helper will open")
+        self.shown(pg, "connect-done", "Couch TV Helper will open")      # re-ticking after an untick shows the line again
         self.assertEqual(len(hconfig.load()["wake_tvs"]), 1)
         pg.click("#cd-home")
         pg.wait_for_selector('section[data-step="done"]:not([hidden])')
         self.assertTrue(pg.is_checked("#wake-on"))
+        # the same on All set: untick says Home opens it, re-tick says the helper will, both on show
+        pg.uncheck("#wake-on")
+        self.says(pg, "Couch TV opens when you press Home")
+        self.assertTrue(pg.is_visible("#wake-line"))
+        self.assertEqual(hconfig.load()["wake_tvs"], [])
+        pg.check("#wake-on")
+        self.says(pg, "Couch TV Helper will open")
+        self.assertTrue(pg.is_visible("#wake-line"), "re-ticking after an untick shows the line again")
+        self.assertEqual(len(hconfig.load()["wake_tvs"]), 1)
 
     def test_airtouch_shows_a_connect_button_that_connects_it(self):
         from couchtv_setup import smarthome

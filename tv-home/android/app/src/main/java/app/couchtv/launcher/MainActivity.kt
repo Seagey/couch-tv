@@ -971,6 +971,10 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun wakeOn(): Boolean = WakeReturn.enabled(this@MainActivity)
 
+        /** Home settings, This TV, Running: is a computer with Couch TV Setup looking after this TV right now (couchtv_helper_seen is fresh)? */
+        @JavascriptInterface
+        fun helperSeen(): Boolean = runCatching { WakeReturn.helperFresh(this@MainActivity) }.getOrDefault(false)
+
         @JavascriptInterface
         fun setWakeOn(on: Boolean): Boolean {
             WakeReturn.setEnabled(this@MainActivity, on)

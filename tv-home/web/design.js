@@ -630,7 +630,7 @@
     return out;
   }
   var HOME_PICK = { glass: ["on", "lite", "off"], clock_style: ["frosted", "liquid"], digits: ["latin", "arab"], dock: ["classic", "mac"], clock: ["12h", "24h"] };
-  var HOME_BOOL = ["glass_icons", "ambient_weather", "ambient_sun_grade", "moving_tiles", "lighter", "keep_watching", "now_playing", "waveform"];
+  var HOME_BOOL = ["glass_icons", "ambient_sun_grade", "moving_tiles", "lighter", "keep_watching", "now_playing", "waveform"];
   function sanitize(raw) {
     NOTES = [];
     raw = obj(raw);
@@ -642,6 +642,8 @@
     put(h, "dock_size", SAN.n(hm.dock_size, 1, 10, true));
     Object.keys(HOME_PICK).forEach(function (k) { put(h, k, SAN.pick(hm[k], HOME_PICK[k])); });
     HOME_BOOL.forEach(function (k) { put(h, k, SAN.b(hm[k])); });
+    // rain and snow: true follows the real weather, "snow" or "rain" shows that effect all the time, false is off (older designs only have true and false)
+    put(h, "ambient_weather", hm.ambient_weather === "snow" || hm.ambient_weather === "rain" ? hm.ambient_weather : SAN.b(hm.ambient_weather));
     if (Object.keys(h).length) out.home = h;
     var el = obj(raw.elements), e = {};
     ["clock", "date", "weather", "people", "quick", "keep_watching", "dock"].forEach(function (k) {

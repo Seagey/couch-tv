@@ -342,6 +342,13 @@ object WakeRules {
     const val HELPER_LOOK_EVERY_MS = 3_000L
     const val HELPER_LOOK_FOR_MS = 60_000L
 
+    /** "Get Couch TV Setup": a QR to the page that puts Couch TV Setup on a computer, beside the steps that need no computer (mockup 6, 5 Dec 2026). */
+    const val GET_SETUP_URL = "https://couchtv.joshuaseage.com/get/"
+    const val GET_SETUP_TITLE = "Get Couch TV Setup"
+    const val GET_SETUP_LINE = "Scan to put it on a computer."
+    /** Step 1 shows the QR only where its "When you switch the TV on" line points at a computer. */
+    fun showsGetSetup(switchOn: String): Boolean = switchOn.contains(COMPUTER_LINE)
+
     const val FIX_BUTTON = "Fix it for me"
     const val FIX_LINE = "Your computer will fix this. It takes about 10 seconds."
     const val FIX_WORKING = "Your computer is fixing it now."

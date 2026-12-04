@@ -82,6 +82,8 @@ ok(Math.abs(r.width / r.height - 16 / 9) < 0.01, "posters are 16:9 (" + r.width 
 ok(Math.floor((r.clip.width + r.step - r.width) / r.step) >= 6, "six posters fit across where three cards did");
 
 // 3. along the row: the focused poster is always in view, with its title under it and above the dock
+// The home now starts on Keep watching (start_focus defaults to keep_watching, "main content first"), so go up to the people first
+await press("ArrowUp");
 await press("ArrowDown");
 r = await row();
 ok(r.index === 0, "Down from the people lands on the first poster");
@@ -115,6 +117,7 @@ ok(r.zone === "shelf" && r.index === 2, "Up goes back to the same poster");
 
 // 5. a song: Now playing stays the first card, the posters slide beside it
 await open("keep=11&kwstyle=poster&music=1");
+await press("ArrowUp");     // the home starts on the row now: back up to the people, then Down
 await press("ArrowDown");
 r = await row();
 ok(r.zone === "np", "with a song playing, Down lands on Now playing first");
@@ -158,7 +161,7 @@ r = await row();
 ok(!r.poster && r.kinds.every((k) => k === "show") && r.width === 320, "Classic keeps its own poster size");
 await open("keep=11&kwstyle=poster&look=loop");
 r = await row();
-ok(!r.poster && r.kinds.every((k) => k === "tile lcard"), "the Loop look keeps its thumbnails");
+ok(!r.poster && r.kinds.every((k) => k.replace(/\s*\b(focus|fz)\b/g, "") === "tile lcard"), "the Loop look keeps its thumbnails");   // the home starts on the row, so the first one carries "focus"
 
 ok(errors.length === 0, "no page errors: " + errors.join("; "));
 await browser.close();

@@ -265,6 +265,8 @@ class HomeActivity : Activity() {
         /** A Keep watching card from Android's Watch Next rows (#122): the page opens it here, as the TV home app does. */
         @JavascriptInterface fun openWatchNext(id: String): Boolean = runCatching { WatchNext.open(id) }.getOrDefault(false)
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        /** Home settings, This TV, Running: is a computer with Couch TV Setup looking after this TV right now (couchtv_helper_seen is fresh)? */
+        @JavascriptInterface fun helperSeen(): Boolean = runCatching { WakeReturn.helperFresh(this@HomeActivity) }.getOrDefault(false)
         /** Total memory in MB (0 if unknown), sent with a design fetch only (design-code.js, TvReport.kt). */
         @JavascriptInterface fun memoryMb(): Int = TvReport.memoryMb(this@HomeActivity)
         /** The kind of TV (platform, sdk, memMb, res, model) as JSON, sent with a design fetch only (TvReport.profileJson). */
