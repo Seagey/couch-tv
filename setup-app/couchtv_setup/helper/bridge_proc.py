@@ -55,6 +55,63 @@ def run_mcp():
     return 0
 
 
+def port_state(port, timeout=1.0):
+    """What holds this port on this computer: "free" (nothing listens), "bridge" (a Couch TV bridge answers /api/health) or "other"."""
+    import json
+    import socket
+    import urllib.request
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout).close()
+    except OSError:
+        return "free"
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=timeout) as r:
+            data = json.loads(r.read(4000).decode("utf-8", "replace"))
+        if isinstance(data, dict) and "tv_connected" in data:
+            return "bridge"
+    except Exception:
+        pass
+    return "other"
+
+
+BRIDGE_ALREADY = "A Couch TV bridge is already running on this computer, so the helper uses it."
+
+
+def choose_port(port, state=port_state, tries=20):
+    """Before the helper starts its own bridge: (port, how, words). "free": start it there. "bridge": a bridge (option B) already answers
+    there, so a second one is not started (words says so). "moved": something else held the port, so the next free one is used (words says
+    which). "busy": nothing free was found, the first port is kept and the supervisor retries."""
+    st = state(port)
+    if st == "free":
+        return port, "free", ""
+    if st == "bridge":
+        return port, "bridge", BRIDGE_ALREADY
+    for p in range(port + 1, min(65535, port + 1 + tries)):
+        if state(p) == "free":
+            return p, "moved", f"Port {port} is in use by another program, so the helper's bridge uses {p}."
+    return port, "busy", f"Port {port} is in use by another program."
+
+
+class ExternalBridge:
+    """Stands in for the Supervisor when a bridge the person already runs answers on the port: nothing is started or stopped."""
+    paused = False
+
+    def alive(self):
+        return True
+
+    def start(self):
+        pass
+
+    def pause(self):
+        pass
+
+    def resume(self):
+        pass
+
+    def stop(self):
+        pass
+
+
 def backoff(failures):
     return min(60, 2 ** max(1, failures))
 

@@ -100,6 +100,8 @@ def build(state):
         items.append({"id": "tv%d" % i, "label": tv_line(tv, state), "enabled": False})
     for i, w in enumerate(state.get("wake") or []):
         items.append({"id": "wake%d" % i, "label": wake_line(w), "enabled": False})
+    if state.get("bridge_note"):
+        items.append({"id": "bridgenote", "label": state["bridge_note"], "enabled": False})
     items += [{"id": "-"},
               {"id": "studio", "label": "Open Couch TV Studio", "enabled": True},
               {"id": "setup", "label": "Add or change a TV...", "enabled": True},

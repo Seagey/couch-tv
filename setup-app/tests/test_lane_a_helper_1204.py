@@ -316,5 +316,90 @@ class FixItReadsBack(unittest.TestCase):
         self.assertFalse(autostart.repair(tv))
 
 
+class TheTvsOwnSwitch(unittest.TestCase):
+    def wake(self, value):
+        tv = WakeTv("google")
+        if value is not None:
+            tv.settings[wakewatch.OPEN_KEY] = value
+        w = watcher(tv)
+        w.step()
+        tv.awake = False
+        w.step()
+        tv.awake = True
+        tv.front_pkg = GOOGLE_HOME
+        return tv, w, w.step()
+
+    def test_off_means_nothing_at_a_wake(self):
+        tv, w, event = self.wake("0")
+        self.assertEqual(tv.started(), [])
+        self.assertEqual(event, "woke")
+
+    def test_missing_or_anything_else_is_on(self):
+        for value in (None, "1", "banana"):
+            tv, w, event = self.wake(value)
+            self.assertEqual(event, "opened", value)
+            self.assertEqual(len(tv.started()), 1)
+
+
+class PortClash(unittest.TestCase):
+    def test_a_free_port_is_used(self):
+        from couchtv_setup.helper import bridge_proc
+        self.assertEqual(bridge_proc.choose_port(5400, state=lambda p: "free"), (5400, "free", ""))
+
+    def test_a_bridge_already_there_is_used_and_not_started_twice(self):
+        from couchtv_setup.helper import bridge_proc
+        port, how, words = bridge_proc.choose_port(5400, state=lambda p: "bridge")
+        self.assertEqual((port, how), (5400, "bridge"))
+        self.assertEqual(words, "A Couch TV bridge is already running on this computer, so the helper uses it.")
+        ext = bridge_proc.ExternalBridge()
+        self.assertTrue(ext.alive())
+        ext.start()
+        ext.stop()
+
+    def test_something_else_on_the_port_moves_to_the_next_free_one(self):
+        from couchtv_setup.helper import bridge_proc
+        held = {5400: "other", 5401: "other", 5402: "free"}
+        self.assertEqual(bridge_proc.choose_port(5400, state=lambda p: held.get(p, "free"))[:2], (5402, "moved"))
+        none = bridge_proc.choose_port(5400, state=lambda p: "other", tries=3)
+        self.assertEqual(none[:2], (5400, "busy"))
+
+    def test_real_sockets_tell_free_bridge_and_other_apart(self):
+        import json as _json
+        import socket
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from couchtv_setup.helper import bridge_proc
+
+        class Health(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = _json.dumps({"ok": True, "tv_connected": False, "adb": False, "version": "1"}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+        srv = HTTPServer(("127.0.0.1", 0), Health)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.assertEqual(bridge_proc.port_state(srv.server_address[1]), "bridge")
+        other = socket.socket()
+        other.bind(("127.0.0.1", 0))
+        other.listen(5)
+        self.addCleanup(other.close)
+        self.assertEqual(bridge_proc.port_state(other.getsockname()[1], timeout=0.3), "other")
+        free = socket.socket()
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+        free.close()
+        self.assertEqual(bridge_proc.port_state(port), "free")
+
+    def test_the_menu_says_it_in_one_plain_line(self):
+        items = menu.build({"running": True, "tvs": [], "wake": [], "bridge_note": "A Couch TV bridge is already running on this computer, so the helper uses it."})
+        self.assertIn("A Couch TV bridge is already running on this computer, so the helper uses it.", menu.labels(items))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -664,7 +664,7 @@ class Page(unittest.TestCase):
         pg.click("#setup-start")
         pg.wait_for_selector("#found .tvc")
         self.assertIn("Needs the Helper", pg.locator("#found .tvc").nth(0).inner_text())
-        pg.get_by_role("button", name="Set up the helper").click()
+        pg.get_by_role("button", name="Set up the helper").first.click()
         self.assertEqual(step(pg), "helper-tv")
         self.assertIn("Your Samsung TV needs the helper.", pg.inner_text("#helper-tv-title"))
         pg.click("#back")

@@ -37,6 +37,7 @@ class Controller:
         except Exception:
             self._node = ("", "")
 
+    bridge_note = ""        # one plain line when the bridge on this port was already running, or its port was moved (bridge_proc.choose_port)
     _matter_busy = False
     matter_words = ""
 
@@ -53,6 +54,8 @@ class Controller:
         st["awake"] = {"needed": any(t["kind"] in hconfig.KINDS for t in self.cfg["tvs"]) or bool(self.cfg.get("wake_tvs")),
                        "allow_sleep": self.cfg["allow_sleep"]}
         st["wake"] = self.wakes.snapshot()
+        if self.bridge_note:
+            st["bridge_note"] = self.bridge_note
         if self.matter_words:
             st["matter"] = self.matter_words        # N13b: what Matter's first set up is doing, or why it did not work
         return st

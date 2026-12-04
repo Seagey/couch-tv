@@ -61,11 +61,20 @@ def _run(cfg, data, no_tray):
     except Exception:
         pass
     srv = _start_direct()
+    # Two bridges never share a port: one the person already runs (option B) is used, and a port something else holds is skipped
+    port, how, words = bridge_proc.choose_port(cfg["port"])
+    if how == "moved":
+        cfg["port"] = port
+        hconfig.save(cfg, data)
     cfg_path = hconfig.write_bridge_config(known, cfg, data)
-    sup = bridge_proc.Supervisor(bridge_proc.child_command(), bridge_proc.child_env(cfg_path, paths.data() / "helper-data", cfg["port"]))
-    (paths.data() / "helper-data").mkdir(parents=True, exist_ok=True)
-    sup.start()
+    if how == "bridge":
+        sup = bridge_proc.ExternalBridge()
+    else:
+        sup = bridge_proc.Supervisor(bridge_proc.child_command(), bridge_proc.child_env(cfg_path, paths.data() / "helper-data", cfg["port"]))
+        (paths.data() / "helper-data").mkdir(parents=True, exist_ok=True)
+        sup.start()
     ctl = control.Controller(data, sup, known)
+    ctl.bridge_note = words
     ctl.start_background()
     url = fallback.serve(ctl)
     print("Couch TV Helper is running. Menu page: " + url)

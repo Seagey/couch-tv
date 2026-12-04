@@ -48,6 +48,7 @@ REJECTED_WORDS = "Open Couch TV Setup and press Find the TV to link this TV agai
 #   REQUEST_KEY    written by the card when the person presses Fix it for me: its time in milliseconds. Read on every awake poll.
 #   RESULT_KEY     written here when the fix is done: "<request>:working" when claimed, then "<request>:<ok|power|check|failed>". The card shows plain words for it.
 HEARTBEAT_KEY, REQUEST_KEY, RESULT_KEY = autostart.HEARTBEAT_KEY, autostart.REQUEST_KEY, autostart.RESULT_KEY
+OPEN_KEY = "couchtv_open_on_switch_on"    # the TV's own switch for opening Couch TV at switch on (0 Off, 1 On; the home app writes it)
 HEARTBEAT_EVERY = 90      # seconds between heartbeats (the card counts one under two minutes old as fresh): about 960 rewrites a day, not 2,900
 REQUEST_MAX_AGE = 180     # a request older than this (the card was closed long ago) is cleared and not acted on
 REQUEST_RE = re.compile(r"[0-9]{10,16}")      # ASCII digits only (used with fullmatch)
@@ -390,6 +391,12 @@ class WakeWatcher:
         on the TV's own home. An empty front, Settings and its FallbackHome are the TV still changing, never "something else"."""
         self.state = "looking"
         boot, self.boot = self.boot, False
+        # The TV's own switch (Home settings, This TV, "Open Couch TV when the TV comes on") writes this setting: 0 is Off, and then nothing
+        # at all happens at a wake. Missing, or anything else, is On.
+        if (self.tv.shell(f"settings get global {OPEN_KEY}") or "").strip() == "0":
+            self.state = "watching"
+            self.last_words = "The TV's own switch for opening Couch TV at switch on is Off, so nothing was done."
+            return "woke"
         try:
             self._check_watch(force=True)
         except TvError:
