@@ -1,0 +1,95 @@
+package dev.couchtv.ontv
+
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
+import android.util.Log
+
+/**
+ * The on-TV app looks after itself, like the TV home app's WatchRepair (AUTOSTART-1204 fix 5). About every 15
+ * minutes, and at each start, even after the TV killed the app: re-checks the Home button watch and the
+ * permissions that let Couch TV come back when the TV is switched on, and puts back what an update, a TCL
+ * AUTO_START reset or an installed app took away. Everything it does uses grants the app already holds
+ * (secure settings, or its own ADB link), changes nothing for the person to see, and never touches the TV's
+ * own home. Not in the Play build (PlayRules.changesTvRules, switchesWatchOnItself).
+ */
+class SelfRepair : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        Thread {
+            runCatching { repair(applicationContext) }.onFailure { Log.w(TAG, "repair failed: ${it.message}") }
+            jobFinished(params, false)
+        }.start()
+        return true
+    }
+    override fun onStopJob(params: JobParameters): Boolean = true
+
+    companion object {
+        private const val TAG = "couchtv.selfrepair"
+        private const val JOB_ID = 43018
+        private const val EVERY_MS = 15 * 60_000L
+
+        fun schedule(c: Context) {
+            runCatching {
+                val js = c.getSystemService(JobScheduler::class.java) ?: return
+                if (js.getPendingJob(JOB_ID) == null) {
+                    js.schedule(JobInfo.Builder(JOB_ID, ComponentName(c, SelfRepair::class.java)).setPeriodic(EVERY_MS).setPersisted(true).build())
+                    Log.i(TAG, "scheduled the self check")
+                }
+            }.onFailure { Log.w(TAG, "could not schedule: ${it.message}") }
+            // and once now, a little after the app starts
+            Thread { Thread.sleep(8_000); runCatching { repair(c.applicationContext) } }.start()
+        }
+
+        /** The apps ops that let a background start, usage events and the watch through (nothing new is asked for). */
+        private const val PREFS = "couchtv_selfrepair"
+        private const val WAS_ON = "watch_was_on"
+        private const val DECLINED = "watch_declined"
+
+        fun declined(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(DECLINED, false)
+
+        /** The person turned the watch off (WatchService.onUnbind with the screen on, or Couch TV's own switch). */
+        fun markDeclined(c: Context) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DECLINED, true).apply() }
+
+        /** The person switched Make Home open Couch TV on again: the watch is wanted again. */
+        fun clearDeclined(c: Context) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DECLINED, false).apply() }
+
+        /** Is the watch in Android's list of switched on accessibility services? */
+        fun watchListed(c: Context): Boolean = runCatching {
+            val cur = android.provider.Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: ""
+            cur.split(':').any { it.startsWith(c.packageName + "/") && it.endsWith("WatchService") }
+        }.getOrDefault(false)
+
+        val OPS = listOf("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS", "ACCESS_RESTRICTED_SETTINGS")
+
+        fun repair(c: Context) {
+            if (!PlayRules.changesTvRules(BuildConfig.FLAVOR)) return
+            // 1. the watch: switch it back on when it is gone (never against the person's choice), bind it again when it is listed but not running
+            val listed = watchListed(c)
+            val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val choice = FireHomeWindow.watchChoice(listed, p.getBoolean(WAS_ON, false), p.getBoolean(DECLINED, false), App.homeEnabled(c))
+            p.edit().putBoolean(WAS_ON, choice.wasOn).putBoolean(DECLINED, choice.declined).apply()
+            if (choice.enable) FireHome.selfEnableWatchNow()
+            if (Variant.hasWatch && listed && !WatchService.connected) HisenseAllow.rebindWatch(c)
+            // 2. Hisense's allow list for starting at boot
+            HisenseAllow.maintain(c)
+            // 3. the permissions and the home, over the app's own ADB link, only while it is connected,
+            //    and only while the home switch or the watch is on (never against a person who switched both off)
+            if (!Adb.connected) return
+            if (!App.homeEnabled(c) && !listed) return
+            val me = c.packageName
+            for (op in OPS) {
+                if (op == "ACCESS_RESTRICTED_SETTINGS" && Build.VERSION.SDK_INT < 33) continue
+                runCatching { Adb.shell("appops set $me $op allow", 8_000) }
+            }
+            if (Build.MANUFACTURER.equals("TCL", ignoreCase = true)) runCatching { Adb.shell("appops set $me AUTO_START allow", 8_000) }
+            if (App.homeEnabled(c) && !HomeRole.held(c)) {
+                Log.i(TAG, "Couch TV is not the home any more: setting it again")
+                runCatching { Adb.shell("cmd package set-home-activity $me/.HomeAlias", 8_000) }
+            }
+        }
+    }
+}

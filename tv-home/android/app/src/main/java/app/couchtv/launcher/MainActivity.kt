@@ -237,6 +237,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        WakeReturn.oursResumed(this)
         WakeMask.homeChanged()
         // the page's timers and script were paused while another app or the screensaver was in front
         web?.resumeTimers(); web?.onResume()
@@ -283,6 +284,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        WakeReturn.oursPaused(this)
         wakeFrame = null
         try {
             val lp = window.attributes
@@ -955,6 +957,20 @@ class MainActivity : Activity() {
         /** Is couch-tv the home? "held", "google_tv" (explain the Home button watch) or "ask" (HomeRole.kt, #98). */
         @JavascriptInterface
         fun homeState(): String = HomeRole.state(this@MainActivity)
+
+        /** Step 1's plain "When you switch the TV on" line (WakeRules.switchOnLine): what this TV will really do. */
+        @JavascriptInterface
+        fun switchOnLine(): String = try {
+            val google = runCatching { packageManager.getPackageInfo(WakeRules.GOOGLE_TV_HOME, 0); true }.getOrDefault(false)
+            WakeRules.switchOnLine(WakeReturn.means(this@MainActivity), google, WakeReturn.enabled(this@MainActivity))
+        } catch (e: Exception) { "" }
+
+        /** Home settings, Open Couch TV when the TV comes on (WakeReturn): is it on? */
+        @JavascriptInterface
+        fun wakeOn(): Boolean = WakeReturn.enabled(this@MainActivity)
+
+        @JavascriptInterface
+        fun setWakeOn(on: Boolean): Boolean { WakeReturn.setEnabled(this@MainActivity, on); return on }
 
         /** Asks Android to make couch-tv the home (its own chooser). False when this TV has none. */
         @JavascriptInterface

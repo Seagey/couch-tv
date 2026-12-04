@@ -54,4 +54,34 @@ class FireHomeWindowTest {
         assertFalse(FireHomeWindow.justRestarted(3 * 60 * 60_000L))
         assertFalse(FireHomeWindow.justRestarted(-1))
     }
+
+    // the self repair never fights the person (row 4 of the 4 Dec review)
+    @Test fun neverSwitchedOnBeforeIsSwitchedOnWhileHomeIsOn() {
+        assertTrue(FireHomeWindow.watchChoice(listed = false, wasOn = false, declined = false, homeOn = true).enable)
+        assertFalse(FireHomeWindow.watchChoice(listed = false, wasOn = false, declined = false, homeOn = false).enable)
+    }
+    @Test fun droppedByAndroidAfterItWasOnIsPutBack() {
+        // N2: a force stop, a crash or a memory clean takes the watch out of the list: that is not the person's no
+        val c = FireHomeWindow.watchChoice(listed = false, wasOn = true, declined = false, homeOn = true)
+        assertTrue(c.enable); assertFalse(c.declined)
+        // with the home switch off nothing is switched on
+        assertFalse(FireHomeWindow.watchChoice(listed = false, wasOn = true, declined = false, homeOn = false).enable)
+    }
+    @Test fun turnedOffByThePersonStaysOff() {
+        val c = FireHomeWindow.watchChoice(listed = false, wasOn = true, declined = true, homeOn = true)
+        assertFalse(c.enable); assertTrue(c.declined)
+        val later = FireHomeWindow.watchChoice(listed = false, wasOn = c.wasOn, declined = c.declined, homeOn = true)
+        assertFalse(later.enable); assertTrue(later.declined)
+    }
+    @Test fun anUnbindWithTheScreenOnIsThePersonsChoice() {
+        assertTrue(FireHomeWindow.unbindIsChoice(screenOn = true, sinceOwnChangeMs = 1_000_000L))
+        // standby kills, and our own rebind, are not
+        assertFalse(FireHomeWindow.unbindIsChoice(screenOn = false, sinceOwnChangeMs = 1_000_000L))
+        assertFalse(FireHomeWindow.unbindIsChoice(screenOn = true, sinceOwnChangeMs = 1_500L))
+        assertFalse(FireHomeWindow.unbindIsChoice(screenOn = true, sinceOwnChangeMs = FireHomeWindow.OWN_CHANGE_MS))
+    }
+    @Test fun switchedOnAgainByThePersonForgetsTheNo() {
+        val c = FireHomeWindow.watchChoice(listed = true, wasOn = false, declined = true, homeOn = true)
+        assertTrue(c.wasOn); assertFalse(c.declined); assertFalse(c.enable)
+    }
 }

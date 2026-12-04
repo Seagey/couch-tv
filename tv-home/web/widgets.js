@@ -1033,7 +1033,7 @@
     var pick = setting(o, env, "scene"), sc = GLASS.indexOf(pick) >= 0 ? pick : GLASS.indexOf(dataOf(env).scene) >= 0 ? dataOf(env).scene : "night";
     var p = clockParts(nowIn(o, env), o, env), fs = tallFs(root, b, p.t.length);
     var tEl = E("div", "", TALL + "font-size:" + px(fs) + ";text-align:center;" +
-      "color:rgba(255,255,255,.88);background-image:url(" + CW.base + "backgrounds/scene-" + sc + "-glass.jpg);background-size:1920px 1080px;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;" +
+      "color:rgba(255,255,255,.88);background-image:url(" + CW.base + "backgrounds/scene-" + sc + "-glass.jpg);background-size:1920px 1080px;background-position:center;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;" +
       "filter:drop-shadow(0 8px 30px rgba(0,0,0,.25))", [p.t]);
     add(root, E("div", "cw-col", "height:100%;justify-content:center", [tEl]));
     live(root, 1000, function () { tEl.textContent = clockParts(nowIn(o, env), o, env).t; });
@@ -2741,6 +2741,7 @@
   function binDay(q) { var v = q.weekday; if (v === undefined || v === null || v === "" || v === "none") return null; v = +v; return isFinite(v) && v >= 0 && v <= 6 ? Math.round(v) : null; }
   R.bins = function (root, o, b, env) {
     var q = op(o), d = now();
+    if (q.weekday === "none") return empty(root, b, "calendar", "No bin night", "Nothing to put out");
     var wd = binDay(q) === null ? 3 : binDay(q), ahead = (wd - d.getDay() + 7) % 7;
     var when = ahead === 0 ? "Tonight" : ahead === 1 ? "Tomorrow night" : DAYS[wd] + " night";
     var night = new Date(d.getFullYear(), d.getMonth(), d.getDate() + ahead), week = Math.floor((night.getTime() / 86400000 - (q.anchor || 0)) / 7);
@@ -3491,6 +3492,7 @@
       E("div", "cw-col", "margin-left:" + gapL + "px;min-width:0;flex:0 1 auto", [E("div", b.w < 460 ? "cw-t25" : "cw-t29", "font-weight:680;" + TWO, [m.name]), E("div", "cw-t23 cw-ell", "", [m.full])])]));
   };
   CR.bins = function (root, o, b, env) {
+    if (q.weekday === "none") return empty(root, b, "calendar", "No bin night", "Nothing to put out");
     var q = op(o), d = now(), wd = binDay(q) === null ? 3 : binDay(q), ahead = (wd - d.getDay() + 7) % 7;
     if (!env.demo && binDay(q) === null) return empty(root, b, "calendar", "Set your bin night in this widget's settings", "");
     var when = ahead === 0 ? "Tonight" : ahead === 1 ? "Tomorrow" : DAYS[wd].slice(0, 3) + " night";

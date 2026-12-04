@@ -35,6 +35,13 @@ object PlayRules {
      * typing, opening apps and what is playing stay.
      */
     fun changesTvRules(store: String) = !play(store)
+    /**
+     * Opens Couch TV by itself when the TV is switched on (WakeReturn). Not in Play: its only background start
+     * exemption there is the watch, and the disclosure covers Home presses only, so in Play the watch brings Couch
+     * TV back on a Home press and nothing opens at power on. No Fix it card either (it would ask for permissions
+     * the Play manifest leaves out).
+     */
+    fun opensAtPowerOn(store: String) = !play(store)
     /** A picture of whatever is on screen (/api/screenshot). Not in Play. */
     fun screenshots(store: String) = !play(store)
     /** Web link cards open the TV's browser (TV quality TV-WB says a TV app must not). Play: a QR code for the phone. */

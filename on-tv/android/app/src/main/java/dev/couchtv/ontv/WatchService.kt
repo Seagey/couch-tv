@@ -23,6 +23,16 @@ class WatchService : AccessibilityService() {
         start()
     }
     private fun start() { connected = true; FireHome.readHomes(); applyKeyFilter(); FireHome.onWatchConnected() }
+    /**
+     * Android unbinds the service when the person switches it off in Accessibility. A force stop or a crash kills the
+     * process with no unbind, and the standby kills happen with the screen off, so those are not the person's no
+     * (N2, 4 Dec review): the self repair puts the watch back. Our own rebind is told apart by its timestamp.
+     */
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        val screenOn = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive == true }.getOrDefault(false)
+        if (FireHomeWindow.unbindIsChoice(screenOn, android.os.SystemClock.elapsedRealtime() - ownChangeAt)) runCatching { SelfRepair.markDeclined(applicationContext) }
+        return super.onUnbind(intent)
+    }
     override fun onDestroy() { connected = false; if (instance === this) instance = null; super.onDestroy() }
     override fun onInterrupt() {}
     private fun mayAct() = PlayRules.watchMayAct(BuildConfig.FLAVOR, Variant.agreed())
@@ -32,8 +42,10 @@ class WatchService : AccessibilityService() {
         val pkg = e.packageName?.toString(); val cls = e.className?.toString()
         FireHome.seen(pkg, cls)
         when {
-            FireHome.isAmazonHome(pkg, cls) -> FireHome.onAmazonHome()
             FireHome.isPatchWall(pkg, cls) -> FireHome.onPatchWall()
+            // "Open Couch TV when the TV comes on" is Off: the TV's own home coming up right after a wake is the TV waking, not a Home press
+            runCatching { WakeReturn.ignoreHomeNow(this) }.getOrDefault(false) -> android.util.Log.i("couchtv.watch", "home right after a wake, the switch is Off: left alone")
+            FireHome.isAmazonHome(pkg, cls) -> FireHome.onAmazonHome()
             else -> FireHome.onOtherHome(pkg, cls)
         }
     }
@@ -72,6 +84,9 @@ class WatchService : AccessibilityService() {
 
     companion object {
         @Volatile var connected = false
+        /** elapsedRealtime of our own write to the accessibility list (a rebind or a switch off): the unbind that follows is not the person. */
+        @Volatile var ownChangeAt = -1_000_000L
+        fun ownChange() { ownChangeAt = android.os.SystemClock.elapsedRealtime() }
         private val isHisense = android.os.Build.MANUFACTURER.equals("Hisense", ignoreCase = true)
         @Volatile private var instance: WatchService? = null
         /** After "patchwall_replace" changes: start or stop filtering keys straight away. */

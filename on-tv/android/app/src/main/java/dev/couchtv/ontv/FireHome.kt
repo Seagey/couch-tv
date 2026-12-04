@@ -133,6 +133,7 @@ object FireHome {
             recentsAt = android.os.SystemClock.elapsedRealtime()
         }
         lastPkg = pkg
+        runCatching { WakeReturn.seen(App.instance, pkg) }
         amazonHomeInFront = isAmazonHome(pkg, cls)
     }
 
@@ -204,7 +205,7 @@ object FireHome {
     /** Cheap to call often: starts the watcher once, only while it is wanted. */
     fun poke() {
         if (!wanted) return
-        selfEnableWatch()
+        if (!SelfRepair.declined(App.instance)) selfEnableWatch()   // never against the person turning it off in Accessibility
         if (WatchService.connected) return   // event-driven: nothing to poll
         if (!(usageAllowed || Adb.everAllowed || Adb.paired)) return
         synchronized(lock) {
@@ -219,6 +220,7 @@ object FireHome {
      * computer), switch the accessibility watcher on, and back on when an update or a settings
      * reset switches it off.
      */
+    fun selfEnableWatchNow() = selfEnableWatch()
     private fun selfEnableWatch() {
         val c = App.instance
         // Play: only the person switches the watch on, in Android's settings, after the disclosure (PlayRules)

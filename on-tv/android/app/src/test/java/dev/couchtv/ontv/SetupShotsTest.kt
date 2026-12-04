@@ -53,7 +53,7 @@ class SetupShotsTest {
     }
 
     private val none = object : SettingsScreen.Actions {
-        override fun newCode() {}; override fun forgetPhones() {}; override fun keys() {}; override fun undo() {}; override fun accessibility() {}
+        override fun newCode() {}; override fun forgetPhones() {}; override fun keys() {}; override fun undo() {}; override fun accessibility() {}; override fun wake() {}
     }
     /** Settings with pretend data: this TV at 192.0.2.24, one phone paired, a live code. */
     private fun settings(name: String, w: Int, h: Int, item: SetupSettings.Item, strip: SetupSettings.Strip = SetupSettings.Strip.STEPS,
@@ -89,6 +89,7 @@ class SetupShotsTest {
         settings("settings-phone$suffix", w, h, SetupSettings.Item.PHONE) { it.stripButton }
         settings("settings-phone-ready$suffix", w, h, SetupSettings.Item.PHONE, SetupSettings.Strip.NONE) { it.newCode }
         settings("settings-phone-fire$suffix", w, h, SetupSettings.Item.PHONE, SetupSettings.Strip.FIRE) { it.row(SetupSettings.Item.PHONE) }
+        settings("settings-wake$suffix", w, h, SetupSettings.Item.WAKE) { it.wakeButton }
         settings("settings-undo$suffix", w, h, SetupSettings.Item.UNDO) { it.undoButton }
         settings("settings-help$suffix", w, h, SetupSettings.Item.HELP) { it.row(SetupSettings.Item.HELP) }
 

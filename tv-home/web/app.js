@@ -6997,6 +6997,8 @@
     var run = ALONE || ON_TV ? "run_alone" : OFFLINE ? "run_off" : data.bridge === false ? "run_quiet" : "run_bridge";
     var rows = [];
     if (thisTvName()) rows.push(info("tv-name", "Name", thisTvName()));
+    // Open Couch TV when the TV comes on: here at the top of This TV, not under More, Help and reset (emulator round 3, bug 6)
+    rows = rows.concat(wakeRows());
     rows.push(info("ver", t("about_version"), ver || t("about_web")));
     rows.push(info("run", t("about_running"), t(run)));
     // what the account sent (names, photos, town, guest Wi-Fi) is changed in the account; this takes it off the TV
@@ -9089,6 +9091,20 @@
     if (e === "update_busy") return t("hk_wait_update");
     if (e === "other_key" || e === "not_newer" || e === "space" || e === "adb" || e === "slow") return t("hk_err_" + e);
     return t("hk_err");
+  }
+  // "When you switch the TV on" (what this TV will really do, from the app's WakeRules) and the on/off row for
+  // Open Couch TV when the TV comes on. Only with the launcher behind the page; English words from the app.
+  function wakeRows() {
+    var line = "";
+    try { if (TV && TV.switchOnLine) line = String(TV.switchOnLine()); } catch (e) {}
+    if (!line) return [];
+    var rows = [info("wake-line", "When you switch the TV on", "", line.replace(/^When you switch the TV on: /, ""))];
+    var on = true;
+    try { on = !!TV.wakeOn(); } catch (e) {}
+    rows.push({ kind: "toggle", key: "wake-on", label: "Open Couch TV when the TV comes on", value: on ? t("on") : t("off"), act: function () {
+      try { TV.setWakeOn(!on); } catch (e) {}
+    } });
+    return rows;
   }
   function hkRows() {
     var h = hkRead(), v = h && h.view;

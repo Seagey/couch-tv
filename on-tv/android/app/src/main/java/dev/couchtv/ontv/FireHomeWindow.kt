@@ -29,4 +29,30 @@ internal object FireHomeWindow {
             else -> null
         }
     }
+
+    /** What the self repair does about the watch (row 4 and N2 of the 4 Dec review): [wasOn] it was listed on at an earlier look, [declined] the person turned it off, [enable] put it back now. */
+    class WatchChoice(val wasOn: Boolean, val declined: Boolean, val enable: Boolean)
+
+    /**
+     * The watch is put back unless the person turned it off. Listed: on, and any earlier no is forgotten (the person
+     * switched it on again). Not listed: Android also drops a service when the app is force stopped, crashes, or a TV's
+     * memory cleaner kills it, so "was listed, now gone" is not the person's no. Only [declined], which the watch
+     * writes when it is unbound with the screen on and the app alive (see [unbindIsChoice]), or when the person
+     * switches it off in Couch TV's own switch, keeps it off. Never listed: switched on while the home switch is on.
+     * Listed but not bound is the caller's rebind, not this rule.
+     */
+    fun watchChoice(listed: Boolean, wasOn: Boolean, declined: Boolean, homeOn: Boolean): WatchChoice {
+        if (listed) return WatchChoice(true, false, false)
+        return WatchChoice(wasOn, declined, homeOn && !declined)
+    }
+
+    /** Within this long of our own write to the accessibility list, an unbind is our own rebind, not the person. */
+    const val OWN_CHANGE_MS = 15_000L
+
+    /**
+     * The watch was unbound: is that the person switching it off? Yes when the screen is on and it was not our own
+     * rebind or repair. A force stop or a crash kills the process with no unbind at all, and a standby kill happens
+     * with the screen off.
+     */
+    fun unbindIsChoice(screenOn: Boolean, sinceOwnChangeMs: Long): Boolean = screenOn && sinceOwnChangeMs > OWN_CHANGE_MS
 }
