@@ -873,6 +873,8 @@ def api(method, path, body):
         sleep_test = body.get("sleep_test") is not False     # asked in the plan screen, ticked unless the person unticked it
 
         def setup(progress):
+            from . import autostart
+            autostart.wake_if_asleep(tv, to_home=False)    # a TV in standby (still answering ADB) is woken before anything else
             if not ontv_off and steps.ontv_home(tv)["takes_home"]:
                 r = steps.make_home(tv, "", ontv_home_switch_off=False)
                 r["apk"] = {"version": "none", "sha256": "", "checked": "nothing installed"}

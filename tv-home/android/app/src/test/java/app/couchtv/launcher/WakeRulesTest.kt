@@ -340,4 +340,63 @@ class WakeRulesTest {
         }
         for (c in listOf(WakeRules.FixCode.OK, WakeRules.FixCode.POWER, WakeRules.FixCode.CHECK, WakeRules.FixCode.FAILED, null)) assertTrue(WakeRules.fixWords(c).isNotEmpty())
     }
+
+    // ---- real TV test 4 Dec 2026 (Toshiba Google TV): the late restart reopen, and Google TV's own words
+    @Test fun aRestartReopenInTimeCountsAsComingOn() {
+        assertTrue(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = 30_000, handOpened = false))
+        assertTrue(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = WakeRules.RESTART_LATE_MS, handOpened = false))
+    }
+    @Test fun aLateRestartReopenIsNotComingOnByItself() {
+        assertFalse(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = WakeRules.RESTART_LATE_MS + 1, handOpened = false))
+        assertFalse(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = 90_000, handOpened = false))
+    }
+    @Test fun aRestartReopenAfterAHandOpenIsNotComingOnByItself() {
+        assertFalse(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = 20_000, handOpened = true))
+    }
+    @Test fun aWakeThatIsNotARestartIsJudgedByTheClockAlone() {
+        assertTrue(WakeRules.reopenCountsAsCameOn(restart = false, sinceBootMs = 900_000, handOpened = true))
+    }
+    @Test fun theRealTvCaseIsAMissWithTheCard() {
+        // late restart reopen (65 s after boot), the person opens Couch TV by hand 4 s after it: counted, and the card shows
+        val cameOn = WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = 65_000, handOpened = true)
+        assertFalse(cameOn)
+        assertTrue(WakeRules.isMiss(4_000, cameOn, wantedOpen = true, handOpenedAfterRestart = true))
+        assertTrue(WakeRules.showCard(1, neverAgain = false, sinceLastCardMs = null))
+        assertFalse("never again still wins", WakeRules.showCard(1, neverAgain = true, sinceLastCardMs = null))
+        assertFalse("card gap still wins", WakeRules.showCard(2, neverAgain = false, sinceLastCardMs = 60_000))
+        assertTrue("the Fix it for me button shows when the Helper heartbeat is fresh", WakeRules.canOfferFix(true, true, false, false, true, true))
+        assertFalse("and not when it is stale", WakeRules.canOfferFix(false, true, false, false, true, true))
+    }
+    @Test fun aHandOpenInsideTheFirstTwelveSecondsIsOnlyAMissAfterARestart() {
+        assertFalse(WakeRules.isMiss(4_000, false, true))
+        assertFalse(WakeRules.isMiss(4_000, false, false, handOpenedAfterRestart = true))
+        assertFalse(WakeRules.isMiss(5 * 60_000L + 1, false, true, handOpenedAfterRestart = true))
+        assertFalse(WakeRules.isMiss(4_000, true, true, handOpenedAfterRestart = true))
+    }
+    @Test fun onlyAStartWithoutOurMarkAndNotTheHomeRoleIsAHandOpen() {
+        assertTrue(WakeRules.startedByHand(hasOwnExtra = false, isHomeIntent = false))
+        assertFalse("our own reopen", WakeRules.startedByHand(hasOwnExtra = true, isHomeIntent = false))
+        assertFalse("the TV starting its home at boot is Couch TV coming on", WakeRules.startedByHand(hasOwnExtra = false, isHomeIntent = true))
+    }
+    @Test fun googleTvReadsGoogleTvHomeScreen() {
+        val m = WakeRules.Means(overlay = false, watch = false, watchBuild = true, usage = false, sdk = 30, googleTv = true)
+        val lines = WakeRules.fixPlan(Brand.OTHER, m).lines.joinToString("\n")      // a Toshiba Google TV is the OTHER brand
+        assertTrue(lines, lines.contains("Settings, System, Power and energy, Power-on behaviour."))
+        assertTrue(lines, lines.contains("Power-on behaviour to Google TV home screen, not Last used input"))
+        assertEquals("Settings, System, Power and energy, Power-on behaviour.", WakeRules.powerOnPath(Brand.OTHER, true))
+        assertTrue(WakeRules.fixWords(WakeRules.FixCode.POWER, true).contains("Google TV home screen"))
+        for (w in lines.lines() + WakeRules.FIX_POWER_GTV) {
+            assertFalse("dash in: $w", w.any { it == '–' || it == '—' })
+            assertTrue(w.first().isUpperCase())
+        }
+    }
+    @Test fun otherBrandsKeepTheirOwnWord() {
+        for (b in listOf(Brand.SONY, Brand.TCL, Brand.GOOGLE)) {
+            val lines = WakeRules.fixPlan(b, means()).lines.joinToString("\n")
+            assertTrue(lines.contains("Power on behaviour to Home screen"))
+            assertFalse(lines.contains("Google TV home screen"))
+        }
+        assertEquals(WakeRules.FIX_POWER, WakeRules.fixWords(WakeRules.FixCode.POWER))
+        assertFalse(WakeRules.FIX_POWER.contains("Google TV"))
+    }
 }

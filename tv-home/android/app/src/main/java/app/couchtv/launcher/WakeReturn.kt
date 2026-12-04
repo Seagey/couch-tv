@@ -43,6 +43,9 @@ object WakeReturn {
     @Volatile private var cameOnAt = -1L    // elapsedRealtime Couch TV came on since that wake; -1 not yet
     @Volatile private var wanted = false    // the rule wanted to open Couch TV at this wake
     @Volatile private var missCounted = false
+    @Volatile private var wakeIsRestart = false   // the last wake was the TV finishing a restart
+    @Volatile private var restartSinceBoot = 0L   // elapsed ms since boot when that restart path ran
+    @Volatile private var handOpenedAt = -1L      // elapsedRealtime Couch TV was last started by something other than this app; -1 never
     @Volatile private var lastWake = -100_000L
     @Volatile private var pausedAt = -100_000L
     @Volatile private var dreaming = false
@@ -188,6 +191,7 @@ object WakeReturn {
         if (now - lastWake < 4_000) return
         lastWake = now; dreaming = false
         cameOnAt = -1; missCounted = false; wanted = false
+        wakeIsRestart = boot; restartSinceBoot = now
         // Feature off: nothing opens, and nothing is counted as a miss
         if (!enabled(c)) { wakeAt = -1; return }
         wakeAt = now
@@ -214,12 +218,17 @@ object WakeReturn {
     private fun decide(c: Context, boot: Boolean, wentOff: WakeRules.Front) {
         if (!ownsWake(c)) { Log.i(TAG, "wake: the other Couch TV app holds the home, staying quiet"); return }
         val now = currentFront(c, boot)
-        if (WakeRules.alreadyThere(now)) { cameOnAt = SystemClock.elapsedRealtime(); return }
+        if (WakeRules.alreadyThere(now)) {
+            // Couch TV is in front already. After a late restart that only means the person opened it by hand: not "came on by itself".
+            if (WakeRules.reopenCountsAsCameOn(boot, restartSinceBoot, handOpenedAt >= 0)) { cameOnAt = SystemClock.elapsedRealtime(); return }
+            if (WakeRules.shouldReopen(wentOff, WakeRules.Front.STOCK_HOME, enabled(c))) { wanted = true; selfCheck(c) }
+            return
+        }
         if (WakeRules.shouldReopen(wentOff, now, enabled(c))) {
             Log.i(TAG, "${if (boot) "restart" else "wake"}: Couch TV was ${wentOff.name.lowercase()} when the TV went off and ${now.name.lowercase()} is in front: opening it")
             wanted = true   // came on = Couch TV really arriving in front (onFront), not just asking
             if (CrashGuard.standingAside(c)) return   // a crashing couch-tv never holds the TV
-            runCatching { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            runCatching { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(WakeRules.EXTRA_OWN_OPEN, true)) }
         } else if (WakeRules.wouldOpenIfItCouldSee(wentOff, now, enabled(c), usageAllowed(c), FireWatch.connected)) {
             // N3: nothing can see the front here (no usage access, no watch). Nothing is opened, but a hand open soon after
             // counts as a miss, so the Fix it card gives its steps.
@@ -278,8 +287,26 @@ object WakeReturn {
     private fun selfCheck(c: Context) {
         if (wakeAt < 0) return
         val since = SystemClock.elapsedRealtime() - wakeAt
-        if (since <= WakeRules.CAME_ON_MS) { if (cameOnAt < 0) cameOnAt = SystemClock.elapsedRealtime(); return }
-        if (WakeRules.isMiss(since, cameOnAt >= 0, wanted) && !missCounted) { missCounted = true; recordMiss(c) }
+        // A restart reopen that is late, or that follows a hand open, is not Couch TV coming on by itself (WakeRules.reopenCountsAsCameOn)
+        val hand = wakeIsRestart && handOpenedAt >= 0
+        if (since <= WakeRules.CAME_ON_MS && WakeRules.reopenCountsAsCameOn(wakeIsRestart, restartSinceBoot, hand)) {
+            if (cameOnAt < 0) cameOnAt = SystemClock.elapsedRealtime()
+            return
+        }
+        if (WakeRules.isMiss(since, cameOnAt >= 0, wanted, hand) && !missCounted) { missCounted = true; recordMiss(c) }
+    }
+
+    /**
+     * Couch TV was started. One that does not carry [WakeRules.EXTRA_OWN_OPEN] was not this app's own reopen: the person opened it (Home key,
+     * a launcher, `am start`). Called from the activities' onCreate and onNewIntent. Then, after a restart, the self check runs at once:
+     * a hand open that lands on an instance the late restart reopen just made does not resume the activity, so nothing else would look.
+     */
+    fun noteStart(c: Context, intent: Intent?) {
+        val own = intent?.getBooleanExtra(WakeRules.EXTRA_OWN_OPEN, false) == true
+        val home = intent?.hasCategory(Intent.CATEGORY_HOME) == true
+        if (!WakeRules.startedByHand(own, home)) return
+        handOpenedAt = SystemClock.elapsedRealtime()
+        if (wakeIsRestart && wakeAt >= 0) main.post { selfCheck(c) }
     }
 
     private fun recordMiss(c: Context) {
@@ -366,7 +393,8 @@ object WakeReturn {
         accessScreen = screenExists(c, accessIntent()),
         settingsScreen = screenExists(c, settingsIntent()),
         restricted = restrictedNeeded(c),
-        appInfoScreen = screenExists(c, appInfoIntent(c)))
+        appInfoScreen = screenExists(c, appInfoIntent(c)),
+        googleTv = HomeRole.googleTv(c))
 
     fun brand(): WakeRules.Brand = WakeRules.brand(Build.MANUFACTURER, Build.MODEL,
         Build.MANUFACTURER.equals("Amazon", ignoreCase = true))

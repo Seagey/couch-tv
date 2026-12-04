@@ -627,6 +627,7 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
     if power["status"] == "set":
         done.append(power["words"])
     progress(0.95, "Pressing Home")
+    autostart.wake_if_asleep(tv)     # a TV in standby that still answers ADB is woken first, so Home has a screen to open on
     result = check_home(tv)
     progress(1.0, "Done")
     return {"autostart": {"grants": grants["results"], "power_on": power}, "changed": done, "front": result["ok"], "home_key_opens": "Couch TV" if resolved.startswith(HOME_PKG + "/") else resolved,

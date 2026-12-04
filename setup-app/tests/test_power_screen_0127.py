@@ -67,7 +67,8 @@ def tearDownModule():
 
 class OpenPowerScreen(unittest.TestCase):
     def test_opens_generic_settings_with_the_generic_words(self):
-        tv = couch_tv()
+        tv = ScreenTv("android")           # not a Google TV home: the brand's own word, Home screen
+        tv.front_pkg = HOME
         r = autostart.open_power_screen(tv)
         self.assertTrue(r["opened"])
         self.assertEqual(r["screen"], "settings")
@@ -86,14 +87,14 @@ class OpenPowerScreen(unittest.TestCase):
         with mock.patch.object(autostart, "POWER_SCREENS", (("power", ACTION),)):
             r = autostart.open_power_screen(tv)
         self.assertEqual(r["screen"], "power")
-        self.assertEqual(r["words"], autostart.SHORT_POWER)
+        self.assertEqual(r["words"], autostart.SHORT_POWER_GTV)        # couch_tv() is a Google TV
 
     def test_an_action_that_resolves_to_nothing_is_never_started(self):
         tv = couch_tv(screens={})
         r = autostart.open_power_screen(tv)
         self.assertFalse(r["opened"])
         self.assertEqual(tv.started, [])
-        self.assertIn("Power on behaviour", r["words"])      # the written menu is still given
+        self.assertIn("behaviour", r["words"])      # the written menu is still given
 
     def test_a_start_that_errors_opens_nothing(self):
         tv = couch_tv(start_error={"android.settings.SETTINGS"})

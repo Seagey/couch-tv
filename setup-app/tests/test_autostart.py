@@ -195,7 +195,7 @@ class SetupStep(unittest.TestCase):
         r = steps.make_home(tv, APK)
         self.assertEqual(tv.ops[(HOME, "GET_USAGE_STATS")], "allow")
         self.assertEqual(r["autostart"]["power_on"]["status"], "manual")
-        self.assertIn("Power on behaviour", r["autostart"]["power_on"]["words"])
+        self.assertIn("Power-on behaviour, then choose Google TV home screen", r["autostart"]["power_on"]["words"])   # a Google TV reads its own words
 
     def test_the_watch_goes_on_a_tv_with_only_the_makers_own_home(self):
         tv = AutoTv("android", sdk=30)
@@ -221,14 +221,14 @@ class PowerOn(unittest.TestCase):
 
     def test_sony_and_tcl_get_the_exact_menu(self):
         for maker in ("Sony", "TCL"):
-            tv = AutoTv("google", maker=maker)
+            tv = AutoTv("android", maker=maker)      # not a Google TV home: the brand's own word, Home screen
             r = autostart.power_on(tv)
             self.assertEqual(r["status"], "manual")
             self.assertIn("Settings, System, Power and energy, Power on behaviour", r["words"])
             self.assertIn("Home screen", r["words"])
 
     def test_other_brands_get_one_plain_step(self):
-        tv = AutoTv("google", maker="Hisense")
+        tv = AutoTv("android", maker="Hisense")
         r = autostart.power_on(tv)
         self.assertEqual(r["status"], "manual")
         self.assertIn("Home screen", r["words"])

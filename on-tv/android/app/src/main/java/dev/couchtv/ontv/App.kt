@@ -80,7 +80,7 @@ class App : Application() {
 
         fun openHome() {
             val c = instance
-            main.post { runCatching { c.startActivity(Intent(c, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            main.post { runCatching { c.startActivity(Intent(c, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(WakeRules.EXTRA_OWN_OPEN, true)) } }
         }
 
         fun setSleep(ends: Long?) {

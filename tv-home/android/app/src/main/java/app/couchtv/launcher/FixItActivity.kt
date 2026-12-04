@@ -120,7 +120,7 @@ class FixItActivity : Activity() {
                 fixes.add(button("Turn on the watch now", true) { FireWatch.ensure(this); finish() })
             fixes.add(button("Open Accessibility", false) { open(WakeReturn.accessIntent()) })
         }
-        if (WakeRules.powerOnPath(WakeReturn.brand()) != null && m.settingsScreen) fixes.add(button(WakeRules.OPEN_SETTINGS, false) { open(WakeReturn.settingsIntent()) })
+        if (WakeRules.powerOnPath(WakeReturn.brand(), m.googleTv) != null && m.settingsScreen) fixes.add(button(WakeRules.OPEN_SETTINGS, false) { open(WakeReturn.settingsIntent()) })
         if (!m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(button("Open Display over other apps", false) { open(WakeReturn.overlayIntent(this)) })
         if (!m.usage && m.usageScreen) fixes.add(button("Open Usage access", false) { open(WakeReturn.usageIntent()) })
         fixes.forEach { f -> steps.addView(f, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) }) }
@@ -174,7 +174,7 @@ class FixItActivity : Activity() {
                         if (a == null && !late) { ui.postDelayed(this, 1000); return }
                         asking = false
                         if (a == null) WakeReturn.withdrawFix(this@FixItActivity)
-                        say(WakeRules.fixWords(a))
+                        say(WakeRules.fixWords(a, m.googleTv))
                         if (a == WakeRules.FixCode.OK) { fix.visibility = View.GONE; show.visibility = View.GONE; done.requestFocus() }
                         else if (a == WakeRules.FixCode.POWER || a == WakeRules.FixCode.CHECK) {
                             show.visibility = View.GONE

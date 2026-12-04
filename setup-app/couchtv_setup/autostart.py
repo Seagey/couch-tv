@@ -127,8 +127,22 @@ def grant(tv, present=None):
 
 # ---- 4: the TV's own Power on behaviour ----
 
+GTV_MENU = "Settings, System, Power and energy, Power-on behaviour, then choose Google TV home screen."
+GTV_STEP = "On the TV: " + GTV_MENU
+
+
+def is_google_tv(tv):
+    """True when Google's own TV home (the Google TV home screen) is on this TV. False when the TV does not say."""
+    try:
+        return steps.STOCK_HOMES[0] in steps._packages(tv)
+    except TvError:
+        return False
+
+
 def power_steps(facts_or_tv):
-    """The one plain step for this TV's brand."""
+    """The one plain step for this TV's brand. A Google TV (facts "google_tv") reads its own words: Google TV home screen."""
+    if facts_or_tv.get("google_tv"):
+        return GTV_STEP
     text = " ".join(str(facts_or_tv.get(k, "")) for k in ("maker", "brand")).lower()
     for brand, words in BRAND_STEP.items():
         if brand in text:
@@ -146,6 +160,10 @@ POWER_SCREENS = ()
 SETTINGS_SCREEN = ("settings", "android.settings.SETTINGS")
 SHORT_POWER = "On the TV, pick Power on behaviour, then Home screen, then press Back."
 SHORT_SETTINGS = "On the TV, pick System, Power and energy, Power on behaviour, then Home screen, then press Back."
+# Google TV's own words (real Toshiba Google TV, 4 Dec 2026): the item is "Power-on behaviour", the two choices "Google TV home screen"
+# and "Last used input".
+SHORT_POWER_GTV = "On the TV, pick Power-on behaviour, then Google TV home screen, then press Back."
+SHORT_SETTINGS_GTV = "On the TV, pick System, Power and energy, Power-on behaviour, then Google TV home screen, then press Back."
 OPEN_AGAIN = "Open it on the TV again"
 ACTION_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.]{2,80}$")
 
@@ -173,8 +191,11 @@ def open_power_screen(tv):
     live TV or an app is never covered). Nothing is changed on the TV, so Undo has nothing to put back.
     {"opened": bool, "screen": "power" | "settings" | None, "words": ..., "again": button words}."""
     maker, brand = tv.prop("ro.product.manufacturer"), tv.prop("ro.product.brand")
-    menu = power_steps({"maker": maker, "brand": brand})
+    gtv = is_google_tv(tv)
+    menu = power_steps({"maker": maker, "brand": brand, "google_tv": gtv})
+    short_power, short_settings = (SHORT_POWER_GTV, SHORT_SETTINGS_GTV) if gtv else (SHORT_POWER, SHORT_SETTINGS)
     try:
+        wake_if_asleep(tv)           # a TV in standby (still answering ADB) is woken first, so Couch TV is in front to test against
         if not (_front_has(tv, HOME) or _front_has(tv, ONTV)):
             return {"opened": False, "screen": None, "words": menu, "again": OPEN_AGAIN,
                     "why": "Couch TV was not on screen, so the TV's settings were not opened."}
@@ -187,7 +208,7 @@ def open_power_screen(tv):
                 continue
             time.sleep(1.5)
             if _front_pkg(tv) == comp.split("/", 1)[0]:
-                return {"opened": True, "screen": kind, "words": SHORT_POWER if kind == "power" else SHORT_SETTINGS, "again": OPEN_AGAIN}
+                return {"opened": True, "screen": kind, "words": short_power if kind == "power" else short_settings, "again": OPEN_AGAIN}
     except TvError:
         pass
     return {"opened": False, "screen": None, "words": menu, "again": OPEN_AGAIN,
@@ -223,7 +244,7 @@ def power_on(tv, fire=None):
                 return {"status": "set", "words": "Set the TV's Power on behaviour to Home screen (it was Last input). Undo puts it back."}
             tv.shell(f"settings put {ns} {key} {last}")        # a half change is put back
             break
-    return {"status": "manual", "words": power_steps({"maker": maker, "brand": brand})}
+    return {"status": "manual", "words": power_steps({"maker": maker, "brand": brand, "google_tv": is_google_tv(tv)})}
 
 
 # ---- 5: the real test ----
@@ -249,6 +270,36 @@ def _asleep(tv):
     return m.group(1).lower() in ("asleep", "dozing")
 
 
+def wake_if_asleep(tv, wait=15, to_home=True):
+    """A TV in standby still answers ADB (real Toshiba Google TV, 4 Dec 2026), and then Couch TV is not on screen, so the sleep and wake
+    test and the settings screen were skipped. When the TV says it is asleep or dozing: send KEYCODE_WAKEUP, wait until it is awake, and
+    when the TV's own home came up (the Home button watch replaces it) press Home once so Couch TV is in front.
+    An awake TV is never touched, so an HDMI input or an app the person had on screen is never covered, and a TV that wakes onto
+    something else is left on it. Never raises. {"woke": bool, "awake": bool | None, "front": ...}."""
+    try:
+        state = _asleep(tv)
+        if state is not True:
+            return {"woke": False, "awake": None if state is None else True, "front": ""}
+        tv.key("WAKEUP")
+        awake = False
+        for _ in range(max(1, int(wait))):
+            time.sleep(1)
+            if _asleep(tv) is False:
+                awake = True
+                break
+        if not awake:
+            return {"woke": True, "awake": False, "front": steps.front(tv)}
+        time.sleep(2)
+        seen = steps.front(tv)
+        if to_home and not (HOME in seen or ONTV in seen) and any(h in seen for h in steps.STOCK_HOMES):
+            tv.key("HOME")
+            _wait_front(tv, HOME, 6)
+            seen = steps.front(tv)
+        return {"woke": True, "awake": True, "front": seen}
+    except TvError:
+        return {"woke": False, "awake": None, "front": ""}
+
+
 LOST_WORDS = ("Setup lost the TV while it slept and it did not come back over Wi-Fi. Turn it on with the TV remote, press Home, "
               "and carry on.")
 
@@ -260,6 +311,7 @@ def sleep_wake(tv, pkg=HOME, settle=6, wait=15, agree=True):
     if agree is not True:
         return {"status": "skipped", "front": "", "words": "The sleep and wake test was not run."}
     try:
+        wake_if_asleep(tv)           # standby with ADB still answering: wake it first, or Couch TV is never on screen to test
         if not _front_has(tv, pkg):
             return {"status": "skipped", "front": steps.front(tv),
                     "words": "Couch TV was not on screen, so the sleep and wake test did not run. Press Home and run it again."}

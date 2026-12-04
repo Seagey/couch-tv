@@ -88,7 +88,7 @@ class FireWatch : AccessibilityService() {
         if ((android.os.Build.MANUFACTURER.equals("Amazon", ignoreCase = true) || TclPlaceholderInput.isTcl()) &&
             SystemClock.elapsedRealtime() < BOOT_WINDOW_MS && !CrashGuard.standingAside(this) && WakeReturn.enabled(this)) {
             Log.i("couchtv.firewatch", "bound just after a restart: putting couch-tv in front")
-            runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(WakeRules.EXTRA_OWN_OPEN, true)) }
         }
         wakeMask?.close()
         wakeMask = WakeMask.start(this, handler)

@@ -52,6 +52,7 @@ class HomeActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         App.startService(this)
+        runCatching { WakeReturn.noteStart(this, intent) }   // a start the person made is told apart from our own reopen
         Auth.onPin(pinListener)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         CookieManager.getInstance().setCookie(base, "couchtv_token=${Auth.internalToken}; path=/")
@@ -174,6 +175,7 @@ class HomeActivity : Activity() {
     @Volatile private var front = false
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        runCatching { WakeReturn.noteStart(this, i) }
         js("window.tv && tv.home()")
     }
 

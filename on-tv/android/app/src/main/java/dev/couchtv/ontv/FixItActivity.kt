@@ -82,7 +82,7 @@ class FixItActivity : Activity() {
             }
             fixes.add(look.pill("Open Accessibility", SetupLook.Kind.GHOST, couch = true, on = { DisclosureActivity.openAccessibility(this) }))
         }
-        if (WakeRules.powerOnPath(WakeReturn.brand(this)) != null && m.settingsScreen) fixes.add(look.pill(WakeRules.OPEN_SETTINGS, SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.settingsIntent()) }))
+        if (WakeRules.powerOnPath(WakeReturn.brand(this), m.googleTv) != null && m.settingsScreen) fixes.add(look.pill(WakeRules.OPEN_SETTINGS, SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.settingsIntent()) }))
         if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(look.pill("Open Display over other apps", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.overlayIntent(this)) }))
         if (!m.play && !m.usage && m.usageScreen) fixes.add(look.pill("Open Usage access", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.usageIntent()) }))
         // one per row: 24 sp words such as "Open Display over other apps" need the card's full width
@@ -135,7 +135,7 @@ class FixItActivity : Activity() {
                         if (a == null && !late) { ui.postDelayed(this, 1000); return }
                         asking = false
                         if (a == null) WakeReturn.withdrawFix(this@FixItActivity)
-                        say(WakeRules.fixWords(a))
+                        say(WakeRules.fixWords(a, m.googleTv))
                         if (a == WakeRules.FixCode.OK) { fix.visibility = View.GONE; show.visibility = View.GONE; done.requestFocus() }
                         else if (a == WakeRules.FixCode.POWER || a == WakeRules.FixCode.CHECK) {
                             show.visibility = View.GONE

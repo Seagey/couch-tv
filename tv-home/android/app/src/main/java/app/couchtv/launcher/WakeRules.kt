@@ -106,8 +106,28 @@ object WakeRules {
      * wake (the feature is on, the TV went off on Couch TV or its home, and its home was in front): if it
      * rightly left an input or an app alone, opening Couch TV by hand later is not a miss.
      */
-    fun isMiss(sinceWake: Long, cameOnSinceWake: Boolean, wantedOpen: Boolean): Boolean =
-        wantedOpen && !cameOnSinceWake && sinceWake > CAME_ON_MS && sinceWake <= MISS_WINDOW_MS
+    fun isMiss(sinceWake: Long, cameOnSinceWake: Boolean, wantedOpen: Boolean, handOpenedAfterRestart: Boolean = false): Boolean =
+        wantedOpen && !cameOnSinceWake && sinceWake <= MISS_WINDOW_MS && (sinceWake > CAME_ON_MS || handOpenedAfterRestart)
+
+    // ----------------------------------------------------------------------- real TV test 4 Dec 2026 (Toshiba Google TV)
+
+    /**
+     * A restart reopen that is late, or that only follows the person opening Couch TV by hand, is a miss, not Couch TV coming on by itself.
+     * The real TV: the restart path ran after the person had opened Couch TV by hand (the app's process first started from that hand open),
+     * the reopen then said "intent delivered to the running instance", counted as coming on within [CAME_ON_MS], and no card showed.
+     * [restart]: the wake is the TV finishing a restart. [sinceBootMs]: elapsed ms since the TV booted when the restart path ran (an Android TV
+     * hands out BOOT_COMPLETED 15 to 40 s after the kernel starts, so only a path later than [RESTART_LATE_MS] is late; the Google home had been
+     * in front for 25 s or more by then). [handOpened]: a start of Couch TV not made by this app (a launcher, the Home key, `am start`) has come
+     * since the process began. True for anything that is not a restart (a wake is judged by the time since the wake alone).
+     */
+    const val RESTART_LATE_MS = 60_000L
+    fun reopenCountsAsCameOn(restart: Boolean, sinceBootMs: Long, handOpened: Boolean): Boolean =
+        !restart || (!handOpened && sinceBootMs <= RESTART_LATE_MS)
+
+    /** The extra every start made by this app itself carries, so a start without it is the person's (or a launcher's). */
+    const val EXTRA_OWN_OPEN = "couchtv_own_open"
+    /** The system starting the home role at boot carries the HOME category: that is the TV bringing Couch TV on by itself, not a hand open. */
+    fun startedByHand(hasOwnExtra: Boolean, isHomeIntent: Boolean) = !hasOwnExtra && !isHomeIntent
 
     /** Show the card now? [misses]: counted so far, including this one. */
     fun showCard(misses: Int, neverAgain: Boolean, sinceLastCardMs: Long?): Boolean =
@@ -186,7 +206,9 @@ object WakeRules {
                 /** Android 13 and newer, installed by hand (not from the store): Accessibility and Display over other apps stay greyed out until "Allow restricted settings" is on (row 16, 4 Dec review). */
                 val restricted: Boolean = false,
                 /** This TV has the App info screen, for the Open App info button. */
-                val appInfoScreen: Boolean = true) {
+                val appInfoScreen: Boolean = true,
+                /** Google TV (the Google TV home is installed): its Power on menu reads "Power-on behaviour" and "Google TV home screen". */
+                val googleTv: Boolean = false) {
         /** Android 9 and older let any app start a screen; newer ones need a running watch or "Display over other apps". */
         val canOpen: Boolean get() = sdk <= 28 || overlay || watch
     }
@@ -198,7 +220,8 @@ object WakeRules {
     const val NOTHING_POSSIBLE = "This TV always switches on to its own home. Press Home, or open Couch TV from your apps."
 
     /** The power on setting's menu path, where the maker is known to have one. */
-    fun powerOnPath(b: Brand): String? = when (b) {
+    const val GOOGLE_TV_POWER_PATH = "Settings, System, Power and energy, Power-on behaviour."
+    fun powerOnPath(b: Brand, googleTv: Boolean = false): String? = if (googleTv) GOOGLE_TV_POWER_PATH else when (b) {
         Brand.SONY, Brand.TCL, Brand.PHILIPS, Brand.GOOGLE -> "Settings, System, Power and energy, Power on behaviour."
         Brand.HISENSE, Brand.XIAOMI, Brand.OTHER -> "Settings, Device preferences, Power, or Settings, System, Power."
         Brand.FIRE -> null
@@ -213,9 +236,10 @@ object WakeRules {
         val lines = ArrayList<String>()
         val title = "Let's make Couch TV open every time"
         var n = 0
-        powerOnPath(b)?.let { p ->
+        powerOnPath(b, m.googleTv)?.let { p ->
             n++; lines.add("Step $n. On the TV, open $p")
-            n++; lines.add("Step $n. Set Power on behaviour to Home screen, not Last input.")
+            n++; lines.add(if (m.googleTv) "Step $n. Set Power-on behaviour to Google TV home screen, not Last used input."
+                           else "Step $n. Set Power on behaviour to Home screen, not Last input.")
         }
         // Android 13 and newer greys out the watch and overlay switches for an app installed by hand, until this is allowed
         val needsWatch = m.watchBuild && !m.watch && m.accessScreen
@@ -298,13 +322,14 @@ object WakeRules {
     const val SHOW_STEPS = "Show me the steps"
     const val FIX_OK = "Fixed. Couch TV will open next time."
     const val FIX_POWER = "Nearly fixed. One setting is left that only the TV can change: Power on behaviour, then Home screen."
+    const val FIX_POWER_GTV = "Nearly fixed. One setting is left that only the TV can change: Power-on behaviour, then Google TV home screen."
     const val FIX_CHECK = "Fixed. If Couch TV still does not open, check the TV's Power on setting."
     const val FIX_FAILED = "Your computer could not finish this. The steps are below."
     const val FIX_SILENT = "Your computer did not answer. Check it is on. The steps are below."
     const val OPEN_SETTINGS = "Open Settings"
-    fun fixWords(code: FixCode?): String = when (code) {
+    fun fixWords(code: FixCode?, googleTv: Boolean = false): String = when (code) {
         FixCode.OK -> FIX_OK
-        FixCode.POWER -> FIX_POWER
+        FixCode.POWER -> if (googleTv) FIX_POWER_GTV else FIX_POWER
         FixCode.CHECK -> FIX_CHECK
         FixCode.FAILED -> FIX_FAILED
         null -> FIX_SILENT
