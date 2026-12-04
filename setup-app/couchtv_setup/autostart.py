@@ -201,6 +201,15 @@ def sleep_wake(tv, pkg=HOME, settle=6, wait=15, agree=True):
             slept = _asleep(tv)
         except TvError:
             return {"status": "unchecked", "front": "", "remote": True, "words": LOST_WORDS}   # asleep with the Wi-Fi off
+        if slept is None:
+            # `dumpsys power` said nothing about wakefulness: no pass can be counted. Wake it again and keep the computer tick on.
+            try:
+                tv.key("WAKEUP")
+            except TvError:
+                return {"status": "unchecked", "front": "", "remote": True, "words": LOST_WORDS}
+            return {"status": "unchecked", "front": steps.front(tv),
+                    "words": "The sleep and wake test could not be checked: this TV does not say whether it is asleep. "
+                             "Keeping this computer on is switched on for you."}
         if slept is False:
             return {"status": "unchecked", "front": steps.front(tv),
                     "words": "The TV did not go to sleep when asked, so the sleep and wake test checked nothing."}
@@ -270,7 +279,7 @@ def test_and_repair(tv, agree=True):
     if again["status"] == "failed":
         return dict(again, status="failed",
                     words="Couch TV did not come back after the TV woke, even after a repair. Keep this computer on and Couch TV "
-                          "opens every time the TV turns on (the choice below is switched on for you).")
+                          "opens when the TV turns on to its home (the tick on the last screen is switched on for you).")
     return again
 
 
@@ -306,7 +315,7 @@ def restart_test(tv, agree, wait_back=None, back_s=240, front_s=120):
         return {"status": "ok" if ok else "failed",
                 "words": ("Tested a full restart: Couch TV was in front when the TV came back." if ok else
                           "Tested a full restart: the TV came back on its own home, not Couch TV. Keep this computer on and Couch TV "
-                          "opens every time the TV turns on, even after a restart.")}
+                          "opens when the TV turns on to its home, even after a restart.")}
     except TvError:
         return {"status": "unchecked", "words": "Setup lost the TV during the restart test. Switch it on and check what it shows."}
 

@@ -507,6 +507,10 @@ def helper_api(name, body):
             hconfig.remove_wake_tv(ip=S.ip, key=S.tv_key)
             _wake_release()
             return {"on": False}
+        if hconfig.load()["declined"]:
+            if body.get("allow_helper") is not True:
+                return {"on": False, "declined": True}      # the person turned the helper off: only an explicit tick turns it back on
+            hconfig.turn_on(False)
         hconfig.add_wake_tv(_wake_entry(tv))
         before = hconfig.load()
         had = before["mode"] == "helper" and before["autostart"]
@@ -555,6 +559,7 @@ def _wake_release():
         hautostart.disable()                    # ~/Library/LaunchAgents/app.couchtv.helper.plist on a Mac, the same on other systems
         cfg["autostart"], cfg["mode"], cfg["wake_autostart"] = False, "once", False
         hconfig.save(cfg)
+        # the running helper (and its bridge child) sees mode "once" with no TV left on its next look and quits
         return True
     except Exception:
         return False
@@ -900,6 +905,7 @@ def api(method, path, body):
                     r["autostart"]["restart"] = autostart.restart_test(tv, True)
                 r["autostart"]["wake_default"] = autostart.wake_default(tv, r["autostart"]["test"], r["autostart"].get("restart"))
                 r["autostart"]["wake_on"] = _wake_on(tv)
+                r["autostart"]["helper_declined"] = bool(hconfig.load()["declined"])
             if r.get("front"):
                 progress(0.99, "Measuring how smoothly this TV draws Couch TV")
                 try:

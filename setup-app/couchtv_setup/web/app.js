@@ -959,7 +959,7 @@
   });
 
   // What setup did so Couch TV comes on when the TV does: the sleep and wake test, the permissions, the TV's Power on step,
-  // and the one choice to keep this computer on (ticked for you when the test did not pass).
+  // and the one choice to keep this computer on, shown ticked on the finish screen and applied only on Done or Close setup.
   function autostartLines(a) {
     var ul = $("done-autostart"); ul.textContent = "";
     var row = $("wake-row"), box = $("wake-on"), say = $("wake-line");
@@ -973,17 +973,39 @@
     lines.forEach(function (l) { var li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
     ul.hidden = !lines.length;
     row.hidden = false;
+    var declined = !!a.helper_declined;
+    state.wakeDone = !!a.wake_on;             // already set up for this TV: the tick shows what is true, nothing waits
     box.onchange = null;
-    box.checked = !!(a.wake_on || a.wake_default);
-    function send(on) {
-      api("/api/helper/wake", { on: on }).then(function () {
-        say.textContent = on ? "Couch TV Helper will open Couch TV when the TV turns on. Keep this computer on and plugged in." :
-          "This computer will not open Couch TV when the TV turns on.";
-        say.hidden = false;
-      }, fail);
+    box.checked = !declined && !!(a.wake_on || a.wake_default);
+    text("wake-explain", declined ?
+      "The helper is off on this computer. Ticking this turns it on, adds it to this computer's start up items and keeps this computer awake while it is plugged in." :
+      "Ticking this adds Couch TV Helper to this computer's start up items and keeps this computer awake while it is plugged in. Untick it any time.");
+    $("wake-done").hidden = state.wakeDone;
+    state.wakeAllow = declined;
+    function say_(on) {
+      say.textContent = on ? "Couch TV Helper will open Couch TV when the TV turns on to its home. Keep this computer on and plugged in." :
+        "This computer will not open Couch TV when the TV turns on.";
+      say.hidden = false;
     }
-    box.onchange = function () { send(box.checked); };
-    if (box.checked && !a.wake_on) send(true);
+    // Nothing is applied until the person presses Done (or Close setup) with the tick as they want it.
+    state.wakeApply = function () {
+      if (state.wakeDone) return Promise.resolve();
+      state.wakeDone = true;
+      $("wake-done").hidden = true;
+      if (!box.checked) { say_(false); return Promise.resolve(); }
+      return api("/api/helper/wake", { on: true, allow_helper: state.wakeAllow }).then(function (r) {
+        if (r && r.declined) { say.textContent = "The helper is off on this computer, so this was left as it is."; say.hidden = false; box.checked = false; }
+        else say_(true);
+      }, function (e) { state.wakeDone = false; $("wake-done").hidden = false; fail(e); });
+    };
+    box.onchange = function () {
+      if (!state.wakeDone) return;
+      api("/api/helper/wake", { on: box.checked, allow_helper: state.wakeAllow && box.checked }).then(function (r) {
+        if (r && r.declined) { box.checked = false; say.textContent = "The helper is off on this computer, so this was left as it is."; say.hidden = false; return; }
+        say_(box.checked);
+      }, fail);
+    };
+    $("wake-done").onclick = function () { state.wakeApply(); };
   }
 
   $("power-go").addEventListener("click", function () { var to = state.afterPower || "done"; state.afterPower = null; show(to); });
@@ -1525,7 +1547,8 @@
   $("helper-later-go").addEventListener("click", function () { show("extras"); });
 
   function closeSetup() {
-    api("/api/quit").then(function () { show("closed"); }, fail);
+    var pending = state.wakeApply && !$("wake-row").hidden ? state.wakeApply() : Promise.resolve();
+    pending.then(function () { return api("/api/quit"); }).then(function () { show("closed"); }, fail);
   }
   $("close-go2").addEventListener("click", closeSetup);
   $("close-go3").addEventListener("click", closeSetup);
