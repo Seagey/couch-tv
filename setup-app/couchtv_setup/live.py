@@ -207,7 +207,10 @@ def agent_helper():
     cfg = hconfig.load()
     if cfg["mode"] != "helper" or not cfg["pairing_key"]:
         return {"helper": False}
-    return dict(agent_lines(f"http://127.0.0.1:{cfg['port']}", cfg["pairing_key"], _source_path()), helper=True)
+    port, external = hconfig.bridge_target(cfg)
+    if external:
+        return {"helper": False}          # the bridge on that port is not the helper's: its key is never handed out for it
+    return dict(agent_lines(f"http://127.0.0.1:{port}", cfg["pairing_key"], _source_path()), helper=True)
 
 
 def _tv_call(ip, path, body):

@@ -342,24 +342,26 @@
 
   var HELPER_NAMES = { samsung: "Samsung", lg: "LG", roku: "Roku", vidaa: "VIDAA", panasonic: "Panasonic", philips: "Philips", vizio: "VIZIO", tivo: "TiVo OS" };
   // What the helper really does for each kind of TV, and the one thing that kind needs from the person once.
+  var OFF_APP = "Couch TV stays on the TV. Open it from the app row. The phone remote comes back when this computer is on.";
+  var OFF_BROWSER = "With this computer off, Couch TV does not open by itself. Open it from the TV's own browser. The phone remote comes back when this computer is on.";
   var COMMON = ["Runs the phone remote and \"put on Bluey\"", "Brings weather, people and Keep watching"];
   var HELPER_LINES = {
-    samsung: { lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
-    lg: { lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
-    roku: { lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
-    vidaa: { lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
+    samsung: { off: OFF_APP, lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
+    lg: { off: OFF_APP, lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
+    roku: { off: OFF_APP, lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
+    vidaa: { off: OFF_BROWSER, lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
              list: ["Opens Couch TV in the TV's browser when the TV comes on. Nothing is installed on the TV"].concat(COMMON),
              once: "A newer VIDAA TV needs a certificate from your own VIDAA app, saved once. The PIN box below is for pairing." },
-    panasonic: { lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
+    panasonic: { off: OFF_BROWSER, lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
                  list: ["Opens Couch TV in the TV's browser when the TV comes on. Nothing is installed on the TV"].concat(COMMON) },
-    tivo: { lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
+    tivo: { off: OFF_BROWSER, lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
             list: ["Opens Couch TV in the TV's browser from a Speed Dial tile. Nothing is installed on the TV"].concat(COMMON),
             once: "Add the Speed Dial tile once on the TV (docs/TIVO.md on GitHub)." },
-    philips: { lead: "It runs your phone remote.",
+    philips: { off: "With this computer off the phone remote stops. The phone remote comes back when this computer is on.", lead: "It runs your phone remote.",
                list: ["Runs the phone remote and \"put on Bluey\"", "Couch TV's own home needs a Titan app on a Titan OS TV, so it does not open by itself there. An older Philips (Saphi) opens it in the TV's browser"],
                once: "Save the TV's key once, then type the PIN the TV shows (docs/PHILIPS-TITAN.md on GitHub)." },
-    vizio: { lead: "It runs your phone remote.",
-             list: ["Runs the phone remote: power, volume, inputs and opening apps", "Couch TV's own home does not open on a VIZIO"],
+    vizio: { off: "With this computer off the phone remote stops. It comes back when this computer is on.", lead: "It runs your phone remote.",
+             list: ["Runs the phone remote: power, volume, inputs and opening apps", "The phone remote works. Couch TV's own home on a VIZIO is run by hand from the guide on GitHub (docs/VIZIO.md)"],
              once: "The TV shows a PIN once. Type it here." }
   };
   function paintHelperTv(kind) {
@@ -368,6 +370,7 @@
     ul.textContent = "";
     d.list.forEach(function (l) { var li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
     text("helper-tv-once", d.once || ""); $("helper-tv-once").hidden = !d.once;
+    text("helper-tv-off", d.off || OFF_APP);
   }
   var PIN_KINDS = { vidaa: 1, panasonic: 1, philips: 1, vizio: 1 };   // these TVs show a PIN to type back
   function helperKind(t) {
@@ -1018,7 +1021,7 @@
     var declined = !!a.helper_declined;
     state.wakeDone = !!a.wake_on;             // already applied for this TV: the tick shows what is true, nothing waits
     wakeBoxes().forEach(function (b) { b.onchange = null; });
-    wakeSet(!declined && !!(a.wake_on || a.wake_default));
+    wakeSet(!declined && !a.unticked && !!(a.wake_on || a.wake_default));      // a TV the person unticked before stays unticked
     var explain = declined ?
       "The helper is off on this computer. Ticking this turns it on, adds it to this computer's start up items and keeps this computer awake while it is plugged in." :
       "Ticking this adds Couch TV Helper to this computer's start up items and keeps this computer awake while it is plugged in. Untick it any time.";
@@ -1026,7 +1029,12 @@
     document.querySelectorAll(".wake-explain-copy").forEach(function (p) { p.textContent = explain; });
     $("wake-done").hidden = state.wakeDone;
     state.wakeAllow = declined;
-    function say_(on) {
+    var MOVE = "On for now. Move Couch TV Setup to your Applications folder, then open it from there, so it starts with this computer.";
+    var DONE_BY_SETUP = "Setup switched this on. It added Couch TV Helper to this computer's start-up items and keeps this computer awake while it is plugged in. Untick it any time.";
+    var bySetup = !!a.wake_on;
+    function say_(on, moveFirst) {
+      if (on && (moveFirst || (bySetup && a.move_first))) { wakeSay(MOVE); bySetup = false; return; }
+      if (on && bySetup) { wakeSay(DONE_BY_SETUP); bySetup = false; return; }
       wakeSay(on ? "Couch TV Helper will open Couch TV when the TV turns on to its home. Keep this computer on and plugged in." :
         "Couch TV opens when you press Home. Tick this any time to have this computer open it at switch on.");
     }
@@ -1038,7 +1046,7 @@
       $("wake-done").hidden = true;
       if (!box.checked) { say_(false); return Promise.resolve(); }
       return api("/api/helper/wake", { on: true, allow_helper: state.wakeAllow }).then(function (r) {
-        if (r && r.declined) leftAlone(); else say_(true);
+        if (r && r.declined) leftAlone(); else say_(true, r && r.helper && r.helper.move_first);
       }, function (e) { state.wakeDone = false; $("wake-done").hidden = false; fail(e); });
     };
     wakeBoxes().forEach(function (b) {
@@ -1047,7 +1055,7 @@
         if (!state.wakeDone) { if (b.checked) state.wakeApply(); return; }
         api("/api/helper/wake", { on: b.checked, allow_helper: state.wakeAllow && b.checked }).then(function (r) {
           if (r && r.declined) { leftAlone(); return; }
-          say_(b.checked);
+          say_(b.checked, r && r.helper && r.helper.move_first);
         }, fail);
       };
     });

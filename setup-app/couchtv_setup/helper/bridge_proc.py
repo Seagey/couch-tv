@@ -83,7 +83,17 @@ PID_FILE = "bridge.pid"
 
 def _alive_bridge_of_ours(pid):
     """True when this pid is still a process of this program started with --bridge (POSIX; elsewhere never claimed)."""
-    if os.name != "posix" or not isinstance(pid, int) or pid <= 1:
+    if not isinstance(pid, int) or pid <= 1:
+        return False
+    if os.name == "nt":
+        # Windows has no ps: tasklist names the image of that pid, which must be this same program (the built app runs the bridge as itself)
+        try:
+            out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=10).stdout
+        except Exception:
+            return False
+        mine = os.path.basename(sys.executable).lower()
+        return bool(mine) and f'"{pid}"' in out and mine in out.lower()
+    if os.name != "posix":
         return False
     try:
         out = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=5).stdout

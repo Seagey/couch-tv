@@ -352,6 +352,8 @@ def sleep_wake(tv, pkg=HOME, settle=6, wait=15, agree=True):
         return {"status": "unchecked", "front": "", "remote": True, "words": LOST_WORDS}
 
 
+LAST_WATCH_SAY = None      # the app's last answer to watch_back (on, off, declined), read by the Helper after a Fix it for me
+WATCH_DECLINED_WORDS = "The watch was switched off in the TV's Accessibility settings. Press Turn on the watch now on the TV."
 WATCH_RE = re.compile(re.escape(HOME) + r"/[A-Za-z0-9_.]*FireWatch")
 
 
@@ -378,7 +380,9 @@ def rebind_watch(tv, present=None, ask=True):
     present = steps._packages(tv) if present is None else present
     if HOME not in present:
         return False
-    said = steps.watch_back(tv) if ask else None       # ask=False: the caller already asked the app and got no good answer
+    global LAST_WATCH_SAY
+    said = steps.watch_back(tv) if ask else None
+    LAST_WATCH_SAY = said       # ask=False: the caller already asked the app and got no good answer
     if said == "declined":
         return False                 # the person's own off: not undone
     if ask:

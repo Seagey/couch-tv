@@ -112,6 +112,65 @@ class LinkedJourney(unittest.TestCase):
             self.assertIn("connected", row.get_attribute("class"))
             self.assertEqual(row.locator(".tk").count(), 1)
 
+    def test_the_plan_and_first_screen_words_match_what_setup_does(self):
+        pg = self.open(uh.Harness(stub=uh.stub_account()))
+        self.assertIn("unless you keep it on to open Couch TV every time the TV is switched on", pg.evaluate("document.body.textContent"))
+        pg.wait_for_selector("#acct-box:not([hidden])")
+        pg.fill("#acct-code", "ABCD-EFGH")
+        pg.click("#acct-go")
+        pg.wait_for_selector("#link-ask:not([hidden])")
+        pg.click("#link-ask-yes")
+        pg.click("#setup-start")
+        pg.wait_for_selector("#found .tvc")
+        pg.locator("#found .tvc").nth(0).get_by_role("button", name="Set up this TV").click()
+        pg.wait_for_selector('section[data-step="plan"]:not([hidden]), section[data-step="link"]:not([hidden])', timeout=20000)
+        if step(pg) == "link":
+            pg.click("#lk-skip")
+        pg.wait_for_selector('section[data-step="plan"]:not([hidden])', timeout=20000)
+        plan = pg.evaluate("document.querySelector('section[data-step=plan]').textContent")
+        self.assertNotIn("until you press Done", plan)
+        for part in ("adds a start-up item", "runs the Couch TV Helper", "keeps this computer awake while it is plugged in", "untick it any time"):
+            self.assertIn(part, plan)
+
+    def test_a_tv_the_person_unticked_before_stays_unticked(self):
+        pg = self.open(uh.Harness(stub=uh.stub_account()))
+        hconfig.remember_untick("192.0.2.21")
+        self.install(pg)
+        pg.wait_for_selector('section[data-step="connect"]:not([hidden])', timeout=30000)
+        self.assertFalse(self.box(pg, "connect").is_checked())
+        self.assertEqual(hconfig.load()["wake_tvs"], [])
+        pg.click("#cn-skip")
+        pg.wait_for_selector('section[data-step="done"]:not([hidden])')
+        pg.click("#close-top")                              # Close setup does not apply it behind their back
+        pg.wait_for_timeout(500)
+        self.assertEqual(hconfig.load()["wake_tvs"], [])
+
+    def test_run_from_downloads_the_line_says_move_it(self):
+        from couchtv_setup import placement
+        with mock.patch.object(placement, "needs_move", lambda *a, **k: True):
+            pg = self.open(uh.Harness(stub=uh.stub_account(), power_manual=True))
+            self.install(pg)
+            pg.wait_for_selector('section[data-step="poweron"]:not([hidden])', timeout=30000)
+            pg.click("#power-go")
+            pg.wait_for_selector('section[data-step="connect"]:not([hidden])', timeout=30000)
+            for _ in range(50):
+                if "Applications folder" in pg.inner_text('section[data-step="connect"]'):
+                    break
+                pg.wait_for_timeout(200)
+        self.assertIn("On for now. Move Couch TV Setup to your Applications folder, then open it from there, so it starts with this computer.",
+                      pg.inner_text('section[data-step="connect"]'))
+
+    def test_setup_says_it_switched_it_on_when_it_did(self):
+        pg = self.open(uh.Harness(stub=uh.stub_account(), power_manual=True))
+        self.install(pg)
+        pg.wait_for_selector('section[data-step="poweron"]:not([hidden])', timeout=30000)
+        for _ in range(50):
+            if "Setup switched this on" in pg.inner_text('section[data-step="poweron"]'):
+                break
+            pg.wait_for_timeout(200)
+        self.assertIn("Setup switched this on. It added Couch TV Helper to this computer's start-up items and keeps this computer awake while it is plugged in. Untick it any time.",
+                      pg.inner_text('section[data-step="poweron"]'))
+
     def test_a_person_who_turned_the_helper_off_is_left_alone(self):
         h = uh.Harness(stub=uh.stub_account())
         pg = self.open(h)
@@ -131,6 +190,36 @@ class ServerSide(unittest.TestCase):
     def test_the_test_words_are_true_again(self):
         src = open(os.path.join(os.path.dirname(HERE), "couchtv_setup", "autostart.py"), encoding="utf-8").read()
         self.assertIn("is switched on for you", src)
+
+
+@unittest.skipUnless(BROWSER, "Playwright's Chromium is not installed")
+class HelperScreenPerBrand(unittest.TestCase):
+    def test_the_computer_off_line_is_true_for_each_brand(self):
+        rows = [uh.row("192.0.2.61", "Den TV", "other", other="Tizen", android=False),
+                uh.row("192.0.2.62", "Vidaa TV", "other", other="VIDAA", android=False),
+                uh.row("192.0.2.63", "Vizio TV", "other", other="Somethingelse", android=False, helper_kind="vizio")]
+        h = uh.Harness(rows=rows).start()
+        self.addCleanup(h.stop)
+        ctx = BROWSER.new_context(viewport={"width": 1440, "height": 900})
+        self.addCleanup(ctx.close)
+        pg = ctx.new_page()
+        pg.goto(h.url)
+        pg.click("#setup-start")
+        pg.wait_for_selector("#found .tvc")
+        seen = {}
+        for i, name in enumerate(("samsung", "vidaa", "vizio")):
+            pg.locator("#found .tvc").nth(i).get_by_role("button", name="Set up the helper").click()
+            seen[name] = pg.inner_text("#helper-tv-off")
+            pg.click("#back")
+            pg.wait_for_selector("#found .tvc")
+        self.assertIn("Open it from the app row", seen["samsung"])
+        self.assertNotIn("app row", seen["vidaa"])             # nothing is installed on a VIDAA: it opens in the TV's browser
+        self.assertIn("browser", seen["vidaa"])
+        self.assertNotIn("app row", seen["vizio"])
+        pg.locator("#found .tvc").nth(2).get_by_role("button", name="Set up the helper").click()
+        lines = pg.inner_text("#helper-tv-list")
+        self.assertIn("guide on GitHub", lines)
+        self.assertNotIn("does not open", lines)
 
 
 class Connect(unittest.TestCase):

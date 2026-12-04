@@ -976,11 +976,13 @@ def api(method, path, body):
                     r["autostart"]["restart"] = autostart.restart_test(tv, True)
                 r["autostart"]["wake_default"] = autostart.wake_default(tv, r["autostart"]["test"], r["autostart"].get("restart"))
                 r["autostart"]["helper_declined"] = bool(hconfig.load()["declined"])
+                r["autostart"]["unticked"] = hconfig.was_unticked(S.tv_key, S.ip)      # the person's own choice for this TV, kept
                 if (r["autostart"]["wake_default"] and not r["autostart"]["helper_declined"] and not _wake_on(tv)
-                        and not hconfig.was_unticked(S.tv_key, S.ip)):
+                        and not r["autostart"]["unticked"]):
                     # Switch-on by the Helper is part of setup (4 Dec 2026): applied here, not when someone presses Done
                     try:
-                        _apply_wake(tv)
+                        said = _apply_wake(tv)
+                        r["autostart"]["move_first"] = ((said or {}).get("helper") or {}).get("move_first")    # run from Downloads: no start-up item yet
                     except Exception:
                         pass
                 r["autostart"]["wake_on"] = _wake_on(tv)

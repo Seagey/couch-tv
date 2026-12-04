@@ -239,6 +239,8 @@ class WakeWatcher:
         try:
             return self._step()
         except Exception:
+            if self.state == "looking":
+                self.last = "asleep"      # lost in the middle of a wake: the next link back is still a wake
             self._drop()
             return "down"
 
@@ -251,14 +253,15 @@ class WakeWatcher:
             was_down = self.down_since is not None
             down_for = self.clock() - self.down_since if was_down else 0
             self.down_since = None
-            # The TV's boot id tells a restart from a long Wi-Fi outage: down over a minute with the same boot id, and the TV last seen
-            # awake, is not a wake (the person may be on an HDMI input). With no boot id to compare, a minute down still counts.
+            # The TV's boot id tells a restart (a long look) from a standby or an outage.
             before_bid, bid = self.boot_id, self._boot_id_now()
             restart = bool(before_bid and bid and bid != before_bid)
             if bid:
                 self.boot_id = bid
             self.restarted = False
-            woke = was_down and (self.last == "asleep" or restart or (down_for > LINK_WAKE_S and not before_bid))
+            # A TV that drops its Wi-Fi within seconds of standby is never read as asleep, so a loss over a minute counts too (the home-only
+            # rule still keeps Couch TV off an input or an app)
+            woke = was_down and (self.last == "asleep" or restart or down_for > LINK_WAKE_S)
             self.last = "awake"
             try:
                 self._beat()             # "a computer is here" first, so a card that opens right after standby sees it
@@ -268,7 +271,7 @@ class WakeWatcher:
                 self.next_beat = 0       # the TV's settings are not up yet (a restart): written at the first awake look
             if woke:
                 self.state = "looking"
-                self.boot = restart or (down_for > LINK_WAKE_S and not before_bid)   # maybe a restart: the TV's home gets the long look
+                self.boot = restart or down_for > LINK_WAKE_S      # maybe a restart: the TV's home gets the long look
                 if not self._wait_boot():
                     return "down"
             self.homes = home_packages(self.tv)
@@ -390,9 +393,13 @@ class WakeWatcher:
         self._claimed = req
         self.tv.shell(f"settings put global {RESULT_KEY} {req}:working")
         code = "failed"
+        declined_words = ""
         try:
             if front_pkg(self.tv) in OURS:
+                autostart.LAST_WATCH_SAY = None
                 watch_ok = autostart.repair(self.tv)
+                if autostart.LAST_WATCH_SAY == "declined":
+                    declined_words = autostart.WATCH_DECLINED_WORDS     # the person's own off: a failed fix with its own words
                 have = steps._packages(self.tv)
                 held = watch_ok and all(autostart._op_is(self.tv, HOME_PKG, op) for op in ("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS")) if HOME_PKG in have else True
                 if held:
@@ -406,7 +413,7 @@ class WakeWatcher:
         self.tv.shell(f"settings put global {RESULT_KEY} {req}:{code}")
         self._claimed = None
         self.fixed += 1
-        self.last_words = "Fixed Couch TV opening at power on, as the TV asked." if code != "failed" else "Could not finish the fix the TV asked for."
+        self.last_words = "Fixed Couch TV opening at power on, as the TV asked." if code != "failed" else (declined_words or "Could not finish the fix the TV asked for.")
 
     def _wait_boot(self):
         """After down time the link comes back when adbd starts, well before the TV has finished booting. Wait (at most BOOT_WAIT_S)
@@ -454,6 +461,7 @@ class WakeWatcher:
             try:
                 pkg, changing = self._front()
             except Exception:
+                self.last = "asleep"      # lost in the middle of a wake: the next link back is still a wake
                 self._drop()
                 return "down"
             if pkg in OURS:

@@ -854,7 +854,10 @@ def matter_add(code, progress=lambda f, msg=None: None):
     srv = mattersrv.ensure(lambda f, m=None: progress(0.25 + 0.3 * f, m))      # N13b: the Matter controller itself, once, into the Helper's folder
     from .helper import config as hcfg
     cfg = hcfg.load()
-    base = "http://127.0.0.1:%d" % cfg["port"]
+    port, external = hcfg.bridge_target(cfg)
+    if external:
+        raise TvError("A bridge that is not the helper's runs on this computer, so Matter cannot go through it. Stop that bridge, then try again.", "bridge_not_ours")
+    base = "http://127.0.0.1:%d" % port
     hdr = {"Content-Type": "application/json", **({"Authorization": "Bearer " + cfg["pairing_key"]} if cfg["pairing_key"] else {})}
     if (got and got["how"] == "downloaded") or srv["how"] == "installed":
         progress(0.55, "Starting Matter on this computer")

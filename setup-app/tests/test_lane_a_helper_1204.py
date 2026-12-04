@@ -234,6 +234,22 @@ class RebindAsksTheAppFirst(unittest.TestCase):
             self.assertTrue(autostart.repair(tv))
 
 
+class FixItAfterThePersonsOwnOff(unittest.TestCase):
+    def test_declined_to_a_fix_it_request_is_a_failed_fix_with_its_own_words(self):
+        from test_helper_fixit_0127 import CardTv, request, watcher as card_watcher
+        from couchtv_setup import autostart
+        tv = CardTv("google", sdk=34, installed=(HOME,))
+        tv.watch_answer = "declined"
+        tv.a11y = "null"
+        w = card_watcher(tv)
+        w.step()
+        request(tv)
+        w.step()
+        self.assertRegex(tv.g[wakewatch.RESULT_KEY], r"^\d+:failed$")
+        self.assertEqual(w.last_words, autostart.WATCH_DECLINED_WORDS)
+        self.assertIn("Turn on the watch now on the TV", w.last_words)
+
+
 class RestartUnderTheLink(unittest.TestCase):
     """A quick restart that Tv.shell's own retries bridge never shows as a down link: the boot id in the poll tells."""
 
@@ -669,6 +685,36 @@ class BridgeWhileTheHelperRuns(unittest.TestCase):
         finally:
             server.S.tv = server.S.ip = server.S.tv_key = None
 
+    def test_windows_knows_its_own_leftover_bridge_by_its_image_name(self):
+        import subprocess as sp
+        from couchtv_setup.helper import bridge_proc
+
+        class R:
+            def __init__(self, out): self.stdout = out
+        exe = os.path.basename(sys.executable)
+        with mock.patch.object(bridge_proc.os, "name", "nt"):
+            with mock.patch.object(bridge_proc.subprocess, "run", lambda *a, **k: R(f'"{exe}","4242","Console","1","40,000 K"')):
+                self.assertTrue(bridge_proc._alive_bridge_of_ours(4242))
+            with mock.patch.object(bridge_proc.subprocess, "run", lambda *a, **k: R('"notepad.exe","4242","Console","1","1 K"')):
+                self.assertFalse(bridge_proc._alive_bridge_of_ours(4242))
+            with mock.patch.object(bridge_proc.subprocess, "run", lambda *a, **k: R("INFO: No tasks are running which match the specified criteria.")):
+                self.assertFalse(bridge_proc._alive_bridge_of_ours(4242))
+
+    def test_other_helper_calls_use_the_port_in_use_and_refuse_a_bridge_that_is_not_ours(self):
+        from couchtv_setup import live
+        hconfig.turn_on(False)
+        cfg = hconfig.load()
+        cfg["mode"], cfg["pairing_key"] = "helper", "k" * 20
+        hconfig.save(cfg)
+        try:
+            hconfig.write_bridge_state(5407, False)
+            self.assertEqual(hconfig.bridge_target(), (5407, False))
+            self.assertIn("5407", str(live.agent_helper()))
+            hconfig.write_bridge_state(5407, True)
+            self.assertEqual(live.agent_helper(), {"helper": False})
+        finally:
+            hconfig.write_bridge_state(5400, False)
+
     def test_the_helpers_own_orphan_bridge_is_replaced_and_a_stranger_is_not_touched(self):
         from couchtv_setup.helper import bridge_proc
         d = tempfile.mkdtemp()
@@ -758,16 +804,51 @@ class BootIdRules(unittest.TestCase):
         t.boot_id, t.sleep_after_boot = boot_id, False
         return t, card_watcher(t)
 
-    def test_a_long_outage_with_the_same_boot_id_and_the_tv_awake_is_not_a_wake(self):
+    def test_a_tv_that_dropped_wifi_within_seconds_of_standby_still_opens_hours_later_with_the_same_boot_id(self):
+        tv, w = self.tv()
+        w.step()                                             # last read: awake. Standby came and the Wi-Fi went before it was ever read asleep
+        w._drop()
+        w.clk.t += 3 * 3600
+        tv.front_pkg = GOOGLE_HOME                           # woken to Google's home, same boot id
+        self.assertEqual(w.step(), "opened")
+        self.assertEqual(len(tv.started()), 1)
+
+    def test_a_long_outage_never_covers_an_input(self):
         tv, w = self.tv()
         w.step()
-        tv.front_pkg = GOOGLE_HOME                           # the person is on the TV's own home
-        tv.down = True
-        tv.shell_orig = tv.shell
         w._drop()
-        w.clk.t += 300                                       # five minutes of Wi-Fi outage
+        w.clk.t += 300
+        tv.front_pkg = HDMI                                  # the person is on an HDMI input
+        w.step()
+        self.assertEqual(tv.started(), [])
+
+    def test_a_short_blip_with_the_same_boot_id_is_not_a_wake(self):
+        tv, w = self.tv()
+        w.step()
+        w._drop()
+        w.clk.t += 10
+        tv.front_pkg = GOOGLE_HOME
         self.assertEqual(w.step(), "idle")
         self.assertEqual(tv.started(), [])
+
+    def test_a_link_lost_in_the_middle_of_a_wake_is_still_a_wake_next_time(self):
+        tv, w = self.tv()
+        w.step()
+        w._drop()
+        w.clk.t += 300
+        tv.front_pkg = GOOGLE_HOME
+        real = tv.shell
+
+        def shell(cmd, timeout_s=60):
+            if cmd.startswith("settings get global couchtv_open_on_switch_on"):
+                tv.shell = real
+                raise TvError("The TV stopped answering", "lost")      # lost right at the start of the wake, once
+            return real(cmd, timeout_s)
+        tv.shell = shell
+        self.assertEqual(w.step(), "down")
+        self.assertEqual(w.last, "asleep")
+        w.clk.t += 10
+        self.assertEqual(w.step(), "opened")                 # the next link back is still a wake, though it was down only seconds
 
     def test_a_long_outage_with_a_new_boot_id_is_a_wake_and_looks_once(self):
         tv, w = self.tv()
