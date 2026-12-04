@@ -80,7 +80,7 @@
               <li class="yes"><b>Android TV</b> 7.1 or newer, with Wireless debugging, or a TV that asks "Allow USB debugging?" over Wi-Fi.</li>
               <li class="partly"><b>Fire TV</b> on Fire OS. Amazon's home flashes up for a moment before Couch TV comes back.</li>
               <li class="no">TVs that need the Couch TV Helper, a small app on this computer. Setup finds them and offers it.</li>
-              <li class="no">Some TVs cannot install apps this way. Setup tells you, and nothing on the TV is changed.</li>
+              <li class="no">Samsung, LG and Roku use the Couch TV Helper. Setup shows you which.</li>
             </ul>
             <p class="small">Plug a Google TV box into any TV to get everything. This computer is only needed today. Nothing is deleted from the TV. Nothing about you is sent anywhere.</p>
           </details>
@@ -101,7 +101,7 @@
     <div id="find-help" class="card empty" hidden>
       <div class="tvmini"><div class="tv stand"><div class="scr"><span>?</span></div></div></div>
       <div>
-        <h2>We cannot see a TV yet</h2>
+        <h2>Looking for your TV</h2>
         <p class="small">It may be asleep. Many TVs leave the Wi-Fi while they sleep.</p>
         <ul class="checks">
           <li>Turn the TV on with the TV remote.</li>
@@ -267,7 +267,7 @@
   <!-- no Allow prompt: the real fixes, one screen each, then the phone route. Never a dead end.
        Short lines, 14 words or fewer each (0.13.15 gate polish, done 28 Nov 2026). -->
   <section data-step="fix-home" class="sheet">
-    <h1>The TV did not ask yet</h1>
+    <h1>The TV did not ask</h1>
     <p class="lead">"Allow USB debugging?" can hide behind an app.</p>
     <ol class="howto tight">
       <li>Press <b>Home</b> on the TV remote.</li>
@@ -325,8 +325,8 @@
 
   <section data-step="phone-route" class="sheet">
     <h1>Use your phone instead</h1>
-    <p class="lead">This TV will not let a computer in over Wi-Fi.</p>
-    <p class="lead">Your phone can put Couch TV on it instead. Nothing was changed on the TV.</p>
+    <p class="lead">This TV takes Couch TV from a phone. Use your phone for this one.</p>
+    <p class="lead">Your phone puts Couch TV on it. Nothing was changed on the TV.</p>
     <ol class="howto">
       <li data-tvkind="tv">On the TV, open <b>Apps</b>, then <b>Search for apps</b>.<br>Type <b>Downloader</b> and install
         <b>Downloader by AFTVnews</b>.</li>
@@ -467,7 +467,7 @@
       </div>
       <p class="lede" id="fin-lede" hidden></p>
       <div class="card flat" id="wake-row" hidden>
-        <label class="tick"><input type="checkbox" id="wake-on"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+        <label class="tick"><input type="checkbox" id="wake-on" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
         <p class="small" id="wake-explain"></p>
         <div class="actions"><button class="btn go" id="wake-done" type="button"><span>Done</span></button></div>
         <p class="small" id="wake-line" aria-live="polite" hidden></p>
@@ -502,6 +502,11 @@
     <p class="lede" id="power-words" aria-live="polite"></p>
     <p class="small">This setting lives in the TV's own menu. It is what makes Couch TV the first thing you see when the TV turns on.</p>
     <p class="hint" id="power-why" aria-live="polite" hidden></p>
+    <div class="card flat wake-copy" hidden>
+      <label class="tick"><input type="checkbox" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+      <p class="small wake-explain-copy"></p>
+      <p class="small wake-copy-line" aria-live="polite" hidden></p>
+    </div>
     <div class="actions">
       <button class="btn go" id="power-go" type="button"><span>Done</span></button>
       <button class="btn ghost" id="power-again" type="button" hidden><span>Open it on the TV again</span></button>
@@ -512,7 +517,7 @@
     <h1>What was done</h1>
     <ul class="ticks small" id="done-account" hidden></ul>
     <ul class="ticks small" id="done-autostart" hidden></ul>
-    <p class="small" id="whatdone-none">Nothing to show yet.</p>
+    <p class="small" id="whatdone-none">Nothing to show.</p>
     <div class="card session" id="session-box" hidden>
       <h3>TVs set up in this session</h3>
       <ul id="session-list"></ul>
@@ -534,6 +539,11 @@
     <p class="hint" id="cn-looking" aria-live="polite">Looking on your Wi-Fi...</p>
     <ul class="cnlist" id="cn-list"></ul>
     <p class="hint" id="cn-status" aria-live="polite"></p>
+    <div class="card flat wake-copy" hidden>
+      <label class="tick"><input type="checkbox" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+      <p class="small wake-explain-copy"></p>
+      <p class="small wake-copy-line" aria-live="polite" hidden></p>
+    </div>
     <div class="cnfoot">
       <button class="link" id="cn-skip" type="button">Skip for now</button>
       <button class="link" id="smart-go" type="button">Smart home options</button>
@@ -544,12 +554,17 @@
 
     <p class="small">Skipped a small step? Do it from the editor.
       <button class="info" type="button" data-info="cn-info" aria-label="More about this">i</button></p>
-    <p class="infotext" id="cn-info" hidden>Speakers show Found. Couch TV cannot play to them yet without Home Assistant. Only things that are connected, or come from your account, are counted.</p>
+    <p class="infotext" id="cn-info" hidden>Speakers show Found and play through Home Assistant. Only things that are connected, or come from your account, are counted.</p>
   </section>
 
   <section data-step="connect-done" class="sheet cnsheet">
     <h1 id="cd-title">All set. Your TV has 0 things connected.</h1>
     <ul class="cnlist" id="cd-list"></ul>
+    <div class="card flat wake-copy" hidden>
+      <label class="tick"><input type="checkbox" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+      <p class="small wake-explain-copy"></p>
+      <p class="small wake-copy-line" aria-live="polite" hidden></p>
+    </div>
     <a class="bigbtn dark" id="cd-editor" target="_blank" rel="noopener">Open the editor</a>
     <p class="small">Change any of these in the editor, under Your details. <button class="link" id="cd-home" type="button">Setup home</button></p>
   </section>
@@ -674,13 +689,14 @@
     <div class="card flat">
       <h2>Done</h2>
       <p>Close this app. Delete it if you like.</p>
-      <p class="small">The TV needs no computer.</p>
+      <p class="small">Couch TV works on its own. A computer that stays on also opens it every time you switch the TV on.</p>
       <div class="actions"><button class="primary" id="extras-done" type="button">Done</button></div>
     </div>
     <div class="card flat" id="extras-add">
       <h2>Add extra features</h2>
       <p>Keep the Couch TV Helper in your <span data-os="mac">menu bar</span><span data-os="windows">tray</span><span data-os="linux">tray</span>.</p>
       <ul class="ticks">
+        <li>Opens Couch TV when you switch the TV on</li>
         <li>Turn the TV on from your phone</li>
         <li>Ask AI on your home computer</li>
         <li>Picks made for you</li>
@@ -704,17 +720,25 @@
   <!-- Samsung, LG or Roku found -->
   <section data-step="helper-tv" class="sheet">
     <h1 id="helper-tv-title">Your TV needs the helper.</h1>
-    <p class="lead">It opens Couch TV and runs your phone remote.</p>
+    <p class="lead" id="helper-tv-lead">It opens Couch TV and runs your phone remote.</p>
     <h2>What the helper does</h2>
-    <ul class="ticks">
+    <ul class="ticks" id="helper-tv-list">
       <li>Opens Couch TV when the TV comes on</li>
       <li>Runs the phone remote and "put on Bluey"</li>
       <li>Brings weather, people and Keep watching</li>
     </ul>
+    <p class="small" id="helper-tv-once" hidden></p>
     <h2>Computer off?</h2>
     <p>Couch TV stays on the TV. Open it from the app row.</p>
-    <p>It will not open itself, and the phone remote stops.</p>
+    <p>The phone remote comes back when this computer is on.</p>
     <label class="tick"><input type="checkbox" id="helper-tv-autostart" checked> Start with this computer</label>
+    <div class="card flat" id="helper-pin-box" hidden>
+      <h2>Type the PIN on the TV</h2>
+      <p class="small">The TV is showing a PIN. Type it here.</p>
+      <label>PIN <input id="helper-pin" inputmode="numeric" autocomplete="off" maxlength="8"></label>
+      <div class="actions"><button class="primary" id="helper-pin-go" type="button">Send the PIN</button></div>
+      <p class="hint" id="helper-pin-status" aria-live="polite"></p>
+    </div>
     <div class="actions"><button class="primary" id="helper-tv-go" type="button">Set up the helper</button></div>
   </section>
 

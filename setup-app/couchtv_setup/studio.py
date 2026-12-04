@@ -227,7 +227,7 @@ def call(path, body, token=None, timeout=15):
         raise TvError("Could not reach your Couch TV account. Check the internet and try again.", "studio_down") from e
 
 
-OLD_SITE = "The website is not ready for this Setup yet. Try again later."
+OLD_SITE = "The website is not ready for this Setup. Try again later."
 
 
 def clean_account(acct):

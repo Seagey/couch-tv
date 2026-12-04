@@ -8,7 +8,8 @@ State (from helper.status.snapshot):
 Items: {"id", "label", "enabled", "checked"} or {"id": "-"} for a separator. Lines are 14 words or fewer.
 """
 
-KIND_NAMES = {"android": "Google TV", "samsung": "Samsung", "lg": "LG", "roku": "Roku", "fire": "Fire TV"}
+KIND_NAMES = {"android": "Google TV", "samsung": "Samsung", "lg": "LG", "roku": "Roku", "fire": "Fire TV", "vidaa": "VIDAA",
+              "panasonic": "Panasonic", "philips": "Philips", "vizio": "VIZIO", "tivo": "TiVo OS"}
 STUDIO_URL = "https://couchtv.joshuaseage.com"
 
 
@@ -48,13 +49,13 @@ def headline(state):
     if not state.get("running"):
         return "Starting"
     if not n:
-        return "Running. No TV added yet."
+        return "Running. No TV added."
     if ready == n:
         return "Running. %d TV%s connected." % (n, "" if n == 1 else "s")
     return "Running. %d of %d TVs reachable." % (ready, n)
 
 
-TV_WORDS = {"ready": "ready", "connect": "needs Connect", "asleep": "asleep", "waiting": "waiting for the TV", "down": "not reachable"}
+TV_WORDS = {"ready": "ready", "connect": "needs linking again", "asleep": "asleep", "waiting": "waiting for the TV", "down": "not reachable"}
 
 
 def tv_line(tv, state=None):
@@ -67,12 +68,14 @@ def wake_line(w):
     name = w.get("name") or "TV"
     link = w.get("state") or w.get("link")
     if link == "rejected":
-        return "%s: open Couch TV Setup and press Connect to link this TV again" % name
+        return "%s: open Couch TV Setup and press Find the TV" % name
     if link == "reconnecting":
         if w.get("route") == "tls":
             # a restart turns Wireless debugging off or gives it a new port: the person has a step to do
-            return "%s: switch Wireless debugging on again in the TV's Developer options, then press Connect in Couch TV Setup" % name
+            return "%s: switch Wireless debugging on again in the TV's Developer options, then press Find the TV in Couch TV Setup" % name
         return "%s: waiting for the TV to answer" % name
+    if w.get("watch_off"):
+        return "%s: the TV keeps switching Couch TV's Home button watch off. Open Couch TV on the TV once, or press Fix it for me" % name
     if link == "asleep":
         return "%s: asleep, ready for when it switches on" % name
     return "%s: opens Couch TV when it switches on" % name
@@ -97,6 +100,8 @@ def build(state):
         items.append({"id": "tv%d" % i, "label": tv_line(tv, state), "enabled": False})
     for i, w in enumerate(state.get("wake") or []):
         items.append({"id": "wake%d" % i, "label": wake_line(w), "enabled": False})
+    if state.get("bridge_note"):
+        items.append({"id": "bridgenote", "label": state["bridge_note"], "enabled": False})
     items += [{"id": "-"},
               {"id": "studio", "label": "Open Couch TV Studio", "enabled": True},
               {"id": "setup", "label": "Add or change a TV...", "enabled": True},

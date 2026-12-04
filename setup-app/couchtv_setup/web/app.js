@@ -94,8 +94,11 @@
   function wakeLost() {
     api("/api/helper/state").then(function (h) {
       var names = (h && h.wake_lost) || [];
+      var off = (h && h.watch_off) || [];
       var line = names.length ? (names.length === 1 ? names[0] + ": " : names.join(", ") + ": ") +
-        "Open Couch TV Setup and press Connect to link this TV again." : "";
+        "Press Find the TV, then allow this computer on the TV." : "";
+      if (off.length) line += (line ? " " : "") + (off.length === 1 ? off[0] + ": " : off.join(", ") + ": ") +
+        "The TV keeps switching Couch TV's Home button watch off. Open Couch TV on the TV once, or press Fix it for me on the TV.";
       document.querySelectorAll(".wake-lost").forEach(function (p) { p.textContent = line; p.hidden = !line; });
     }, function () {});
   }
@@ -283,7 +286,7 @@
   // once its switch is on (the person never comes back to press Next).
   var poll = null, openRow = null, rows = {}, detailsOpen = {};
   var PILL = { ready: ["Ready", "ok"], code: ["Type the code", "warn"], pair: ["One step on the TV", "warn"],
-               "switch": ["One step on the TV", "warn"], other: ["Found. Can't install from here yet", "dim"] };
+               "switch": ["One step on the TV", "warn"], other: ["Needs the Helper", "dim"] };
 
   function onFind() { return !document.querySelector('[data-step="find"]').hidden; }
 
@@ -337,9 +340,38 @@
     })();
   }
 
-  var HELPER_NAMES = { samsung: "Samsung", lg: "LG", roku: "Roku" };
+  var HELPER_NAMES = { samsung: "Samsung", lg: "LG", roku: "Roku", vidaa: "VIDAA", panasonic: "Panasonic", philips: "Philips", vizio: "VIZIO", tivo: "TiVo OS" };
+  // What the helper really does for each kind of TV, and the one thing that kind needs from the person once.
+  var COMMON = ["Runs the phone remote and \"put on Bluey\"", "Brings weather, people and Keep watching"];
+  var HELPER_LINES = {
+    samsung: { lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
+    lg: { lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
+    roku: { lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
+    vidaa: { lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
+             list: ["Opens Couch TV in the TV's browser when the TV comes on. Nothing is installed on the TV"].concat(COMMON),
+             once: "A newer VIDAA TV needs a certificate from your own VIDAA app, saved once. The PIN box below is for pairing." },
+    panasonic: { lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
+                 list: ["Opens Couch TV in the TV's browser when the TV comes on. Nothing is installed on the TV"].concat(COMMON) },
+    tivo: { lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
+            list: ["Opens Couch TV in the TV's browser from a Speed Dial tile. Nothing is installed on the TV"].concat(COMMON),
+            once: "Add the Speed Dial tile once on the TV (docs/TIVO.md on GitHub)." },
+    philips: { lead: "It runs your phone remote.",
+               list: ["Runs the phone remote and \"put on Bluey\"", "Couch TV's own home needs a Titan app on a Titan OS TV, so it does not open by itself there. An older Philips (Saphi) opens it in the TV's browser"],
+               once: "Save the TV's key once, then type the PIN the TV shows (docs/PHILIPS-TITAN.md on GitHub)." },
+    vizio: { lead: "It runs your phone remote.",
+             list: ["Runs the phone remote: power, volume, inputs and opening apps", "Couch TV's own home does not open on a VIZIO"],
+             once: "The TV shows a PIN once. Type it here." }
+  };
+  function paintHelperTv(kind) {
+    var d = HELPER_LINES[kind] || HELPER_LINES.samsung, ul = $("helper-tv-list");
+    text("helper-tv-lead", d.lead);
+    ul.textContent = "";
+    d.list.forEach(function (l) { var li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
+    text("helper-tv-once", d.once || ""); $("helper-tv-once").hidden = !d.once;
+  }
+  var PIN_KINDS = { vidaa: 1, panasonic: 1, philips: 1, vizio: 1 };   // these TVs show a PIN to type back
   function helperKind(t) {
-    return ({ Tizen: "samsung", webOS: "lg", "Roku OS": "roku" })[t.other] || null;
+    return t.helper_kind || ({ Tizen: "samsung", webOS: "lg", "Roku OS": "roku", VIDAA: "vidaa" })[t.other] || null;
   }
 
   function pillEl(label, cls) {
@@ -386,7 +418,7 @@
     var before = rows; rows = {};
     box.textContent = "";
     var usable = tvs.filter(function (t) { return t.android || t.status === "other"; });
-    text("find-status", usable.length === 0 ? "No TV found yet." : usable.length === 1 ? "This one is on your Wi-Fi right now." : "These are on your Wi-Fi right now.");
+    text("find-status", usable.length === 0 ? "No TV found." : usable.length === 1 ? "This one is on your Wi-Fi right now." : "These are on your Wi-Fi right now.");
     $("find-help").hidden = usable.length > 0;
     $("find-watch").hidden = !usable.length;
     usable.forEach(function (t) {
@@ -407,11 +439,11 @@
       var note = document.createElement("p"); note.className = "small note";
       card.appendChild(note);
       if (t.status === "other") {
-        note.textContent = kind ? "" : "Couch TV goes on this TV another way. See the guide on GitHub.";
+        note.textContent = kind ? "" : "Couch TV goes on this TV with a Google TV box plugged in, or through the guide on GitHub.";
         if (kind) {
           var hb = document.createElement("button"); hb.type = "button"; hb.className = "btn ghost";
           hb.textContent = "Set up the helper";
-          hb.addEventListener("click", function () { state.helperTv = { ip: t.ip, kind: kind, name: t.label }; text("helper-tv-title", "Your " + HELPER_NAMES[kind] + " TV needs the helper."); show("helper-tv"); });
+          hb.addEventListener("click", function () { state.helperTv = { ip: t.ip, kind: kind, name: t.label }; text("helper-tv-title", "Your " + HELPER_NAMES[kind] + " TV needs the helper."); paintHelperTv(kind); show("helper-tv"); });
           card.appendChild(hb);
         } else {
           var ga = document.createElement("a"); ga.className = "btn ghost"; ga.target = "_blank"; ga.rel = "noopener";
@@ -562,10 +594,9 @@
       state.look = r;
       if (r.kind === "samsung" || r.kind === "lg" || r.kind === "roku") {
         var names = { samsung: "Samsung", lg: "LG", roku: "Roku" };
-        text("stop-title", "A " + names[r.kind] + " needs another way");
-        text("stop-text", "Couch TV can go on a " + names[r.kind] + ", but not from this app: it needs a computer at home " +
-          "that stays on and opens Couch TV each time the TV is switched on, and the Home button still opens " +
-          names[r.kind] + "'s own menu. The guide on GitHub walks through it.");
+        text("stop-title", "A " + names[r.kind] + " uses the Couch TV Helper");
+        text("stop-text", "Couch TV goes on a " + names[r.kind] + " through a computer at home that stays on. The helper, a small part of this app, " +
+          "opens Couch TV each time the TV is switched on. Go back to the list of TVs, pick it, and press Set up the helper.");
         text("stop-more", "Or plug a Google TV box (for example the Google TV Streamer) into the TV's HDMI: this app can set that up, and it gets everything.");
         return show("stop");
       }
@@ -588,7 +619,7 @@
     {
       text("kind-line", guess === "fire" ? "It looks like a Fire TV." : r.kind === "android" && r.adb_5555 && !guess ?
         "It answers over ADB, so it is an Android based TV. Pick which kind." : r.kind === "android" ? "It looks like an Android based TV." :
-        "It is not answering yet. That is normal for a Fire TV before ADB debugging is on. Pick what it is.");
+        "It is not answering. That is normal for a Fire TV before ADB debugging is on. Pick what it is.");
       document.querySelectorAll("[data-kind]").forEach(function (b) { b.classList.toggle("guess", b.dataset.kind === guess); });
       show("kind");
       document.querySelectorAll("[data-kind]").forEach(function (b) { if (b.dataset.kind === guess) b.focus(); });
@@ -862,9 +893,9 @@
     var w = [];
     if (r.watch_bound === false) {
       w.push(state.facts && state.facts.fire ?
-        "The Home button watch is switched on, but Fire TV has not started it yet. Fire TV sometimes needs one restart for that: " +
+        "The Home button watch is switched on, but Fire TV has not started it. Fire TV sometimes needs one restart for that: " +
         "Settings, My Fire TV, Restart. When the TV is back on its home, press Check the TV again." :
-        "The Home button watch is switched on, but the TV has not started it yet. Restart the TV once. If Home still opens " +
+        "The Home button watch is switched on, but the TV has not started it. Restart the TV once. If Home still opens " +
         "the TV's own home after that, open this app again and set it up again.");
     } else if (!r.ok && r.other_front === "ontv") {
       w.push("Couch TV's other app (the on-TV app) was in front, not the TV's own home. It still has Home switched on: " +
@@ -960,12 +991,21 @@
   });
 
   // What setup did so Couch TV comes on when the TV does: the sleep and wake test, the permissions, the TV's Power on step,
-  // and the one choice to keep this computer on, shown ticked on the finish screen and applied only on Done or Close setup.
+  // and the one choice to keep this computer on. Setup applies it itself when the tests say it is needed (the answer's wake_on), so the
+  // helper watches this TV without anyone pressing Done. The same tick shows on the Setup home, Power on, Connect everything and All set.
+  function wakeBoxes() { return Array.prototype.slice.call(document.querySelectorAll(".wake-box")); }
+  function wakeSay(t) {
+    var say = $("wake-line");
+    say.textContent = t; say.hidden = !t;
+    document.querySelectorAll(".wake-copy-line").forEach(function (p) { p.textContent = t; p.hidden = !t; });
+  }
+  function wakeSet(on) { wakeBoxes().forEach(function (b) { b.checked = on; }); }
   function autostartLines(a) {
     var ul = $("done-autostart"); ul.textContent = "";
-    var row = $("wake-row"), box = $("wake-on"), say = $("wake-line");
-    say.hidden = true;
-    if (!a) { ul.hidden = true; row.hidden = true; return; }
+    var row = $("wake-row"), box = $("wake-on");
+    var copies = document.querySelectorAll(".wake-copy");
+    wakeSay("");
+    if (!a) { ul.hidden = true; row.hidden = true; copies.forEach(function (c) { c.hidden = true; }); state.wakeApply = null; return; }
     var lines = [];
     if (a.test) lines.push(a.test.words);
     if (a.restart) lines.push(a.restart.words);
@@ -974,38 +1014,44 @@
     lines.forEach(function (l) { var li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
     ul.hidden = !lines.length;
     row.hidden = false;
+    copies.forEach(function (c) { c.hidden = false; });
     var declined = !!a.helper_declined;
-    state.wakeDone = !!a.wake_on;             // already set up for this TV: the tick shows what is true, nothing waits
-    box.onchange = null;
-    box.checked = !declined && !!(a.wake_on || a.wake_default);
-    text("wake-explain", declined ?
+    state.wakeDone = !!a.wake_on;             // already applied for this TV: the tick shows what is true, nothing waits
+    wakeBoxes().forEach(function (b) { b.onchange = null; });
+    wakeSet(!declined && !!(a.wake_on || a.wake_default));
+    var explain = declined ?
       "The helper is off on this computer. Ticking this turns it on, adds it to this computer's start up items and keeps this computer awake while it is plugged in." :
-      "Ticking this adds Couch TV Helper to this computer's start up items and keeps this computer awake while it is plugged in. Untick it any time.");
+      "Ticking this adds Couch TV Helper to this computer's start up items and keeps this computer awake while it is plugged in. Untick it any time.";
+    text("wake-explain", explain);
+    document.querySelectorAll(".wake-explain-copy").forEach(function (p) { p.textContent = explain; });
     $("wake-done").hidden = state.wakeDone;
     state.wakeAllow = declined;
     function say_(on) {
-      say.textContent = on ? "Couch TV Helper will open Couch TV when the TV turns on to its home. Keep this computer on and plugged in." :
-        "This computer will not open Couch TV when the TV turns on.";
-      say.hidden = false;
+      wakeSay(on ? "Couch TV Helper will open Couch TV when the TV turns on to its home. Keep this computer on and plugged in." :
+        "Couch TV opens when you press Home. Tick this any time to have this computer open it at switch on.");
     }
-    // Nothing is applied until the person presses Done (or Close setup) with the tick as they want it.
+    function leftAlone() { wakeSet(false); wakeSay("The helper is off on this computer, so this was left as it is."); }
+    // Applied at once when the answer says so; otherwise when the person presses Done, Close setup or ticks it on any screen.
     state.wakeApply = function () {
       if (state.wakeDone) return Promise.resolve();
       state.wakeDone = true;
       $("wake-done").hidden = true;
       if (!box.checked) { say_(false); return Promise.resolve(); }
       return api("/api/helper/wake", { on: true, allow_helper: state.wakeAllow }).then(function (r) {
-        if (r && r.declined) { say.textContent = "The helper is off on this computer, so this was left as it is."; say.hidden = false; box.checked = false; }
-        else say_(true);
+        if (r && r.declined) leftAlone(); else say_(true);
       }, function (e) { state.wakeDone = false; $("wake-done").hidden = false; fail(e); });
     };
-    box.onchange = function () {
-      if (!state.wakeDone) return;
-      api("/api/helper/wake", { on: box.checked, allow_helper: state.wakeAllow && box.checked }).then(function (r) {
-        if (r && r.declined) { box.checked = false; say.textContent = "The helper is off on this computer, so this was left as it is."; say.hidden = false; return; }
-        say_(box.checked);
-      }, fail);
-    };
+    wakeBoxes().forEach(function (b) {
+      b.onchange = function () {
+        wakeSet(b.checked);
+        if (!state.wakeDone) { if (b.checked) state.wakeApply(); return; }
+        api("/api/helper/wake", { on: b.checked, allow_helper: state.wakeAllow && b.checked }).then(function (r) {
+          if (r && r.declined) { leftAlone(); return; }
+          say_(b.checked);
+        }, fail);
+      };
+    });
+    if (state.wakeDone && !declined) say_(true);
     $("wake-done").onclick = function () { state.wakeApply(); };
   }
 
@@ -1032,12 +1078,12 @@
       lines.push("Couch TV installed and checked");
       if (linked) lines.push("Linked to your Couch TV account");
       else if (r.account.sent) lines.push(SENT);
-      else if (r.account.error) lines.push("Not linked yet. " + r.account.error);
+      else if (r.account.error) lines.push("Not linked. " + r.account.error);
       if (r.account.people) lines.push("Added " + r.account.people + (r.account.people === 1 ? " person" : " people") + " from your home details");
       if (r.account.town) lines.push("Weather for " + r.account.town);
       if (r.account.design) lines.push("Sent \"" + r.account.design + "\" to the TV");
     }
-    if (r.account_error) { lines.push("Not linked yet. " + r.account_error); checkAccount(); }
+    if (r.account_error) { lines.push("Not linked. " + r.account_error); checkAccount(); }
     if (r.speed && r.speed.cls) {
       lines.push("Measured how smoothly it draws: " + ({ a: "Slow", b: "Everyday", c: "Quick", d: "Fast" })[r.speed.cls] + (linked ? " (Couch TV Studio uses this)" : ""));
     }
@@ -1539,7 +1585,7 @@
   function helperOn(autostart, extra) {
     return api("/api/helper/on", { autostart: !!autostart }).then(function (r) {
       // "start with the computer" is refused from a temporary copy: say why, in one line, instead of leaving it silently off
-      text("helper-on-line", (r && r.move_first ? r.move_first + " Until then it will not start with this computer. " : "") +
+      text("helper-on-line", (r && r.move_first ? r.move_first + " It starts with this computer once that is done. " : "") +
         (OS === "mac" ? "Look for it in your menu bar." : "Look for it in your tray."));
       show("helper-on");
     }, fail);
@@ -1553,9 +1599,36 @@
   $("extras-done").addEventListener("click", function () { closeSetup(); });
   $("extras-on").addEventListener("click", function () { helperOn($("extras-autostart").checked); });
   $("helper-on-done").addEventListener("click", function () { closeSetup(); });
+  // A TV that shows a PIN (VIDAA, Panasonic, Philips, VIZIO): the PIN box opens on this same screen, so nobody hunts for a second page.
+  function askPin(t, tries) {
+    var st = $("helper-pin-status");
+    api("/api/helper/pair", { ip: t.ip, kind: t.kind }).then(function (r) {
+      if (r && r.step === "pin") { $("helper-pin-box").hidden = false; st.textContent = ""; $("helper-pin").focus(); }
+      else helperDone();
+    }, function (e) {
+      if (e && e.code === "helper_starting" && tries < 12) { setTimeout(function () { askPin(t, tries + 1); }, 2500); return; }
+      $("helper-pin-box").hidden = true; fail(e);
+    });
+  }
+  function helperDone() {
+    $("helper-pin-box").hidden = true;
+    text("helper-on-line", OS === "mac" ? "Look for it in your menu bar." : "Look for it in your tray.");
+    show("helper-on");
+  }
+  $("helper-pin-go").addEventListener("click", function () {
+    var t = state.helperTv, st = $("helper-pin-status");
+    st.textContent = "Sending the PIN...";
+    api("/api/helper/pair", { ip: t.ip, kind: t.kind, pin: $("helper-pin").value }).then(function (r) {
+      if (r && r.paired) { $("helper-pin").value = ""; helperDone(); } else st.textContent = "The TV did not take that. Type the PIN again.";
+    }, function (e) { st.textContent = (e && e.message) || "The TV did not take that. Type the PIN again."; });
+  });
   $("helper-tv-go").addEventListener("click", function () {
     var t = state.helperTv;
-    api("/api/helper/add-tv", t).then(function () { return helperOn($("helper-tv-autostart").checked); }, fail);
+    $("helper-pin-box").hidden = true;
+    api("/api/helper/add-tv", t).then(function () {
+      if (!PIN_KINDS[t.kind]) return helperOn($("helper-tv-autostart").checked);
+      return api("/api/helper/on", { autostart: $("helper-tv-autostart").checked }).then(function () { askPin(t, 0); });
+    }, fail);
   });
   $("helper-later-go").addEventListener("click", function () { show("extras"); });
 

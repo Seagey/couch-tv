@@ -73,7 +73,7 @@ class Config(unittest.TestCase):
         hconfig.add_tv("192.0.2.20", "samsung", "Lounge", d)
         hconfig.add_tv("192.0.2.20", "samsung", "Lounge 2", d)
         hconfig.add_tv("not an ip", "lg", "x", d)
-        hconfig.add_tv("192.0.2.21", "vizio", "x", d)
+        hconfig.add_tv("192.0.2.21", "sonos", "x", d)
         self.assertEqual(hconfig.load(d)["tvs"], [{"ip": "192.0.2.20", "kind": "samsung", "name": "Lounge 2"}])
 
     def test_bridge_config_merges_known_and_helper_tvs(self):
@@ -160,7 +160,7 @@ class Menu(unittest.TestCase):
         self.assertEqual(menu.dot(self.state(paused=True)), "grey")
         self.assertEqual(menu.headline(self.state(paused=True)), "Paused")
         self.assertEqual(menu.headline(self.state(running=False)), "Starting")
-        self.assertEqual(menu.headline(self.state(tvs=[])), "Running. No TV added yet.")
+        self.assertEqual(menu.headline(self.state(tvs=[])), "Running. No TV added.")
         self.assertIn("Resume the helper", menu.labels(menu.build(self.state(paused=True))))
 
     def test_every_line_is_short_and_has_no_dashes(self):
@@ -353,11 +353,11 @@ class PageApi(unittest.TestCase):
         finally:
             autostart.enable, autostart.disable, autostart.is_enabled = real_enable, real_disable, real_is
 
-    def test_add_tv_only_for_samsung_lg_roku(self):
+    def test_add_tv_only_for_the_kinds_the_helper_knows(self):
         server.api("POST", "/api/helper/add-tv", {"ip": "192.0.2.50", "kind": "lg", "name": "LG"})
         self.assertEqual(hconfig.load()["tvs"][-1]["kind"], "lg")
         with self.assertRaises(server.TvError):
-            server.api("POST", "/api/helper/add-tv", {"ip": "192.0.2.50", "kind": "vizio"})
+            server.api("POST", "/api/helper/add-tv", {"ip": "192.0.2.50", "kind": "sonos"})
         with self.assertRaises(server.TvError):
             server.api("POST", "/api/helper/add-tv", {"ip": "8.8.8.8", "kind": "lg"})
 

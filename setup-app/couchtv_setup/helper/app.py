@@ -61,11 +61,22 @@ def _run(cfg, data, no_tray):
     except Exception:
         pass
     srv = _start_direct()
-    cfg_path = hconfig.write_bridge_config(known, cfg, data)
-    sup = bridge_proc.Supervisor(bridge_proc.child_command(), bridge_proc.child_env(cfg_path, paths.data() / "helper-data", cfg["port"]))
+    # Two bridges never share a port: one the person already runs (option B) is used, and a port something else holds is skipped
     (paths.data() / "helper-data").mkdir(parents=True, exist_ok=True)
-    sup.start()
+    port, how, words = bridge_proc.choose_port(cfg["port"])
+    if how == "bridge" and bridge_proc.kill_own_orphan(paths.data() / "helper-data"):
+        port, how, words = bridge_proc.choose_port(cfg["port"])      # that was the helper's own leftover bridge: replaced, not adopted
+    run_cfg = dict(cfg, port=port)       # a moved port is for this run only: 5400 is tried again at the next start
+    cfg_path = hconfig.write_bridge_config(known, run_cfg, data)
+    hconfig.write_bridge_state(port, how == "bridge", data)
+    if how == "bridge":
+        sup = bridge_proc.ExternalBridge()
+    else:
+        sup = bridge_proc.Supervisor(bridge_proc.child_command(), bridge_proc.child_env(cfg_path, paths.data() / "helper-data", port))
+        sup.start()
     ctl = control.Controller(data, sup, known)
+    ctl.bridge_port, ctl.bridge_external = port, how == "bridge"
+    ctl.bridge_note = words
     ctl.start_background()
     url = fallback.serve(ctl)
     print("Couch TV Helper is running. Menu page: " + url)

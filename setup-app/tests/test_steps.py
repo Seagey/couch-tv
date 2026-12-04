@@ -123,7 +123,7 @@ class Setup(unittest.TestCase):
             with self.assertRaises(TvError) as e:
                 steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
         self.assertEqual(e.exception.code, "lost")
-        self.assertIn("can't reach your TV", str(e.exception))
+        self.assertIn("not reaching your TV", str(e.exception))
         self.assertNotIn("The TV restarted itself. Trying again.", seen)
         self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
 
@@ -359,7 +359,7 @@ class OnTvIsHome(unittest.TestCase):
     def test_fire_plan_is_honest_about_the_home_entry(self):
         tv = self.stick()
         item = steps.plan(tv, steps.facts(tv))[0]
-        self.assertIn("Fire OS won't let a computer switch its home entry off", item)
+        self.assertIn("Fire OS keeps its home entry on", item)
         self.assertIn("without its watch it stays in the background", item)
         self.assertNotIn("switches its home and watch off", item)
 

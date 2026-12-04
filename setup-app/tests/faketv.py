@@ -64,6 +64,9 @@ class FakeTv:
         self.refuse_reopen = False   # a reopen is turned down (Allow was not pressed)
         self.reopen_timeouts = []
         self.no_system_marker = False  # a TV that gives no pid and no start count
+        self.role_booting = 0          # asks of the Home role that still fail after a restart of the system (boot_completed is already 1)
+        self.role_unknown = False      # Android 11: `cmd role` prints "Unknown command"; the shortcut service answers instead
+        self.no_service_check = False
 
     # what the steps call
     def prop(self, name):
@@ -110,7 +113,7 @@ class FakeTv:
             raise TvError("The TV did not let this computer in. Press Allow on the TV when it asks (tick Always allow), then try again.",
                           "not_allowed", refused=True)
         if self.port_gone or self.silent:
-            raise TvError("We can't reach your TV.", "lost")
+            raise TvError("Setup is not reaching your TV.", "lost")
         self.dropped = False
 
     def shell(self, cmd, timeout_s=60):
@@ -171,7 +174,18 @@ class FakeTv:
             if not self.refuse_home:
                 self.chosen = act
             return "Success"
+        if c.startswith("cmd role get-role-holders"):
+            if self.role_unknown:
+                return "Unknown command: role"
+            if self.role_booting > 0:
+                self.role_booting -= 1
+                return "Can't find service: role"
+            return (self.chosen or self.home).split("/")[0]
+        if c == "service check role":
+            return "Service role: not found" if self.role_booting > 0 or self.no_service_check else "Service role: found"
         if c.startswith("cmd shortcut get-default-launcher"):
+            if self.role_booting > 0:
+                return "Can't find service: shortcut"
             return "Launcher: ComponentInfo{" + (self.chosen or self.home) + "}"
         if c.startswith("pm disable dev.couchtv.ontv/"):
             if getattr(self, "refuse_alias", False):
@@ -278,6 +292,16 @@ class FakeTv:
         """What the real am answers, and what Couch TV does with the account link (0.13.13 on; SetupLink from 0.13.15)."""
         new = tuple(int(x) for x in self.app.split(".")) >= (0, 13, 15)
         link = re.search(r"--es account_link (\S+)", c)
+        if "SetupLink --ez watch_own_change" in c:
+            self.own_change_told = True
+            return "Broadcast completed: result=0"
+        if "SetupLink --ez watch_back" in c:
+            # the app's answer: None is an older app (no answer), "on" puts the watch back, "off" does not, "declined" is the person's own off
+            self.watch_back_asked = getattr(self, "watch_back_asked", 0) + 1
+            ans = getattr(self, "watch_answer", None)
+            if ans == "on":
+                self.a11y = "app.couchtv.launcher/.FireWatch"
+            return "Broadcast completed: result=0" if ans is None else f'Broadcast completed: result=1, data="couchtv-watch {ans}"'
         if c.startswith("am broadcast"):
             if not new or "app.couchtv.launcher" not in self.packages:
                 return "Broadcasting: Intent { cmp=app.couchtv.launcher/.SetupLink }\nBroadcast completed: result=0"

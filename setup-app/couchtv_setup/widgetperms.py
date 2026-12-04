@@ -90,7 +90,7 @@ def _set(tv, name, on):
 def apply(tv, wants, progress=None):
     """wants: {switch: True or False}. Each is set and read back. Answers {"results": {switch: {status, words}}, "state": ...}."""
     if not _installed(tv):
-        raise TvError("Couch TV is not on this TV yet. Set it up first, then come back to this step.", "not_installed")
+        raise TvError("Couch TV is not on this TV. Set it up first, then come back to this step.", "not_installed")
     sdk = _sdk(tv)
     results = {}
     names = [n for n in SWITCHES if isinstance(wants.get(n), bool)]

@@ -53,7 +53,7 @@ def connect(thing, port=None, finish=False, smarthome=None, token=None, report=N
         if kind == "airplay" and token and report:
             report(token, list(thing.get("devices") or []))      # names only
         TODO_control_speakers_without_home_assistant(thing)
-        return _result(kind, "found", ["Found on your Wi-Fi", "Couch TV cannot play to it yet without Home Assistant"])
+        return _result(kind, "found", ["Found on your Wi-Fi", "Plays through Home Assistant"])
     if kind == "matter":
         return _result(kind, "needs_step" if thing.get("step") else "connected",
                        ["Found on your Wi-Fi"], thing.get("step"))

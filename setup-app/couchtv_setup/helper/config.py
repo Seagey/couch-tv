@@ -3,9 +3,9 @@
 helper.json, in Setup's own folder:
     {"v": 1, "mode": "once" | "helper", "autostart": bool, "port": 5400, "pairing_key": "...",
      "allow_sleep": false (keep the computer awake on power for Samsung, LG, Roku), "updates": true,
-     "tvs": [{"ip": "192.0.2.20", "kind": "samsung" | "lg" | "roku", "name": "Living room TV"}]}
+     "tvs": [{"ip": "192.0.2.20", "kind": "samsung" | "lg" | "roku" | "vidaa" | "panasonic" | "philips" | "vizio" | "tivo", "name": "Living room TV"}]}
 
-"tvs" holds only the TVs that need the helper (Samsung, LG, Roku). Android TVs come from known-tvs.json,
+"tvs" holds only the TVs that need the helper (Samsung, LG, Roku, VIDAA, Panasonic, Philips, VIZIO, TiVo OS). Android TVs come from known-tvs.json,
 which Setup already keeps. The pairing key is made once and kept, so the phone remote stays paired.
 """
 import json
@@ -22,10 +22,11 @@ _LOCK = threading.RLock()     # the helper's watcher threads and its tick both w
 FILE = "helper.json"
 BRIDGE_FILE = "helper-bridge-config.json"
 MODES = ("once", "helper")
-KINDS = ("samsung", "lg", "roku")
+KINDS = ("samsung", "lg", "roku", "vidaa", "panasonic", "philips", "vizio", "tivo")
 DEFAULT_PORT = 5400
 # the port a TV of each kind answers on, so the menu can say "ready" without asking the bridge
-TV_PORTS = {"android": 5555, "samsung": 8002, "lg": 3001, "roku": 8060}
+TV_PORTS = {"android": 5555, "samsung": 8002, "lg": 3001, "roku": 8060, "vidaa": 36669, "panasonic": 55000, "philips": 1926,
+            "vizio": 7345, "tivo": 56789}
 
 
 def _dir(data=None):
@@ -35,7 +36,7 @@ def _dir(data=None):
 def default():
     return {"v": 1, "mode": "once", "autostart": False, "port": DEFAULT_PORT, "pairing_key": "", "tvs": [],
             "allow_sleep": False, "updates": True, "declined": False, "wake_tvs": [],
-            "wake_autostart": False}
+            "wake_autostart": False, "wake_unticked": []}
 
 
 def load(data=None):
@@ -52,6 +53,8 @@ def load(data=None):
     cfg["allow_sleep"] = raw.get("allow_sleep") is True
     cfg["updates"] = raw.get("updates") is not False
     cfg["wake_autostart"] = raw.get("wake_autostart") is True    # the "Keep this computer on" tick made the start up item
+    un = raw.get("wake_unticked")
+    cfg["wake_unticked"] = [str(k)[:60] for k in un if isinstance(k, str)][-40:] if isinstance(un, list) else []
     cfg["declined"] = raw.get("declined") is True      # the person turned the helper off themselves: Setup never turns it on again by itself
     port = raw.get("port")
     if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535:
@@ -66,7 +69,7 @@ def load(data=None):
 
 def clean_wake_tvs(tvs):
     """Android and Google TVs the helper opens Couch TV on when they wake (wakewatch.py). Each: ip, name, route ("tcp" or "tls"),
-    port, and key, sid, heard (how the TV is found again when its address changes)."""
+    port, watch (set up with the Home button watch), and key, sid, heard (how the TV is found again when its address changes)."""
     out, seen = [], set()
     for t in tvs if isinstance(tvs, list) else []:
         if not isinstance(t, dict):
@@ -81,6 +84,10 @@ def clean_wake_tvs(tvs):
                "name": re.sub(r"[\x00-\x1f\x7f<>]", "", str(t.get("name") or ""))[:40] or "TV"}
         if t.get("link") == "rejected":
             row["link"] = "rejected"      # the TV turned the key down: Setup says so (wakewatch.py)
+        if t.get("watch") is True:
+            row["watch"] = True           # Setup set this TV up with the Home button watch: the helper puts it back if Android drops it
+        if t.get("watch_off") is True:
+            row["watch_off"] = True       # the TV keeps switching the watch off (wakewatch.py): Setup and the menu say so
         if isinstance(t.get("at"), int) and not isinstance(t.get("at"), bool) and t["at"] > 0:
             row["at"] = t["at"]           # when Setup saved this TV: the helper asks the TV again when it changes
         for k in ("key", "sid", "heard"):
@@ -149,6 +156,14 @@ def add_tv(ip, kind, name="", data=None):
     cfg["tvs"] = clean_tvs([t for t in cfg["tvs"] if t["ip"] != ip] + [{"ip": ip, "kind": kind, "name": name}])
     save(cfg, data)
     return cfg
+
+
+def bridge_tv_id(known, cfg, ip):
+    """The id the bridge gives the TV at this address in bridge_tvs (its ?tv= name), or None."""
+    for row in bridge_tvs(known, cfg):
+        if row.get("ip") == ip:
+            return row["id"]
+    return None
 
 
 def bridge_tvs(known, cfg):
@@ -228,8 +243,12 @@ def add_wake_tv(entry, data=None):
             entry["at"] = int(time.time())
             entry.pop("link", None)
         key = entry.get("key")
+        old = [t for t in cfg["wake_tvs"] if t["ip"] == entry.get("ip") or (key and t.get("key") == key)]
+        if any(t.get("watch") for t in old):
+            entry["watch"] = True         # Setup saved this TV again while the watch was dropped: what was seen is kept
         keep = [t for t in cfg["wake_tvs"] if t["ip"] != entry.get("ip") and not (key and t.get("key") == key)]
         cfg["wake_tvs"] = clean_wake_tvs(keep + [entry])
+        cfg["wake_unticked"] = [k for k in cfg["wake_unticked"] if k not in (key, entry.get("ip"))]    # ticked again: asked for by the person
         save(cfg, data)
         return cfg
 
@@ -262,6 +281,74 @@ def mark_wake_link(ip, rejected, data=None):
         return changed
 
 
+def mark_wake_seen_watch(ip, data=None):
+    """The helper saw Couch TV's watch listed on this TV: kept in the file, so a TV saved by an older Setup is repaired too."""
+    with _LOCK:
+        cfg = load(data)
+        changed = False
+        for t in cfg["wake_tvs"]:
+            if t["ip"] == ip and not t.get("watch"):
+                t["watch"] = True
+                changed = True
+        if changed:
+            save(cfg, data)
+        return changed
+
+
+def remember_untick(key_or_ip, data=None):
+    """The person unticked Keep this computer on for this TV: setup does not apply it again by itself until they tick it."""
+    with _LOCK:
+        cfg = load(data)
+        k = str(key_or_ip or "")[:60]
+        if k and k not in cfg["wake_unticked"]:
+            cfg["wake_unticked"] = (cfg["wake_unticked"] + [k])[-40:]
+            save(cfg, data)
+        return cfg
+
+
+def was_unticked(key, ip, data=None):
+    cfg = load(data)
+    return bool((key and key in cfg["wake_unticked"]) or (ip and ip in cfg["wake_unticked"]))
+
+
+def bridge_state_path(data=None):
+    return _dir(data) / "bridge-state.json"
+
+
+def read_bridge_state(data=None):
+    """What the helper's bridge is doing this run: {"port": n, "external": bool}. Written by the helper at start; Setup reads it."""
+    try:
+        raw = json.loads(bridge_state_path(data).read_text(encoding="utf-8"))
+        port = raw.get("port")
+        return {"port": port if isinstance(port, int) and 1024 <= port <= 65535 else None, "external": raw.get("external") is True}
+    except (OSError, ValueError, AttributeError):
+        return {"port": None, "external": False}
+
+
+def write_bridge_state(port, external, data=None):
+    try:
+        bridge_state_path(data).write_text(json.dumps({"port": int(port), "external": bool(external)}), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def mark_wake_watch(ip, off, data=None):
+    """Note in the file whether the TV keeps switching Couch TV's Home button watch off, so Setup can say so. Writes only when it changes."""
+    with _LOCK:
+        cfg = load(data)
+        changed = False
+        for t in cfg["wake_tvs"]:
+            if t["ip"] == ip and bool(t.get("watch_off")) != bool(off):
+                if off:
+                    t["watch_off"] = True
+                else:
+                    t.pop("watch_off", None)
+                changed = True
+        if changed:
+            save(cfg, data)
+        return changed
+
+
 def remove_wake_tv(ip=None, key=None, data=None):
     with _LOCK:
         cfg = load(data)
@@ -271,5 +358,5 @@ def remove_wake_tv(ip=None, key=None, data=None):
 
 
 def needs_helper(kind):
-    """Samsung, LG and Roku TVs only open Couch TV through the helper."""
+    """Samsung, LG, Roku, VIDAA, Panasonic, Philips, VIZIO and TiVo OS TVs only open Couch TV through the helper."""
     return kind in KINDS

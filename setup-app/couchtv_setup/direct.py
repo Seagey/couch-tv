@@ -106,7 +106,7 @@ def ask_tv_to_look(tv, sleep=time.sleep):
     TV's version. Raises Said with the state the page shows."""
     ver = steps.app_version(tv, steps.HOME_PKG)
     if not ver:
-        raise Said("not_installed", "Couch TV is not on that TV yet.")
+        raise Said("not_installed", "Couch TV is not on that TV.")
     if not steps.version_at_least(ver, CHECK_INBOX_MIN):
         raise Said("tv_old", "Couch TV on that TV is " + ver + " and needs an update before Send can go straight to it.")
     steps.start_activity(tv, steps.HOME_ACT)   # in front: a TV does not look while another app is on
@@ -127,7 +127,7 @@ def update_tv(tv, get=None, progress=lambda f, m=None: None):
     """Installs the newest Couch TV over the one on the TV (same signing key, so its settings stay) and opens it."""
     before = steps.app_version(tv, steps.HOME_PKG)
     if not before:
-        raise Said("not_installed", "Couch TV is not on that TV yet. Run the setup first.")
+        raise Said("not_installed", "Couch TV is not on that TV. Run the setup first.")
     apk = (get or release.get)(release.HOME_APK, lambda f, m=None: progress(0.4 * f, m))
     progress(0.4, "Copying Couch TV to the TV")
     tv.install(apk["path"], lambda f: progress(0.4 + 0.5 * f, "Copying Couch TV to the TV" if f < 1 else "Installing it"))
@@ -195,7 +195,7 @@ def connect_for(kind, tv, open_step, everything=None, helper_running=False):
             return {"state": "connected"}
         return needs("Turn on extra features", "helper")
     if kind in ("sonos", "chromecast", "airplay", "speakers"):
-        return {"state": "found"}      # found on the Wi-Fi; Couch TV cannot play to them yet without Home Assistant
+        return {"state": "found"}      # found on the Wi-Fi; they play through Home Assistant
     if kind == "home_assistant":
         return {"state": "connected"} if (sm.ha or sm.hue or sm.airtouch) else needs("Sign in once", "smart", "ha")
     if kind == "pool":

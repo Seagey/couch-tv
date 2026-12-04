@@ -31,7 +31,7 @@ class MenuWordsForLinks(unittest.TestCase):
         self.assertNotIn("connected", menu.headline(st))
         self.assertEqual(menu.headline(st), "Running. 0 of 1 TVs reachable.")
         self.assertEqual(menu.dot(st), "amber")
-        self.assertEqual(menu.tv_line(st["tvs"][0], st), "Lounge: Google TV, needs Connect")
+        self.assertEqual(menu.tv_line(st["tvs"][0], st), "Lounge: Google TV, needs linking again")
 
     def test_asleep_and_waiting_tvs_are_never_ready(self):
         for link, word in (("asleep", "asleep"), ("reconnecting", "waiting for the TV")):
@@ -104,7 +104,7 @@ class ComputerTick(unittest.TestCase):
         hconfig.turn_off()
         self.assertTrue(hconfig.load()["declined"])
 
-    def test_the_tick_is_on_the_finish_screen_and_applies_only_on_done(self):
+    def test_the_tick_is_on_the_finish_screen_and_applies_at_the_end_of_setup(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         js = (WEB / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="wake-on"', html.split('data-step="whatdone"')[0].split('data-step="done"')[1])
@@ -119,8 +119,8 @@ class ComputerTick(unittest.TestCase):
 
     def test_the_plan_words_match(self):
         src = pathlib.Path(steps.__file__).read_text(encoding="utf-8")
-        self.assertIn("Offer one tick on the last screen", src)
-        self.assertIn("nothing is added to this computer until you press Done", src)
+        self.assertIn("Keep this computer on so Couch TV opens when the TV turns on to its home. It is ticked for you", src)
+        self.assertIn("Setup adds this TV to the helper and a start up item to this computer when setup ends", src)
         self.assertIn("If you turned the helper off before, it starts unticked", src)
         self.assertNotIn("every time the TV turns on", src)
 
@@ -129,7 +129,7 @@ class MenuWords(unittest.TestCase):
     def test_a_tls_tv_after_a_restart_has_a_step(self):
         line = menu.wake_line({"name": "Lounge", "state": "reconnecting", "route": "tls"})
         self.assertIn("Wireless debugging", line)
-        self.assertIn("press Connect", line)
+        self.assertIn("press Find the TV", line)
         self.assertNotRegex(line, r"[–—]")
 
     def test_a_tcp_tv_keeps_the_waiting_words(self):

@@ -223,7 +223,7 @@ def plan(tv, f, ambient_off=True, ontv_home_off=True):
         if ontv_home_off and f.get("fire"):
             items.append("Couch TV's other app (the on-TV app) is already this TV's home screen, with its own Home button "
                          "watch. This switches the on-TV app's Home button watch off and takes back its permission, then makes "
-                         "Couch TV's home app the home. Fire OS won't let a computer switch its home entry off, which is fine "
+                         "Couch TV's home app the home. Fire OS keeps its home entry on, which is fine "
                          "because without its watch it stays in the background. The on-TV app stays installed.")
         elif ontv_home_off:
             items.append("Couch TV's other app (the on-TV app) is already this TV's home screen, with its own Home button "
@@ -251,9 +251,9 @@ def plan(tv, f, ambient_off=True, ontv_home_off=True):
                  "step to do on the TV, with the menu for your brand.")
     items.append("Test a sleep and wake, if you leave that ticked below: the TV turns off and on for a moment (a connected "
                  "soundbar may too), and Setup checks Couch TV is in front when it wakes.")
-    items.append("Offer one tick on the last screen: Keep this computer on so Couch TV opens when the TV turns on to its home. It "
-                 "starts ticked, nothing is added to this computer until you press Done, and then it adds a start up item. "
-                 "Unticking it, Undo and Remove all take it away. If you turned the helper off before, it starts unticked.")
+    items.append("Keep this computer on so Couch TV opens when the TV turns on to its home. It is ticked for you when the tests say "
+                 "it is needed: Setup adds this TV to the helper and a start up item to this computer when setup ends, and shows the tick "
+                 "on the screens after it, and keeps this computer awake while it is plugged in. Unticking it, Undo and Remove all take it away. If you turned the helper off before, it starts unticked.")
     items.append("Leave the TV's own home screen and setup app switched on, so the TV always has them when it starts. "
                  "Nothing is deleted.")
     if f.get("tcl"):
@@ -457,7 +457,7 @@ def version_at_least(have, want):
 def need_link_version(tv):
     ver = app_version(tv, HOME_PKG)
     if not ver:
-        raise TvError("Couch TV is not on this TV yet. Run the setup first.", "not_installed")
+        raise TvError("Couch TV is not on this TV. Run the setup first.", "not_installed")
     if not version_at_least(ver, LINK_SINCE):
         raise TvError("Couch TV on this TV is too old to link. Update it first.", "old_app",
                       f"Couch TV {ver} on the TV")
@@ -566,7 +566,7 @@ def system_restarted(tv, before, limit=None):
             after = _read_marker(tv, deadline)
             if boot != "1":
                 return True
-            return bool(before and after and after != before)
+            return bool(before and after != before)        # it answered: a marker that went empty after a non-empty one is a restart
         except TvError as e:
             if e.code in REFUSED_CODES or e.extra.get("refused") is True:
                 raise
@@ -577,14 +577,33 @@ def system_restarted(tv, before, limit=None):
             raise _lost(str(err)[:200]) from None
 
 
+_ROLE_BAD = re.compile(r"unknown command|can't find service|cannot find service|not found|exception|error|no such", re.I)
+
+
+def _role_ready(tv, deadline):
+    """After a restart of the Android system, boot_completed stays 1 and the package manager answers before the role service does.
+    True when the Home role answers sensibly: `cmd role get-role-holders android.app.role.HOME` names a holder, else (Android 11 may
+    say "Unknown command") `cmd shortcut get-default-launcher` names the launcher, else `service check role` finds the service."""
+    out = _ask(tv, "cmd role get-role-holders android.app.role.HOME", _left(deadline, 8)).strip()
+    if out and not _ROLE_BAD.search(out):
+        return True
+    out = _ask(tv, "cmd shortcut get-default-launcher", _left(deadline, 8))
+    if re.search(r"ComponentInfo\{[^}]+/[^}]+\}|Launcher:\s*\S", out) and not _ROLE_BAD.search(out):
+        return True
+    chk = _ask(tv, "service check role", _left(deadline, 8))
+    return bool(re.search(r"(?i)service role: found", chk))
+
+
 def wait_system_ready(tv, limit=None):
-    """Waits until the TV's system is back: sys.boot_completed is 1 and the package manager answers. Every call is one quick try,
-    a dropped connection is reopened, and the whole wait stops at `limit` seconds (wall clock): then TvError "lost"."""
+    """Waits until the TV's system is back: sys.boot_completed is 1, the package manager answers (a line starting package:/), and the
+    Home role answers. Every call is one quick try, a dropped connection is reopened, and the whole wait stops at `limit` seconds (wall
+    clock): then TvError "lost"."""
     deadline = time.time() + (RESTART_READY_S if limit is None else limit)
     while True:
         try:
             if (_ask(tv, "getprop sys.boot_completed", _left(deadline, 8)).strip() == "1"
-                    and "package:" in _ask(tv, "pm path android", _left(deadline, 8))):
+                    and re.search(r"(?m)^package:/", _ask(tv, "pm path android", _left(deadline, 8)))
+                    and _role_ready(tv, deadline)):
                 time.sleep(3)                 # services settle a moment after the package manager answers
                 return True
         except TvError as e:
@@ -732,21 +751,33 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
     watch = True      # every Android TV and Google TV: the watch is part of setup, not only on TVs with Google's home
     if watch:
         tv.shell(f"pm grant {HOME_PKG} android.permission.WRITE_SECURE_SETTINGS")
-        cur = tv.shell("settings get secure enabled_accessibility_services").strip()
-        parts = [s for s in cur.split(":") if s and s != "null"]
-        ours = [s for s in parts if "FireWatch" in s and s.startswith(HOME_PKG + "/")]
-        rest = [s for s in parts if s not in ours]
-        if ours:
-            # Listed already, but after the force-stop Android shows it as crashed and never binds it
-            # again (couch-tv issue #37): take it out and put it back.
-            if rest:
-                tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest)}")
-            else:
-                tv.shell("settings delete secure enabled_accessibility_services")
-            time.sleep(2)
-        tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest + [WATCH])}")
-        tv.shell("settings put secure accessibility_enabled 1")
-        done.append("Home button watch on")
+        # First ask the app to put its own watch back (it knows what is the person's own off). Only an app that gives no answer, or says
+        # off, gets the older way, after telling it the change is ours.
+        said = watch_back(tv)
+        if said == "declined":
+            watch = False
+            done.append("Home button watch left off (you switched it off)")
+        else:
+            time.sleep(3)
+            listed = bool(re.search(re.escape(HOME_PKG) + r"/[A-Za-z0-9_.]*FireWatch",
+                                    tv.shell("settings get secure enabled_accessibility_services") or ""))
+            if said != "on" or not listed:
+                watch_own_change(tv)
+                cur = tv.shell("settings get secure enabled_accessibility_services").strip()
+                parts = [s for s in cur.split(":") if s and s != "null"]
+                ours = [s for s in parts if "FireWatch" in s and s.startswith(HOME_PKG + "/")]
+                rest = [s for s in parts if s not in ours]
+                if ours:
+                    # Listed already, but after the force-stop Android shows it as crashed and never binds it
+                    # again (couch-tv issue #37): take it out and put it back.
+                    if rest:
+                        tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest)}")
+                    else:
+                        tv.shell("settings delete secure enabled_accessibility_services")
+                    time.sleep(2)
+                tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest + [WATCH])}")
+                tv.shell("settings put secure accessibility_enabled 1")
+            done.append("Home button watch on")
 
     bound = None
     if watch:
@@ -764,6 +795,23 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
             "watch": watch, "watch_bound": bound, "fire": fire, "disabled": rec["disabled"],
             "warning": watch_warning(other_watches(tv)), "other_front": result.get("other_front"),
             "ontv_alias_left": alias_left, "link": link, "link_error": link_error, "smart_kept": smart_kept}
+
+
+WATCH_BACK = f"am broadcast -n {HOME_PKG}/.SetupLink --ez watch_back true --include-stopped-packages"
+WATCH_OWN_CHANGE = f"am broadcast -n {HOME_PKG}/.SetupLink --ez watch_own_change true --include-stopped-packages"
+
+
+def watch_back(tv):
+    """Asks Couch TV's home app to put its Home button watch back (it starts with no screen, even when it was force stopped). The app
+    says "couchtv-watch on", "couchtv-watch off" or "couchtv-watch declined" (the person switched it off themselves) in the broadcast's
+    result. Answers "on", "off", "declined", or None when the app gives no answer (an older app, or not installed)."""
+    m = re.search(r"couchtv-watch (on|off|declined)", tv.shell(WATCH_BACK) or "")
+    return m.group(1) if m else None
+
+
+def watch_own_change(tv):
+    """Tells the app the next change to the accessibility list is Setup's own, not the person switching the watch off."""
+    tv.shell(WATCH_OWN_CHANGE)
 
 
 WATCH_LABEL = "Home button watch"   # FireWatch's android:label in tv-home's AndroidManifest.xml

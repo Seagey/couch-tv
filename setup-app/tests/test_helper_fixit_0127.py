@@ -127,7 +127,7 @@ class Heartbeat(unittest.TestCase):
         self.assertEqual(tv.g[ww.HEARTBEAT_KEY], str(tv.tv_now))
 
     def test_the_heartbeat_is_fresh_inside_two_minutes(self):
-        self.assertLess(ww.HEARTBEAT_EVERY * 3, 120)
+        self.assertLess(ww.HEARTBEAT_EVERY + ww.POLL_S + 10, 120)
 
     def test_the_link_coming_back_after_standby_writes_the_heartbeat_before_anything_else(self):
         tv = CardTv("google")
@@ -135,6 +135,7 @@ class Heartbeat(unittest.TestCase):
         w.step()
         w.tv = None                       # the link was lost (standby switched the Wi-Fi off) and is back
         w.down_since = w.clock()
+        w.last = "asleep"                 # it was last seen asleep, so the link coming back is a wake
         tv.g.pop(ww.HEARTBEAT_KEY)
         tv.tv_now += 500
         woke = []

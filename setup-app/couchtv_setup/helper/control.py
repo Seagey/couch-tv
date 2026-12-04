@@ -37,6 +37,9 @@ class Controller:
         except Exception:
             self._node = ("", "")
 
+    bridge_port = None      # the port the bridge uses this run (5400 unless something else held it)
+    bridge_external = False
+    bridge_note = ""        # one plain line when the bridge on this port was already running, or its port was moved (bridge_proc.choose_port)
     _matter_busy = False
     matter_words = ""
 
@@ -48,11 +51,13 @@ class Controller:
             return {}
 
     def state(self):
-        st = status.snapshot(self.cfg, self.known, self.sup, self.autostart.is_enabled(), self.knock)
+        st = status.snapshot(dict(self.cfg, port=self.bridge_port or self.cfg["port"]), self.known, self.sup, self.autostart.is_enabled(), self.knock)
         st["update"] = dict(self.update_state)
         st["awake"] = {"needed": any(t["kind"] in hconfig.KINDS for t in self.cfg["tvs"]) or bool(self.cfg.get("wake_tvs")),
                        "allow_sleep": self.cfg["allow_sleep"]}
         st["wake"] = self.wakes.snapshot()
+        if self.bridge_note:
+            st["bridge_note"] = self.bridge_note
         if self.matter_words:
             st["matter"] = self.matter_words        # N13b: what Matter's first set up is doing, or why it did not work
         return st
@@ -78,15 +83,32 @@ class Controller:
     def refresh_wake(self):
         """Setup (another program) adds and removes the TVs the helper opens Couch TV on: take the list from the file, so a save
         here never puts an old list back, and start or stop the watchers to match."""
-        self.cfg["wake_tvs"] = hconfig.load(self.data)["wake_tvs"]
+        disk = hconfig.load(self.data)
+        self.cfg["wake_tvs"] = disk["wake_tvs"]
+        if disk["tvs"] != self.cfg["tvs"]:
+            # a TV that needs the helper (Samsung, LG, Roku, VIDAA, Panasonic, Philips, VIZIO, TiVo) was added or removed while the helper
+            # runs: the bridge reads its TVs only at start, so its config is written again and the child restarted (as follow_node does)
+            self.cfg["tvs"] = disk["tvs"]
+            self._rewrite_bridge()
         self.wakes.sync(self.cfg["wake_tvs"] if self.cfg["mode"] == "helper" else [])
+
+    def _rewrite_bridge(self):
+        try:
+            hconfig.write_bridge_config(self.known, dict(self.cfg, port=self.bridge_port or self.cfg["port"]), self.data)
+            if self.sup is not None and not self.bridge_external:
+                self.sup._kill()           # its loop starts it again with the new config within seconds
+        except Exception:
+            pass
 
     def _mark_links(self):
         """Tell Setup (through the file) which TVs turned this computer's key down, and clear it when they let it in again."""
         try:
             for row in self.wakes.snapshot():
                 if row.get("ip"):
+                    if row.get("watch_seen"):
+                        hconfig.mark_wake_seen_watch(row["ip"], self.data)
                     hconfig.mark_wake_link(row["ip"], row.get("state") == "rejected", self.data)
+                    hconfig.mark_wake_watch(row["ip"], bool(row.get("watch_off")), self.data)
         except Exception:
             pass
 
@@ -174,7 +196,7 @@ class Controller:
                 return
             self._node = here
             if (here[0] and nodejs.for_bridge()) or here[1]:
-                hconfig.write_bridge_config(self.known, self.cfg, self.data)
+                hconfig.write_bridge_config(self.known, dict(self.cfg, port=self.bridge_port or self.cfg["port"]), self.data)
                 self.sup._kill()           # its loop starts it again with the new config within seconds
         except Exception:
             pass
@@ -206,7 +228,7 @@ class Controller:
             mattersrv.ensure(say)
             self.matter_words = "Starting Matter on this computer"
             self.follow_node()
-            base = "http://127.0.0.1:%d" % self.cfg["port"]
+            base = "http://127.0.0.1:%d" % (self.bridge_port or self.cfg["port"])
             key = self.cfg.get("pairing_key")
             hdr = {"Content-Type": "application/json", **({"Authorization": "Bearer " + key} if key else {})}
             smarthome._wait_matter_ready(base, hdr)

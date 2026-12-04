@@ -4,12 +4,12 @@ The free, official way to put couch-tv on your TV **without a command line and w
 agent**. You open one app on your computer, it opens a page in your browser, and it walks you
 through it. About ten minutes, most of it with the TV remote. You can undo all of it.
 
-It puts couch-tv's home screen on the TV (option A in the main README): no computer needs to stay
-on afterwards. It can add the phone remote too (the "lives on the TV" app).
+It puts couch-tv's home screen on the TV (option A in the main README): Couch TV works on its own
+afterwards, and a computer that stays on also opens it every time you switch the TV on. It can add the phone remote too (the "lives on the TV" app).
 
 ## Which TVs
 
-**Works with:**
+**Setup puts Couch TV on these itself:**
 
 | TV | |
 |---|---|
@@ -17,18 +17,18 @@ on afterwards. It can add the phone remote too (the "lives on the TV" app).
 | **Android TV** 7.1 and newer | Yes if Developer options has Wireless debugging (then as above), or if the TV asks "Allow USB debugging?" over Wi-Fi once Network or USB debugging is on (then you press Allow). |
 | **Fire TV on Fire OS** 6, 7 and 8 (sticks, Cubes, Fire TV TVs) | Yes, with ADB debugging and Allow. Amazon's home flashes up for a moment before couch-tv comes back. |
 
-**Does not work with this app:**
+**These TVs use the Couch TV Helper** (a small part of this app that stays on a computer at home). Setup finds them and shows **Needs the Helper** with one **Set up the helper** button:
 
 | TV system | |
 |---|---|
-| **Samsung (Tizen)** | couch-tv still works, through a computer at home that stays on (the bridge): [docs/SAMSUNG.md](../docs/SAMSUNG.md). Not through this app. |
-| **LG (webOS)** | The same, through the bridge: [docs/LG.md](../docs/LG.md). Not through this app. |
-| **Roku OS** (Roku TVs and sticks) | The same, through the bridge: [docs/ROKU.md](../docs/ROKU.md) (not yet tried on a real Roku). Not through this app. |
-| **VIDAA** (Hisense's own system) | No. |
-| **Apple TV (tvOS)** | No. |
-| **Fire TV sticks on Vega OS** (Fire TV Stick 4K Select, Fire TV Stick HD 2026, Fire TV Stick 4K 3rd gen) | No: Vega OS cannot install apps. |
-| **Panasonic with My Home Screen or TiVo OS**, and **TiVo OS** on any brand | No. (Panasonic's Fire TV models run Fire OS and work like a Fire TV; its Google TV models work.) |
-| **Philips with Saphi or Titan OS** (most 2025 and all 2026 Philips TVs) | No. (Philips Google TV and Android TV models work.) |
+| **Samsung (Tizen)** | Press **Set up the helper**. The helper opens Couch TV when the TV switches on and runs the phone remote. By hand, through the bridge: [docs/SAMSUNG.md](../docs/SAMSUNG.md). |
+| **LG (webOS)** | The same: [docs/LG.md](../docs/LG.md). |
+| **Roku OS** (Roku TVs and sticks) | The same: [docs/ROKU.md](../docs/ROKU.md) (built from Roku's documentation; tell us how it went on yours). |
+| **VIDAA** (Hisense's own system), **Panasonic with My Home Screen**, **TiVo OS** | Setup finds them and offers the helper. The helper opens Couch TV in the TV's own browser when the TV switches on (nothing is installed on the TV). One-off: a newer VIDAA TV needs a certificate from your own VIDAA app, and TiVo needs a Speed Dial tile added once: [docs/VIDAA.md](../docs/VIDAA.md), [docs/PANASONIC.md](../docs/PANASONIC.md), [docs/TIVO.md](../docs/TIVO.md). |
+| **Philips with Saphi or Titan OS** (most 2025 and all 2026 Philips TVs) | The helper runs the phone remote. A Titan OS home needs a Titan app, so Couch TV does not open by itself there; an older Saphi TV opens it in its browser. You save the TV's key once: [docs/PHILIPS-TITAN.md](../docs/PHILIPS-TITAN.md), [docs/PHILIPS-SAPHI.md](../docs/PHILIPS-SAPHI.md). |
+| **VIZIO** | The helper runs the phone remote (power, volume, inputs, opening apps). Couch TV's own home does not open on a VIZIO: [docs/VIZIO.md](../docs/VIZIO.md). |
+| **Panasonic Fire TV and Google TV models** | They run Fire OS or Google TV and work as those do. |
+| **Apple TV (tvOS)** and **Fire TV sticks on Vega OS** (Fire TV Stick 4K Select, Fire TV Stick HD 2026, Fire TV Stick 4K 3rd gen) | Couch TV goes on these as an app you build with Apple's or Amazon's tools, through the guides on GitHub, not through Setup: [docs/APPLE-TV.md](../docs/APPLE-TV.md), [docs/FIRE-VEGA.md](../docs/FIRE-VEGA.md). A computer that stays on opens the app when the TV switches on. |
 
 A Google TV box (for example the Google TV Streamer) plugged into any of these gets everything.
 
@@ -74,8 +74,8 @@ asks once whether you trust it.
 **Linux:**
 1. Unpack it: `tar -xzf couch-tv-Setup-linux.tar.gz` (or open it in your file manager).
 2. Run `"Couch TV Setup/Couch TV Setup"` from a terminal, or double-click it in the folder. Keep it in its folder: it needs the `_internal` folder next to it.
-3. It opens the setup page in your browser. Nothing else to install: it talks to the TV over your Wi-Fi with its own ADB, so it needs no `adb` program, no USB cable and no udev rule. The website's Set up my TV button cannot open it on Linux: sign in with the code it shows instead.
-4. If a firewall is on (ufw, firewalld), allow it on your home network, or it cannot hear the TV: the app says "This computer blocked this app from finding the TV". With ufw: `sudo ufw allow 5353/udp` for the TV's name announcements.
+3. It opens the setup page in your browser. Nothing else to install: it talks to the TV over your Wi-Fi with its own ADB, so it needs no `adb` program, no USB cable and no udev rule. On Linux, sign in with the code it shows instead of the website's Set up my TV button.
+4. If a firewall is on (ufw, firewalld), allow it on your home network, or it does not hear the TV: the app says "This computer blocked this app from finding the TV". With ufw: `sudo ufw allow 5353/udp` for the TV's name announcements.
 
 The app has no window of its own: the setup is the page in your browser. When you are done, press
 **Close setup**. If you just close the tab, it stops by itself after a few minutes.
@@ -98,14 +98,16 @@ off, puts the TV's own home back, then removes the couch-tv apps. Or by hand, wi
 
 ## Extra features (Couch TV Helper)
 
-The last screen asks: **Done**, or **Add extra features**. The TV works on its own either way. The helper
-is a small part of this same app that stays in your menu bar (Mac) or tray (Windows, Linux) and adds:
-turn the TV on from your phone, Ask AI on your home computer, picks. A Samsung, LG or Roku TV needs it to
-open Couch TV and run the phone remote. It has no AI of its own and needs no coding. **Start with this
-computer** is a tick box, off until you pick it. **Turn off extra features** in its menu stops it and
-removes the start-up item. Reopen Setup any time to turn it on again.
+Couch TV works on its own on the TV. A computer that stays on adds the Couch TV Helper, a small part of this same app that sits in your menu bar (Mac) or tray (Windows, Linux). It:
 
-It checks for a newer version of itself (the new version must carry Couch TV's signature, and is only used when you press **Update ready, restart**), keeps the computer awake on power only when a Samsung, LG or Roku TV needs it (**Let this computer sleep** overrides that), and **Remove Couch TV from this computer** deletes what Setup keeps here.
+- opens Couch TV every time you switch the TV on, on Google TV, Android TV, Samsung, LG and Roku, even after a restart;
+- puts Couch TV's Home button watch back if Android drops it;
+- turns the TV on from your phone, runs the phone remote, and brings weather, people and Keep watching;
+- asks AI on your home computer, and makes picks for you.
+
+When setup ends, Setup adds this TV to the helper for you when the tests say it is needed, and shows one tick, **Keep this computer on so Couch TV opens when the TV turns on to its home**, on the Power on, Connect everything, All set and Setup home screens. It is ticked, and you can untick it any time. A TV that needs the helper (Samsung, LG, Roku and the others above) shows **Needs the Helper** with **Set up the helper**. **Turn off extra features** in the helper's menu stops it and removes the start-up item. Reopen Setup any time to turn it on again. It has no AI of its own and needs no coding.
+
+It checks for a newer version of itself (the new version must carry Couch TV's signature, and is only used when you press **Update ready, restart**), keeps the computer awake on power only when a TV needs the helper (**Let this computer sleep** overrides that), and **Remove Couch TV from this computer** deletes what Setup keeps here.
 
 ## What stays on your computer
 
@@ -159,8 +161,7 @@ Setup looks on the Wi-Fi by itself and keeps looking while the list is open: the
 announcements (Android TV Remote, Cast, Wireless debugging and its pairing screen, plain ADB), a knock on
 ports 5555 and 6466 across this computer's network, confirmed by the first ADB message (CONNECT, which
 holds no key, so the TV shows nothing), and DIAL names. Each TV shows **Ready**, **Type the code** or
-**1 step on the TV** with the steps for its Android version. TVs Setup cannot put Couch TV on (Tizen,
-webOS) are listed as found, with no button.
+**1 step on the TV** with the steps for its Android version. TVs that need the helper (Samsung, LG, Roku and the others above) show **Needs the Helper** and one **Set up the helper** button.
 
 ## For developers
 

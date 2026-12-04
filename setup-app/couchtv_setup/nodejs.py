@@ -241,7 +241,7 @@ def ensure(progress=lambda f, msg=None: None, dist=None, opener=None, key=None, 
             return {"path": str(h), "how": "helper", "version": ".".join(map(str, v))}
     key = key or platform_key()
     if key is None:
-        raise TvError("Matter needs Node.js 22.13 or newer, and this computer type cannot fetch it by itself. Get it from nodejs.org, then try again.",
+        raise TvError("Matter needs Node.js 22.13 or newer, and Setup does not fetch it for this computer type. Get it from nodejs.org, then try again.",
                       "node_platform")
     name, want = PINNED[key]
     base = (dist or DIST).rstrip("/") + "/v" + NODE_VERSION + "/"
