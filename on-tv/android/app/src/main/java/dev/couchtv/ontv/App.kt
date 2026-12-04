@@ -120,6 +120,7 @@ class App : Application() {
             if (on) runCatching { SelfRepair.clearDeclined(c) }   // asked for again: the watch is wanted again
             c.packageManager.setComponentEnabledSetting(ComponentName(c, "${c.packageName}.HomeAlias"),
                 if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            runCatching { WakeReturn.publishSwitchOn(c) }   // who holds the home may have changed
         }
     }
 }

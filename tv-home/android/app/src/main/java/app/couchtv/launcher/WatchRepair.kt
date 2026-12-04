@@ -77,6 +77,7 @@ class WatchRepair : JobService() {
         }
 
         fun repair(c: Context) {
+            WakeReturn.publishSwitchOn(c)   // the home may have moved to the other Couch TV app: say who opens at switch on
             if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) return
             if (!needsRepair(c)) return
             Log.i(TAG, "the Home button watch is not running: switching it back on")

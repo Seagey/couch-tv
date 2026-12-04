@@ -171,6 +171,7 @@ object WakeReturn {
 
     /** The screen went off (or the TV is shutting down): freeze what was in front. A screensaver ahead of the off already did. */
     fun onScreenOff(c: Context) {
+        publishSwitchOn(c)   // the home may have moved between the two Couch TV apps: the one that holds it says so
         if (!available()) return
         if (dreaming || SystemClock.elapsedRealtime() - dreamStoppedAt < 3_000) return
         saveOff(c, frontNow(c))

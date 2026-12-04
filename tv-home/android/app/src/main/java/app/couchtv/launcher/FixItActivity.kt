@@ -117,7 +117,7 @@ class FixItActivity : Activity() {
             fixes.add(button("Open App info", false) { open(WakeReturn.appInfoIntent(this)) })
         if (m.watchBuild && !m.watch && m.accessScreen) {
             if (checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED)
-                fixes.add(button("Turn on the watch now", true) { FireWatch.ensure(this); finish() })
+                fixes.add(button("Turn on the watch now", true) { FireWatch.clearDeclined(this); FireWatch.ensure(this); finish() })
             fixes.add(button("Open Accessibility", false) { open(WakeReturn.accessIntent()) })
         }
         if (WakeRules.powerOnPath(WakeReturn.brand(), m.googleTv) != null && m.settingsScreen) fixes.add(button(WakeRules.OPEN_SETTINGS, false) { open(WakeReturn.settingsIntent()) })

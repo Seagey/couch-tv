@@ -7,6 +7,7 @@ plugins {
 }
 
 android {
+    testOptions { unitTests.isIncludeAndroidResources = true }
     namespace = "app.couchtv.launcher"
     compileSdk = 34
     defaultConfig {
@@ -170,6 +171,8 @@ dependencies {
     // The real org.json for the smart home tests (HaReadingsTest, HomeAssistantTest): android.jar only
     // has empty stand ins for it off a TV (public domain licence, test only, not in the app)
     testImplementation("org.json:json:20240303")
+    // SetupLinkTest, FireWatchDeclinedTest: Android's own classes on a computer (MIT), the same version as the on-TV app's tests
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
 val repoRoot = rootProject.projectDir.resolve("../..")

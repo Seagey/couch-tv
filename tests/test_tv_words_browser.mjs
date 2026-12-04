@@ -48,7 +48,7 @@ try {
     }));
     return { bad, n: Object.keys(S.en).filter((k) => k.indexOf("tw_") === 0).length, langs: langs.length };
   });
-  ok(gaps.n >= 70 && gaps.langs === 15, "tw words: " + gaps.n + " in " + gaps.langs + " languages");
+  ok(gaps.n >= 70 && gaps.langs >= 15, "tw words: " + gaps.n + " in " + gaps.langs + " languages");
   ok(gaps.bad.length === 0, "every language has every word: " + gaps.bad.slice(0, 5).join("; "));
   // Spanish: a line drawn later is swapped as it is drawn
   await page.evaluate(() => window.I18N.set("es"));

@@ -37,20 +37,13 @@ class FireWatchTest {
     }
 }
 
-/** The Helper's `watch_back` message (SetupLink) and the person's own off (rows 3 and 24 of the 4 Dec review). */
+/** What the Helper's `watch_back` message is answered with (rows 3 and 24 of the 4 Dec review). */
 class WatchBackRulesTest {
-    @Test fun answersSayWhatHappened() {
-        assertEquals("declined", FireWatch.watchBackAnswer(declined = true, listedAfter = false))
-        assertEquals("declined", FireWatch.watchBackAnswer(declined = true, listedAfter = true))
-        assertEquals("on", FireWatch.watchBackAnswer(declined = false, listedAfter = true))
-        assertEquals("off", FireWatch.watchBackAnswer(declined = false, listedAfter = false))
-    }
-
-    // Android drops the watch when the app is force stopped (no unbind, or an unbind with the screen off): never the person's no.
-    @Test fun onlyAnUnbindWithTheScreenOnAndNotOurOwnRebindIsThePersonsNo() {
-        assertTrue(FireWatch.unbindIsChoice(screenOn = true, sinceOwnChangeMs = 60_000))
-        assertFalse("our own rebind", FireWatch.unbindIsChoice(screenOn = true, sinceOwnChangeMs = 2_000))
-        assertFalse("a standby kill", FireWatch.unbindIsChoice(screenOn = false, sinceOwnChangeMs = 60_000))
-        assertFalse("never set", FireWatch.unbindIsChoice(screenOn = false, sinceOwnChangeMs = 1_000_000_000L))
+    @Test fun answersSayWhatHappenedAndOnMeansBound() {
+        assertEquals("declined", FireWatch.watchBackAnswer(declined = true, listedAfter = false, connected = false))
+        assertEquals("declined", FireWatch.watchBackAnswer(declined = true, listedAfter = true, connected = true))
+        assertEquals("on", FireWatch.watchBackAnswer(declined = false, listedAfter = true, connected = true))
+        assertEquals("listed but not bound is not on", "off", FireWatch.watchBackAnswer(declined = false, listedAfter = true, connected = false))
+        assertEquals("off", FireWatch.watchBackAnswer(declined = false, listedAfter = false, connected = false))
     }
 }

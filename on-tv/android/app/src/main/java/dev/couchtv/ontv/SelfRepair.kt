@@ -64,21 +64,32 @@ class SelfRepair : JobService() {
         }.getOrDefault(false)
 
         /** What the Helper's `watch_back` message is answered with: "declined" (the person turned it off), "on" (listed), or "off" (could not be put back here, for instance the build has no watch). */
-        fun watchBackAnswer(declined: Boolean, listedAfter: Boolean): String = when { declined -> "declined"; listedAfter -> "on"; else -> "off" }
+        fun watchBackAnswer(declined: Boolean, listedAfter: Boolean, connected: Boolean): String = when { declined -> "declined"; listedAfter && connected -> "on"; else -> "off" }
 
         /** Couch TV Setup's Helper asks for the watch back through SetupLink (starts a stopped app with no screen). Never against the person's own off. */
-        fun watchBack(c: Context): String {
-            if (declined(c)) return watchBackAnswer(true, false)
+        fun watchBack(c: Context): String {   // blocks up to about 8 s: call it from a worker thread (SetupLink's goAsync)
+            if (declined(c)) return watchBackAnswer(true, false, false)
             if (PlayRules.changesTvRules(BuildConfig.FLAVOR)) {
+                val wasListed = watchListed(c)   // before switching it on: a watch we have just listed binds by itself, a listed one that is not bound is rebound
                 FireHome.selfEnableWatchNow()
-                if (Variant.hasWatch && watchListed(c) && !WatchService.connected) HisenseAllow.rebindWatch(c)
+                var bound = waitConnected(4_000)
+                if (shouldRebind(wasListed, Variant.hasWatch, bound)) { HisenseAllow.rebindWatch(c); bound = waitConnected(4_000) }
             }
-            return watchBackAnswer(false, watchListed(c))
+            return watchBackAnswer(false, watchListed(c), WatchService.connected)
+        }
+        /** Rebind (take out and put back) only a watch that was already listed but is not bound: one we have just listed binds by itself, and emptying the list would undo it. */
+        fun shouldRebind(wasListed: Boolean, hasWatch: Boolean, bound: Boolean): Boolean = !bound && wasListed && hasWatch
+
+        private fun waitConnected(ms: Long): Boolean {
+            val end = System.nanoTime() + ms * 1_000_000L   // real time, not the device clock
+            while (!WatchService.connected && System.nanoTime() < end) Thread.sleep(150)
+            return WatchService.connected
         }
 
         val OPS = listOf("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS", "ACCESS_RESTRICTED_SETTINGS")
 
         fun repair(c: Context) {
+            WakeReturn.publishSwitchOn(c)   // the home may have moved to the other Couch TV app: say who opens at switch on
             if (!PlayRules.changesTvRules(BuildConfig.FLAVOR)) return
             // 1. the watch: switch it back on when it is gone (never against the person's choice), bind it again when it is listed but not running
             val listed = watchListed(c)

@@ -30,7 +30,12 @@ class WatchService : AccessibilityService() {
      */
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         val screenOn = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive == true }.getOrDefault(false)
-        if (FireHomeWindow.unbindIsChoice(screenOn, android.os.SystemClock.elapsedRealtime() - ownChangeAt)) runCatching { SelfRepair.markDeclined(applicationContext) }
+        val nowMs = android.os.SystemClock.elapsedRealtime(); val app = applicationContext
+        val onSettings = lastWindowPkg != null && lastWindowPkg == accessibilitySettingsPackage(app)
+        if (FireHomeWindow.unbindMayBeChoice(screenOn, nowMs - ownChangeAt, onSettings, nowMs - lastWindowAt))
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (FireHomeWindow.confirmChoice(SelfRepair.watchListed(app))) runCatching { SelfRepair.markDeclined(app) }
+            }, FireHomeWindow.CONFIRM_MS)
         return super.onUnbind(intent)
     }
     override fun onDestroy() { connected = false; if (instance === this) instance = null; super.onDestroy() }
@@ -38,6 +43,7 @@ class WatchService : AccessibilityService() {
     private fun mayAct() = PlayRules.watchMayAct(BuildConfig.FLAVOR, Variant.agreed())
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { lastWindowPkg = e.packageName?.toString(); lastWindowAt = android.os.SystemClock.elapsedRealtime() }
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !mayAct()) return
         val pkg = e.packageName?.toString(); val cls = e.className?.toString()
         FireHome.seen(pkg, cls)
@@ -87,6 +93,13 @@ class WatchService : AccessibilityService() {
         /** elapsedRealtime of our own write to the accessibility list (a rebind or a switch off): the unbind that follows is not the person. */
         @Volatile var ownChangeAt = -1_000_000L
         fun ownChange() { ownChangeAt = android.os.SystemClock.elapsedRealtime() }
+        /** The last window this watch saw (its package) and when: the person switching it off in Accessibility is the last thing on screen before the unbind. */
+        @Volatile var lastWindowPkg: String? = null
+        @Volatile var lastWindowAt = 0L
+        /** The package the TV's Accessibility settings screen belongs to, found at run time (it differs between TVs). */
+        fun accessibilitySettingsPackage(c: android.content.Context): String? = runCatching {
+            c.packageManager.resolveActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS), 0)?.activityInfo?.packageName
+        }.getOrNull()
         private val isHisense = android.os.Build.MANUFACTURER.equals("Hisense", ignoreCase = true)
         @Volatile private var instance: WatchService? = null
         /** After "patchwall_replace" changes: start or stop filtering keys straight away. */

@@ -73,12 +73,13 @@ class FireHomeWindowTest {
         val later = FireHomeWindow.watchChoice(listed = false, wasOn = c.wasOn, declined = c.declined, homeOn = true)
         assertFalse(later.enable); assertTrue(later.declined)
     }
-    @Test fun anUnbindWithTheScreenOnIsThePersonsChoice() {
-        assertTrue(FireHomeWindow.unbindIsChoice(screenOn = true, sinceOwnChangeMs = 1_000_000L))
-        // standby kills, and our own rebind, are not
-        assertFalse(FireHomeWindow.unbindIsChoice(screenOn = false, sinceOwnChangeMs = 1_000_000L))
-        assertFalse(FireHomeWindow.unbindIsChoice(screenOn = true, sinceOwnChangeMs = 1_500L))
-        assertFalse(FireHomeWindow.unbindIsChoice(screenOn = true, sinceOwnChangeMs = FireHomeWindow.OWN_CHANGE_MS))
+    @Test fun anUnbindOnTheAccessibilityScreenWithTheScreenOnMayBeThePersonsChoice() {
+        assertTrue(FireHomeWindow.unbindMayBeChoice(screenOn = true, sinceOwnChangeMs = 1_000_000L, lastWindowWasAccessibilitySettings = true, sinceLastWindowMs = 1_000L))
+        // standby kills, our own rebind, and a rewrite by another app (its window, not the settings screen, was last) are not
+        assertFalse(FireHomeWindow.unbindMayBeChoice(false, 1_000_000L, true, 1_000L))
+        assertFalse(FireHomeWindow.unbindMayBeChoice(true, 1_500L, true, 1_000L))
+        assertFalse(FireHomeWindow.unbindMayBeChoice(true, FireHomeWindow.OWN_CHANGE_MS, true, 1_000L))
+        assertFalse(FireHomeWindow.unbindMayBeChoice(true, 1_000_000L, false, 1_000L))
     }
     @Test fun switchedOnAgainByThePersonForgetsTheNo() {
         val c = FireHomeWindow.watchChoice(listed = true, wasOn = false, declined = true, homeOn = true)
