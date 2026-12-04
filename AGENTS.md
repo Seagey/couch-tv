@@ -339,6 +339,15 @@ recommend C (A if they only want the home screen). Write the choice down; the re
   One person: no switcher. Two: a switch at the top left. Three or more: a round head icon at the
   top left that opens a list.
 - "What order should the names go in?" (They can change it any time from the phone or the TV remote.)
+- Photos in the people circles (only if they ask): they come from a free couch-tv Studio account
+  (release 0.13.13 or newer). They sign in themselves at
+  [couchtv.joshuaseage.com/account](https://couchtv.joshuaseage.com/account#home), choose **Add a
+  person**, tap the circle by the name and pick a JPEG, PNG or WebP. Then they link the TV to the
+  account, check it is switched on for their home details, and send it a design from Studio with
+  **Send my home details** ticked. With three or more people the top circle shows the selected
+  person's photo; with two the top shows names and the photos are in the people list. Sending a
+  photo from the phone setup page with no account is not built
+  ([issue #380](https://github.com/Seagey/couch-tv/issues/380)).
 - Option B: "When Netflix, Stan or another app asks who's watching, which profile is yours?" Ask
   each person for every name they use across their apps (it is often different per app), and which
   profile to fall back on if theirs is not there. They go in `app_profiles` and
