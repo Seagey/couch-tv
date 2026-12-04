@@ -98,7 +98,7 @@
       var line = names.length ? (names.length === 1 ? names[0] + ": " : names.join(", ") + ": ") +
         "Press Find the TV, then allow this computer on the TV." : "";
       if (off.length) line += (line ? " " : "") + (off.length === 1 ? off[0] + ": " : off.join(", ") + ": ") +
-        "The TV keeps switching Couch TV's Home button watch off.";
+        "The TV keeps switching Couch TV's Home button watch off. Open Couch TV on the TV once, or press Fix it for me on the TV.";
       document.querySelectorAll(".wake-lost").forEach(function (p) { p.textContent = line; p.hidden = !line; });
     }, function () {});
   }
@@ -341,6 +341,34 @@
   }
 
   var HELPER_NAMES = { samsung: "Samsung", lg: "LG", roku: "Roku", vidaa: "VIDAA", panasonic: "Panasonic", philips: "Philips", vizio: "VIZIO", tivo: "TiVo OS" };
+  // What the helper really does for each kind of TV, and the one thing that kind needs from the person once.
+  var COMMON = ["Runs the phone remote and \"put on Bluey\"", "Brings weather, people and Keep watching"];
+  var HELPER_LINES = {
+    samsung: { lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
+    lg: { lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
+    roku: { lead: "It opens Couch TV and runs your phone remote.", list: ["Opens Couch TV when the TV comes on"].concat(COMMON) },
+    vidaa: { lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
+             list: ["Opens Couch TV in the TV's browser when the TV comes on. Nothing is installed on the TV"].concat(COMMON),
+             once: "A newer VIDAA TV needs a certificate from your own VIDAA app, saved once. The PIN box below is for pairing." },
+    panasonic: { lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
+                 list: ["Opens Couch TV in the TV's browser when the TV comes on. Nothing is installed on the TV"].concat(COMMON) },
+    tivo: { lead: "It opens Couch TV in the TV's own browser and runs your phone remote.",
+            list: ["Opens Couch TV in the TV's browser from a Speed Dial tile. Nothing is installed on the TV"].concat(COMMON),
+            once: "Add the Speed Dial tile once on the TV (docs/TIVO.md on GitHub)." },
+    philips: { lead: "It runs your phone remote.",
+               list: ["Runs the phone remote and \"put on Bluey\"", "Couch TV's own home needs a Titan app on a Titan OS TV, so it does not open by itself there. An older Philips (Saphi) opens it in the TV's browser"],
+               once: "Save the TV's key once, then type the PIN the TV shows (docs/PHILIPS-TITAN.md on GitHub)." },
+    vizio: { lead: "It runs your phone remote.",
+             list: ["Runs the phone remote: power, volume, inputs and opening apps", "Couch TV's own home does not open on a VIZIO"],
+             once: "The TV shows a PIN once. Type it here." }
+  };
+  function paintHelperTv(kind) {
+    var d = HELPER_LINES[kind] || HELPER_LINES.samsung, ul = $("helper-tv-list");
+    text("helper-tv-lead", d.lead);
+    ul.textContent = "";
+    d.list.forEach(function (l) { var li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
+    text("helper-tv-once", d.once || ""); $("helper-tv-once").hidden = !d.once;
+  }
   var PIN_KINDS = { vidaa: 1, panasonic: 1, philips: 1, vizio: 1 };   // these TVs show a PIN to type back
   function helperKind(t) {
     return t.helper_kind || ({ Tizen: "samsung", webOS: "lg", "Roku OS": "roku", VIDAA: "vidaa" })[t.other] || null;
@@ -415,7 +443,7 @@
         if (kind) {
           var hb = document.createElement("button"); hb.type = "button"; hb.className = "btn ghost";
           hb.textContent = "Set up the helper";
-          hb.addEventListener("click", function () { state.helperTv = { ip: t.ip, kind: kind, name: t.label }; text("helper-tv-title", "Your " + HELPER_NAMES[kind] + " TV needs the helper."); show("helper-tv"); });
+          hb.addEventListener("click", function () { state.helperTv = { ip: t.ip, kind: kind, name: t.label }; text("helper-tv-title", "Your " + HELPER_NAMES[kind] + " TV needs the helper."); paintHelperTv(kind); show("helper-tv"); });
           card.appendChild(hb);
         } else {
           var ga = document.createElement("a"); ga.className = "btn ghost"; ga.target = "_blank"; ga.rel = "noopener";
@@ -991,9 +1019,11 @@
     state.wakeDone = !!a.wake_on;             // already applied for this TV: the tick shows what is true, nothing waits
     wakeBoxes().forEach(function (b) { b.onchange = null; });
     wakeSet(!declined && !!(a.wake_on || a.wake_default));
-    text("wake-explain", declined ?
+    var explain = declined ?
       "The helper is off on this computer. Ticking this turns it on, adds it to this computer's start up items and keeps this computer awake while it is plugged in." :
-      "Ticking this adds Couch TV Helper to this computer's start up items and keeps this computer awake while it is plugged in. Untick it any time.");
+      "Ticking this adds Couch TV Helper to this computer's start up items and keeps this computer awake while it is plugged in. Untick it any time.";
+    text("wake-explain", explain);
+    document.querySelectorAll(".wake-explain-copy").forEach(function (p) { p.textContent = explain; });
     $("wake-done").hidden = state.wakeDone;
     state.wakeAllow = declined;
     function say_(on) {
@@ -1576,7 +1606,7 @@
       if (r && r.step === "pin") { $("helper-pin-box").hidden = false; st.textContent = ""; $("helper-pin").focus(); }
       else helperDone();
     }, function (e) {
-      if (e && e.code === "helper_starting" && tries < 6) { setTimeout(function () { askPin(t, tries + 1); }, 2500); return; }
+      if (e && e.code === "helper_starting" && tries < 12) { setTimeout(function () { askPin(t, tries + 1); }, 2500); return; }
       $("helper-pin-box").hidden = true; fail(e);
     });
   }

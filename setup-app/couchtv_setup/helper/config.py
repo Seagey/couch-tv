@@ -36,7 +36,7 @@ def _dir(data=None):
 def default():
     return {"v": 1, "mode": "once", "autostart": False, "port": DEFAULT_PORT, "pairing_key": "", "tvs": [],
             "allow_sleep": False, "updates": True, "declined": False, "wake_tvs": [],
-            "wake_autostart": False}
+            "wake_autostart": False, "wake_unticked": []}
 
 
 def load(data=None):
@@ -53,6 +53,8 @@ def load(data=None):
     cfg["allow_sleep"] = raw.get("allow_sleep") is True
     cfg["updates"] = raw.get("updates") is not False
     cfg["wake_autostart"] = raw.get("wake_autostart") is True    # the "Keep this computer on" tick made the start up item
+    un = raw.get("wake_unticked")
+    cfg["wake_unticked"] = [str(k)[:60] for k in un if isinstance(k, str)][-40:] if isinstance(un, list) else []
     cfg["declined"] = raw.get("declined") is True      # the person turned the helper off themselves: Setup never turns it on again by itself
     port = raw.get("port")
     if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535:
@@ -241,8 +243,12 @@ def add_wake_tv(entry, data=None):
             entry["at"] = int(time.time())
             entry.pop("link", None)
         key = entry.get("key")
+        old = [t for t in cfg["wake_tvs"] if t["ip"] == entry.get("ip") or (key and t.get("key") == key)]
+        if any(t.get("watch") for t in old):
+            entry["watch"] = True         # Setup saved this TV again while the watch was dropped: what was seen is kept
         keep = [t for t in cfg["wake_tvs"] if t["ip"] != entry.get("ip") and not (key and t.get("key") == key)]
         cfg["wake_tvs"] = clean_wake_tvs(keep + [entry])
+        cfg["wake_unticked"] = [k for k in cfg["wake_unticked"] if k not in (key, entry.get("ip"))]    # ticked again: asked for by the person
         save(cfg, data)
         return cfg
 
@@ -273,6 +279,57 @@ def mark_wake_link(ip, rejected, data=None):
         if changed:
             save(cfg, data)
         return changed
+
+
+def mark_wake_seen_watch(ip, data=None):
+    """The helper saw Couch TV's watch listed on this TV: kept in the file, so a TV saved by an older Setup is repaired too."""
+    with _LOCK:
+        cfg = load(data)
+        changed = False
+        for t in cfg["wake_tvs"]:
+            if t["ip"] == ip and not t.get("watch"):
+                t["watch"] = True
+                changed = True
+        if changed:
+            save(cfg, data)
+        return changed
+
+
+def remember_untick(key_or_ip, data=None):
+    """The person unticked Keep this computer on for this TV: setup does not apply it again by itself until they tick it."""
+    with _LOCK:
+        cfg = load(data)
+        k = str(key_or_ip or "")[:60]
+        if k and k not in cfg["wake_unticked"]:
+            cfg["wake_unticked"] = (cfg["wake_unticked"] + [k])[-40:]
+            save(cfg, data)
+        return cfg
+
+
+def was_unticked(key, ip, data=None):
+    cfg = load(data)
+    return bool((key and key in cfg["wake_unticked"]) or (ip and ip in cfg["wake_unticked"]))
+
+
+def bridge_state_path(data=None):
+    return _dir(data) / "bridge-state.json"
+
+
+def read_bridge_state(data=None):
+    """What the helper's bridge is doing this run: {"port": n, "external": bool}. Written by the helper at start; Setup reads it."""
+    try:
+        raw = json.loads(bridge_state_path(data).read_text(encoding="utf-8"))
+        port = raw.get("port")
+        return {"port": port if isinstance(port, int) and 1024 <= port <= 65535 else None, "external": raw.get("external") is True}
+    except (OSError, ValueError, AttributeError):
+        return {"port": None, "external": False}
+
+
+def write_bridge_state(port, external, data=None):
+    try:
+        bridge_state_path(data).write_text(json.dumps({"port": int(port), "external": bool(external)}), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def mark_wake_watch(ip, off, data=None):

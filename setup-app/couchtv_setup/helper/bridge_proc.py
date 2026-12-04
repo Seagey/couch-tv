@@ -74,7 +74,39 @@ def port_state(port, timeout=1.0):
     return "other"
 
 
-BRIDGE_ALREADY = "A Couch TV bridge is already running on this computer, so the helper uses it."
+BRIDGE_ALREADY = ("A Couch TV bridge that is not the helper's already runs on this computer. The helper's own TVs are not served by it. "
+                  "Stop it to use the helper's TVs.")
+
+
+PID_FILE = "bridge.pid"
+
+
+def _alive_bridge_of_ours(pid):
+    """True when this pid is still a process of this program started with --bridge (POSIX; elsewhere never claimed)."""
+    if os.name != "posix" or not isinstance(pid, int) or pid <= 1:
+        return False
+    try:
+        out = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return False
+    return "--bridge" in out and ("couchtv_setup" in out or "couch-tv" in out.lower() or "couch" in out.lower())
+
+
+def kill_own_orphan(data_dir, kill=os.kill, alive=_alive_bridge_of_ours):
+    """The Helper that started last run may have left its own bridge child running (its pid is in bridge.pid). That one is ours: stop it
+    so a fresh one takes the port. True when one was stopped. A bridge that is not ours is never touched."""
+    try:
+        pid = int((Path(data_dir) / PID_FILE).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return False
+    if not alive(pid):
+        return False
+    try:
+        kill(pid, 15)
+        time.sleep(1.5)
+        return True
+    except OSError:
+        return False
 
 
 def choose_port(port, state=port_state, tries=20):
@@ -88,7 +120,7 @@ def choose_port(port, state=port_state, tries=20):
         return port, "bridge", BRIDGE_ALREADY
     for p in range(port + 1, min(65535, port + 1 + tries)):
         if state(p) == "free":
-            return p, "moved", f"Port {port} is in use by another program, so the helper's bridge uses {p}."
+            return p, "moved", f"Port {port} is in use by another program, so the helper's bridge uses {p} this time."
     return port, "busy", f"Port {port} is in use by another program."
 
 
@@ -140,6 +172,11 @@ class Supervisor:
             self.failures += 1 if self.started is not None else 0
         self.proc = self.popen(self.command, env=self.env, stdin=subprocess.DEVNULL)
         self.started = self.clock()
+        try:                                  # the child's pid: a Helper that dies leaves it, and the next start stops it (kill_own_orphan)
+            if self.env.get("COUCH_DATA"):
+                Path(self.env["COUCH_DATA"]).joinpath(PID_FILE).write_text(str(getattr(self.proc, "pid", "")), encoding="utf-8")
+        except Exception:
+            pass
 
     def _loop(self):
         while not self._stop.is_set():

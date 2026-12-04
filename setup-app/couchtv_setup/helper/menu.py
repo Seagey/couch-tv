@@ -74,10 +74,10 @@ def wake_line(w):
             # a restart turns Wireless debugging off or gives it a new port: the person has a step to do
             return "%s: switch Wireless debugging on again in the TV's Developer options, then press Find the TV in Couch TV Setup" % name
         return "%s: waiting for the TV to answer" % name
+    if w.get("watch_off"):
+        return "%s: the TV keeps switching Couch TV's Home button watch off. Open Couch TV on the TV once, or press Fix it for me" % name
     if link == "asleep":
         return "%s: asleep, ready for when it switches on" % name
-    if w.get("watch_off"):
-        return "%s: the TV keeps switching Couch TV's Home button watch off" % name
     return "%s: opens Couch TV when it switches on" % name
 
 

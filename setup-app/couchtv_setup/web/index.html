@@ -504,6 +504,7 @@
     <p class="hint" id="power-why" aria-live="polite" hidden></p>
     <div class="card flat wake-copy" hidden>
       <label class="tick"><input type="checkbox" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+      <p class="small wake-explain-copy"></p>
       <p class="small wake-copy-line" aria-live="polite" hidden></p>
     </div>
     <div class="actions">
@@ -540,6 +541,7 @@
     <p class="hint" id="cn-status" aria-live="polite"></p>
     <div class="card flat wake-copy" hidden>
       <label class="tick"><input type="checkbox" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+      <p class="small wake-explain-copy"></p>
       <p class="small wake-copy-line" aria-live="polite" hidden></p>
     </div>
     <div class="cnfoot">
@@ -560,6 +562,7 @@
     <ul class="cnlist" id="cd-list"></ul>
     <div class="card flat wake-copy" hidden>
       <label class="tick"><input type="checkbox" class="wake-box"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+      <p class="small wake-explain-copy"></p>
       <p class="small wake-copy-line" aria-live="polite" hidden></p>
     </div>
     <a class="bigbtn dark" id="cd-editor" target="_blank" rel="noopener">Open the editor</a>
@@ -717,13 +720,14 @@
   <!-- Samsung, LG or Roku found -->
   <section data-step="helper-tv" class="sheet">
     <h1 id="helper-tv-title">Your TV needs the helper.</h1>
-    <p class="lead">It opens Couch TV and runs your phone remote.</p>
+    <p class="lead" id="helper-tv-lead">It opens Couch TV and runs your phone remote.</p>
     <h2>What the helper does</h2>
-    <ul class="ticks">
+    <ul class="ticks" id="helper-tv-list">
       <li>Opens Couch TV when the TV comes on</li>
       <li>Runs the phone remote and "put on Bluey"</li>
       <li>Brings weather, people and Keep watching</li>
     </ul>
+    <p class="small" id="helper-tv-once" hidden></p>
     <h2>Computer off?</h2>
     <p>Couch TV stays on the TV. Open it from the app row.</p>
     <p>The phone remote comes back when this computer is on.</p>

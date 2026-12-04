@@ -508,6 +508,8 @@ def helper_api(name, body):
             raise TvError("Connect to the TV first.", "no_tv")
         if body.get("on") is False:
             hconfig.remove_wake_tv(ip=S.ip, key=S.tv_key)
+            hconfig.remember_untick(S.tv_key)         # their own choice for this TV: setup does not switch it on again by itself
+            hconfig.remember_untick(S.ip)
             _wake_release()
             return {"on": False}
         return _apply_wake(tv, body.get("allow_helper") is True)
@@ -550,6 +552,11 @@ def _helper_pair(body):
     if kind not in PIN_KINDS:
         raise TvError("That TV does not ask for a PIN.", "bad_kind")
     cfg = hconfig.load()
+    state = hconfig.read_bridge_state()
+    if state["external"]:
+        raise TvError("A bridge that is not the helper's runs on this computer, so the helper's own TVs are not served. Stop that bridge, "
+                      "then open Couch TV Setup again.", "bridge_not_ours")
+    port = state["port"] or cfg["port"]
     tv_id = hconfig.bridge_tv_id(_known(), cfg, ip)
     if not tv_id:
         raise TvError("Set up the helper for this TV first.", "no_helper_tv")
@@ -560,7 +567,7 @@ def _helper_pair(body):
         if not re.fullmatch(r"[0-9]{3,8}", pin):
             raise TvError("Type the digits the TV shows.", "bad_pin")
         payload["pin"] = pin
-    req = urllib.request.Request(f"http://127.0.0.1:{cfg['port']}/api/{kind}/pair?tv={urllib.parse.quote(tv_id)}",
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/{kind}/pair?tv={urllib.parse.quote(tv_id)}",
                                  data=json.dumps(payload).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "Authorization": "Bearer " + (cfg.get("pairing_key") or "")})
     try:
@@ -571,7 +578,12 @@ def _helper_pair(body):
             said = json.loads(e.read(5000).decode("utf-8", "replace"))
         except Exception:
             said = {}
-        raise TvError(str(said.get("error") or said.get("message") or "The TV did not take that. Try the PIN again.")[:200], "pair_refused") from None
+        raw = str(said.get("error") or said.get("message") or "").lower()
+        if "unknown tv" in raw or e.code in (404, 502, 503):
+            raise TvError("The helper is still starting. Try again in a moment.", "helper_starting") from None     # it reads its TVs at start
+        if "pin" in raw and ("digit" in raw or "4" in raw):
+            raise TvError("Type the digits the TV shows.", "bad_pin") from None
+        raise TvError("The TV did not take that. Look at the PIN on the TV and type it again.", "pair_refused") from None
     except Exception:
         raise TvError("The helper is still starting. Try again in a moment.", "helper_starting") from None
     if out.get("paired"):
@@ -964,7 +976,8 @@ def api(method, path, body):
                     r["autostart"]["restart"] = autostart.restart_test(tv, True)
                 r["autostart"]["wake_default"] = autostart.wake_default(tv, r["autostart"]["test"], r["autostart"].get("restart"))
                 r["autostart"]["helper_declined"] = bool(hconfig.load()["declined"])
-                if r["autostart"]["wake_default"] and not r["autostart"]["helper_declined"] and not _wake_on(tv):
+                if (r["autostart"]["wake_default"] and not r["autostart"]["helper_declined"] and not _wake_on(tv)
+                        and not hconfig.was_unticked(S.tv_key, S.ip)):
                     # Switch-on by the Helper is part of setup (4 Dec 2026): applied here, not when someone presses Done
                     try:
                         _apply_wake(tv)

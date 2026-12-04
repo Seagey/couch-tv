@@ -144,6 +144,7 @@ class WakeWatcher:
         self.restarted = False       # it changed: the TV restarted under a link that never showed as down
         self._exit_saved = False
         self.watch_declined = False  # the app said the person switched the watch off themselves
+        self.watch_quiet = False     # the app gives no answer and Setup never recorded the watch: no tries
         self.exit_info = ""
         self.watch_off = False       # the TV keeps switching the watch off: one plain line, no more tries until the bounds clear
         self.next_watch = 0
@@ -250,7 +251,14 @@ class WakeWatcher:
             was_down = self.down_since is not None
             down_for = self.clock() - self.down_since if was_down else 0
             self.down_since = None
-            woke = was_down and (self.last == "asleep" or down_for > LINK_WAKE_S)
+            # The TV's boot id tells a restart from a long Wi-Fi outage: down over a minute with the same boot id, and the TV last seen
+            # awake, is not a wake (the person may be on an HDMI input). With no boot id to compare, a minute down still counts.
+            before_bid, bid = self.boot_id, self._boot_id_now()
+            restart = bool(before_bid and bid and bid != before_bid)
+            if bid:
+                self.boot_id = bid
+            self.restarted = False
+            woke = was_down and (self.last == "asleep" or restart or (down_for > LINK_WAKE_S and not before_bid))
             self.last = "awake"
             try:
                 self._beat()             # "a computer is here" first, so a card that opens right after standby sees it
@@ -260,7 +268,7 @@ class WakeWatcher:
                 self.next_beat = 0       # the TV's settings are not up yet (a restart): written at the first awake look
             if woke:
                 self.state = "looking"
-                self.boot = down_for > LINK_WAKE_S      # down over a minute: maybe a restart, so the TV's home gets the long look
+                self.boot = restart or (down_for > LINK_WAKE_S and not before_bid)   # maybe a restart: the TV's home gets the long look
                 if not self._wait_boot():
                     return "down"
             self.homes = home_packages(self.tv)
@@ -344,6 +352,15 @@ class WakeWatcher:
             return wake, value
         self._clear(value)                          # stale: the card was closed long ago
         return wake, None
+
+    def _boot_id_now(self):
+        try:
+            v = (self.tv.shell("cat /proc/sys/kernel/random/boot_id") or "").strip().splitlines()
+            return v[-1].strip() if v and BID_RE.fullmatch(v[-1].strip()) else None
+        except TvError:
+            raise
+        except Exception:
+            return None
 
     def _read_boot_id(self, lines):
         """The TV's boot id (one more line in the same ask). A different one than before means the TV restarted while the link was
@@ -448,6 +465,10 @@ class WakeWatcher:
             elif pkg == prev:            # the same thing twice in a row: the screen has settled
                 if pkg in self.homes:
                     ok = False
+                    if wakefulness(self.tv) == "asleep":
+                        self.last = "asleep"          # a TV that restarted at 3 am and is still asleep: nothing is opened, the real wake will
+                        self.state = "watching"
+                        return "woke"
                     if tried < 2:
                         # the front once more right before the start: a TV that switched to an input over CEC in the meantime is never covered
                         again = self._front()
@@ -492,55 +513,82 @@ class WakeWatcher:
         except Exception:
             pass
 
+    def _within_bounds(self, now):
+        self.watch_tries = [t for t in self.watch_tries if now - t < 86400]
+        hour = [t for t in self.watch_tries if now - t < 3600]
+        return len(hour) < WATCH_PER_HOUR and len(self.watch_tries) < WATCH_PER_DAY
+
+    def _give_up_line(self):
+        self.watch_off = True
+        self.last_words = WATCH_WORDS
+
     def _check_watch(self, force=False):
-        """At each wake and every 15 minutes while the TV is awake: if Couch TV's Home button watch is missing from the TV's
-        accessibility list on a TV Setup set up with the watch, ask the app to put it back (a broadcast that starts the stopped app with
-        no screen), read back, and try at most 3 times an hour and 10 a day. After that one plain line says so."""
+        """At each wake and every 15 minutes while the TV is awake: if Couch TV's Home button watch is missing from the TV's accessibility
+        list (or listed but not bound, checked at each wake), ask the app to put it back (a broadcast that starts a stopped app with no
+        screen) and read back. An app that answers the broadcast is asked even on a TV Setup did not record the watch for: the app's own
+        "declined" protects the person's off. An older app gets Setup's own way after telling it the change is ours. At most 3 tries an
+        hour and 10 a day, then one plain line says so. Held is counted only when the app said on (and the list shows it), or, for an
+        older app, the watch is listed and bound."""
         now = self.clock()
         if not force and now < self.next_watch:
             return
         self.next_watch = now + WATCH_EVERY_S
         if HOME_PKG not in (self.pkgs or ()):
             return
-        if self._watch_listed():
+        listed = self._watch_listed()
+        if listed:
             self.watch_seen = True
-            self.watch_off = False
-            self.watch_declined = False  # the person switched it back on themselves
-            self._exit_saved = False
-            return
-        if not self.watch_seen or self.watch_declined:
-            return                       # Setup did not set this TV up with the watch, or the person switched it off themselves
+            self.watch_declined = False  # the person switched it back on themselves (or it never was off)
+            # at each wake the bind is checked too: listed and never bound is as good as missing (Android shows it as crashed)
+            if not (force and not autostart.watch_held(self.tv, 2)):
+                self.watch_off = False
+                self._exit_saved = False
+                return
+        if self.watch_declined or self.watch_quiet:
+            return                       # the person switched it off themselves, or the app is too old to ask and Setup never set the watch up
         if not self._exit_saved:
             self._exit_saved = True      # what stopped the app, saved once per time it goes missing
             info = (self.tv.shell(f"dumpsys activity exit-info {HOME_PKG}") or "").strip().splitlines()[-40:]
             self.exit_info = "\n".join(info)
             self._save_log("the Home button watch was missing; exit-info for " + HOME_PKG, self.exit_info or "(nothing)")
-        self.watch_tries = [t for t in self.watch_tries if now - t < 86400]
-        hour = [t for t in self.watch_tries if now - t < 3600]
-        if len(hour) >= WATCH_PER_HOUR or len(self.watch_tries) >= WATCH_PER_DAY:
-            self.watch_off = True
-            self.last_words = WATCH_WORDS
+        if not self._within_bounds(now):
+            self._give_up_line()
             return
         self.watch_tries.append(now)
         said = re.search(r"couchtv-watch (on|off|declined)", self.tv.shell(WATCH_BROADCAST) or "")
-        if said and said.group(1) == "declined":
+        answer = said.group(1) if said else None
+        if answer == "declined":
             # The person switched the watch off themselves: no more tries for this TV, no warning line, and not counted against the bounds
             self.watch_tries.pop()
             self.watch_declined = True
             self.watch_off = False
             self._save_log("the person switched the watch off themselves", "declined")
             return
+        if answer is None and not self.watch_seen:
+            # An app that does not answer and a TV Setup never recorded the watch on: nothing to repair, nothing to say
+            self.watch_tries.pop()
+            self.watch_quiet = True
+            return
         self.sleep(4)
-        if self._watch_listed():
+        held = answer == "on" and self._watch_listed()
+        if not held:
+            # no answer (an older app) or "off": Setup's own way, after telling the app the change is ours (inside the same try)
+            try:
+                steps.watch_own_change(self.tv)
+                held = autostart.rebind_watch(self.tv, self.pkgs, ask=False) and autostart.watch_held(self.tv, 4)
+            except TvError:
+                raise
+            except Exception:
+                held = False
+        if held:
+            self.watch_seen = True
             self.watch_off = False
             self._exit_saved = False
             self.last_words = "Put Couch TV's Home button watch back."
             self._save_log("watch put back", "ok")
             return
-        hour = [t for t in self.watch_tries if now - t < 3600]
-        if len(hour) >= WATCH_PER_HOUR or len(self.watch_tries) >= WATCH_PER_DAY:
-            self.watch_off = True
-            self.last_words = WATCH_WORDS
+        if not self._within_bounds(now):
+            self._give_up_line()
 
     # ---- the thread ----
 
@@ -564,7 +612,7 @@ class WakeWatcher:
 
     def snapshot(self):
         return {"name": self.entry.get("name") or "TV", "ip": self.entry["ip"], "state": self.state, "opened": self.opened,
-                "words": self.last_words, "link": self.state, "route": self.entry.get("route"), "watch_off": self.watch_off}
+                "words": self.last_words, "link": self.state, "route": self.entry.get("route"), "watch_off": self.watch_off, "watch_seen": self.watch_seen}
 
 
 def default_connect(entry):

@@ -17,6 +17,16 @@ from faketv import GOOGLE_HOME  # noqa: E402
 from test_wakewatch import HDMI, WakeTv, watcher  # noqa: E402
 
 HOME = steps.HOME_PKG
+_SLEEP = mock.patch.object(steps.time, "sleep", lambda s: None)     # steps.time and autostart.time are the one shared time module
+
+
+def setUpModule():
+    _SLEEP.start()
+
+
+def tearDownModule():
+    _SLEEP.stop()
+
 FALLBACK = "com.android.settings/com.android.settings.FallbackHome"
 WATCH = "app.couchtv.launcher/.FireWatch"
 
@@ -259,9 +269,10 @@ class RestartUnderTheLink(unittest.TestCase):
 class WatchTv(WakeTv):
     """The TV drops Couch TV's watch from the accessibility list. `fixes`: the app puts it back on the broadcast."""
 
-    def __init__(self, fixes=True, listed=False, declined=False, **kw):
+    def __init__(self, fixes=True, listed=False, declined=False, allow_put=False, **kw):
         super().__init__("google", **kw)
         self.fixes = fixes
+        self.allow_put = allow_put       # True: a plain `settings put` of the list sticks (Setup's own way works)
         self.declined = declined
         self.a11y = WATCH if listed else "null"
 
@@ -275,6 +286,9 @@ class WatchTv(WakeTv):
             return 'Broadcast completed: result=1, data="couchtv-watch off"' if self.fixes is False else "Broadcast completed: result=0"
         if c.startswith("dumpsys activity exit-info"):
             return "\n".join(f"line {i}" for i in range(100))
+        if c.startswith(("settings put secure enabled_accessibility_services", "settings delete secure enabled_accessibility_services")) \
+                and not self.fixes and not self.allow_put:
+            return ""                        # Android keeps the list as it is (the app was force stopped)
         return super()._one(c)
 
     def broadcasts(self):
@@ -311,13 +325,75 @@ class WatchRepair(unittest.TestCase):
         self.assertNotIn("line 59\n", log)
         self.assertEqual(len(w.exit_info.splitlines()), 40)
 
-    def test_a_tv_set_up_without_the_watch_is_left_alone(self):
-        tv = WatchTv(fixes=True)
+    def test_a_legacy_entry_without_the_watch_flag_is_repaired_when_the_app_answers(self):
+        tv = WatchTv(fixes=True)              # 0.13.29 and 0.13.30 saved no "watch" on the TV's entry
         w = watched(tv)
-        for _ in range(5):
+        w.step()
+        self.assertEqual(len(tv.broadcasts()), 1)
+        self.assertIn(WATCH, tv.a11y)
+        self.assertTrue(w.watch_seen)
+        self.assertTrue(w.snapshot()["watch_seen"])
+
+    def test_a_legacy_tv_with_an_older_app_that_never_answers_is_left_quiet(self):
+        tv = WatchTv(fixes=None, allow_put=True)
+        w = watched(tv)
+        for _ in range(6):
             w.step()
             w.clk.t += 900
-        self.assertEqual(tv.broadcasts(), [])
+        self.assertEqual(len(tv.broadcasts()), 1)          # asked once, no answer, never again
+        self.assertFalse(w.watch_off)
+        self.assertEqual(tv.a11y, "null")
+
+    def test_a_watch_seen_is_kept_in_the_file_and_across_a_save_from_setup(self):
+        data = tempfile.mkdtemp()
+        hconfig.add_wake_tv({"ip": "192.0.2.10", "name": "Lounge", "key": "k1"}, data)
+        self.assertNotIn("watch", hconfig.load(data)["wake_tvs"][0])
+        self.assertTrue(hconfig.mark_wake_seen_watch("192.0.2.10", data))
+        self.assertTrue(hconfig.load(data)["wake_tvs"][0]["watch"])
+        hconfig.add_wake_tv({"ip": "192.0.2.10", "name": "Lounge", "key": "k1"}, data)      # Setup opened again while the watch was dropped
+        self.assertTrue(hconfig.load(data)["wake_tvs"][0]["watch"])
+
+    def test_the_helper_writes_a_seen_watch_to_the_file(self):
+        from couchtv_setup.helper import control
+        data = tempfile.mkdtemp()
+        hconfig.add_wake_tv({"ip": "192.0.2.10", "name": "Lounge", "key": "k1"}, data)
+
+        class Wakes:
+            def snapshot(self):
+                return [{"ip": "192.0.2.10", "state": "watching", "watch_seen": True}]
+
+            def sync(self, *a, **k):
+                return []
+        ctl = control.Controller(data=data, sup=None, known={}, wakes=Wakes())
+        ctl._mark_links()
+        self.assertTrue(hconfig.load(data)["wake_tvs"][0]["watch"])
+
+    def test_listed_but_never_bound_is_repaired_at_a_wake(self):
+        tv = WatchTv(fixes=True, listed=True)
+        tv.binds = False
+        w = watched(tv, watch=True)
+        w.step()
+        mark = len(tv.broadcasts())
+        tv.awake = False
+        w.step()
+        tv.awake = True
+        tv.front_pkg = GOOGLE_HOME
+        w.step()
+        self.assertGreater(len(tv.broadcasts()), mark)      # the bind is checked at each wake too
+
+    def test_an_older_app_is_held_only_when_listed_and_bound(self):
+        tv = WatchTv(fixes=None, allow_put=True)            # no answer: Setup's own way puts it in the list
+        tv.binds = False                                    # but Android never binds it
+        w = watched(tv, watch=True)
+        w.step()
+        self.assertIn(WATCH, tv.a11y)
+        self.assertEqual(len(w.watch_tries), 1)             # not counted as put back
+        self.assertNotEqual(w.last_words, "Put Couch TV's Home button watch back.")
+        tv2 = WatchTv(fixes=None, allow_put=True)
+        w2 = watched(tv2, watch=True)
+        w2.step()
+        self.assertEqual(w2.last_words, "Put Couch TV's Home button watch back.")      # listed and bound
+        self.assertTrue(any("watch_own_change" in c for c in tv2.log))                  # and the app was told the change is ours
 
     def test_the_watch_is_checked_every_15_minutes_while_awake_and_at_each_wake(self):
         tv = WatchTv(fixes=True, listed=True)
@@ -388,7 +464,9 @@ class WatchRepair(unittest.TestCase):
 
     def test_the_menu_and_the_file_say_the_plain_line(self):
         line = menu.wake_line({"name": "Lounge", "state": "watching", "watch_off": True})
-        self.assertEqual(line, "Lounge: the TV keeps switching Couch TV's Home button watch off")
+        self.assertEqual(line, "Lounge: the TV keeps switching Couch TV's Home button watch off. Open Couch TV on the TV once, or press Fix it for me")
+        asleep = menu.wake_line({"name": "Lounge", "state": "asleep", "watch_off": True})
+        self.assertIn("watch off", asleep)                  # shown even while the TV is asleep
         data = tempfile.mkdtemp()
         hconfig.add_wake_tv({"ip": "192.0.2.10", "name": "Lounge", "key": "k1", "watch": True}, data)
         self.assertTrue(hconfig.mark_wake_watch("192.0.2.10", True, data))
@@ -464,7 +542,9 @@ class PortClash(unittest.TestCase):
         from couchtv_setup.helper import bridge_proc
         port, how, words = bridge_proc.choose_port(5400, state=lambda p: "bridge")
         self.assertEqual((port, how), (5400, "bridge"))
-        self.assertEqual(words, "A Couch TV bridge is already running on this computer, so the helper uses it.")
+        self.assertIn("is not the helper's", words)
+        self.assertIn("The helper's own TVs are not served by it", words)
+        self.assertNotIn("uses it", words)
         ext = bridge_proc.ExternalBridge()
         self.assertTrue(ext.alive())
         ext.start()
@@ -511,8 +591,205 @@ class PortClash(unittest.TestCase):
         self.assertEqual(bridge_proc.port_state(port), "free")
 
     def test_the_menu_says_it_in_one_plain_line(self):
-        items = menu.build({"running": True, "tvs": [], "wake": [], "bridge_note": "A Couch TV bridge is already running on this computer, so the helper uses it."})
-        self.assertIn("A Couch TV bridge is already running on this computer, so the helper uses it.", menu.labels(items))
+        from couchtv_setup.helper import bridge_proc
+        items = menu.build({"running": True, "tvs": [], "wake": [], "bridge_note": bridge_proc.BRIDGE_ALREADY})
+        self.assertIn(bridge_proc.BRIDGE_ALREADY, menu.labels(items))
+
+
+class BridgeWhileTheHelperRuns(unittest.TestCase):
+    """Review items 2, 5 and 6: Setup adds a TV to a running Helper; a per-TV untick; the Helper's own orphan bridge."""
+
+    def test_a_tv_added_while_the_helper_runs_reaches_the_bridge_config_and_restarts_the_child(self):
+        import json as _json
+        from couchtv_setup.helper import control
+        data = tempfile.mkdtemp()
+        killed = []
+
+        class Sup:
+            paused = False
+
+            def alive(self):
+                return True
+
+            def _kill(self):
+                killed.append(1)
+
+        class Wakes:
+            def sync(self, *a, **k):
+                return []
+
+            def snapshot(self):
+                return []
+        ctl = control.Controller(data=data, sup=Sup(), known={}, wakes=Wakes())
+        ctl.bridge_port = 5402
+        hconfig.add_tv("192.0.2.60", "vidaa", "Den TV", data)      # Setup's Set up the helper, while the helper is already running
+        ctl.refresh_wake()
+        cfg = _json.loads((hconfig._dir(data) / hconfig.BRIDGE_FILE).read_text(encoding="utf-8"))
+        self.assertEqual([t.get("kind") for t in cfg["tvs"]], ["vidaa"])
+        self.assertEqual(cfg["bridge"]["port"], 5402)
+        self.assertEqual(killed, [1])
+        ctl.refresh_wake()
+        self.assertEqual(killed, [1])                              # nothing changed: not restarted again
+
+    def test_unknown_tv_from_the_bridge_is_a_retry_not_a_raw_error(self):
+        import io
+        import json as _json
+        import urllib.error
+        from couchtv_setup import server
+        from couchtv_setup.tv import TvError
+        hconfig.add_tv("192.0.2.61", "vizio", "Lounge VIZIO")
+
+        def urlopen(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 400, "bad", {}, io.BytesIO(_json.dumps({"error": "unknown tv"}).encode()))
+        with mock.patch.object(server.urllib.request, "urlopen", urlopen), mock.patch.object(server, "_known", lambda: {}):
+            with self.assertRaises(TvError) as e:
+                server.api("POST", "/api/helper/pair", {"ip": "192.0.2.61", "kind": "vizio"})
+        self.assertEqual(e.exception.code, "helper_starting")
+        self.assertNotIn("unknown tv", str(e.exception))
+
+        def urlopen_pin(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 400, "bad", {}, io.BytesIO(_json.dumps({"error": "pin is the 4 digits the TV shows"}).encode()))
+        with mock.patch.object(server.urllib.request, "urlopen", urlopen_pin), mock.patch.object(server, "_known", lambda: {}):
+            with self.assertRaises(TvError) as e2:
+                server.api("POST", "/api/helper/pair", {"ip": "192.0.2.61", "kind": "vizio", "pin": "123"})
+        self.assertNotIn("4 digits", str(e2.exception))
+
+    def test_a_unticked_tv_is_not_switched_on_again_until_it_is_ticked(self):
+        from couchtv_setup import server
+        data_ip, key = "192.0.2.62", "k62"
+        server.S.tv, server.S.ip, server.S.tv_key = object(), data_ip, key
+        try:
+            hconfig.add_wake_tv({"ip": data_ip, "name": "Den", "key": key})
+            server.api("POST", "/api/helper/wake", {"on": False})
+            self.assertTrue(hconfig.was_unticked(key, data_ip))
+            self.assertEqual(hconfig.load()["wake_tvs"], [])
+            self.assertTrue(hconfig.was_unticked(key, None))
+            hconfig.add_wake_tv({"ip": data_ip, "name": "Den", "key": key})        # the person ticks it again
+            self.assertFalse(hconfig.was_unticked(key, data_ip))
+        finally:
+            server.S.tv = server.S.ip = server.S.tv_key = None
+
+    def test_the_helpers_own_orphan_bridge_is_replaced_and_a_stranger_is_not_touched(self):
+        from couchtv_setup.helper import bridge_proc
+        d = tempfile.mkdtemp()
+        killed = []
+        self.assertFalse(bridge_proc.kill_own_orphan(d, kill=lambda p, s: killed.append(p), alive=lambda p: True))   # no pid file: not ours
+        with open(os.path.join(d, bridge_proc.PID_FILE), "w") as f:
+            f.write("4242")
+        with mock.patch.object(bridge_proc.time, "sleep", lambda s: None):
+            self.assertFalse(bridge_proc.kill_own_orphan(d, kill=lambda p, s: killed.append(p), alive=lambda p: False))   # pid reused by a stranger
+            self.assertEqual(killed, [])
+            self.assertTrue(bridge_proc.kill_own_orphan(d, kill=lambda p, s: killed.append(p), alive=lambda p: True))
+        self.assertEqual(killed, [4242])
+
+    def test_the_supervisor_records_its_childs_pid(self):
+        from couchtv_setup.helper import bridge_proc
+        d = tempfile.mkdtemp()
+
+        class P:
+            pid = 31337
+
+            def poll(self):
+                return None
+        sup = bridge_proc.Supervisor(["x"], {"COUCH_DATA": d}, popen=lambda *a, **k: P())
+        sup.start_once()
+        self.assertEqual(open(os.path.join(d, bridge_proc.PID_FILE)).read(), "31337")
+
+    def test_a_bridge_that_is_not_ours_never_gets_the_helpers_key(self):
+        from couchtv_setup import server
+        from couchtv_setup.tv import TvError
+        hconfig.add_tv("192.0.2.63", "philips", "Den Philips")
+        hconfig.write_bridge_state(5400, True)
+        called = []
+        try:
+            with mock.patch.object(server.urllib.request, "urlopen", lambda *a, **k: called.append(1)), mock.patch.object(server, "_known", lambda: {}):
+                with self.assertRaises(TvError) as e:
+                    server.api("POST", "/api/helper/pair", {"ip": "192.0.2.63", "kind": "philips"})
+            self.assertEqual(e.exception.code, "bridge_not_ours")
+            self.assertEqual(called, [])
+        finally:
+            hconfig.write_bridge_state(5400, False)
+
+    def test_a_moved_port_is_for_one_run_and_the_pair_goes_to_the_port_in_use(self):
+        import io
+        import json as _json
+        from couchtv_setup import server
+        hconfig.add_tv("192.0.2.64", "vidaa", "Den VIDAA")
+        hconfig.write_bridge_state(5403, False)
+        seen = []
+
+        class Said(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def urlopen(req, timeout=None):
+            seen.append(req.full_url)
+            return Said(b'{"ok": true, "step": "pin"}')
+        try:
+            with mock.patch.object(server.urllib.request, "urlopen", urlopen), mock.patch.object(server, "_known", lambda: {}):
+                server.api("POST", "/api/helper/pair", {"ip": "192.0.2.64", "kind": "vidaa"})
+        finally:
+            hconfig.write_bridge_state(5400, False)
+        self.assertTrue(seen[0].startswith("http://127.0.0.1:5403/"))
+        self.assertEqual(hconfig.load()["port"], 5400)         # the saved port was never changed
+
+
+class BootIdRules(unittest.TestCase):
+    def tv(self, boot_id="11111111-2222-3333-4444-555555555555"):
+        from test_helper_fixit_0127 import CardTv, watcher as card_watcher
+
+        class Tv(CardTv):
+            def started(self):
+                return [c for c in self.log if c.startswith("am start")]
+
+            def shell(self, cmd, timeout_s=60):
+                if cmd == "cat /proc/sys/kernel/random/boot_id":
+                    self.log.append(cmd)
+                    return self.boot_id + "\n"
+                out = super().shell(cmd, timeout_s)
+                if cmd.startswith("am start -n " + steps.HOME_ACT):
+                    self.front_pkg = HOME
+                if wakewatch.M_REQ in cmd and self.awake:
+                    out += f"\n{wakewatch.M_BID}\n{self.boot_id}"
+                if cmd == "getprop sys.boot_completed" and self.sleep_after_boot:
+                    self.awake = False
+                return out
+        t = Tv("google", installed=(HOME,))
+        t.boot_id, t.sleep_after_boot = boot_id, False
+        return t, card_watcher(t)
+
+    def test_a_long_outage_with_the_same_boot_id_and_the_tv_awake_is_not_a_wake(self):
+        tv, w = self.tv()
+        w.step()
+        tv.front_pkg = GOOGLE_HOME                           # the person is on the TV's own home
+        tv.down = True
+        tv.shell_orig = tv.shell
+        w._drop()
+        w.clk.t += 300                                       # five minutes of Wi-Fi outage
+        self.assertEqual(w.step(), "idle")
+        self.assertEqual(tv.started(), [])
+
+    def test_a_long_outage_with_a_new_boot_id_is_a_wake_and_looks_once(self):
+        tv, w = self.tv()
+        w.step()
+        w._drop()
+        w.clk.t += 300
+        tv.boot_id = "99999999-2222-3333-4444-555555555555"
+        tv.front_pkg = GOOGLE_HOME
+        self.assertEqual(w.step(), "opened")
+        self.assertEqual(w.step(), "idle")                   # the new id was taken at the reconnect: no second wake, no second look
+
+    def test_a_restart_that_leaves_the_tv_asleep_opens_nothing(self):
+        tv, w = self.tv()
+        w.step()
+        w._drop()
+        w.clk.t += 300
+        tv.boot_id = "99999999-2222-3333-4444-555555555555"
+        tv.front_pkg = GOOGLE_HOME
+        tv.sleep_after_boot = True                           # an overnight update: the TV boots and goes back to sleep
+        w.step()
+        self.assertEqual(tv.started(), [])
+        self.assertEqual(w.last, "asleep")                   # the real wake later still counts
 
 
 if __name__ == "__main__":

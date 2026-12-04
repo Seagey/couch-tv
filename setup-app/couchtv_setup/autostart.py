@@ -370,7 +370,7 @@ def watch_held(tv, wait=6):
     return steps.wait_watch_bound(tv, wait)
 
 
-def rebind_watch(tv, present=None):
+def rebind_watch(tv, present=None, ask=True):
     """Couch TV's Home button watch put back. First the app is asked (the watch_back broadcast): it knows the difference between Android
     dropping the watch and the person switching it off. Only an app that gives no answer (an older one), or says off, gets the older way,
     the watch taken out of the accessibility list and put back, and only after telling it that change is ours. Read back after at least
@@ -378,10 +378,11 @@ def rebind_watch(tv, present=None):
     present = steps._packages(tv) if present is None else present
     if HOME not in present:
         return False
-    said = steps.watch_back(tv)
+    said = steps.watch_back(tv) if ask else None       # ask=False: the caller already asked the app and got no good answer
     if said == "declined":
         return False                 # the person's own off: not undone
-    time.sleep(3)
+    if ask:
+        time.sleep(3)
     if said == "on" and watch_listed(tv):
         return True
     steps.watch_own_change(tv)

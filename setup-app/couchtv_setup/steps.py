@@ -253,7 +253,7 @@ def plan(tv, f, ambient_off=True, ontv_home_off=True):
                  "soundbar may too), and Setup checks Couch TV is in front when it wakes.")
     items.append("Keep this computer on so Couch TV opens when the TV turns on to its home. It is ticked for you when the tests say "
                  "it is needed: Setup adds this TV to the helper and a start up item to this computer when setup ends, and shows the tick "
-                 "on the screens after it. Unticking it, Undo and Remove all take it away. If you turned the helper off before, it starts unticked.")
+                 "on the screens after it, and keeps this computer awake while it is plugged in. Unticking it, Undo and Remove all take it away. If you turned the helper off before, it starts unticked.")
     items.append("Leave the TV's own home screen and setup app switched on, so the TV always has them when it starts. "
                  "Nothing is deleted.")
     if f.get("tcl"):

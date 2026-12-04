@@ -95,6 +95,23 @@ class LinkedJourney(unittest.TestCase):
         pg.wait_for_selector('section[data-step="done"]:not([hidden])')
         self.assertTrue(pg.is_checked("#wake-on"))
 
+    def test_airtouch_shows_a_connect_button_that_connects_it(self):
+        from couchtv_setup import smarthome
+        pg = self.open(uh.Harness(stub=uh.stub_account(), found=[uh.thing("airtouch", "AirTouch air con", "ready")]))
+        with mock.patch.object(smarthome, "airtouch_use", lambda a: {"zones": [1, 2]}):
+            self.install(pg)
+            pg.wait_for_selector('section[data-step="connect"]:not([hidden])', timeout=30000)
+            row = pg.locator('#cn-list li[data-kind="airtouch"]')
+            row.wait_for()
+            self.assertEqual(row.get_by_role("button", name="Connect").count(), 1)
+            row.get_by_role("button", name="Connect").click()
+            for _ in range(50):
+                if "connected" in (row.get_attribute("class") or ""):
+                    break
+                pg.wait_for_timeout(200)
+            self.assertIn("connected", row.get_attribute("class"))
+            self.assertEqual(row.locator(".tk").count(), 1)
+
     def test_a_person_who_turned_the_helper_off_is_left_alone(self):
         h = uh.Harness(stub=uh.stub_account())
         pg = self.open(h)
