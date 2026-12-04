@@ -102,6 +102,7 @@ class Controller:
         else:
             self.autostart.disable()
         self.cfg["autostart"] = on
+        self.cfg["wake_autostart"] = False      # the person's own choice now: Setup's untick and Undo must leave the item alone
         hconfig.save(self.cfg, self.data)
 
     def toggle_pause(self):
@@ -119,10 +120,26 @@ class Controller:
     def tick(self):
         """Every half minute: hold or release the keep awake assertion (on power, with a Samsung, LG or Roku TV)."""
         self.refresh_wake()
+        if self._nothing_needs_me():
+            self.quit()
+            return
         self._mark_links()
         self.awake.update(self.cfg)
         self.follow_node()
         self.follow_matter_request()
+
+    def _nothing_needs_me(self):
+        """Setup took the last reason away (the computer tick was unticked, or Undo): the file says mode "once" and no TV is left for
+        the helper. Then the helper and its bridge child stop, so no tray icon is left. Only once it has been seen on."""
+        try:
+            disk = hconfig.load(self.data)
+        except Exception:
+            return False
+        if disk["mode"] == "helper":
+            self._was_helper = True
+            return False
+        return bool(getattr(self, "_was_helper", False) or self.cfg.get("mode") == "helper") and \
+            not disk["wake_tvs"] and not disk["tvs"]
 
     def follow_node(self):
         """N13 and N13b: when Setup has fetched Node.js, or installed the Matter controller, into this folder, the bridge is told where they

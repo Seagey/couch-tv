@@ -45,6 +45,9 @@ def wake_line(w):
     if link == "rejected":
         return "%s: open Couch TV Setup and press Connect to link this TV again" % name
     if link == "reconnecting":
+        if w.get("route") == "tls":
+            # a restart turns Wireless debugging off or gives it a new port: the person has a step to do
+            return "%s: switch Wireless debugging on again in the TV's Developer options, then press Connect in Couch TV Setup" % name
         return "%s: waiting for the TV to answer" % name
     if link == "asleep":
         return "%s: asleep, ready for when it switches on" % name

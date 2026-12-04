@@ -287,7 +287,7 @@ class WakeWatcher:
 
     def snapshot(self):
         return {"name": self.entry.get("name") or "TV", "ip": self.entry["ip"], "state": self.state, "opened": self.opened,
-                "words": self.last_words, "link": self.state}
+                "words": self.last_words, "link": self.state, "route": self.entry.get("route")}
 
 
 def default_connect(entry):
