@@ -192,6 +192,8 @@ class FixItActivity : Activity() {
             brow.addView(show, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(16) })
             block.addView(brow)
             card.addView(block, 1)
+            // added late, while focus is on Done (or nowhere): the big button takes it
+            if (!initial) card.post { if (currentFocus == null || currentFocus in bottomButtons) fix.requestFocus() }
         }
         if (helper) addHelper(true) else {
             val t0 = SystemClock.elapsedRealtime()

@@ -151,6 +151,8 @@ class FixItActivity : Activity() {
             block.addView(look.actions(fix, show).apply { setPadding(look.px(12), look.px(4), look.px(12), look.px(12)) },
                 LinearLayout.LayoutParams(-2, -2).apply { leftMargin = -look.px(12); topMargin = 0 })
             card.addView(block, 1)
+            // added late, while focus is on Done (or nowhere): the big button takes it
+            if (!initial) card.post { if (currentFocus == null || currentFocus in bottomButtons) fix.requestFocus() }
         }
         if (helper) addHelper(true) else {
             val t0 = SystemClock.elapsedRealtime()

@@ -115,6 +115,7 @@ class WakeWatcher:
         self.opened = 0              # how many times Couch TV was opened by this watcher
         self.last_words = ""
         self.next_beat = 0
+        self._claimed = None         # the request this watcher wrote "working" for: its own claim is retried after a lost link
         self.fixed = 0               # how many Fix it for me requests this watcher answered
         self._stop = threading.Event()
 
@@ -259,7 +260,7 @@ class WakeWatcher:
         if due:
             beat = f" settings put global {HEARTBEAT_KEY} $(date +%s);"
             self.next_beat = self.clock() + HEARTBEAT_EVERY
-        cmd = ("dumpsys power | grep -m1 mWakefulness= | { read l; echo \"$l\"; case \"$l\" in *Awake*|*Dreaming*)" + beat +
+        cmd = ("dumpsys power | grep -m1 mWakefulness= | { read l; echo \"$l\"; case \"$l\" in \"\"|*Awake*|*Dreaming*)" + beat +
                f" echo {M_REQ}; settings get global {REQUEST_KEY}; echo {M_NOW}; date +%s;; esac; }}")
         out = self.tv.shell(cmd) or ""
         m = re.search(r"mWakefulness=(\w+)", out)
@@ -267,9 +268,9 @@ class WakeWatcher:
         if m:
             w = m.group(1).lower()
             wake = "awake" if w == "awake" else "dream" if w == "dreaming" else "asleep"
-        if due and wake not in ("awake", "dream"):
+        if due and wake not in ("awake", "dream", None):
             self.next_beat = 0                      # it was not written (asleep): write it at the first awake look
-        lines = [l.rstrip("\r") for l in out.split("\n")]
+        lines = [l.rstrip("\r") for l in out.split("\n") if "Broken pipe" not in l and "Failed to write" not in l]
         if M_REQ not in lines or M_NOW not in lines or lines.index(M_REQ) > lines.index(M_NOW):
             return wake, None
         a, b = lines.index(M_REQ), lines.index(M_NOW)
@@ -297,8 +298,9 @@ class WakeWatcher:
         ok: done. power: done, and the one thing left is the TV's own Power on menu (a brand known to have one). check: done, and the
         Power on setting could not be read, so the person is asked to look. failed: it did not hold. Never opens a screen."""
         have = (self.tv.shell(f"settings get global {RESULT_KEY}") or "").strip()
-        if have.startswith(req + ":"):
-            return                                   # already claimed or answered
+        if have.startswith(req + ":") and not (have == f"{req}:working" and self._claimed == req):
+            return                                   # already claimed (by another) or answered; our own "working" is retried after a lost link
+        self._claimed = req
         self.tv.shell(f"settings put global {RESULT_KEY} {req}:working")
         code = "failed"
         try:
@@ -315,6 +317,7 @@ class WakeWatcher:
             code = "failed"
         self._clear(req)
         self.tv.shell(f"settings put global {RESULT_KEY} {req}:{code}")
+        self._claimed = None
         self.fixed += 1
         self.last_words = "Fixed Couch TV opening at power on, as the TV asked." if code != "failed" else "Could not finish the fix the TV asked for."
 

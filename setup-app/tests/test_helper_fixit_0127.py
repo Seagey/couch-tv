@@ -45,18 +45,21 @@ class CardTv(AutoTv):
         self.g = {}
         self.tv_now = TV_NOW
         self.front_pkg = HOME
+        self.unknown_wake = False       # a TV whose dumpsys power has no mWakefulness line
+        self.warn_between = False       # the pipe warning lands between the two markers
 
     def shell(self, cmd, timeout_s=60):
         if cmd.startswith("dumpsys power") and ww.M_REQ in cmd:
             self.log.append(cmd)
             if self.fail_on and self.fail_on in cmd:
                 raise TvError("The TV stopped answering", "lost")
-            out = "  mWakefulness=" + ("Awake" if self.awake else "Asleep") + "\nFailed to write while dumping service power: Broken pipe"
-            if self.awake:                         # the case branch runs only while awake
+            warn = "Failed to write while dumping service power: Broken pipe"
+            out = ("" if self.unknown_wake else "  mWakefulness=" + ("Awake" if self.awake else "Asleep")) + "\n" + warn
+            if self.awake or self.unknown_wake:                         # the case branch runs only while awake
                 m = re.search(r"settings put global (couchtv_\w+) \$\(date \+%s\)", cmd)
                 if m:
                     self.g[m.group(1)] = str(self.tv_now)
-                out += f"\n{ww.M_REQ}\n" + self.g.get(ww.REQUEST_KEY, "null") + f"\n{ww.M_NOW}\n" + str(self.tv_now)
+                out += f"\n{ww.M_REQ}\n" + self.g.get(ww.REQUEST_KEY, "null") + (f"\n{warn}" if self.warn_between else "") + f"\n{ww.M_NOW}\n" + str(self.tv_now)
             return out
         return super().shell(cmd, timeout_s)
 
@@ -176,7 +179,7 @@ class Heartbeat(unittest.TestCase):
         self.assertEqual(w.fixed, 0)
         # the request, its age and the heartbeat are inside the awake branch of that one call
         cmd = tv.log[-1]
-        self.assertRegex(cmd, r'case "\$l" in \*Awake\*\|\*Dreaming\*\)')
+        self.assertRegex(cmd, r'case "\$l" in ""\|\*Awake\*\|\*Dreaming\*\)')
         self.assertLess(cmd.index("case"), cmd.index(ww.M_REQ))
 
     def test_the_helper_never_grants_the_phone_remote_app_anything(self):
@@ -321,14 +324,49 @@ class FixItForMe(unittest.TestCase):
             self.assertFalse([c for c in tv.log if "reboot" in c], repr(bad))
             self.assertNotIn(ww.RESULT_KEY, tv.g, repr(bad))
 
-    def test_a_tv_lost_mid_fix_drops_the_link_and_keeps_the_request(self):
+    def test_a_tv_lost_mid_fix_drops_the_link_and_the_request_is_retried_after_reconnect(self):
         tv = CardTv("google", sdk=34)
         w = watcher(tv)
         request(tv)
         tv.fail_on = "appops set"
         self.assertEqual(w.step(), "down")
         self.assertIn(ww.REQUEST_KEY, tv.g)
-        self.assertNotEqual(tv.g.get(ww.RESULT_KEY), f"{TV_NOW * 1000}:ok")
+        self.assertEqual(tv.g[ww.RESULT_KEY], f"{TV_NOW * 1000}:working")     # our own claim is left behind
+        tv.fail_on = None
+        w.clk.t += 200                                                          # past the retry back-off
+        w.step()                                                                # reconnects (a wake look) ...
+        w.step()                                                                # ... and the next poll retries the request
+        self.assertEqual(w.fixed, 1)
+        self.assertEqual(tv.g[ww.RESULT_KEY], f"{TV_NOW * 1000}:power")
+        self.assertNotIn(ww.REQUEST_KEY, tv.g)
+
+    def test_a_claim_made_by_someone_else_is_still_never_retried(self):
+        tv = CardTv("google", sdk=34)
+        w = watcher(tv)
+        request(tv)
+        tv.g[ww.RESULT_KEY] = f"{TV_NOW * 1000}:working"      # not this watcher's claim
+        w.step()
+        self.assertEqual(w.fixed, 0)
+
+    def test_a_tv_with_no_wakefulness_line_still_reads_the_request(self):
+        tv = CardTv("google", sdk=34)
+        tv.unknown_wake = True
+        w = watcher(tv)
+        w.step()
+        self.assertIn(ww.HEARTBEAT_KEY, tv.g)
+        request(tv)
+        w.clk.t += 5
+        w.step()
+        self.assertEqual(w.fixed, 1)
+        self.assertIn(ww.RESULT_KEY, tv.g)
+
+    def test_a_pipe_warning_between_the_markers_does_not_hide_the_request(self):
+        tv = CardTv("google", sdk=34)
+        tv.warn_between = True
+        w = watcher(tv)
+        request(tv)
+        w.step()
+        self.assertEqual(w.fixed, 1)
 
     def test_the_helper_opens_no_screen_for_it(self):
         tv = CardTv("google", sdk=34)
