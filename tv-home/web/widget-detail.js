@@ -878,7 +878,7 @@
       if (say) msg(say);
       S.api.ha(action, s.entity, value).then(function (r) {
         if (!S) return;
-        if (!r || !r.ok) msg(r && r.error === "refused" ? s.name + " cannot do that from the TV" : "Home Assistant did not answer. Try again.");
+        if (!r || !r.ok) msg(r && r.error === "refused" ? s.name + " does not take that command from the TV" : "Home Assistant did not answer. Try again.");
         setTimeout(reread, 1500);
       });
     };
@@ -936,7 +936,7 @@
             else if (ap.active) apSend("stop", {}, "Letting the speakers go");
           }, s.name + " in the group") : F(btn(s.state === "playing" ? "pause" : "play", "", "cwd-round cwd-sm"), function () {
             if (!ok) return msg(s.name + " is not answering");
-            if (s.can_pause === false) return msg(s.name + " cannot play or pause from the TV");
+            if (s.can_pause === false) return msg(s.name + " does not play or pause from the TV");
             s.state = s.state === "playing" ? "paused" : "playing"; draw();
             send("playpause", s, "", s.name + (s.state === "playing" ? " playing" : " paused"));
           }, s.name + " play or pause")]));
