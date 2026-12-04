@@ -412,4 +412,12 @@ class WakeRulesTest {
         assertEquals(WakeRules.FIX_POWER, WakeRules.fixWords(WakeRules.FixCode.POWER))
         assertFalse(WakeRules.FIX_POWER.contains("Google TV"))
     }
+
+    @Test fun theOnTvLauncherActivityIsToldApartToo() {
+        // SetupActivity notes its start like HomeActivity: the Helper's mark is OWN, a plain `am start` or a launcher tap is HAND
+        assertEquals(OWN, WakeRules.startKind(hasOwnExtra = true, isHomeIntent = false))
+        assertEquals(HAND, WakeRules.startKind(hasOwnExtra = false, isHomeIntent = false))
+        assertEquals(WakeRules.BootVerdict.HAND_FIRST, WakeRules.bootVerdict(listOf(st(8_000, HAND), st(9_000, OWN))))
+        assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(listOf(st(8_000, OWN), st(9_000, HAND))))
+    }
 }

@@ -202,12 +202,13 @@ class OwnOpenMark(unittest.TestCase):
         starts = [c for c in tv.log if c.startswith("am start")]
         self.assertTrue(starts and all("--ez couchtv_own_open true" in c for c in starts), starts)
 
-    def test_the_helper_opens_the_phone_remote_app_with_the_mark_first(self):
+    def test_the_helper_opens_the_phone_remote_app_through_its_launcher_activity_with_the_mark(self):
         from couchtv_setup.helper import wakewatch
         tv = AutoTv("google", installed=(ONTV,))
         wakewatch.open_couch_tv(tv)
         starts = [c for c in tv.log if c.startswith("am start")]
-        self.assertTrue(starts and "--ez couchtv_own_open true" in starts[0], tv.log)
+        self.assertEqual(starts, ["am start -n dev.couchtv.ontv/.SetupActivity --ez couchtv_own_open true"])
+        self.assertFalse([c for c in tv.log if c.startswith("monkey")], "an unmarked monkey start would count as a hand open")
 
     def test_setup_start_activity_marks_the_home_app_only(self):
         tv = AutoTv("google", installed=(HOME,))

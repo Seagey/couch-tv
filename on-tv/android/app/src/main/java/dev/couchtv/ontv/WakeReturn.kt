@@ -286,6 +286,7 @@ object WakeReturn {
         val home = intent?.hasCategory(Intent.CATEGORY_HOME) == true
         val kind = WakeRules.startKind(own, home)
         starts.add(WakeRules.Start(SystemClock.elapsedRealtime(), kind))
+        Log.i(TAG, "start noted: ${kind.name.lowercase()}")
         if (kind == WakeRules.StartKind.HAND && wakeIsRestart && wakeAt >= 0) main.post { selfCheck(c) }
     }
 

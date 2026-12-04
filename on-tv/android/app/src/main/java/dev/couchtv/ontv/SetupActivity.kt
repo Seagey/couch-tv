@@ -123,6 +123,7 @@ class SetupActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         App.startService(this)
+        runCatching { WakeReturn.noteStart(this, intent) }   // the exported launcher activity: a hand open is told apart from our own and the Helper's
         // Back from "Update to ..." (Update.kt): the shell line on the TV opens this screen once the new
         // version is on, because the home screen is not exported. The home was on screen, so it goes back there.
         if (backFromUpdate(intent)) { finish(); return }
@@ -444,6 +445,7 @@ class SetupActivity : Activity() {
     }
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        runCatching { WakeReturn.noteStart(this, i) }
         if (backFromUpdate(i)) return
         if (i.getBooleanExtra("pin", false)) show(SetupSteps.Screen.SETTINGS, SetupSettings.Item.PHONE)
         else if (i.getBooleanExtra(PHONE_REMOTE, false)) { fromHome = true; show(SetupSteps.Screen.SETTINGS, SetupSettings.Item.PHONE) }

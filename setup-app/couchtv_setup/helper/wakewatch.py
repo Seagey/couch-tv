@@ -89,11 +89,9 @@ def open_couch_tv(tv):
         out = tv.shell(f"am start -n {steps.HOME_ACT} --ez {steps.OWN_OPEN_EXTRA} true") or ""
         return "Starting: Intent" in out and not re.search(r"(?m)^\s*(Error|Exception|java\.lang)|does not exist|Permission Denial", out)
     if ONTV_PKG in pkgs:
-        out = tv.shell(f"am start -n {ONTV_PKG}/.HomeActivity --ez {steps.OWN_OPEN_EXTRA} true") or ""    # marked as ours, like the home app's
-        if "Starting: Intent" in out and not re.search(r"(?m)^\s*(Error|Exception|java\.lang)|does not exist|Permission Denial", out):
-            return True
-        out = tv.shell(f"monkey -p {ONTV_PKG} -c android.intent.category.LEANBACK_LAUNCHER 1") or ""
-        return "Events injected: 1" in out
+        # the exported launcher activity, marked as ours so a Helper start never counts as a hand open (no monkey: its start would carry no mark)
+        out = tv.shell(f"am start -n {ONTV_PKG}/.SetupActivity --ez {steps.OWN_OPEN_EXTRA} true") or ""
+        return "Starting: Intent" in out and not re.search(r"(?m)^\s*(Error|Exception|java\.lang)|does not exist|Permission Denial", out)
     return False
 
 
