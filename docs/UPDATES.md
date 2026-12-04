@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.30**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.31**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 4 December 2026: release 0.13.31, a computer that really opens Couch TV every time
+
+At the end of Couch TV Setup, Keep this computer on is now switched on for you, with plain words about what it adds, and you can untick it any time. The Helper waits for the TV to finish starting after a full restart, opens Couch TV again after a TV leaves the Wi-Fi in standby, and puts Couch TV's Home button watch back when a TV switches it off (unless you switched it off yourself). Setup finds Hisense VIDAA, Panasonic, Philips, VIZIO and TiVo OS TVs and offers the Helper for them. Fix it for me says Fixed only when the watch is back. On the TV, Bin night tiles are drawn again in the small and wide sizes. Option B's bridge can open Couch TV when a Google TV or Android TV is switched on (open_on_power_on). The Couch TV Setup downloads for Mac, Windows and Linux come from [the Releases page](https://github.com/Seagey/couch-tv/releases).
 
 ### 4 December 2026: release 0.13.30, Setup keeps going if the TV restarts itself
 
