@@ -60,6 +60,9 @@ class FakeTlsTv(threading.Thread):
         self.ctx.load_verify_locations(cadata=allowed_cert_der)
         self.got = []
         self.error = None
+        # A real TV's adbd keeps its port open after turning a key down. Setup knocks on the port to tell a
+        # refusal from a TV that went away, so a test of a refusal keeps the port open too.
+        self.keep_listening = False
 
     def run(self):
         try:
@@ -86,7 +89,8 @@ class FakeTlsTv(threading.Thread):
         except Exception as e:
             self.error = e
         finally:
-            self.listener.close()
+            if not self.keep_listening:
+                self.listener.close()
 
 
 class Transport(unittest.TestCase):
@@ -109,6 +113,8 @@ class Transport(unittest.TestCase):
         from cryptography.hazmat.primitives import serialization
         tv = FakeTlsTv(server, stranger.cert.public_bytes(serialization.Encoding.DER))
         tv.ctx.verify_mode = ssl.CERT_REQUIRED
+        tv.keep_listening = True
+        self.addCleanup(tv.listener.close)
         tv.start()
         with self.assertRaises(TvError) as e:
             Tv("127.0.0.1", client, route="tls", port=tv.port)
