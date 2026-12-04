@@ -18,9 +18,11 @@ class FixItActivity : Activity() {
         val look = SetupLook(this)
         val m = WakeReturn.means(this)
         val plan = WakeRules.fixPlan(WakeReturn.brand(this), m)
-        val card = look.card(width = 900)
+        val card = look.card(width = 900, padV = 30, capToScreen = true)
         card.addView(look.heading(plan.title, 34f))
-        for (l in plan.lines) card.addView(look.line(l, 24f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.px(12) })
+        // the steps and their buttons scroll (the D-pad moves focus down them); the title above and Done below stay put
+        val steps = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(look.px(12), look.px(4), look.px(12), look.px(12)); clipChildren = false; clipToPadding = false }
+        for (l in plan.lines) steps.addView(look.line(l, 24f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.px(12) })
 
         // one button per step that has a screen to open on this TV
         val fixes = ArrayList<View>()
@@ -37,14 +39,21 @@ class FixItActivity : Activity() {
         if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(look.pill("Open Display over other apps", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.overlayIntent(this)) }))
         if (!m.play && !m.usage && m.usageScreen) fixes.add(look.pill("Open Usage access", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.usageIntent()) }))
         // one per row: 24 sp words such as "Open Display over other apps" need the card's full width
-        fixes.forEach { f -> card.addView(look.actions(f), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(8) }) }
+        fixes.forEach { f -> steps.addView(look.actions(f), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(8) }) }
+
+        val scroll = android.widget.ScrollView(this).apply {
+            isVerticalScrollBarEnabled = true; clipChildren = false; clipToPadding = false
+            addView(steps, android.widget.FrameLayout.LayoutParams(-1, -2))
+        }
+        card.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val done = look.pill("Done", SetupLook.Kind.INK, couch = true, on = { finish() })
         val never = look.pill("Do not show again", SetupLook.Kind.GHOST, couch = true, on = { WakeReturn.neverAgain(this); finish() })
-        card.addView(look.actions(done, never), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(24) })
+        card.addView(look.actions(done, never), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(12) })   // the bottom bar: fixed, always its full height
         setContentView(look.screen(card, null))
         // the first button on the card gets focus (the first fix, else Done)
         (fixes.firstOrNull() ?: done).requestFocus()
+        scroll.post { scroll.scrollTo(0, 0) }   // focus on the first button must not hide the first steps
     }
 
     private fun open(i: Intent) { runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }

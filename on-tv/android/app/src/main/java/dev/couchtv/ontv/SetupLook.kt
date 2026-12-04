@@ -113,12 +113,23 @@ class SetupLook(val c: Context) {
     }
 
     /** The rounded paper card in the middle of a screen. */
-    fun card(width: Int = 640, padH: Int = 52, padV: Int = 44) = LinearLayout(c).apply {
+    fun card(width: Int = 640, padH: Int = 52, padV: Int = 44, capToScreen: Boolean = false) = (if (capToScreen) CappedColumn(c, c.resources.displayMetrics.heightPixels - px(96)) else LinearLayout(c)).apply {
         orientation = LinearLayout.VERTICAL
         background = round(PAPER, 36f); clipChildren = false; clipToPadding = false
         elevation = px(14).toFloat()
         setPadding(px(padH), px(padV), px(padH), px(padV + 2))
         layoutParams = FrameLayout.LayoutParams(px(width), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+    }
+
+    /**
+     * A column never taller than [maxH] (the screen less the mark above and a margin below): a card whose words and buttons
+     * are more than fit is cut to the screen, and a weighted ScrollView inside it gives way, so what is under it keeps its height.
+     */
+    class CappedColumn(c: Context, private val maxH: Int) : LinearLayout(c) {
+        override fun onMeasure(w: Int, h: Int) {
+            super.onMeasure(w, h)
+            if (measuredHeight > maxH) super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.EXACTLY))
+        }
     }
 
     /** The row of big buttons under a card's words (the pills bring their own focus room, so a small gap). */

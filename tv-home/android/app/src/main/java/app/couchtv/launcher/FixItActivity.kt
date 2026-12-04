@@ -40,17 +40,32 @@ class FixItActivity : Activity() {
         setOnClickListener { on() }
     }
 
+    /**
+     * The card is never taller than the screen (a 1080p TV shows 540 dp): when the steps and buttons are more than fit,
+     * the card is cut to the screen and the steps scroll (the weighted ScrollView gives way), while the title above and
+     * the Done row below keep their full height.
+     */
+    private class CappedColumn(c: android.content.Context, private val maxH: Int) : LinearLayout(c) {
+        override fun onMeasure(w: Int, h: Int) {
+            super.onMeasure(w, h)
+            if (measuredHeight > maxH) super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.EXACTLY))
+        }
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        val plan = WakeRules.fixPlan(WakeReturn.brand(), WakeReturn.means(this))
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(44), dp(36), dp(44), dp(36))
+        val m = WakeReturn.means(this)
+        val plan = WakeRules.fixPlan(WakeReturn.brand(), m)
+        val maxH = resources.displayMetrics.heightPixels - dp(48)
+        val card = CappedColumn(this, maxH).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(44), dp(28), dp(44), dp(28))
             background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(32).toFloat() }
+            clipChildren = false; clipToPadding = false
         }
         card.addView(text(plan.title, 32f, bold = true))
-        for (l in plan.lines) card.addView(text(l, 24f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        // one button per step that has a screen to open on this TV (WakeReturn.means)
-        val m = WakeReturn.means(this)
+        // the steps and one button per step that has a screen to open on this TV (WakeReturn.means): these scroll
+        val steps = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(4), dp(14), dp(14)); clipChildren = false; clipToPadding = false }
+        for (l in plan.lines) steps.addView(text(l, 24f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         val fixes = ArrayList<android.view.View>()
         // Android 13 and newer, installed by hand: Allow restricted settings comes before the accessibility and overlay switches
         if (m.restricted && m.sdk >= 33 && m.appInfoScreen && ((m.watchBuild && !m.watch && m.accessScreen) || (!m.play && !m.overlay && m.overlayScreen)))
@@ -63,19 +78,22 @@ class FixItActivity : Activity() {
         if (WakeRules.powerOnPath(WakeReturn.brand()) != null && m.settingsScreen) fixes.add(button("Open Settings", false) { open(WakeReturn.settingsIntent()) })
         if (!m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(button("Open Display over other apps", false) { open(WakeReturn.overlayIntent(this)) })
         if (!m.usage && m.usageScreen) fixes.add(button("Open Usage access", false) { open(WakeReturn.usageIntent()) })
-        fixes.chunked(1).forEach { r ->
-            val fr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            r.forEachIndexed { i, v -> fr.addView(v, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) leftMargin = dp(16) }) }
-            card.addView(fr, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) })
+        fixes.forEach { f -> steps.addView(f, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) }) }
+        val scroll = android.widget.ScrollView(this).apply {
+            isVerticalScrollBarEnabled = true; isFillViewport = false; clipChildren = false; clipToPadding = false
+            addView(steps, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        card.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        // the bottom bar: fixed, always its full height, whatever the steps need
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(14), dp(14), dp(14), dp(4)); clipChildren = false; clipToPadding = false }
         val done = button("Done", true) { finish() }
         row.addView(done)
         row.addView(button("Do not show again", false) { WakeReturn.neverAgain(this); finish() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(16) })
-        card.addView(row, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(24) })
-        val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(Color.rgb(196, 214, 238)) }
+        card.addView(row, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
+        val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(Color.rgb(196, 214, 238)); setPadding(0, dp(24), 0, dp(24)); clipChildren = false; clipToPadding = false }
         frame.addView(card, android.widget.FrameLayout.LayoutParams(dp(900), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(frame)
         (fixes.firstOrNull() ?: done).requestFocus()
+        scroll.post { scroll.scrollTo(0, 0) }   // focus on the first button must not hide the first steps
     }
 }
