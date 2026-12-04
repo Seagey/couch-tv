@@ -4,6 +4,7 @@ import pathlib
 import re
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -18,6 +19,31 @@ from faketv import FakeTv  # noqa: E402
 from test_autostart import AutoTv, HOME  # noqa: E402
 
 WEB = pathlib.Path(HERE).parent / "couchtv_setup" / "web"
+
+
+class MenuWordsForLinks(unittest.TestCase):
+    def _state(self, link, ready=True):
+        tv = {"name": "Lounge", "ip": "192.0.2.10", "kind": "android", "ready": ready}
+        return {"running": True, "paused": False, "tvs": [tv], "wake": [{"name": "Lounge", "ip": "192.0.2.10", "state": link}]}
+
+    def test_a_tv_that_turned_the_key_down_is_not_connected_or_ready(self):
+        st = self._state("rejected")
+        self.assertNotIn("connected", menu.headline(st))
+        self.assertEqual(menu.headline(st), "Running. 0 of 1 TVs reachable.")
+        self.assertEqual(menu.dot(st), "amber")
+        self.assertEqual(menu.tv_line(st["tvs"][0], st), "Lounge: Google TV, needs Connect")
+
+    def test_asleep_and_waiting_tvs_are_never_ready(self):
+        for link, word in (("asleep", "asleep"), ("reconnecting", "waiting for the TV")):
+            st = self._state(link)
+            self.assertNotIn("ready", menu.tv_line(st["tvs"][0], st))
+            self.assertIn(word, menu.tv_line(st["tvs"][0], st))
+            self.assertNotIn("connected", menu.headline(st))
+
+    def test_a_watching_tv_is_still_connected(self):
+        st = self._state("watching")
+        self.assertEqual(menu.headline(st), "Running. 1 TV connected.")
+        self.assertEqual(menu.tv_line(st["tvs"][0], st), "Lounge: Google TV, ready")
 
 
 class SleepTestCannotBeChecked(unittest.TestCase):
@@ -160,6 +186,24 @@ class Quiet(unittest.TestCase):
         hconfig.save(cfg, d)
         ctl.tick()
         self.assertTrue(ctl.quit_event.is_set())
+
+    def test_the_helper_quits_within_a_second_of_the_file_change(self):
+        import threading
+        d = tempfile.mkdtemp()
+        hconfig.turn_on(True, d)
+        hconfig.add_wake_tv({"ip": "192.0.2.10", "name": "L", "key": "a"}, d)
+        fleet, awake = self._fleet()
+        ctl = control.Controller(d, None, {}, awake=awake, knock=lambda *a, **k: True, wakes=fleet)
+        ctl.tick()
+        t = threading.Thread(target=ctl.watch_file, args=(0.05,), daemon=True)
+        t.start()
+        time.sleep(0.2)
+        self.assertFalse(ctl.quit_event.is_set())
+        cfg = hconfig.load(d)
+        cfg["mode"], cfg["autostart"], cfg["wake_tvs"] = "once", False, []
+        hconfig.save(cfg, d)
+        self.assertTrue(ctl.quit_event.wait(3))     # no tick ran: the file watcher did it
+        t.join(2)
 
     def test_the_helper_stays_while_another_tv_needs_it(self):
         d = tempfile.mkdtemp()

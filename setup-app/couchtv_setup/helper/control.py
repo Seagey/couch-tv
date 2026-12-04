@@ -128,6 +128,28 @@ class Controller:
         self.follow_node()
         self.follow_matter_request()
 
+    def watch_file(self, poll_s=1.0):
+        """Setup's Undo or untick rewrites helper.json: look at once when that file changes (a stat a second, nothing read
+        otherwise), so the helper quits within about a second instead of at the next half minute."""
+        def stamp():
+            try:
+                st = (hconfig._dir(self.data) / hconfig.FILE).stat()
+                return (st.st_mtime_ns, st.st_size)
+            except OSError:
+                return None
+        seen = stamp()
+        while not self.quit_event.wait(poll_s):
+            now = stamp()
+            if now == seen:
+                continue
+            seen = now
+            try:
+                self.refresh_wake()
+                if self._nothing_needs_me():
+                    self.quit()
+            except Exception:
+                pass
+
     def _nothing_needs_me(self):
         """Setup took the last reason away (the computer tick was unticked, or Undo): the file says mode "once" and no TV is left for
         the helper. Then the helper and its bridge child stop, so no tray icon is left. Only once it has been seen on."""
@@ -225,6 +247,7 @@ class Controller:
                 self.quit_event.wait(wait)
         threading.Thread(target=loop, args=(self.check_updates, every_s), daemon=True).start()
         threading.Thread(target=loop, args=(self.tick, tick_s), daemon=True).start()
+        threading.Thread(target=self.watch_file, daemon=True).start()
 
     def apply_update(self):
         if self.update_state.get("state") == "ready" and self.updater.apply():
