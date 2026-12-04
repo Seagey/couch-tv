@@ -115,8 +115,10 @@ class FixItActivity : Activity() {
             }
             fun say(t: String) { status.text = t; status.visibility = View.VISIBLE }
             show.setOnClickListener { reveal(); (fixes.firstOrNull() ?: done).requestFocus() }
+            var openMode = false     // after "Nearly fixed": the same button opens the TV's Settings for the one step left
             fix.setOnClickListener {
                 if (asking) return@setOnClickListener
+                if (openMode) { open(WakeReturn.settingsIntent()); return@setOnClickListener }
                 val id = WakeReturn.requestFix(this)
                 if (id == null) { say(WakeRules.FIX_SILENT); reveal(); return@setOnClickListener }
                 asking = true; say(WakeRules.FIX_WORKING)
@@ -130,7 +132,11 @@ class FixItActivity : Activity() {
                         if (a == null) WakeReturn.withdrawFix(this@FixItActivity)
                         say(WakeRules.fixWords(a))
                         if (a == WakeRules.FixCode.OK) { fix.visibility = View.GONE; show.visibility = View.GONE; done.requestFocus() }
-                        else { reveal(); fix.requestFocus() }
+                        else if (a == WakeRules.FixCode.POWER) {
+                            show.visibility = View.GONE
+                            if (m.settingsScreen) { openMode = true; (fix as TextView).text = "Open Settings"; fix.requestFocus() }
+                            else { fix.visibility = View.GONE; done.requestFocus() }
+                        } else { reveal(); fix.requestFocus() }
                     }
                 })
             }

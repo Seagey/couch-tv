@@ -33,7 +33,8 @@ class CardTv(AutoTv):
 
     def _one(self, c):
         if c.startswith("dumpsys power"):
-            return "  mWakefulness=" + ("Awake" if self.awake else "Asleep")
+            # real TVs print this line too when grep closes the pipe early
+            return "  mWakefulness=" + ("Awake" if self.awake else "Asleep") + "\nFailed to write while dumping service power: Broken pipe"
         if c == "date +%s":
             return str(self.tv_now)
         m = re.match(r"settings get global (couchtv_\w+)$", c)

@@ -257,7 +257,8 @@ class WakeWatcher:
         if m:
             w = m.group(1).lower()
             wake = "awake" if w == "awake" else "dream" if w == "dreaming" else "asleep"
-        rest = [l.strip() for l in out.splitlines() if l.strip() and "mWakefulness=" not in l]
+        # only the two answers: the request ("null" when there is none) and the clock. A TV may also print a "Failed to write ... Broken pipe" line.
+        rest = [l.strip() for l in out.splitlines() if l.strip() == "null" or l.strip().isdigit()]
         req = None
         if len(rest) >= 2 and REQUEST_RE.match(rest[0]) and rest[1].isdigit():
             age = int(rest[1]) - int(rest[0]) // 1000
