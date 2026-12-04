@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -166,6 +167,93 @@ class Cheap(unittest.TestCase):
         w.step()
         n2 = len([c for c in tv.log if "settings put global couchtv_helper_seen" in c])
         self.assertEqual(n2, 2)
+
+
+class RebindAsksTheAppFirst(unittest.TestCase):
+    """The coordinator's lane B rule: the watch_back broadcast first; the older remove and re-add only when the app gives no answer."""
+
+    def tv(self, answer):
+        from faketv import FakeTv
+        tv = FakeTv("google", installed=(HOME,))
+        tv.watch_answer = answer
+        tv.a11y = "null"
+        return tv
+
+    def test_on_is_read_back_and_the_old_way_is_not_used(self):
+        from couchtv_setup import autostart
+        tv = self.tv("on")
+        with mock.patch.object(autostart.time, "sleep", lambda s: None):
+            self.assertTrue(autostart.rebind_watch(tv))
+        self.assertEqual(tv.watch_back_asked, 1)
+        self.assertFalse(getattr(tv, "own_change_told", False))
+        self.assertFalse([c for c in tv.log if c.startswith("settings put secure enabled_accessibility_services")])
+
+    def test_an_older_app_gets_told_it_is_us_then_the_old_way(self):
+        from couchtv_setup import autostart
+        tv = self.tv(None)
+        with mock.patch.object(autostart.time, "sleep", lambda s: None):
+            self.assertTrue(autostart.rebind_watch(tv))
+        self.assertTrue(tv.own_change_told)
+        told = [i for i, c in enumerate(tv.log) if "watch_own_change" in c][0]
+        put = [i for i, c in enumerate(tv.log) if c.startswith("settings put secure enabled_accessibility_services")][0]
+        self.assertLess(told, put)
+
+    def test_off_falls_back_to_the_old_way_too(self):
+        from couchtv_setup import autostart
+        tv = self.tv("off")
+        with mock.patch.object(autostart.time, "sleep", lambda s: None):
+            self.assertTrue(autostart.rebind_watch(tv))
+        self.assertTrue(tv.own_change_told)
+
+    def test_declined_is_left_off(self):
+        from couchtv_setup import autostart
+        tv = self.tv("declined")
+        with mock.patch.object(autostart.time, "sleep", lambda s: None):
+            self.assertFalse(autostart.rebind_watch(tv))
+        self.assertNotIn("FireWatch", tv.a11y)
+        self.assertFalse(getattr(tv, "own_change_told", False))
+
+    def test_repair_counts_done_only_when_bound(self):
+        from couchtv_setup import autostart
+        tv = self.tv("on")
+        tv.binds = False
+        tv.maker = "Sony"                               # not Fire OS: bound is read from dumpsys accessibility
+        with mock.patch.object(autostart.time, "sleep", lambda s: None), mock.patch.object(steps.time, "sleep", lambda s: None):
+            self.assertFalse(autostart.repair(tv))      # listed but never bound
+            tv.binds = True
+            self.assertTrue(autostart.repair(tv))
+
+
+class RestartUnderTheLink(unittest.TestCase):
+    """A quick restart that Tv.shell's own retries bridge never shows as a down link: the boot id in the poll tells."""
+
+    def test_a_new_boot_id_is_a_wake(self):
+        from test_helper_fixit_0127 import CardTv, watcher as card_watcher
+
+        class Tv(CardTv):
+            boot_id = "11111111-2222-3333-4444-555555555555"
+
+            def started(self):
+                return [c for c in self.log if c.startswith("am start")]
+
+            def shell(self, cmd, timeout_s=60):
+                out = super().shell(cmd, timeout_s)
+                if cmd.startswith("am start -n " + steps.HOME_ACT):
+                    self.front_pkg = HOME
+                if wakewatch.M_REQ in cmd and self.awake:
+                    out += f"\n{wakewatch.M_BID}\n{self.boot_id}"
+                return out
+        tv = Tv("google", installed=(HOME,))
+        w = card_watcher(tv)
+        w.step()
+        w.step()
+        self.assertEqual(tv.started(), [])
+        tv.boot_id = "99999999-2222-3333-4444-555555555555"
+        tv.front_pkg = GOOGLE_HOME
+        self.assertEqual(w.step(), "opened")
+        self.assertEqual(len(tv.started()), 1)
+        self.assertEqual(w.step(), "idle")                    # the same id again: nothing more
+
 
 
 class WatchTv(WakeTv):

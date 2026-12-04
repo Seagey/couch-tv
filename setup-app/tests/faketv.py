@@ -292,6 +292,16 @@ class FakeTv:
         """What the real am answers, and what Couch TV does with the account link (0.13.13 on; SetupLink from 0.13.15)."""
         new = tuple(int(x) for x in self.app.split(".")) >= (0, 13, 15)
         link = re.search(r"--es account_link (\S+)", c)
+        if "SetupLink --ez watch_own_change" in c:
+            self.own_change_told = True
+            return "Broadcast completed: result=0"
+        if "SetupLink --ez watch_back" in c:
+            # the app's answer: None is an older app (no answer), "on" puts the watch back, "off" does not, "declined" is the person's own off
+            self.watch_back_asked = getattr(self, "watch_back_asked", 0) + 1
+            ans = getattr(self, "watch_answer", None)
+            if ans == "on":
+                self.a11y = "app.couchtv.launcher/.FireWatch"
+            return "Broadcast completed: result=0" if ans is None else f'Broadcast completed: result=1, data="couchtv-watch {ans}"'
         if c.startswith("am broadcast"):
             if not new or "app.couchtv.launcher" not in self.packages:
                 return "Broadcasting: Intent { cmp=app.couchtv.launcher/.SetupLink }\nBroadcast completed: result=0"

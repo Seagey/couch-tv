@@ -751,21 +751,33 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
     watch = True      # every Android TV and Google TV: the watch is part of setup, not only on TVs with Google's home
     if watch:
         tv.shell(f"pm grant {HOME_PKG} android.permission.WRITE_SECURE_SETTINGS")
-        cur = tv.shell("settings get secure enabled_accessibility_services").strip()
-        parts = [s for s in cur.split(":") if s and s != "null"]
-        ours = [s for s in parts if "FireWatch" in s and s.startswith(HOME_PKG + "/")]
-        rest = [s for s in parts if s not in ours]
-        if ours:
-            # Listed already, but after the force-stop Android shows it as crashed and never binds it
-            # again (couch-tv issue #37): take it out and put it back.
-            if rest:
-                tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest)}")
-            else:
-                tv.shell("settings delete secure enabled_accessibility_services")
-            time.sleep(2)
-        tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest + [WATCH])}")
-        tv.shell("settings put secure accessibility_enabled 1")
-        done.append("Home button watch on")
+        # First ask the app to put its own watch back (it knows what is the person's own off). Only an app that gives no answer, or says
+        # off, gets the older way, after telling it the change is ours.
+        said = watch_back(tv)
+        if said == "declined":
+            watch = False
+            done.append("Home button watch left off (you switched it off)")
+        else:
+            time.sleep(3)
+            listed = bool(re.search(re.escape(HOME_PKG) + r"/[A-Za-z0-9_.]*FireWatch",
+                                    tv.shell("settings get secure enabled_accessibility_services") or ""))
+            if said != "on" or not listed:
+                watch_own_change(tv)
+                cur = tv.shell("settings get secure enabled_accessibility_services").strip()
+                parts = [s for s in cur.split(":") if s and s != "null"]
+                ours = [s for s in parts if "FireWatch" in s and s.startswith(HOME_PKG + "/")]
+                rest = [s for s in parts if s not in ours]
+                if ours:
+                    # Listed already, but after the force-stop Android shows it as crashed and never binds it
+                    # again (couch-tv issue #37): take it out and put it back.
+                    if rest:
+                        tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest)}")
+                    else:
+                        tv.shell("settings delete secure enabled_accessibility_services")
+                    time.sleep(2)
+                tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest + [WATCH])}")
+                tv.shell("settings put secure accessibility_enabled 1")
+            done.append("Home button watch on")
 
     bound = None
     if watch:
@@ -783,6 +795,23 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
             "watch": watch, "watch_bound": bound, "fire": fire, "disabled": rec["disabled"],
             "warning": watch_warning(other_watches(tv)), "other_front": result.get("other_front"),
             "ontv_alias_left": alias_left, "link": link, "link_error": link_error, "smart_kept": smart_kept}
+
+
+WATCH_BACK = f"am broadcast -n {HOME_PKG}/.SetupLink --ez watch_back true --include-stopped-packages"
+WATCH_OWN_CHANGE = f"am broadcast -n {HOME_PKG}/.SetupLink --ez watch_own_change true --include-stopped-packages"
+
+
+def watch_back(tv):
+    """Asks Couch TV's home app to put its Home button watch back (it starts with no screen, even when it was force stopped). The app
+    says "couchtv-watch on", "couchtv-watch off" or "couchtv-watch declined" (the person switched it off themselves) in the broadcast's
+    result. Answers "on", "off", "declined", or None when the app gives no answer (an older app, or not installed)."""
+    m = re.search(r"couchtv-watch (on|off|declined)", tv.shell(WATCH_BACK) or "")
+    return m.group(1) if m else None
+
+
+def watch_own_change(tv):
+    """Tells the app the next change to the accessibility list is Setup's own, not the person switching the watch off."""
+    tv.shell(WATCH_OWN_CHANGE)
 
 
 WATCH_LABEL = "Home button watch"   # FireWatch's android:label in tv-home's AndroidManifest.xml

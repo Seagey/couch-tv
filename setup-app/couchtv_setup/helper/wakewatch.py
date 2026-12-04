@@ -53,7 +53,8 @@ HEARTBEAT_EVERY = 90      # seconds between heartbeats (the card counts one unde
 REQUEST_MAX_AGE = 180     # a request older than this (the card was closed long ago) is cleared and not acted on
 REQUEST_RE = re.compile(r"[0-9]{10,16}")      # ASCII digits only (used with fullmatch)
 NOW_RE = re.compile(r"[0-9]{1,12}")
-M_REQ, M_NOW = "@@REQ", "@@NOW"              # marker lines between the two answers
+M_REQ, M_NOW, M_BID = "@@REQ", "@@NOW", "@@BID"   # marker lines between the answers
+BID_RE = re.compile(r"[0-9a-fA-F-]{16,40}")        # the kernel's boot id: it changes with every restart of the TV
 STATES = ("watching", "asleep", "looking", "opened", "left", "reconnecting", "rejected")
 
 
@@ -139,6 +140,8 @@ class WakeWatcher:
         self.boot = False            # the link came back during a restart: the TV's home is looked for longer
         self.watch_seen = bool(self.entry.get("watch"))   # Setup set this TV up with the Home button watch (or it was seen listed)
         self.watch_tries = []        # when the watch was last put back (clock seconds): at most 3 an hour and 10 a day
+        self.boot_id = None          # the TV's boot id at the last awake look
+        self.restarted = False       # it changed: the TV restarted under a link that never showed as down
         self._exit_saved = False
         self.watch_declined = False  # the app said the person switched the watch off themselves
         self.exit_info = ""
@@ -269,6 +272,16 @@ class WakeWatcher:
         except Exception:
             self._drop()
             return "down"
+        if self.restarted:
+            self.restarted = False
+            self.last = "awake"
+            self.state = "looking"
+            self.boot = True
+            if not self._wait_boot():
+                return "down"
+            self.homes = home_packages(self.tv)
+            self.pkgs = steps._packages(self.tv)
+            return self._woke()
         if req and wake != "asleep":
             self._fix(req)
         if wake == "dream":
@@ -305,7 +318,7 @@ class WakeWatcher:
             beat = f" settings put global {HEARTBEAT_KEY} $(date +%s);"
             self.next_beat = self.clock() + HEARTBEAT_EVERY
         cmd = ("dumpsys power | grep -m1 mWakefulness= | { read l; echo \"$l\"; case \"$l\" in \"\"|*Awake*|*Dreaming*)" + beat +
-               f" echo {M_REQ}; settings get global {REQUEST_KEY}; echo {M_NOW}; date +%s;; esac; }}")
+               f" echo {M_REQ}; settings get global {REQUEST_KEY}; echo {M_NOW}; date +%s; echo {M_BID}; cat /proc/sys/kernel/random/boot_id;; esac; }}")
         out = self.tv.shell(cmd) or ""
         m = re.search(r"mWakefulness=(\w+)", out)
         wake = None
@@ -315,6 +328,7 @@ class WakeWatcher:
         if due and wake not in ("awake", "dream", None):
             self.next_beat = 0                      # it was not written (asleep): write it at the first awake look
         lines = [l.rstrip("\r") for l in out.split("\n") if "Broken pipe" not in l and "Failed to write" not in l]
+        self._read_boot_id(lines)
         if M_REQ not in lines or M_NOW not in lines or lines.index(M_REQ) > lines.index(M_NOW):
             return wake, None
         a, b = lines.index(M_REQ), lines.index(M_NOW)
@@ -330,6 +344,18 @@ class WakeWatcher:
             return wake, value
         self._clear(value)                          # stale: the card was closed long ago
         return wake, None
+
+    def _read_boot_id(self, lines):
+        """The TV's boot id (one more line in the same ask). A different one than before means the TV restarted while the link was
+        being kept up by Tv.shell's own retries (a quick restart), which is a wake like any other."""
+        if M_BID not in lines:
+            return
+        rest = [l.strip() for l in lines[lines.index(M_BID) + 1:] if l.strip()]
+        if not rest or not BID_RE.fullmatch(rest[0]):
+            return
+        if self.boot_id and rest[0] != self.boot_id:
+            self.restarted = True
+        self.boot_id = rest[0]
 
     def _clear(self, req):
         """Takes the request back, but only if it is still this one (the card may have asked again). req is ASCII digits, checked."""
