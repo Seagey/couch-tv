@@ -13,6 +13,7 @@ os.environ["COUCHTV_SETUP_HOME"] = tempfile.mkdtemp()
 
 from couchtv_setup import paths, steps  # noqa: E402
 from couchtv_setup.helper import config as hconfig, menu, wakewatch  # noqa: E402
+from couchtv_setup.tv import TvError  # noqa: E402
 from faketv import GOOGLE_HOME  # noqa: E402
 from test_wakewatch import HDMI, WakeTv, watcher  # noqa: E402
 
@@ -830,6 +831,35 @@ class BootIdRules(unittest.TestCase):
         tv.front_pkg = GOOGLE_HOME
         self.assertEqual(w.step(), "idle")
         self.assertEqual(tv.started(), [])
+
+    def test_a_restart_whose_wake_could_not_start_keeps_the_long_look_when_retried(self):
+        # A restart is told by a new boot id at the link back. If the link drops again before the wake starts, the next link back sees the
+        # same (new) boot id and would read a plain wake with the short look: the restart is kept beside down_since until _woke runs.
+        tv, w = self.tv()
+        w.step()
+        w._drop()
+        w.clk.t += 10                                        # short: only the new boot id makes this a wake
+        tv.boot_id = "99999999-2222-3333-4444-555555555555"
+        tv.front_pkg = GOOGLE_HOME
+        real = w._beat
+        calls = {"n": 0}
+
+        def flaky():
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise TvError("lost again", "lost")
+            return real()
+        w._beat = flaky
+        self.assertEqual(w.step(), "down")                   # lost before _woke started
+        self.assertTrue(w.pending_restart)
+        self.assertIsNotNone(w.down_since)
+        w.clk.t += 10
+        seen = []
+        orig = w._woke
+        w._woke = lambda: (seen.append((w.boot, w.pending_restart)), orig())[1]
+        w.step()
+        self.assertEqual(seen, [(True, True)])               # the retried wake still takes the long look
+        self.assertFalse(w.pending_restart)                  # and the flag is spent once _woke has started
 
     def test_a_link_lost_in_the_middle_of_a_wake_is_still_a_wake_next_time(self):
         tv, w = self.tv()

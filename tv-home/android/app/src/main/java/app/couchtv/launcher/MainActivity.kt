@@ -971,9 +971,9 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun wakeOn(): Boolean = WakeReturn.enabled(this@MainActivity)
 
-        /** Home settings, This TV, Running: is a computer with Couch TV Setup looking after this TV right now (couchtv_helper_seen is fresh)? */
+        /** Home settings, This TV, Running: is a computer with Couch TV Setup looking after this TV right now (couchtv_helper_seen is fresh) and the TV's own switch On? With the switch Off nothing opens Couch TV, so the row must not say it does. */
         @JavascriptInterface
-        fun helperSeen(): Boolean = runCatching { WakeReturn.helperFresh(this@MainActivity) }.getOrDefault(false)
+        fun helperSeen(): Boolean = runCatching { WakeReturn.helperFresh(this@MainActivity) && WakeReturn.enabled(this@MainActivity) }.getOrDefault(false)
 
         @JavascriptInterface
         fun setWakeOn(on: Boolean): Boolean {

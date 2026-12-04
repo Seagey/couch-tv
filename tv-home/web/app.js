@@ -2825,17 +2825,20 @@
 
   // The ambient weather effects follow the settings: off unless chosen, never under Lighter home or
   // on an old engine (the slow boxes Lighter home is for), and not while an app or Settings is up.
+  // Rain and snow stop where the home goes dark or black: the ambient clock (Smart Idle), Screen off and the OLED look, and in the Loop look.
+  function ambientBlocked() { return LOOP || OLED || idleAmbientActive || screenOffActive; }
   function ambientSync() {
     var a = window.AmbientWeather;
     if (!a) return;
     a.setLighter(LIGHTER || OLD_ENGINE);
     a.setForce(wxFixed() ? WX_AMBIENT : null);
-    a.setEnabled(!!WX_AMBIENT && (WX_SHOW || wxFixed()) && !LOOP);
+    var wxOn = !!WX_AMBIENT && (WX_SHOW || wxFixed()) && !ambientBlocked();
+    a.setEnabled(wxOn);
     a.setSunGradeEnabled(WX_SUN_GRADE && !LIGHTER && !OLD_ENGINE && !LOOP);
     // g01: the two full screen layers (the weather canvas and the lighting tint) only while one of them is in
     // use. Left in the page empty, they sat over the scenes and made the browser give the panels and tiles
     // above them layers of their own: 5.8 ms of main thread commit per arrow press at 6x CPU throttle, 0.8 without
-    document.documentElement.classList.toggle("amb-fx", ((WX_AMBIENT && (WX_SHOW || wxFixed())) || WX_SUN_GRADE) && !LIGHTER && !OLD_ENGINE && !LOOP);
+    document.documentElement.classList.toggle("amb-fx", ((wxOn) || WX_SUN_GRADE) && !LIGHTER && !OLD_ENGINE && !LOOP);
     updateAmbientWeather();
   }
 
@@ -4372,6 +4375,7 @@
       clock();   // the clock rested in the dark
     }
     sceneVideos(!screenOffActive);
+    ambientSync();    // nor rain or snow on a black screen
     if (LOOP) { if (screenOffActive) loopPause(); else loopResume(); }
     designVideo("off", screenOffActive);
     resetIdlePhoto();
@@ -4426,6 +4430,7 @@
       ov.classList.remove("active");
     }
     sceneVideos(!idleAmbientActive);   // no clip decoding behind the ambient clock
+    ambientSync();                     // nor rain or snow behind it
     designVideo("idle", idleAmbientActive);
     loopCover();   // nor the Loop look's
   }
@@ -7174,7 +7179,7 @@
         else updateAmbientWeather();
         clock();
       } },
-      { kind: "cycle", key: "wx-ambient", label: t("wx_ambient"), sub: t("wx_ambient_sub"),
+      { kind: "cycle", key: "wx-ambient", label: t("wx_ambient"), sub: LIGHTER || OLD_ENGINE ? t("wx_ambient_off_lighter") : OLED || LOOP ? t("wx_ambient_off_look") : t("wx_ambient_sub"),
         value: WX_AMBIENT === "snow" ? t("wx_ambient_snow") : WX_AMBIENT === "rain" ? t("wx_ambient_rain") : WX_AMBIENT ? t("wx_ambient_real") : t("off"), act: function () {
         WX_AMBIENT = !WX_AMBIENT ? true : WX_AMBIENT === true ? "snow" : WX_AMBIENT === "snow" ? "rain" : false;   // Off, Match the real weather, Always snow, Always rain
         ST.ambient_weather = WX_AMBIENT; saveSettings();

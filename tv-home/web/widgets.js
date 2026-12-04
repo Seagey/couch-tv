@@ -2346,10 +2346,6 @@
     if (cm.length) { info.cameras = cm.map(function (e) { return { entity: e, name: entityName(e) }; }); any = true; }
     var sp = pickedEntities(env, o, "media_player");
     if (sp.length) { out.speakers = sp.map(function (e, i) { return { entity: e, name: entityName(e), ok: true, state: i === 0 ? "playing" : "idle", volume: 40 - i * 5, title: i === 0 ? "Low Tide" : undefined, artist: i === 0 ? "Saltwater Radio" : undefined, can_volume: true, can_pause: true }; }); any = true; }
-    // air conditioning and heating: the account's own rooms (names kept as the account has them), with sample readings, in the shape
-    // Home Assistant gives them (rooms, and info.climate for the names)
-    var cl = pickedEntities(env, o, "climate");
-    if (cl.length) { out.rooms = cl.map(function (e, i) { return assign2(DEMO_ROOMS[i % DEMO_ROOMS.length], { entity: e, name: entityName(e) }); }); info.climate = cl.map(function (e) { return { entity: e, name: entityName(e) }; }); any = true; }
     void doms;
     out.info = info;
     return any ? out : d;

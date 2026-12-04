@@ -45,5 +45,7 @@ ok(word(false, false, false, { bridge: false }, fresh) === "run_quiet", "home co
 for (const f of ["tv-home/android/app/src/main/java/app/couchtv/launcher/MainActivity.kt", "on-tv/android/app/src/main/java/dev/couchtv/ontv/HomeActivity.kt"]) {
   const k = fs.readFileSync(path.join(root, f), "utf8");
   ok(/fun helperSeen\(\): Boolean = runCatching \{ WakeReturn\.helperFresh\(/.test(k.replace(/\n\s+/g, " ")), f + " answers helperSeen from WakeReturn.helperFresh");
+  // with the TV's own switch (Open Couch TV when the TV comes on) Off nothing opens Couch TV, so the row must not say a computer does
+  ok(/fun helperSeen\(\): Boolean = runCatching \{ WakeReturn\.helperFresh\(this@\w+\) && WakeReturn\.enabled\(this@\w+\) \}\.getOrDefault\(false\)/.test(k.replace(/\n\s+/g, " ")), f + " says it only while the TV's own switch is On");
 }
 console.log(n + " run helper tests passed.");

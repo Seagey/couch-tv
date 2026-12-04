@@ -129,6 +129,7 @@ class WakeWatcher:
         self.last = None             # the last wakefulness read: "awake", "asleep"
         self.was_couch = False       # Couch TV was in front when the last wake was looked at
         self.down_since = None       # the link was lost and not yet back: standby that switched Wi-Fi off, or a restart
+        self.pending_restart = False # a restart was seen at the link back but the wake has not started: a retried wake keeps the long look
         self.fails = 0
         self.next_try = 0
         self.next_relocate = None
@@ -254,7 +255,7 @@ class WakeWatcher:
             down_for = self.clock() - self.down_since if was_down else 0
             # The TV's boot id tells a restart (a long look) from a standby or an outage.
             before_bid, bid = self.boot_id, self._boot_id_now()
-            restart = bool(before_bid and bid and bid != before_bid)
+            restart = bool(before_bid and bid and bid != before_bid) or self.pending_restart
             if bid:
                 self.boot_id = bid
             self.restarted = False
@@ -265,6 +266,9 @@ class WakeWatcher:
             # so down_since stays and the TV counts as asleep until _woke has started.
             if not woke:
                 self.down_since = None
+                self.pending_restart = False
+            else:
+                self.pending_restart = restart     # kept next to down_since until _woke starts, so a retried wake is still a restart
             self.last = "asleep" if woke else "awake"
             try:
                 self._beat()             # "a computer is here" first, so a card that opens right after standby sees it
@@ -446,6 +450,7 @@ class WakeWatcher:
         on the TV's own home. An empty front, Settings and its FallbackHome are the TV still changing, never "something else"."""
         self.state = "looking"
         self.down_since = None       # the wake has started: the down time is spent
+        self.pending_restart = False
         boot, self.boot = self.boot, False
         # The TV's own switch (Home settings, This TV, "Open Couch TV when the TV comes on") writes this setting: 0 is Off, and then nothing
         # at all happens at a wake. Missing, or anything else, is On.

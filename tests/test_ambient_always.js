@@ -33,7 +33,7 @@ ok(/WX_AMBIENT = wxAmbientOk\(ST\.ambient_weather\) \? ST\.ambient_weather : wxA
 
 // the effect: an always on pick needs neither the weather nor a place
 ok(/a\.setForce\(wxFixed\(\) \? WX_AMBIENT : null\);/.test(app), "the engine is told the fixed effect");
-ok(/a\.setEnabled\(!!WX_AMBIENT && \(WX_SHOW \|\| wxFixed\(\)\) && !LOOP\);/.test(app), "always snow shows even with the weather hidden");
+ok(/!!WX_AMBIENT && \(WX_SHOW \|\| wxFixed\(\)\) && !ambientBlocked\(\)/.test(app), "always snow shows even with the weather hidden");
 ok(/location: wx \|\| has\(PLACE_USE\) \|\| WX_AMBIENT === true \|\| WX_SUN_GRADE,/.test(app), "no place lookup for an always on effect");
 
 // the old yes means the real weather: run the pure parts the way app.js does
@@ -44,4 +44,27 @@ ok(pick(undefined, false) === false && pick(undefined, undefined) === false, "of
 ok(pick(undefined, "snow") === "snow" && pick(undefined, "rain") === "rain", "a design can ask for always snow or rain");
 ok(pick(false, "snow") === false && pick("rain", true) === "rain", "the person's own pick wins");
 ok(pick("hail", "yes") === false, "anything else is off");
+// rain and snow stop under the black overlays and the OLED look
+ok(/function ambientBlocked\(\) \{ return LOOP \|\| OLED \|\| idleAmbientActive \|\| screenOffActive; \}/.test(app), "ambientBlocked covers Loop, OLED, the ambient clock and Screen off");
+ok(/var wxOn = !!WX_AMBIENT && \(WX_SHOW \|\| wxFixed\(\)\) && !ambientBlocked\(\);\s*a\.setEnabled\(wxOn\);/.test(app), "ambientSync enables the effect only when not blocked");
+ok(/\(\(wxOn\) \|\| WX_SUN_GRADE\)/.test(app), "the weather layers follow the same switch");
+const fnBody = (name) => { const i = app.indexOf("function " + name + "("); let d = 0, j = app.indexOf("{", i); const st = j; for (; j < app.length; j++) { if (app[j] === "{") d++; else if (app[j] === "}" && --d === 0) break; } return app.slice(st, j); };
+ok(/ambientSync\(\)/.test(fnBody("setIdleAmbient")), "the ambient clock coming and going re-reads the effect");
+ok(/ambientSync\(\)/.test(fnBody("toggleScreenOff")), "Screen off coming and going re-reads the effect");
+const blocked = (LOOP, OLED, idle, off) => LOOP || OLED || idle || off;
+const on = (v, show, b) => !!v && (show || v === "snow" || v === "rain") && !b;
+for (const v of [true, "snow", "rain"]) {
+  ok(on(v, true, blocked(false, false, false, false)), v + " shows normally");
+  ok(!on(v, true, blocked(false, false, true, false)), v + " stops under the ambient clock");
+  ok(!on(v, true, blocked(false, false, false, true)), v + " stops with Screen off");
+  ok(!on(v, true, blocked(false, true, false, false)), v + " stops in the OLED look");
+}
+ok(on("snow", false, false) && !on(true, false, false), "always snow shows with the weather hidden, true does not");
+
+// the row says why when the effect is off here
+ok(/sub: LIGHTER \|\| OLD_ENGINE \? t\("wx_ambient_off_lighter"\) : OLED \|\| LOOP \? t\("wx_ambient_off_look"\) : t\("wx_ambient_sub"\)/.test(app), "the row says it is off because of Lighter home or the look");
+for (const lang of Object.keys(S)) for (const k of ["wx_ambient_off_lighter", "wx_ambient_off_look"]) {
+  ok(typeof S[lang][k] === "string" && S[lang][k].length > 0 && !/[\u2013\u2014]/.test(S[lang][k]), lang + " has " + k);
+}
+for (const lang of Object.keys(S)) if (lang !== "en") ok(S[lang].wx_ambient_off_lighter.toLowerCase().indexOf(S[lang].lighter.toLowerCase()) >= 0, lang + " names Lighter home the way its own settings do");
 console.log(n + " ambient always tests passed.");
