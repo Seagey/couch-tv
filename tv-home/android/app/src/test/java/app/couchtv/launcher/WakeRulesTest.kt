@@ -228,4 +228,61 @@ class WakeRulesTest {
     @Test fun cardTitleIsPositive() {
         for (b in Brand.values()) assertEquals("Let's make Couch TV open every time", WakeRules.fixPlan(b, means()).title)
     }
+
+    // ---- round 3, bug 4: the switch Off means the watch ignores the TV's own home right after a wake
+    @Test fun switchOffIgnoresTheHomeInTheFirst30SecondsAfterAWake() {
+        assertTrue(WakeRules.ignoreHomeAfterWake(false, 0))
+        assertTrue(WakeRules.ignoreHomeAfterWake(false, 2_500))
+        assertTrue(WakeRules.ignoreHomeAfterWake(false, 30_000))
+    }
+    @Test fun switchOffStillBringsCouchTvBackLaterAndWithNoWake() {
+        assertFalse(WakeRules.ignoreHomeAfterWake(false, 30_001))
+        assertFalse(WakeRules.ignoreHomeAfterWake(false, 100_000 + 5_000_000))   // no wake yet: a huge gap
+        assertFalse(WakeRules.ignoreHomeAfterWake(false, -1))
+    }
+    @Test fun switchOnNeverIgnoresTheHome() {
+        assertFalse(WakeRules.ignoreHomeAfterWake(true, 0))
+        assertFalse(WakeRules.ignoreHomeAfterWake(true, 5_000))
+    }
+
+    // ---- round 3, bug 3: look back for a wake when Couch TV is opened by hand and nothing recorded it
+    private val ON = WakeRules.EvKind.SCREEN_ON
+    private val OFF = WakeRules.EvKind.SCREEN_OFF
+    private val FG = WakeRules.EvKind.FOREGROUND
+    private val ago = 1_000_000L
+    /** Couch TV in front, screen off at -400 s, on at -100 s, the TV's own home comes forward 1 s after. */
+    private fun missedWake(offPkg: String = "app.couchtv.launcher", afterPkg: String? = WakeRules.GOOGLE_TV_HOME) = listOfNotNull(
+        WakeRules.Ev(ago - 900_000, FG, offPkg), WakeRules.Ev(ago - 400_000, OFF), WakeRules.Ev(ago - 100_000, ON),
+        afterPkg?.let { WakeRules.Ev(ago - 99_000, FG, it) })
+    @Test fun lookBackCountsAMissedWakeWhenCouchTvWasInFrontAtTheScreenOff() {
+        val lb = WakeRules.lookBack(missedWake(), ago, 0L, me, true)!!
+        assertTrue(lb.wanted); assertEquals(ago - 100_000, lb.wakeAt)
+        // and that is a miss for the self check when it is opened now (100 s after the wake)
+        assertTrue(WakeRules.isMiss(100_000, false, lb.wanted))
+    }
+    @Test fun lookBackNothingWhenTheSwitchIsOff() = assertNull(WakeRules.lookBack(missedWake(), ago, 0L, me, false))
+    @Test fun lookBackNotWantedWhenAnotherAppOrAnInputWasInFrontAtTheScreenOff() {
+        assertFalse(WakeRules.lookBack(missedWake(offPkg = "com.netflix.ninja"), ago, 0L, me, true)!!.wanted)
+        assertFalse(WakeRules.lookBack(missedWake(offPkg = "com.google.android.tv"), ago, 0L, me, true)!!.wanted)
+    }
+    @Test fun lookBackNotWantedWhenTheTvWokeOnAnInputOrCouchTvCameOnItself() {
+        assertFalse(WakeRules.lookBack(missedWake(afterPkg = "com.google.android.tv"), ago, 0L, me, true)!!.wanted)
+        assertFalse(WakeRules.lookBack(missedWake(afterPkg = "app.couchtv.launcher"), ago, 0L, me, true)!!.wanted)
+        assertFalse(WakeRules.lookBack(missedWake(afterPkg = null), ago, 0L, me, true)!!.wanted)   // nothing came forward: it was already there
+    }
+    @Test fun lookBackNothingToJudgeWhenTheWakeIsTooNewTooOldOrCountedAlready() {
+        assertNull(WakeRules.lookBack(missedWake(), ago - 100_000 + 5_000, 0L, me, true))            // 5 s: the TV's own return
+        assertNull(WakeRules.lookBack(missedWake(), ago - 100_000 + 400_000, 0L, me, true))          // 400 s: past the 5 minute window
+        assertNull(WakeRules.lookBack(missedWake(), ago, ago - 100_000, me, true))                    // judged already
+        assertNull(WakeRules.lookBack(emptyList(), ago, 0L, me, true))
+    }
+    @Test fun lookBackJudgesTheNewestWakeOnly() {
+        val two = listOf(WakeRules.Ev(ago - 5_000_000, FG, "app.couchtv.launcher"), WakeRules.Ev(ago - 4_900_000, OFF), WakeRules.Ev(ago - 4_800_000, ON)) + missedWake()
+        assertEquals(ago - 100_000, WakeRules.lookBack(two, ago, 0L, me, true)!!.wakeAt)
+    }
+    @Test fun lookBackHandOpenEventIsNotTheWakesOwn() {
+        // Couch TV opened by hand 100 s after the wake is in the log too, but outside the 12 s window after the wake
+        val withHandOpen = missedWake() + WakeRules.Ev(ago - 1_000, FG, "app.couchtv.launcher")
+        assertTrue(WakeRules.lookBack(withHandOpen, ago, 0L, me, true)!!.wanted)
+    }
 }

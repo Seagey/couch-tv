@@ -86,7 +86,7 @@ class FireWatch : AccessibilityService() {
         // already in front). Other Google TVs are left alone: one can start on an HDMI input or
         // live TV, and that must never be covered.
         if ((android.os.Build.MANUFACTURER.equals("Amazon", ignoreCase = true) || TclPlaceholderInput.isTcl()) &&
-            SystemClock.elapsedRealtime() < BOOT_WINDOW_MS && !CrashGuard.standingAside(this)) {
+            SystemClock.elapsedRealtime() < BOOT_WINDOW_MS && !CrashGuard.standingAside(this) && WakeReturn.enabled(this)) {
             Log.i("couchtv.firewatch", "bound just after a restart: putting couch-tv in front")
             runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
@@ -94,25 +94,10 @@ class FireWatch : AccessibilityService() {
         wakeMask = WakeMask.start(this, handler)
         // Every Android TV: come back when the TV is switched on, if couch-tv or the TV's own home was in front when it went off (WakeReturn)
         runCatching {
-            if (wakeReceiver == null) {
-                wakeReceiver = object : BroadcastReceiver() {
-                    override fun onReceive(c: Context, i: Intent) {
-                        when (i.action) {
-                            Intent.ACTION_SCREEN_ON -> WakeReturn.onWake(c, false)
-                            Intent.ACTION_DREAMING_STARTED -> WakeReturn.dream(c, true)
-                            Intent.ACTION_DREAMING_STOPPED -> WakeReturn.dream(c, false)
-                            else -> WakeReturn.onScreenOff(c)
-                        }
-                    }
-                }
-                registerReceiver(wakeReceiver, android.content.IntentFilter().apply {
-                    addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN)
-                    addAction(Intent.ACTION_DREAMING_STARTED); addAction(Intent.ACTION_DREAMING_STOPPED) })
-            }
+            WakeReturn.ensureReceiver(this)   // one receiver for the process (also started by App), so a wake is known with the watch off
             if (SystemClock.elapsedRealtime() < BOOT_WINDOW_MS) WakeReturn.onWake(this, true)   // bound just after a restart
         }
     }
-    private var wakeReceiver: BroadcastReceiver? = null
 
     override fun onUnbind(intent: Intent?): Boolean {
         connected = false
@@ -124,7 +109,6 @@ class FireWatch : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        wakeReceiver?.let { runCatching { unregisterReceiver(it) } }; wakeReceiver = null
         wakeMask?.close()
         super.onDestroy()
     }
@@ -150,6 +134,8 @@ class FireWatch : AccessibilityService() {
         amazonInFront = stockInFront && e.packageName?.toString() == AMAZON_HOME
         if (!stockInFront) return
         if (CrashGuard.standingAside(this)) return
+        // "Open Couch TV when the TV comes on" is Off: the TV's own home coming up right after a wake is the TV waking, not a Home press
+        if (WakeReturn.ignoreHomeNow(this)) { Log.i("couchtv.firewatch", "the TV's own home right after a wake, and the switch is Off: left alone"); return }
         val wait = DEBOUNCE_MS - (System.currentTimeMillis() - last)
         if (wait > 0) {
             // Skipped as a repeat press. Some Google TVs (seen on a Xiaomi) keep the Google home as the

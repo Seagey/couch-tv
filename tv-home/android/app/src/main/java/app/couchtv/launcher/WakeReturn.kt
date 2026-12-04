@@ -51,6 +51,10 @@ object WakeReturn {
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** Bug 4: the Home button watch asks this for every TV home window: true while the switch is Off and the TV just woke or restarted. */
+    fun ignoreHomeNow(c: Context): Boolean =
+        WakeRules.ignoreHomeAfterWake(enabled(c), SystemClock.elapsedRealtime() - lastWake)
+
     /** Home settings, "Open Couch TV when the TV comes on", on unless switched off. */
     fun available() = true
     fun enabled(c: Context) = available() && prefs(c).getBoolean("enabled", true)
@@ -58,6 +62,32 @@ object WakeReturn {
 
     private fun front(c: Context, key: String): WakeRules.Front =
         runCatching { WakeRules.Front.valueOf(prefs(c).getString(key, null) ?: "") }.getOrDefault(WakeRules.Front.UNKNOWN)
+
+    /**
+     * The screen receiver for the whole app process, not only while the Home button watch is bound: Couch TV opened by hand
+     * after a wake then knows of the wake (bug 3, round 3). Safe to call again; onWake ignores a second call within 4 s.
+     */
+    private var receiver: android.content.BroadcastReceiver? = null
+    @Synchronized fun ensureReceiver(c: Context) {
+        if (receiver != null) return
+        val app = c.applicationContext
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                when (i.action) {
+                    Intent.ACTION_SCREEN_ON -> onWake(c, false)
+                    Intent.ACTION_DREAMING_STARTED -> dream(c, true)
+                    Intent.ACTION_DREAMING_STOPPED -> dream(c, false)
+                    else -> onScreenOff(c)
+                }
+            }
+        }
+        runCatching {
+            app.registerReceiver(r, android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN)
+                addAction(Intent.ACTION_DREAMING_STARTED); addAction(Intent.ACTION_DREAMING_STOPPED) })
+            receiver = r
+        }
+    }
 
     /** The running state: what was last seen in front. Also what a restart goes by (nothing wrote over it while the TV was off). */
     private fun save(c: Context, f: WakeRules.Front) = prefs(c).edit().putString("front", f.name).apply()
@@ -161,6 +191,7 @@ object WakeReturn {
         // Feature off: nothing opens, and nothing is counted as a miss
         if (!enabled(c)) { wakeAt = -1; return }
         wakeAt = now
+        prefs(c).edit().putLong("lookback_wake", System.currentTimeMillis()).apply()   // this wake is known live: a later look back must not judge it again
         val wentOff = if (boot) lastFront(c) else takeOff(c)
         main.postDelayed({ decide(c, boot, wentOff) }, WakeRules.WAIT_MS)
     }
@@ -201,6 +232,50 @@ object WakeReturn {
 
     /** A home or setup screen of ours came to the front. */
     fun onFront(c: Context) {
+        if (wakeAt < 0) {
+            // No wake known here: the screen receiver was not running (the Home button watch is off and the app was stopped, or
+            // the switch was off). Look back in the usage log for a recent wake, off the main thread (bug 3, round 3).
+            if (lookingBack.compareAndSet(false, true)) Thread {
+                val found = runCatching { lookBackWake(c) }.getOrDefault(false)
+                lookingBack.set(false)
+                if (found) main.post { selfCheck(c) }
+            }.start()
+            return
+        }
+        selfCheck(c)
+    }
+    private val lookingBack = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** The usage log as plain events: screen on and off (Android 9 and newer record them) and screens coming forward. */
+    private fun usageEvents(c: Context, lookBackMs: Long): List<WakeRules.Ev> {
+        val usm = c.getSystemService(UsageStatsManager::class.java)
+        val now = System.currentTimeMillis()
+        val events = usm.queryEvents(now - lookBackMs, now)
+        val e = UsageEvents.Event()
+        val out = ArrayList<WakeRules.Ev>()
+        while (events.getNextEvent(e)) when (e.eventType) {
+            UsageEvents.Event.MOVE_TO_FOREGROUND -> out.add(WakeRules.Ev(e.timeStamp, WakeRules.EvKind.FOREGROUND, e.packageName))
+            15 -> out.add(WakeRules.Ev(e.timeStamp, WakeRules.EvKind.SCREEN_ON))    // SCREEN_INTERACTIVE
+            16 -> out.add(WakeRules.Ev(e.timeStamp, WakeRules.EvKind.SCREEN_OFF))   // SCREEN_NON_INTERACTIVE
+        }
+        return out
+    }
+
+    /** True when a wake 12 s to 5 min ago is found where the rule wanted Couch TV open and it did not come on (WakeRules.lookBack). */
+    private fun lookBackWake(c: Context): Boolean {
+        if (!available() || !enabled(c) || !usageAllowed(c)) return false
+        val p = prefs(c)
+        val now = System.currentTimeMillis()
+        val lb = WakeRules.lookBack(usageEvents(c, LOOK_BACK_MS), now, p.getLong("lookback_wake", 0L), ours, true) ?: return false
+        p.edit().putLong("lookback_wake", lb.wakeAt).apply()   // each wake is judged once
+        Log.i(TAG, "looked back: a wake ${(now - lb.wakeAt) / 1000} s ago, the rule ${if (lb.wanted) "wanted" else "did not want"} Couch TV open")
+        if (!lb.wanted) return false
+        wakeAt = SystemClock.elapsedRealtime() - (now - lb.wakeAt); cameOnAt = -1; wanted = true; missCounted = false
+        return true
+    }
+    private const val LOOK_BACK_MS = 24 * 60 * 60_000L
+
+    private fun selfCheck(c: Context) {
         if (wakeAt < 0) return
         val since = SystemClock.elapsedRealtime() - wakeAt
         if (since <= WakeRules.CAME_ON_MS) { if (cameOnAt < 0) cameOnAt = SystemClock.elapsedRealtime(); return }

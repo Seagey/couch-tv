@@ -117,6 +117,46 @@ object WakeRules {
     fun lastForeground(events: List<Pair<Long, String>>, sinceMs: Long): String? =
         events.filter { it.first >= sinceMs && it.second !in NOT_SCREENS && !isDream(it.second) }.maxByOrNull { it.first }?.second
 
+    // ----------------------------------------------------------------------- round 3 (emulator report, 4 Dec 2026)
+
+    /**
+     * Bug 4: with "Open Couch TV when the TV comes on" Off, the Home button watch still put Couch TV back when the TV's own
+     * home appeared right after a wake. When it is Off, the watch ignores the TV's own home coming forward in the first
+     * WAKE_HOME_QUIET_MS after a wake or a restart. A Home press later, or a Home key the watch catches itself, still works.
+     * [sinceWakeMs]: elapsed ms since the last wake (a huge number when there has been none).
+     */
+    const val WAKE_HOME_QUIET_MS = 30_000L
+    fun ignoreHomeAfterWake(enabled: Boolean, sinceWakeMs: Long): Boolean = !enabled && sinceWakeMs in 0..WAKE_HOME_QUIET_MS
+
+    /** One thing the TV's usage log says: the screen coming on or going off, or a screen coming to the front. */
+    enum class EvKind { SCREEN_ON, SCREEN_OFF, FOREGROUND }
+    class Ev(val at: Long, val kind: EvKind, val pkg: String? = null)
+
+    /** What a look back found: the wake (wall clock ms) it judged, and whether the rule wanted Couch TV open at it. */
+    class LookBack(val wakeAt: Long, val wanted: Boolean)
+
+    /**
+     * Bug 3: the self check only knew a wake when the watch's screen receiver was running. When Couch TV is opened by hand and
+     * no wake is known, look back in the usage log (usage access granted) for the last screen on. Judge it the same way the
+     * live rule does: Couch TV (or the TV's own home) was in front at the screen off before it, and the TV's own home
+     * came forward in the first CAME_ON_MS after it with Couch TV not among them. Null when there is nothing to judge:
+     * the switch is Off, no wake in the last 12 s to 5 min (a hand open earlier than that is the TV's own return), or that
+     * wake was judged already ([countedWakeAt]). Times are wall clock ms. The usage log's own newest events (the hand open)
+     * come after the window, so they cannot count as the wake's.
+     */
+    fun lookBack(events: List<Ev>, nowMs: Long, countedWakeAt: Long, ours: Set<String>, enabled: Boolean): LookBack? {
+        if (!enabled) return null
+        val wake = events.filter { it.kind == EvKind.SCREEN_ON }.maxByOrNull { it.at } ?: return null
+        val since = nowMs - wake.at
+        if (since <= CAME_ON_MS || since > MISS_WINDOW_MS || wake.at <= countedWakeAt) return null
+        val off = events.filter { it.kind == EvKind.SCREEN_OFF && it.at < wake.at }.maxByOrNull { it.at } ?: return LookBack(wake.at, false)
+        val before = events.filter { it.kind == EvKind.FOREGROUND && it.pkg != null && it.at <= off.at }.map { it.at to it.pkg!! }
+        val wentOff = classify(lastForeground(before, 0L), ours)
+        val after = events.filter { it.kind == EvKind.FOREGROUND && it.pkg != null && it.at >= wake.at && it.at <= wake.at + CAME_ON_MS }.map { it.at to it.pkg!! }
+        val now = if (after.any { classify(it.second, ours) == Front.OURS }) Front.OURS else classify(lastForeground(after, 0L), ours)
+        return LookBack(wake.at, shouldReopen(wentOff, now, true))
+    }
+
     // ------------------------------------------------------------------------------------ brands and words
 
     enum class Brand { SONY, TCL, HISENSE, XIAOMI, PHILIPS, GOOGLE, FIRE, OTHER }

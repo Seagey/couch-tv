@@ -42,8 +42,10 @@ class WatchService : AccessibilityService() {
         val pkg = e.packageName?.toString(); val cls = e.className?.toString()
         FireHome.seen(pkg, cls)
         when {
-            FireHome.isAmazonHome(pkg, cls) -> FireHome.onAmazonHome()
             FireHome.isPatchWall(pkg, cls) -> FireHome.onPatchWall()
+            // "Open Couch TV when the TV comes on" is Off: the TV's own home coming up right after a wake is the TV waking, not a Home press
+            runCatching { WakeReturn.ignoreHomeNow(this) }.getOrDefault(false) -> android.util.Log.i("couchtv.watch", "home right after a wake, the switch is Off: left alone")
+            FireHome.isAmazonHome(pkg, cls) -> FireHome.onAmazonHome()
             else -> FireHome.onOtherHome(pkg, cls)
         }
     }
