@@ -422,7 +422,7 @@ class Reconnect(unittest.TestCase):
             self.assertEqual(len(tries), 1, code)
             self.assertEqual(w.state, "rejected")
             self.assertEqual(looks, [])               # the TV answered, so it is not searched for
-            self.assertIn("press Connect", w.last_words)
+            self.assertIn("press Find the TV", w.last_words)
             self.assertEqual(w.snapshot()["link"], "rejected")
             while w.clk.t < 3600 * 25:
                 w.step()
@@ -608,7 +608,7 @@ class Fleet(unittest.TestCase):
         labels = menu.labels(items)
         self.assertIn("A: opens Couch TV when it switches on", labels)
         self.assertIn("B: waiting for the TV to answer", labels)
-        self.assertIn("C: open Couch TV Setup and press Connect to link this TV again", labels)
+        self.assertIn("C: open Couch TV Setup and press Find the TV", labels)
         self.assertNotIn("B: opens Couch TV when it switches on", labels)
         self.assertNotIn("C: opens Couch TV when it switches on", labels)
         for label in labels:

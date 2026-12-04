@@ -9,7 +9,7 @@ twice in a row. An empty or unknown front (a logo, a switch of input, a screen t
 live TV, a game console or any app that is on screen is never covered, and nothing is opened when Couch TV is already in front.
 
 Cheap by design: every 5 seconds one shell call asks `dumpsys power` (a few bytes). While the TV is asleep that is all; while it is awake
-the same call also reads the card's Fix it for me request and, every 30 s, writes the heartbeat. The
+the same call also reads the card's Fix it for me request and, every 90 s, writes the heartbeat. The
 window is read only after a wake. A TV that turns the key down is asked once a day at most (never a prompt on the TV every
 half minute), and the network is searched for a moved TV once an hour at most, and only after the link has been down a while.
 
@@ -27,20 +27,28 @@ HOME_PKG, ONTV_PKG = steps.HOME_PKG, steps.ONTV_PKG
 OURS = (HOME_PKG, ONTV_PKG)
 POLL_S = 5
 LOOK_S = 20             # how long after a wake the home is looked for (some TVs show a logo first)
+BOOT_LOOK_S = 120       # after a full restart the TV's own home can take this long to come up (a Toshiba starts apps about 70 s after boot)
+BOOT_WAIT_S = 240       # a link back after down time waits at most this long for sys.boot_completed = 1
+LINK_WAKE_S = 60        # a link that was down less than this, with the TV last seen awake, is a blip and not a wake
+WATCH_EVERY_S = 900     # while the TV is awake the Home button watch is looked at this often
+WATCH_PER_HOUR, WATCH_PER_DAY = 3, 10      # the most repairs of the watch in an hour and in a day
+WATCH_WORDS = "The TV keeps switching Couch TV's Home button watch off."
+WATCH_BROADCAST = f"am broadcast -n {HOME_PKG}/.SetupLink --ez watch_back true --include-stopped-packages"
+LOG_MAX = 200_000
 RETRY_BASE, RETRY_MAX = 5, 60
 REJECTED_WAIT = 24 * 3600     # the TV turned the key down: ask again once a day at most (or when the person presses Connect)
 RELOCATE_FIRST_S = 600        # the link has been down this long before the TV is looked for at another address
 RELOCATE_EVERY_S = 3600       # and then at most once an hour
 REJECTED_CODES = ("not_allowed", "not_paired")
 PKG_RE = steps.PKG_RE
-REJECTED_WORDS = "Open Couch TV Setup and press Connect to link this TV again."
+REJECTED_WORDS = "Open Couch TV Setup and press Find the TV to link this TV again."
 # The card on the TV (FixItActivity, "Fix it for me") talks to this watcher through three fixed global settings, no network
 # listener, nothing from the TV put in a command except a number checked against a pattern:
-#   HEARTBEAT_KEY  written by this watcher, the TV's own clock in seconds, about every 30 s while the TV is awake: "a computer is here".
+#   HEARTBEAT_KEY  written by this watcher, the TV's own clock in seconds, about every 90 s while the TV is awake: "a computer is here".
 #   REQUEST_KEY    written by the card when the person presses Fix it for me: its time in milliseconds. Read on every awake poll.
 #   RESULT_KEY     written here when the fix is done: "<request>:working" when claimed, then "<request>:<ok|power|check|failed>". The card shows plain words for it.
 HEARTBEAT_KEY, REQUEST_KEY, RESULT_KEY = autostart.HEARTBEAT_KEY, autostart.REQUEST_KEY, autostart.RESULT_KEY
-HEARTBEAT_EVERY = 30      # seconds between heartbeats (the card counts one under two minutes old as fresh)
+HEARTBEAT_EVERY = 90      # seconds between heartbeats (the card counts one under two minutes old as fresh): about 960 rewrites a day, not 2,900
 REQUEST_MAX_AGE = 180     # a request older than this (the card was closed long ago) is cleared and not acted on
 REQUEST_RE = re.compile(r"[0-9]{10,16}")      # ASCII digits only (used with fullmatch)
 NOW_RE = re.compile(r"[0-9]{1,12}")
@@ -65,6 +73,15 @@ def front_pkg(tv):
     return m.group(1) if m else ""
 
 
+def front_read(tv):
+    """(package, still_changing). A front that is empty, Settings or Settings' FallbackHome (the screen a TV shows while it boots) is
+    still changing: never a place the person went, so never a reason to leave Couch TV alone."""
+    out = steps.front(tv)
+    m = re.search(r"([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)/", out)
+    pkg = m.group(1) if m else ""
+    return pkg, (not pkg or pkg == "com.android.settings" or "FallbackHome" in out)
+
+
 def home_packages(tv):
     """The real launchers: Google's and Amazon's own, and the one the TV resolves as its home. Never Couch TV's own, never Settings
     (its FallbackHome also answers to the home category), never anything that looks like an input or live TV."""
@@ -82,9 +99,10 @@ def _not_a_home(pkg):
     return any(w in low for w in ("settings", "setupwraith", "fallback", "livetv", "tvinput", ".tvx", "hdmi", "inputs"))
 
 
-def open_couch_tv(tv):
-    """Opens Couch TV: the home app when it is installed, else the phone remote app. Answers True when the TV said it started."""
-    pkgs = steps._packages(tv)
+def open_couch_tv(tv, pkgs=None):
+    """Opens Couch TV: the home app when it is installed, else the phone remote app. Answers True when the TV said it started.
+    pkgs: the package list read when the link came back (one `pm list packages` less in the second before `am start`)."""
+    pkgs = steps._packages(tv) if not pkgs else pkgs
     if HOME_PKG in pkgs:
         out = tv.shell(f"am start -n {steps.HOME_ACT} --ez {steps.OWN_OPEN_EXTRA} true") or ""
         return "Starting: Intent" in out and not re.search(r"(?m)^\s*(Error|Exception|java\.lang)|does not exist|Permission Denial", out)
@@ -116,6 +134,14 @@ class WakeWatcher:
         self.opened = 0              # how many times Couch TV was opened by this watcher
         self.last_words = ""
         self.next_beat = 0
+        self.pkgs = set()            # the packages on the TV, read when the link came back (not again in the second before am start)
+        self.boot = False            # the link came back during a restart: the TV's home is looked for longer
+        self.watch_seen = bool(self.entry.get("watch"))   # Setup set this TV up with the Home button watch (or it was seen listed)
+        self.watch_tries = []        # when the watch was last put back (clock seconds): at most 3 an hour and 10 a day
+        self._exit_saved = False
+        self.exit_info = ""
+        self.watch_off = False       # the TV keeps switching the watch off: one plain line, no more tries until the bounds clear
+        self.next_watch = 0
         self._claimed = None         # the request this watcher wrote "working" for: its own claim is retried after a lost link
         self.fixed = 0               # how many Fix it for me requests this watcher answered
         self._stop = threading.Event()
@@ -214,13 +240,26 @@ class WakeWatcher:
         if self.tv is None:
             if not self._reconnect():
                 return "down"
-            # The link is back after being lost: the TV was in standby (Wi-Fi off) or restarted. That is a wake.
+            # The link is back after being lost. That is a wake only when the TV was last seen asleep or the link was down over a
+            # minute (a Wi-Fi blip or the computer waking is not): a blip must never put Couch TV over a TV the person is using.
             was_down = self.down_since is not None
+            down_for = self.clock() - self.down_since if was_down else 0
             self.down_since = None
-            self.homes = home_packages(self.tv)
-            self._beat()                 # "a computer is here" first, so a card that opens right after standby sees it
+            woke = was_down and (self.last == "asleep" or down_for > LINK_WAKE_S)
             self.last = "awake"
-            if was_down:
+            try:
+                self._beat()             # "a computer is here" first, so a card that opens right after standby sees it
+            except TvError:
+                raise
+            except Exception:
+                self.next_beat = 0       # the TV's settings are not up yet (a restart): written at the first awake look
+            if woke:
+                self.state = "looking"
+                if not self._wait_boot():
+                    return "down"
+            self.homes = home_packages(self.tv)
+            self.pkgs = steps._packages(self.tv)
+            if woke:
                 return self._woke()
         try:
             wake, req = self._look()
@@ -239,6 +278,7 @@ class WakeWatcher:
                 return self._woke()
             self.last = "awake"
             self.state = "watching"
+            self._check_watch()
             return "idle"
         # asleep or dozing
         self.last = "asleep"
@@ -322,15 +362,45 @@ class WakeWatcher:
         self.fixed += 1
         self.last_words = "Fixed Couch TV opening at power on, as the TV asked." if code != "failed" else "Could not finish the fix the TV asked for."
 
+    def _wait_boot(self):
+        """After down time the link comes back when adbd starts, well before the TV has finished booting. Wait (at most BOOT_WAIT_S)
+        for sys.boot_completed = 1 before looking at anything. A TV that was only asleep says 1 at once. Answers False when the link
+        dropped again (the next link back still counts as a wake)."""
+        t0 = self.clock()
+        while True:
+            try:
+                done = (self.tv.shell("getprop sys.boot_completed") or "").strip() == "1"
+            except Exception:
+                self.last = "asleep"             # the link went again in the middle of a boot: the next link back is still a wake
+                self._drop()
+                return False
+            if done:
+                return True
+            self.boot = True
+            if self.clock() - t0 >= BOOT_WAIT_S:
+                return True                      # looks anyway: nothing is opened unless the TV's own home settles
+            self.sleep(3)
+
+    def _front(self):
+        return front_read(self.tv)
+
     def _woke(self):
-        """The TV woke: watch the front for a few seconds, and open Couch TV only when it settles on the TV's own home."""
+        """The TV woke: watch the front for a few seconds (after a restart, up to two minutes), and open Couch TV only when it settles
+        on the TV's own home. An empty front, Settings and its FallbackHome are the TV still changing, never "something else"."""
         self.state = "looking"
-        deadline = self.clock() + self.look_s
+        boot, self.boot = self.boot, False
+        try:
+            self._check_watch(force=True)
+        except TvError:
+            raise
+        except Exception:
+            pass
+        deadline = self.clock() + (BOOT_LOOK_S if boot else self.look_s)
         tried = 0
         prev = None
         while True:
             try:
-                pkg = front_pkg(self.tv)
+                pkg, changing = self._front()
             except Exception:
                 self._drop()
                 return "down"
@@ -338,16 +408,23 @@ class WakeWatcher:
                 self.state = "watching"
                 self.was_couch = True
                 return "woke"            # Couch TV is already in front: nothing to do
-            if pkg and pkg == prev:      # the same thing twice in a row: the screen has settled
+            if changing:
+                prev = None              # empty or still changing (a boot shows Settings' FallbackHome): never opened on, never "left"
+            elif pkg == prev:            # the same thing twice in a row: the screen has settled
                 if pkg in self.homes:
-                    ok = tried < 2 and open_couch_tv(self.tv)
+                    ok = False
+                    if tried < 2:
+                        # the front once more right before the start: a TV that switched to an input over CEC in the meantime is never covered
+                        again = self._front()
+                        if again[0] == pkg and not again[1]:
+                            ok = open_couch_tv(self.tv, self.pkgs)
                     tried += 1
                     if ok:
                         self.opened += 1
                         self.state = "opened"
                         self.last_words = "Opened Couch TV when the TV switched on."
                         self.sleep(2)    # then the loop looks again: the home may flash back once
-                        if front_pkg(self.tv) in OURS:
+                        if self._front()[0] in OURS:
                             self.was_couch = True
                             return "opened"
                     prev = None
@@ -356,11 +433,71 @@ class WakeWatcher:
                     self.last_words = "The TV switched on to something else, so Couch TV was left alone."
                     return "left"
             else:
-                prev = pkg or None       # empty or still changing: never opened on that
+                prev = pkg
             if self.clock() >= deadline:
                 self.state = "watching"
                 return "woke"
             self.sleep(2)
+
+    # ---- the Home button watch (row 3) ----
+
+    def _watch_listed(self):
+        out = self.tv.shell("settings get secure enabled_accessibility_services") or ""
+        return bool(re.search(re.escape(HOME_PKG) + r"/[A-Za-z0-9_.]*FireWatch", out))
+
+    def _save_log(self, title, text):
+        """The Helper's log (helper-watch.log in Setup's data folder), kept small."""
+        try:
+            from .. import paths
+            f = paths.data() / "helper-watch.log"
+            old = f.read_text(encoding="utf-8", errors="replace") if f.exists() else ""
+            stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+            new = (old + f"\n== {stamp} {self.entry.get('name') or 'TV'}: {title}\n{text}\n")[-LOG_MAX:]
+            f.write_text(new, encoding="utf-8")
+        except Exception:
+            pass
+
+    def _check_watch(self, force=False):
+        """At each wake and every 15 minutes while the TV is awake: if Couch TV's Home button watch is missing from the TV's
+        accessibility list on a TV Setup set up with the watch, ask the app to put it back (a broadcast that starts the stopped app with
+        no screen), read back, and try at most 3 times an hour and 10 a day. After that one plain line says so."""
+        now = self.clock()
+        if not force and now < self.next_watch:
+            return
+        self.next_watch = now + WATCH_EVERY_S
+        if HOME_PKG not in (self.pkgs or ()):
+            return
+        if self._watch_listed():
+            self.watch_seen = True
+            self.watch_off = False
+            self._exit_saved = False
+            return
+        if not self.watch_seen:
+            return                       # Setup did not set this TV up with the watch (or the person never wanted it)
+        if not self._exit_saved:
+            self._exit_saved = True      # what stopped the app, saved once per time it goes missing
+            info = (self.tv.shell(f"dumpsys activity exit-info {HOME_PKG}") or "").strip().splitlines()[-40:]
+            self.exit_info = "\n".join(info)
+            self._save_log("the Home button watch was missing; exit-info for " + HOME_PKG, self.exit_info or "(nothing)")
+        self.watch_tries = [t for t in self.watch_tries if now - t < 86400]
+        hour = [t for t in self.watch_tries if now - t < 3600]
+        if len(hour) >= WATCH_PER_HOUR or len(self.watch_tries) >= WATCH_PER_DAY:
+            self.watch_off = True
+            self.last_words = WATCH_WORDS
+            return
+        self.watch_tries.append(now)
+        self.tv.shell(WATCH_BROADCAST)
+        self.sleep(4)
+        if self._watch_listed():
+            self.watch_off = False
+            self._exit_saved = False
+            self.last_words = "Put Couch TV's Home button watch back."
+            self._save_log("watch put back", "ok")
+            return
+        hour = [t for t in self.watch_tries if now - t < 3600]
+        if len(hour) >= WATCH_PER_HOUR or len(self.watch_tries) >= WATCH_PER_DAY:
+            self.watch_off = True
+            self.last_words = WATCH_WORDS
 
     # ---- the thread ----
 
@@ -384,7 +521,7 @@ class WakeWatcher:
 
     def snapshot(self):
         return {"name": self.entry.get("name") or "TV", "ip": self.entry["ip"], "state": self.state, "opened": self.opened,
-                "words": self.last_words, "link": self.state, "route": self.entry.get("route")}
+                "words": self.last_words, "link": self.state, "route": self.entry.get("route"), "watch_off": self.watch_off}
 
 
 def default_connect(entry):

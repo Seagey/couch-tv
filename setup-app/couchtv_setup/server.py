@@ -472,7 +472,8 @@ def helper_state():
     cfg = hconfig.load()
     return {"mode": cfg["mode"], "autostart": hautostart.is_enabled(), "intent": S.intent, "smart_kind": S.smart_kind,
             "can_autostart": True, "tvs": cfg["tvs"], "wake_tvs": cfg["wake_tvs"],
-            "wake_lost": [t.get("name") or "TV" for t in cfg["wake_tvs"] if t.get("link") == "rejected"]}
+            "wake_lost": [t.get("name") or "TV" for t in cfg["wake_tvs"] if t.get("link") == "rejected"],
+            "watch_off": [t.get("name") or "TV" for t in cfg["wake_tvs"] if t.get("watch_off")]}
 
 
 def helper_api(name, body):
@@ -575,8 +576,15 @@ def _wake_release():
 def _wake_entry(tv):
     """What the helper needs to find this TV again: the address, the way in, and how it is known by name."""
     k = _known().get(S.ip) or {}
-    return {"ip": S.ip, "route": S.route, "port": getattr(tv, "port", 5555), "name": k.get("room") or k.get("name") or "TV",
-            "key": S.tv_key or k.get("key"), "sid": k.get("sid"), "heard": k.get("heard")}
+    entry = {"ip": S.ip, "route": S.route, "port": getattr(tv, "port", 5555), "name": k.get("room") or k.get("name") or "TV",
+             "key": S.tv_key or k.get("key"), "sid": k.get("sid"), "heard": k.get("heard")}
+    try:                                       # set up with the Home button watch: the helper puts it back if Android drops it
+        if steps.WATCH.split("/")[0] in steps._packages(tv) and re.search(r"app\.couchtv\.launcher/[A-Za-z0-9_.]*FireWatch",
+                                                                         tv.shell("settings get secure enabled_accessibility_services") or ""):
+            entry["watch"] = True
+    except Exception:
+        pass
+    return entry
 
 
 def _wake_on(tv):

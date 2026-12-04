@@ -251,9 +251,9 @@ def plan(tv, f, ambient_off=True, ontv_home_off=True):
                  "step to do on the TV, with the menu for your brand.")
     items.append("Test a sleep and wake, if you leave that ticked below: the TV turns off and on for a moment (a connected "
                  "soundbar may too), and Setup checks Couch TV is in front when it wakes.")
-    items.append("Offer one tick on the last screen: Keep this computer on so Couch TV opens when the TV turns on to its home. It "
-                 "starts ticked, nothing is added to this computer until you press Done, and then it adds a start up item. "
-                 "Unticking it, Undo and Remove all take it away. If you turned the helper off before, it starts unticked.")
+    items.append("Keep this computer on so Couch TV opens when the TV turns on to its home. It is ticked for you when the tests say "
+                 "it is needed: Setup adds this TV to the helper and a start up item to this computer when setup ends, and shows the tick "
+                 "on the screens after it. Unticking it, Undo and Remove all take it away. If you turned the helper off before, it starts unticked.")
     items.append("Leave the TV's own home screen and setup app switched on, so the TV always has them when it starts. "
                  "Nothing is deleted.")
     if f.get("tcl"):

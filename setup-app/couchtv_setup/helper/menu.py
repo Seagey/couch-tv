@@ -54,7 +54,7 @@ def headline(state):
     return "Running. %d of %d TVs reachable." % (ready, n)
 
 
-TV_WORDS = {"ready": "ready", "connect": "needs Connect", "asleep": "asleep", "waiting": "waiting for the TV", "down": "not reachable"}
+TV_WORDS = {"ready": "ready", "connect": "needs linking again", "asleep": "asleep", "waiting": "waiting for the TV", "down": "not reachable"}
 
 
 def tv_line(tv, state=None):
@@ -67,14 +67,16 @@ def wake_line(w):
     name = w.get("name") or "TV"
     link = w.get("state") or w.get("link")
     if link == "rejected":
-        return "%s: open Couch TV Setup and press Connect to link this TV again" % name
+        return "%s: open Couch TV Setup and press Find the TV" % name
     if link == "reconnecting":
         if w.get("route") == "tls":
             # a restart turns Wireless debugging off or gives it a new port: the person has a step to do
-            return "%s: switch Wireless debugging on again in the TV's Developer options, then press Connect in Couch TV Setup" % name
+            return "%s: switch Wireless debugging on again in the TV's Developer options, then press Find the TV in Couch TV Setup" % name
         return "%s: waiting for the TV to answer" % name
     if link == "asleep":
         return "%s: asleep, ready for when it switches on" % name
+    if w.get("watch_off"):
+        return "%s: the TV keeps switching Couch TV's Home button watch off" % name
     return "%s: opens Couch TV when it switches on" % name
 
 

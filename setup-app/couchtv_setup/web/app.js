@@ -94,8 +94,11 @@
   function wakeLost() {
     api("/api/helper/state").then(function (h) {
       var names = (h && h.wake_lost) || [];
+      var off = (h && h.watch_off) || [];
       var line = names.length ? (names.length === 1 ? names[0] + ": " : names.join(", ") + ": ") +
-        "Open Couch TV Setup and press Connect to link this TV again." : "";
+        "Press Find the TV, then allow this computer on the TV." : "";
+      if (off.length) line += (line ? " " : "") + (off.length === 1 ? off[0] + ": " : off.join(", ") + ": ") +
+        "The TV keeps switching Couch TV's Home button watch off.";
       document.querySelectorAll(".wake-lost").forEach(function (p) { p.textContent = line; p.hidden = !line; });
     }, function () {});
   }

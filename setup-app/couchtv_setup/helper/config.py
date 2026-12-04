@@ -66,7 +66,7 @@ def load(data=None):
 
 def clean_wake_tvs(tvs):
     """Android and Google TVs the helper opens Couch TV on when they wake (wakewatch.py). Each: ip, name, route ("tcp" or "tls"),
-    port, and key, sid, heard (how the TV is found again when its address changes)."""
+    port, watch (set up with the Home button watch), and key, sid, heard (how the TV is found again when its address changes)."""
     out, seen = [], set()
     for t in tvs if isinstance(tvs, list) else []:
         if not isinstance(t, dict):
@@ -81,6 +81,10 @@ def clean_wake_tvs(tvs):
                "name": re.sub(r"[\x00-\x1f\x7f<>]", "", str(t.get("name") or ""))[:40] or "TV"}
         if t.get("link") == "rejected":
             row["link"] = "rejected"      # the TV turned the key down: Setup says so (wakewatch.py)
+        if t.get("watch") is True:
+            row["watch"] = True           # Setup set this TV up with the Home button watch: the helper puts it back if Android drops it
+        if t.get("watch_off") is True:
+            row["watch_off"] = True       # the TV keeps switching the watch off (wakewatch.py): Setup and the menu say so
         if isinstance(t.get("at"), int) and not isinstance(t.get("at"), bool) and t["at"] > 0:
             row["at"] = t["at"]           # when Setup saved this TV: the helper asks the TV again when it changes
         for k in ("key", "sid", "heard"):
@@ -256,6 +260,23 @@ def mark_wake_link(ip, rejected, data=None):
                     t["link"] = "rejected"
                 else:
                     t.pop("link", None)
+                changed = True
+        if changed:
+            save(cfg, data)
+        return changed
+
+
+def mark_wake_watch(ip, off, data=None):
+    """Note in the file whether the TV keeps switching Couch TV's Home button watch off, so Setup can say so. Writes only when it changes."""
+    with _LOCK:
+        cfg = load(data)
+        changed = False
+        for t in cfg["wake_tvs"]:
+            if t["ip"] == ip and bool(t.get("watch_off")) != bool(off):
+                if off:
+                    t["watch_off"] = True
+                else:
+                    t.pop("watch_off", None)
                 changed = True
         if changed:
             save(cfg, data)

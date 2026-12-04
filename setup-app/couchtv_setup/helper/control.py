@@ -87,6 +87,7 @@ class Controller:
             for row in self.wakes.snapshot():
                 if row.get("ip"):
                     hconfig.mark_wake_link(row["ip"], row.get("state") == "rejected", self.data)
+                    hconfig.mark_wake_watch(row["ip"], bool(row.get("watch_off")), self.data)
         except Exception:
             pass
 
