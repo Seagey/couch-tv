@@ -50,7 +50,7 @@ It needs the computer that stays on. Without one there is nothing on the TV to o
 | The remote's colour keys on couch-tv's page | **No.** They belong to the browser: yellow shows its bar, others change the zoom |
 | The TV's own remote on couch-tv's page | By pointing: the arrows move the browser's pointer, a tile under it takes the focus, and OK opens it. The home switches to this by itself on TiVo OS. The arrows never reach the page as keys |
 | "Put on Bluey" (find and play) | The app opens on its own page and the reply says to pick the show there. No deep link into a show is known on TiVo OS |
-| Turning the TV on from the phone | Not tried. The power key is built for a TV that still answers, Wake on LAN for one that does not |
+| Turning the TV on from the phone | Built, to check on your TV. The power key is built for a TV that still answers, Wake on LAN for one that does not |
 | Which app is in front, what is playing, screenshots | No. The TV does not tell the network any of it |
 | Typing from the phone | Partly. Signs and backspace arrive, digits go as number keys, letters are untried. The browser's own address field takes no digits at all |
 | Picture mode switch, ADB tools, switching the stock home off | No (Android only) |

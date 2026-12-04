@@ -50,7 +50,7 @@ All free, none of it paid for by couch-tv:
 - Your own **bridge** (option B) with `"kind": "vega"` in `config.json`.
 
 You do **not** need to publish anything to the Amazon Appstore. (If you wanted to, Amazon documents a
-submission process and review. We have not tried it, and a free home dashboard may or may not pass review.)
+submission process and review. A free home dashboard may or may not pass review.)
 
 ## Set it up
 

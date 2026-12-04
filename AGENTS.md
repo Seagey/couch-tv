@@ -181,27 +181,28 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
   did not.
 - **Roku (TV or box):** do not say no. Offer the Roku path in [docs/ROKU.md](docs/ROKU.md) the way you offer
   the LG one, and say first, and plainly, how few real TVs it has run on: "There is a Roku version of
-  couch-tv. It was built from Roku's own documentation and tested against a pretend Roku on a computer and
-  a BrightScript simulator, and you may be the first to run it on a real Roku, so something may need fixing. Roku channels are not web pages, so the home is drawn again as a channel: the
+  couch-tv. It was built from Roku's own documentation, tested against a pretend Roku on a computer and
+  a BrightScript simulator, and the channel has run on two real Roku TVs. The bridge path and the power on hook: tell us how they go. Roku channels are not web pages, so the home is drawn again as a channel: the
   scenes with the clock in them, the date and weather, your people, Keep watching and your apps. Like the
   Samsung and LG ones it goes on as an app, and a computer at home that stays on opens it every time the TV
   is switched on. It is not a true home screen: the remote's Home button still opens Roku's home. It needs
   Roku's Developer Mode (a password you make up on the Roku, no account), and newer Roku OS also limits
   remote control until Settings, System, Advanced system settings, Control by mobile apps, Network
   access is set to Permissive or Enabled. The phone remote works. Netflix opens the show and YouTube the
-  video (the deep links come from Roku's documentation; tell us how they go); other apps open on their own page, and you press Play. There is no
+  video (the deep links come from community notes and a Home Assistant example; tell us how they go); other apps open on their own page, and you press Play. There is no
   'what is playing' title and no screenshots. A Roku holds one sideloaded channel, so installing another
   replaces couch-tv." Without a computer that stays on, only the channel itself is possible: it shows the
   clock, the date and the Roku's own apps. Also offer the Google TV box as the way to get everything. If
   they choose Roku, follow docs/ROKU.md for steps 2 to 4 (most questions in step 2 still apply; skip
-  picture mode, apply.sh, ADB and the quick buttons). The ids and deep links in its table come from Roku's documentation:
-  if one does not open, find the Roku's real id with `query/apps` and say what you found. Afterwards ask
+  picture mode, apply.sh, ADB and the quick buttons). The ids and deep links in its table come from community notes, the Home Assistant example and Roku's channel store:
+  check each one, and if one does not open, find the Roku's real id with `query/apps` and say what you found. Afterwards ask
   them to open an issue on GitHub saying how it went, and write down for them what worked and what did not.
 - **Computer at home paths: Hisense VIDAA, Philips (Titan OS and Saphi), Fire TV on Vega OS, VIZIO, Panasonic.** Each
   is a supported path. Do not say no. What they share, and what you say plainly every time:
   they need **a computer at home that stays on** (without one, nothing on these paths works), and **the
   maker's own Home button still opens the maker's own home**; couch-tv opens itself on top, it does not
-  replace that home. Each has had very few real TV runs, so ask them to open an issue on GitHub
+  replace that home. What has run on a real TV: VIDAA on a real Hisense, the VIZIO home on one set, TiVo OS on one JVC. Panasonic, Philips Saphi
+  and Fire TV on Vega OS are built from the maker's documentation: tell us how it goes. Ask them to open an issue on GitHub
   afterwards with what the read only check printed, and write down for them what worked and what did not.
   Also offer the Google TV box as the way to get everything. The checks below only read, but they still
   wait for the yes in step 3, and anything that shows a PIN or opens a page on the TV waits for it too.
@@ -225,8 +226,8 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
 - **Philips on Titan OS** (no Google button, a home of "Lifestyle" rows; mostly Europe): offer the remote now
   and do not promise the home. "There is a Philips Titan OS version of couch-tv. The **phone
   remote works now**: power, keys, volume, inputs, opening the TV's apps, and the assistant on top of those.
-  couch-tv's own home **needs a Titan app** to open on the TV: a couch-tv app in Titan's store, or Titan's
-  DevView developer app with a developer account. Couch TV is built for Titan and waits on Philips for a Titan app, so for now the home stays Philips's.
+  couch-tv's own home **needs a Titan app** to open on the TV, from Titan's store or a Titan developer account
+  (Titan's DevView app). Until then the phone remote works and the home stays Philips's.
   You type a PIN the TV shows once, and pairing needs a key from Philips's own TV Remote app that you save
   on this computer yourself; couch-tv does not include it." Follow
   [docs/PHILIPS-TITAN.md](docs/PHILIPS-TITAN.md): run `scripts/philips-check.py <tv address>` first
@@ -280,7 +281,7 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
   opens it whenever the Apple TV wakes. Apple's own Home button still opens Apple's home: Apple lets no app
   replace it. Couch TV goes on the Apple TV free, from a Mac with Xcode and your own Apple ID, but Apple
   makes that run out after 7 days, so the Mac at home has to stay on and reinstall it each week (a script
-  does it, twice a week to be safe), or you pay Apple US$99 a year for a one time install. On the Apple TV, type with its own on-screen keyboard; what is playing and a volume level are left out." Ask them to open an issue afterwards with what `scripts/appletv-check.py` printed and how Couch
+  does it, twice a week to be safe), or you pay Apple US$99 a year for a one time install. On the Apple TV, type with its own on-screen keyboard; what is playing and a volume level are left out. Tell us how it goes on your Apple TV." Ask them to open an issue afterwards with what `scripts/appletv-check.py` printed and how Couch
   TV went. Run `scripts/appletv-check.py` (read only) before the yes, pair only after it. Couch TV needs a
   Mac: without one, offer the remote only. Signing in to Xcode is theirs to do (never ask for the Apple ID
   password), and their team id goes only in `tvos/Config/Signing.mine.xcconfig`, which git ignores.
@@ -326,7 +327,10 @@ the right answer. Explain it like this, then ask which they want:
 
 Then: "Do you have a computer that is always on at home?" If yes, B is the strongest. On Google TV and Android TV, B opens
 Couch TV when the TV is switched on once `"open_on_power_on": true` is set on that TV in `config.json`
-([docs/CONFIG.md](docs/CONFIG.md), The TVs), with the same safe rule as Couch TV Setup's Helper: only over the TV's own home, never over an input or an app. If no,
+([docs/CONFIG.md](docs/CONFIG.md), The TVs), with the same safe rule as Couch TV Setup's Helper: only over the TV's own home, never over an input or an app. It needs the
+ADB link, which a Google TV on Android 12 or newer closes after a full restart (it then leaves the TV alone and asks for no new
+"Allow USB debugging?"). It also follows the TV's own switch, Home settings, This TV, **Open Couch TV when the TV comes on**.
+If no,
 recommend C (A if they only want the home screen). Write the choice down; the rest of the questions depend on it.
 
 ### 2.2 People (profiles)
@@ -628,8 +632,10 @@ Ask: "Ready for me to set it up? You can undo all of it." Wait for a clear yes.
    With a computer running Couch TV Setup on, they press **Fix it for me** and the computer repairs it in about 10 seconds;
    without one, the card shows short steps. Tell them it is there.
 9. **A computer left on (the sure way, for every TV).** If the TV does not let an app open at switch on, or Google TV shows
-   first after a restart, tell them to open Couch TV Setup, pick the TV and tick **Keep this computer on** on the last screen.
-   The Helper sees the TV come on and opens Couch TV in a few seconds, and leaves an input or an app alone.
+   first after a restart: **option A or C:** tell them to open Couch TV Setup, pick the TV and tick **Keep this computer on**
+   on the last screen. The Helper sees the TV come on and opens Couch TV in a few seconds, and leaves an input or an app alone.
+   **Option B:** the bridge's `open_on_power_on` (step 7) does this. Do not also turn on Setup's Helper on the same computer:
+   both use port 5400.
 10. Hand over in plain words: how to rearrange apps (phone, or hold OK on the TV), how to add apps
    (App Store tile), how to change profiles, where the undo is, and for option A that a Google TV
    update may need `apply.sh` once more. Options A and B: if they said yes to update news, a new

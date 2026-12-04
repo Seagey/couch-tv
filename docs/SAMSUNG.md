@@ -17,8 +17,9 @@ Opening by itself at every switch-on and the phone remote need a computer at hom
 
 ## With a computer that stays on: Couch TV Setup
 
-Open Couch TV Setup on the computer, pick your TV, press **Set up the helper**. The helper opens Couch TV every time the
-TV is switched on and runs the phone remote. The steps below are the by-hand way, with the bridge and its terminal.
+First put Couch TV on the TV (the install steps below). Then, with a computer that stays on, open Couch TV Setup, pick
+your TV and press **Set up the helper**, instead of the bridge steps. The helper opens Couch TV every time the TV is
+switched on. The bridge steps below are the by-hand way, with its terminal.
 
 When you switch the TV on: a computer at home that stays on opens Couch TV every time.
 
@@ -126,13 +127,13 @@ TV on the computer:
     declaration that needs it: custom properties written out from their first definition,
     `-webkit-` prefixes, `display: -webkit-flex`. A newer engine takes the original, which comes
     last.
-  - This TV keeps another app's icon file to itself (`file:///opt/usr/apps/...`) to couch-tv, so a
+  - This TV does not share another app's icon file (`file:///opt/usr/apps/...`) with couch-tv, so a
     tile whose picture fails shows the app's name instead, and on `html.old-engine` the Settings and
     More apps line icons (inline SVG, which it did not draw) become pictures of the same drawing.
   - It lists Netflix as `RN1MCdNq8t.Netflix` and Prime Video as `evKhCgZelL.AmazonIgnitionLauncher2`
     (`bridge/apps.py`), so both get their logos and Netflix shows once.
 
-  Then the home, the apps and Netflix opened quickly. Not tried on it: the bridge, the Night scenes
+  Then the home, the apps and Netflix opened quickly. Tell us how the bridge goes on yours, the Night scenes
   and the phone remote. Netflix ignores Back on its profile page, so Home, Couch TV is the way back.
 
 ## What works and what does not

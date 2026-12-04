@@ -10,7 +10,7 @@
 - **Phone remote only, today.** The bridge can drive the TV: power, keys, volume, inputs, opening the TV's
   apps, and the Claude ask on top of those. **couch-tv's home does not open on a Titan OS TV**, because
   Titan OS only runs a web page that is a Titan app, and that needs either a Titan developer account
-  (Titan's DevView app) or a couch-tv app in Titan's store. Couch TV waits on Philips for either. "The home" below says
+  (Titan's DevView app) or a couch-tv app in Titan's store. Until then the phone remote works and the home stays Philips's. "The home" below says
   exactly what is missing and what is already built for it.
 - **Mostly Philips TVs sold in Europe.** Titan OS is on Philips TVs from 2023 in Europe (all of the 2026
   range, and many 2023 to 2025 models below the flagships). Philips TVs are not a normal retail item in
@@ -86,7 +86,7 @@ Tested against the stand in only:
 | Apps | Opens any app the TV lists. Only an app the TV listed is ever sent back to it |
 | What is in front | If the TV says (to check on Titan OS) |
 
-Not built, or waiting on Philips for a Titan app: couch-tv's home (below), typing from the phone, opening a show inside an app
+Not built, or needing a Titan app: couch-tv's home (below), typing from the phone, opening a show inside an app
 (apps open on their own page and you pick the show), "what is playing", screenshots, ADB tools.
 
 ## The home

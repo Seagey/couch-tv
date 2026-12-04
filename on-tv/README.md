@@ -215,7 +215,7 @@ Step by step on a Fire TV Stick, with the things that will save you time: [docs/
 Works on Fire TV sticks, Cubes and TVs that run **Fire OS** (6 on Android 7.1, 7 on Android 9, 8 on
 Android 11). Fire OS 6 (Fire TV Stick 4K 1st gen and older sticks) needs a release newer than 0.3,
 and network debugging on port 5555, because wireless pairing starts at Android 11. It does
-**not** work on the newer sticks that run **Vega OS**, which take apps only through Amazon's store.
+**not** work on the newer sticks that run **Vega OS**, which take no APKs: apps go on with Amazon's Vega tools ([docs/FIRE-VEGA.md](../docs/FIRE-VEGA.md)).
 
 Amazon's launcher stays on, and the Home key starts it by name, so no setting can
 hand the Home key to another app. Instead, with **Use as home screen** on, Couch TV notices

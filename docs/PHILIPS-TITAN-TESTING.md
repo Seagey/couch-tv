@@ -1,10 +1,10 @@
 # Testing couch-tv on a Philips TV with Titan OS
 
-Thank you for offering. You may be the first to run couch-tv on a real Titan OS TV. This
+Thank you for offering. Your report from a real Titan OS TV decides what comes next. This
 guide is the one safe test, and you do not need to be technical to do it. It takes about 15 minutes, most of
 it setting up.
 
-Please know before you start: today this is the **phone remote only**. couch-tv's own home screen waits on a Titan app: it does not
+Please know before you start: today this is the **phone remote only**. couch-tv's own home screen needs a Titan app: it does not
 open on a Titan OS TV (the reasons are in [PHILIPS-TITAN.md](PHILIPS-TITAN.md), "The home"). What you
 send us decides how the remote is finished, and part of it (whether the TV lists Titan's DevView app) tells
 us what a Titan app needs for the home.

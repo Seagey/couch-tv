@@ -16,12 +16,14 @@ class Fake(tv.TV):
     """The TV class with ADB replaced by a script: `fronts` is what each look at the screen says, in order (the last repeats)."""
 
     def __init__(self, cfg, fronts=(), boot=("1",), packages=(tv.HOME_PKG,), start_out="Starting: Intent { cmp=app.couchtv.launcher/.MainActivity }",
-                 link=True):
+                 link=True, switch=""):
         super().__init__(cfg)
         self.fronts, self.boots, self.pkgs, self.start_out = list(fronts), list(boot), set(packages), start_out
         self.sent = []
         self.link = link
         self.adb_ok = link
+        self.switch = switch
+        self.connects = 0
         self.connected = True
         self.POWER_POLL_S = 0
 
@@ -31,8 +33,13 @@ class Fake(tv.TV):
     def is_on(self):
         return self._on if self.connected else None
 
-    async def adb_ready(self):
+    async def adb_connect(self):
+        self.connects += 1
+        self.adb_ok = self.link
         return self.link
+
+    async def adb_ready(self):
+        return self.adb_ok or await self.adb_connect()
 
     async def installed_packages(self):
         return self.pkgs
@@ -40,6 +47,8 @@ class Fake(tv.TV):
     async def adb(self, *args, timeout=15, binary=False):
         cmd = " ".join(args)
         self.sent.append(cmd)
+        if "couchtv_open_on_switch_on" in cmd:
+            return self.switch + "\n"
         if "mCurrentFocus" in cmd:
             f = self.fronts.pop(0) if len(self.fronts) > 1 else (self.fronts[0] if self.fronts else "")
             if f == tv.OURS[0] or f == tv.OURS[1]:
@@ -127,9 +136,40 @@ class Rule(unittest.TestCase):
         t = self.go([HOME, HOME], boot=["0"])
         self.assertFalse(t.opened())
 
-    def test_no_link_opens_nothing(self):
+    def test_no_link_opens_nothing_and_connects_once(self):
         t = self.go([HOME, HOME], link=False)
         self.assertFalse(t.opened())
+        self.assertEqual(t.connects, 1)
+        run(t._open_on_wake())            # the next wake does not ask the TV to "Allow USB debugging?" again
+        self.assertEqual(t.connects, 1)
+
+    def test_known_down_link_is_not_connected_to(self):
+        t = Fake(dict(CFG, open_on_power_on=True), fronts=[HOME, HOME], link=False)
+        t._adb_lost_at = tv.time.monotonic()
+        t.POWER_ADB_POLLS = 3
+        run(t._open_on_wake())
+        self.assertEqual(t.connects, 0)
+        self.assertFalse(t.opened())
+
+    def test_the_tvs_own_switch_off_means_nothing_opens(self):
+        self.assertFalse(self.go([HOME, HOME], switch="0").opened())
+        self.assertTrue(self.go([HOME, HOME], switch="1").opened())
+        self.assertTrue(self.go([HOME, HOME], switch="null").opened())   # missing counts as on
+
+    def test_after_a_lost_link_waits_four_minutes_and_looks_for_two(self):
+        t = Fake(dict(CFG, open_on_power_on=True), fronts=[HOME, HOME], boot=["0"])
+        t._wake_after_loss = True
+        run(t._open_on_wake())
+        self.assertEqual(sum("sys.boot_completed" in c for c in t.sent), 120)
+        t2 = Fake(dict(CFG, open_on_power_on=True), fronts=[HOME, HOME], boot=["0"])
+        run(t2._open_on_wake())
+        self.assertEqual(sum("sys.boot_completed" in c for c in t2.sent), 40)
+
+    def test_slow_boot_after_loss_still_opens(self):
+        t = Fake(dict(CFG, open_on_power_on=True), fronts=["com.android.settings"] * 50 + [HOME, HOME], boot=["0"] * 90 + ["1"])
+        t._wake_after_loss = True
+        run(t._open_on_wake())
+        self.assertTrue(t.opened())
 
     def test_falls_back_to_the_phone_remote_app(self):
         t = self.go([HOME, HOME], packages=(tv.ONTV_PKG,))
@@ -169,11 +209,19 @@ class Wake(unittest.TestCase):
         self.power(True)
         self.assertEqual(self.starts, 1)
 
-    def test_link_lost_and_back_is_a_wake(self):
+    def test_link_lost_for_a_while_and_back_is_a_wake(self):
+        self.t.POWER_LOSS_MIN_S = 0
         self.power(True)
         self.power(True, connected=False)
         self.power(True)
         self.assertEqual(self.starts, 1)
+        self.assertTrue(self.t._wake_after_loss)
+
+    def test_a_short_link_blip_is_not_a_wake(self):
+        self.power(True)
+        self.power(True, connected=False)
+        self.power(True)
+        self.assertEqual(self.starts, 0)
 
     def test_off_setting_does_nothing(self):
         t = Fake(CFG)

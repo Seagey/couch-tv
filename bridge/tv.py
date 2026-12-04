@@ -236,8 +236,16 @@ class TV:
         self._power_task = None
         self.POWER_POLL_S = 2.0    # seconds between looks (tests set 0)
         self.POWER_ADB_POLLS = 20  # how long the ADB link is waited for after a wake (a Google TV closes it after a restart)
-        self.POWER_BOOT_POLLS = 40 # how long a restart is waited for (sys.boot_completed)
+        self.POWER_BOOT_POLLS = 40 # how long boot is waited for (sys.boot_completed)
         self.POWER_LOOK_POLLS = 15 # how long the front is watched for a home that has settled
+        # After a wake that followed a lost link (standby with Wi-Fi off, or a restart) the TV may be slow: a Toshiba starts its
+        # apps about 70 s after boot. Wait up to 4 minutes for boot and look for 2 minutes.
+        self.POWER_BOOT_POLLS_LOSS = 120
+        self.POWER_LOOK_POLLS_LOSS = 60
+        self.POWER_LOSS_MIN_S = 60.0   # a link lost for less than this is a blip, not a wake
+        self._lost_at = None
+        self._wake_after_loss = False
+        self._power_adb_failed = False  # the one connect this feature makes failed: never ask "Allow USB debugging?" again until ADB works
         # Per-TV state the server keeps (what is playing, sleep timer, picture mode, ...).
         self.state = {"playing": {"item": None}, "media_now": {}, "seen_playing": {},
                       "sleep": {"ends": None, "handle": None}, "waking": {"on": False},
@@ -470,8 +478,17 @@ class TV:
         standby that switched Wi-Fi off). The bridge starting with the TV already on is not a wake."""
         on = self.is_on
         linked = bool(self.connected)
-        if on is False or (self._was_linked and not linked):
+        now = time.monotonic()
+        if on is False:
             self._seen_off = True
+        if self._was_linked and not linked:
+            self._lost_at = now
+        if linked and not self._was_linked and self._lost_at is not None:
+            # the link is back: a wake only if it was down for more than a blip (standby that switched Wi-Fi off, or a restart)
+            if now - self._lost_at > self.POWER_LOSS_MIN_S:
+                self._seen_off = True
+                self._wake_after_loss = True
+            self._lost_at = None
         self._was_linked = linked
         if on is True and self._seen_off:
             self._seen_off = False
@@ -522,19 +539,46 @@ class TV:
         out = await self.adb("shell", "am", "start", "-n", act, "--ez", OWN_OPEN_EXTRA, "true", timeout=10) or ""
         return "Starting: Intent" in out and not _START_FAILED.search(out)
 
+    async def _own_switch_off(self):
+        """The TV's own switch (Home settings, This TV, "Open Couch TV when the TV comes on") writes couchtv_open_on_switch_on:
+        "0" is off. Missing or anything else is on."""
+        out = (await self.adb("shell", "settings get global couchtv_open_on_switch_on", timeout=8) or "").strip()
+        return out == "0"
+
+    async def _power_link(self):
+        """One connect at most, then watch adb_ok. Never asks "Allow USB debugging?" again after a failed connect, and leaves a link
+        that is known down alone (a Google TV 12 or newer closes the port after a full restart)."""
+        poll = self.POWER_POLL_S
+        if self.adb_ok:
+            self._power_adb_failed = False
+            return True
+        if not self.adb_known_down and not self._power_adb_failed:
+            if await self.adb_connect():
+                return True
+            self._power_adb_failed = True
+            return False
+        for _ in range(self.POWER_ADB_POLLS):
+            if self.adb_ok:
+                self._power_adb_failed = False
+                return True
+            await asyncio.sleep(poll)
+        return False
+
     async def _open_on_wake(self):
-        """The TV came on. Wait for its link, and for a restart to finish, then watch the front: open Couch TV only when it settles
+        """The TV came on. Wait for its link, and for boot to finish, then watch the front: open Couch TV only when it settles
         on the TV's own home (the same package twice in a row). Never over an input, live TV or an app. Never raises."""
         poll = self.POWER_POLL_S
+        after_loss, self._wake_after_loss = self._wake_after_loss, False
+        boot_polls = self.POWER_BOOT_POLLS_LOSS if after_loss else self.POWER_BOOT_POLLS
+        look_polls = self.POWER_LOOK_POLLS_LOSS if after_loss else self.POWER_LOOK_POLLS
         try:
-            for _ in range(self.POWER_ADB_POLLS):
-                if await self.adb_ready():
-                    break
-                await asyncio.sleep(poll)
-            else:
+            if not await self._power_link():
                 self._power_note("TV came on, no ADB link to look with, left alone")
                 return
-            for _ in range(self.POWER_BOOT_POLLS):
+            if await self._own_switch_off():
+                self._power_note("TV came on, the TV's own switch is off, left alone")
+                return
+            for _ in range(boot_polls):
                 boot = (await self.adb("shell", "getprop sys.boot_completed", timeout=8) or "").strip()
                 if boot == "1":
                     break
@@ -544,7 +588,7 @@ class TV:
                 return
             homes = await self._home_packages()
             prev, tried = None, 0
-            for _ in range(self.POWER_LOOK_POLLS):
+            for _ in range(look_polls):
                 pkg = await self._read_front()
                 if pkg in OURS:
                     self._power_note("TV came on, couch-tv already open")

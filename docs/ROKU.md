@@ -22,8 +22,9 @@ itself.
 
 ## With a computer that stays on: Couch TV Setup
 
-Open Couch TV Setup on the computer, pick your TV, press **Set up the helper**. The helper opens Couch TV every time the
-TV is switched on and runs the phone remote. The steps below are the by-hand way, with the bridge and its terminal.
+First put Couch TV on the TV (the install steps below). Then, with a computer that stays on, open Couch TV Setup, pick
+your TV and press **Set up the helper**, instead of the bridge steps. The helper opens Couch TV every time the TV is
+switched on. The bridge steps below are the by-hand way, with its terminal.
 
 When you switch the TV on: a computer at home that stays on opens it every time.
 
@@ -34,8 +35,8 @@ with no bridge, built and sideloaded from a Windows PC; thanks mjiles, [#152](ht
 It installed, opened as Couch TV, rotated the scenes and showed the clock and date with no BrightScript
 errors. **Roku OS 16 refuses a channel's own ECP calls** (`127.0.0.1:8060`, `query/apps` and `launch/<id>`
 answer 403 whatever Control by mobile apps is set to), so the no bridge dock was empty and apps would not
-open. That is fixed with `--apps-from` (step 3) and a direct launch. Everything below the line "Not checked
-on a real Roku" is still not seen on a real one, including the bridge path and the power on hook.
+open. That is fixed with `--apps-from` (step 3) and a direct launch. Everything below the line "To check
+on a real Roku" is for you to check on yours, including the bridge path and the power on hook: tell us how they go.
 
 **A second real Roku TV has run it too** (a TCL 6-Series, model G209X, Roku OS 16.0.4, channel only with no
 bridge; thanks abishek-oss, [#375](https://github.com/Seagey/couch-tv/pull/375)). `--install` failed there
@@ -71,7 +72,7 @@ These two pictures come from that simulator, with made up shows and no real Roku
 
 ![Golden hour, Waterline, Fog and Dawn on a Roku, in a simulator](screens/roku-simulator-scenes.jpg)
 
-**Not checked on a real Roku** (the first real TV ran the channel only, with no bridge), and the most likely places for a surprise:
+**To check on a real Roku** (the first real TV ran the channel only, with no bridge), and the most likely places for a surprise:
 
 - Whether the app ids and deep links below open what they should. Only Netflix 12, YouTube 837, Hulu 2285
   and Prime Video 13 were confirmed to be ids from pages that were read, and no deep link has been tried.

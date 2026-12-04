@@ -23,8 +23,9 @@ nothing opens couch-tv for you when the TV comes on.
 
 ## With a computer that stays on: Couch TV Setup
 
-Open Couch TV Setup on the computer, pick your TV, press **Set up the helper**. The helper opens Couch TV every time the
-TV is switched on and runs the phone remote. The steps below are the by-hand way, with the bridge and its terminal.
+First put Couch TV on the TV (the install steps below). Then, with a computer that stays on, open Couch TV Setup, pick
+your TV and press **Set up the helper**, instead of the bridge steps. The helper opens Couch TV every time the TV is
+switched on. The bridge steps below are the by-hand way, with its terminal.
 
 When you switch the TV on: a computer at home that stays on opens it every time.
 

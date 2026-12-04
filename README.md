@@ -106,7 +106,7 @@ A is the TV home only, B adds the computer bridge, C lives on the TV ([the three
 | [Google TV](docs/PLATFORMS.md#google-tv-and-android-tv) | Yes | Yes | Partial | Couch TV opens when you switch the TV on. After a full restart Google TV may show first; Couch TV Setup on a computer that stays on opens Couch TV every time |
 | [Google TV box](docs/PLATFORMS.md#google-tv-and-android-tv) | Yes | Yes | Partial | Same as Google TV: Couch TV opens when you switch it on, and a computer with Couch TV Setup left on opens it every time |
 | [Older Android TV](docs/PLATFORMS.md#google-tv-and-android-tv) | Yes | Yes | Yes | Couch TV opens when you switch the TV on. A computer with Couch TV Setup left on opens it every time |
-| [Android 6 TV](docs/PLATFORMS.md#all-tvs-in-one-table) | Works with 0.13 or later | Not reported | Works with 0.13 or later | Couch TV opens when you switch the TV on. A computer with Couch TV Setup left on opens it every time |
+| [Android 6 TV](docs/PLATFORMS.md#all-tvs-in-one-table) | Works with 0.13 or later | Not reported | Works with 0.13 or later | Couch TV opens when you switch the TV on (it is the home). Couch TV Setup needs Android 7.1 or newer |
 | [XGIMI projector](docs/PLATFORMS.md#all-tvs-in-one-table) | Yes | Not reported | Yes | Couch TV opens when you switch it on. A computer with Couch TV Setup left on opens it every time |
 | [Nvidia Shield](docs/PLATFORMS.md#google-tv-and-android-tv) | Yes | Yes | Yes | Couch TV opens when you switch it on. A computer with Couch TV Setup left on opens it every time |
 | [Fire TV on Fire OS](docs/PLATFORMS.md#fire-tv-on-fire-os) | Partial | Partial | Partial | Amazon's home shows first, then Couch TV takes over. A computer with Couch TV Setup left on opens Couch TV every time |
@@ -115,7 +115,7 @@ A is the TV home only, B adds the computer bridge, C lives on the TV ([the three
 | [LG](docs/PLATFORMS.md#lg) | App only | As an app | No | A computer at home that stays on opens it every time |
 | [Roku](docs/PLATFORMS.md#roku) | App only | As a channel | No | A computer at home that stays on opens it every time |
 | [Hisense VIDAA](docs/PLATFORMS.md#hisense-vidaa) | App only | With a computer at home | No | A computer at home that stays on opens it every time |
-| [Philips with Titan OS](docs/PLATFORMS.md#philips-with-titan-os) | Needs a Titan app from Philips's store | Remote only, with a computer at home | No | The phone remote works now. The home opens at switch on once there is a Titan app, from a computer at home that stays on |
+| [Philips with Titan OS](docs/PLATFORMS.md#philips-with-titan-os) | Needs a Titan app, from Titan's store or a Titan developer account | Remote only, with a computer at home | No | The phone remote works now. The home opens at switch on once there is a Titan app, from a computer at home that stays on |
 | [Older Philips with Saphi](docs/PLATFORMS.md#older-philips-with-saphi) | No | With a computer at home | No | A computer at home that stays on opens it in the TV's browser every time |
 | [VIZIO](docs/PLATFORMS.md#vizio) | No | The phone remote, with a computer left on at home (the home opened in the TV's web view by hand on one set) | No | A computer at home that stays on runs the phone remote; the home opens in the TV's web view when you run the script |
 | [Panasonic Viera](docs/PLATFORMS.md#panasonic-viera) | No | With a computer at home | No | A computer at home that stays on opens it every time |

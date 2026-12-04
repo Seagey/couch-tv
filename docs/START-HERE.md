@@ -141,8 +141,9 @@ You get couch-tv as an app on the Samsung, opened from the apps row. Samsung's H
 opens Samsung's menu. You need a Mac or Windows computer for about 30 minutes, and a free Samsung
 account. The computer is only needed for the setup.
 
-**With a computer that stays on:** open Couch TV Setup, pick your TV, press **Set up the helper**. That is the
-quickest way, and the helper opens Couch TV every time the TV is switched on. The steps below are the by-hand way.
+**With a computer that stays on:** first put Couch TV on the TV (steps 1 to 8 below). Then open Couch TV Setup, pick
+your TV and press **Set up the helper**, instead of the bridge steps. The helper opens Couch TV every time the TV is
+switched on. The bridge steps in [SAMSUNG.md](SAMSUNG.md) are the by-hand way.
 
 1. On the computer, download **couch-tv-samsung-setup.zip** from
    [the Releases page](https://github.com/Seagey/couch-tv/releases/latest) and unzip it.

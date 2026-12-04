@@ -543,7 +543,7 @@ Off unless you switch it on for someone. A kids profile's home shows only a shel
 ### 12 November 2026: Philips, Panasonic and Fire TV on Vega OS, built from the makers' documents
 
 Four more paths, each with a computer at home that stays on, and on each the maker's own Home button still opens the maker's home:
-- **Philips with Titan OS:** the phone remote (power, keys, volume, inputs, apps; one real TV has answered the read only check, pairing is still to be tried). couch-tv's home needs a Titan app, from Titan's store or its DevView developer app, which Couch TV is waiting on Philips for ([PHILIPS-TITAN.md](PHILIPS-TITAN.md)).
+- **Philips with Titan OS:** the phone remote (power, keys, volume, inputs, apps; one real TV has answered the read only check, pairing is still to be tried). couch-tv's home needs a Titan app, from Titan's store or a Titan developer account (DevView); until then the home stays Philips's ([PHILIPS-TITAN.md](PHILIPS-TITAN.md)).
 - **Older Philips with Saphi:** the phone remote, and couch-tv's page in the TV's browser where the set offers one ([PHILIPS-SAPHI.md](PHILIPS-SAPHI.md)).
 - **Panasonic Viera (My Home Screen):** the phone remote, and couch-tv's page opens itself in the TV's browser ([PANASONIC.md](PANASONIC.md)).
 - **Fire TV on Vega OS:** an app you build once with Amazon's free tools, opened by the bridge ([FIRE-VEGA.md](FIRE-VEGA.md)).
@@ -582,7 +582,7 @@ Both TV apps now install on Android 7.1, so the Fire TV Stick 4K (1st gen) and o
 
 ### 1 November 2026: LG TVs
 
-couch-tv now has an LG version, done the same way as the Samsung one: it goes on your LG as an app through LG's Developer Mode, and the computer at home opens it every time the TV is switched on. It was built from LG's own documentation and tested against a stand-in, so if you have an LG, you would be among the first to run it: give this repo to your agent, and please open an issue saying how it went. Setup and limits: [LG.md](LG.md). (It has since run on ten real LGs.)
+couch-tv now has an LG version, done the same way as the Samsung one: it goes on your LG as an app through LG's Developer Mode, and the computer at home opens it every time the TV is switched on. It was built from LG's own documentation and tested against a stand-in, so if you have an LG, give this repo to your agent, and please open an issue saying how it went. Setup and limits: [LG.md](LG.md). (It has since run on ten real LGs.)
 
 ## October 2026
 

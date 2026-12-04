@@ -1,8 +1,7 @@
 # Which TVs work
 
-Research from public sources (linked below). Only Google TV has been tested
-by the author. Everything else is what the sources say (Samsung and LG have since run on real
-TVs, see their pages, and so has Hisense VIDAA; Philips Titan OS has answered a read only check on one real TV but is not paired; Roku has run as a channel on one real TV, with no bridge; Philips Saphi, VIZIO and Panasonic have not run on a real TV; on TiVo OS the keys and the way to couch-tv's page ran on one real JVC, sent by hand, see [TIVO.md](TIVO.md)).
+Research from public sources (linked below). Google TV is the one the author runs. Everything else is what the sources say (Samsung and LG have since run on real
+TVs, see their pages, and so has Hisense VIDAA; Philips Titan OS has answered a read only check on one real TV but is not paired; Roku has run as a channel on one real TV, with no bridge; Philips Saphi and Panasonic are built from the maker's documentation, so tell us how they go on yours; VIZIO's home has run on one set; on TiVo OS the keys and the way to couch-tv's page ran on one real JVC, sent by hand, see [TIVO.md](TIVO.md)).
 
 - **A. TV home only:** an app replaces the TV's home screen.
 - **B. Computer bridge:** a computer at home controls the TV with the Android TV Remote protocol
@@ -30,7 +29,7 @@ TVs, see their pages, and so has Hisense VIDAA; Philips Titan OS has answered a 
 | LG (webOS) | Home screen: root only, fragile. As an app: while Developer Mode lasts ([LG.md](LG.md)) | As an app the bridge opens on power-on, like Samsung. Built, and run on thirteen real LGs so far ([LG.md](LG.md)) | No |
 | Roku (TV or box) | App only (a sideloaded channel), while Developer Mode is on | As a channel the bridge opens on power-on, like Samsung and LG. Built from Roku's documentation. The channel has run on two real Roku TVs (Roku OS 16, no bridge; Roku OS 16 refuses a channel's own ECP, so there the app list is baked in at build time with `--apps-from`). The bridge, the power on hook and deep links are **built from Roku's documentation; tell us how they go on yours** ([ROKU.md](ROKU.md)) | No |
 | Hisense VIDAA | App only: a Couch TV tile on firmware that still allows it, else the TV's browser | With a computer at home that stays on: a page the bridge opens on power-on, like Samsung and LG (VIDAA's Home button still opens VIDAA's home unless you turn on `keep_home`). Confirmed on a real Hisense 55U7N, VIDAA 9 ([VIDAA.md](VIDAA.md), #128). On older firmware (P0218) it connects, pairs and opens itself from a saved browser bookmark, but that TV Browser gives the page a mouse cursor only, so you point and click, couch-tv's own settings and app management are reached from a computer or phone, not from the couch, and loading is slow; for the full experience plug in a Google TV streamer (thanks trentosc, #131) | No |
-| Philips on Titan OS (mostly Europe, from 2023) | Needs a Titan app (Titan's store or DevView), which Couch TV is waiting on Philips for | With a computer at home that stays on: the phone remote works now (power, keys, volume, inputs, opening apps); the home opens once there is a Titan app. Checked on a real TV, a 43PUS8909/12 ([PHILIPS-TITAN.md](PHILIPS-TITAN.md)) | No |
+| Philips on Titan OS (mostly Europe, from 2023) | Couch TV's home needs a Titan app, from Titan's store or a Titan developer account. Until then the phone remote works and the home stays Philips's | With a computer at home that stays on: the phone remote works now (power, keys, volume, inputs, opening apps); the home opens once there is a Titan app. Checked on a real TV, a 43PUS8909/12 ([PHILIPS-TITAN.md](PHILIPS-TITAN.md)) | No |
 | Older Philips with Saphi (about 2015 to 2019, not Android) | No | With a computer at home that stays on: phone remote, and couch-tv's page opens in the TV's browser if your set offers it; no real home screen (Philips's Home button still opens Philips's menu). Depends on the model and firmware ([PHILIPS-SAPHI.md](PHILIPS-SAPHI.md)) | No |
 | VIZIO (SmartCast, VIZIO OS) | No (no browser, no sideloading) | **Phone remote only**, with a computer at home that stays on: power, volume, inputs and opening apps; couch-tv's home page opens in the TV's web view only when you run the script. ([VIZIO.md](VIZIO.md)) | No |
 | Panasonic Viera (My Home Screen, older Vieras) | No | With a computer at home that stays on: phone remote and a page that opens itself in the TV's browser (Panasonic's Home button still opens Panasonic's home) ([PANASONIC.md](PANASONIC.md)) | No |
@@ -66,7 +65,7 @@ Reported by users. Each line is what someone said worked on their own device.
   running**, set up from Windows with `samsung/build.py` (no `--bridge`) and Apps2Samsung, Classic
   look. The oldest Samsung so far. Its browser needed the old-engine fixes in
   [SAMSUNG.md](SAMSUNG.md) ("On a real 2016 TV"); without them the home is a black screen. Apps whose
-  own icon the TV will not share show their name. The bridge and the Night scenes were not tried.
+  own icon the TV will not share show their name. Tell us how the bridge and the Night scenes go on yours.
 - **Samsung UE49NU8005 (NU8000, 2018, Tizen 4.0): works as an app the bridge opens**, reported by
   cvrpierre with the bridge on Ubuntu (Python 3.14). Its One Remote has
   no number keys, and 1 2 3 4 5 on its on-screen 123 pad did not open the Developer Mode box here;
@@ -116,7 +115,7 @@ Reported by users. Each line is what someone said worked on their own device.
     ahead of couch-tv's 0). `apply.sh` switched the wizard back on ("an older couch-tv had switched it off")
     and, finding no Google launcher, did not switch the Home button watch on. After
     `pm disable-user --user 0 com.google.android.tungsten.setupwraith` the Home key, a restart and the remote's
-    Home button all came back to couch-tv (undo with `pm enable`). Not tried: whether `apply.sh` alone is enough
+    Home button all came back to couch-tv (undo with `pm enable`). To check: whether `apply.sh` alone is enough
     with the wizard left on.
 - **Hisense based VU TV FFM (Indian market, Android 11, MediaTek, Google TV home): works with option A**,
   reported by Prabhakar92 on 0.12. The TV's own Google TV home shows for a few seconds at power on before
