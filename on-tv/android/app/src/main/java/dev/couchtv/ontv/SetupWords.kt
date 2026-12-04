@@ -96,7 +96,7 @@ object SetupWords {
     fun homeStepSecond(step: SetupSteps.HomeStep): String = if (step == SetupSteps.HomeStep.EXPLAIN) MORE_HELP else SKIP
 
     const val OPEN_TITLE = "Open your new home"
-    const val OPEN_LINE = "Pick a design or start with Couch Original. You can change it any time from your phone or computer."
+    const val OPEN_LINE = "Pick a design or start with Couch original. You can change it any time from your phone or computer."
     const val OPEN_BUTTON = "Open the home"
     /** The green note on step 2, only when step 1 really made Couch TV the home. */
     const val HOME_DONE = "Couch TV is your home"

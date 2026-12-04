@@ -99,7 +99,7 @@ class SetupWordsTest {
         assertEquals("Next", SetupWords.homeStepButton(SetupSteps.HomeStep.EXPLAIN))
         assertEquals("More help", SetupWords.homeStepSecond(SetupSteps.HomeStep.EXPLAIN))
         assertEquals("Open your new home", SetupWords.OPEN_TITLE)
-        assertEquals("Pick a design or start with Couch Original. You can change it any time from your phone or computer.", SetupWords.OPEN_LINE)
+        assertEquals("Pick a design or start with Couch original. You can change it any time from your phone or computer.", SetupWords.OPEN_LINE)
         assertEquals("Open the home", SetupWords.OPEN_BUTTON)
         assertEquals("Couch TV is ready", SetupWords.READY_TITLE)
         assertEquals("Press Home on your remote, or open your home from here.", SetupWords.readyLine(true))
@@ -124,7 +124,7 @@ class SetupWordsTest {
 
     @Test fun theStepsHandOverToTheHomesWelcome() {
         // the home's first-run welcome (tv-home/web, first-run-welcome) offers a design code or Couch Original
-        assertTrue(SetupWords.OPEN_LINE.contains("design") && SetupWords.OPEN_LINE.contains("Couch Original"))
+        assertTrue(SetupWords.OPEN_LINE.contains("design") && SetupWords.OPEN_LINE.contains("Couch original"))
     }
 
     @Test fun moreHelpGivesBothWaysRound() {
