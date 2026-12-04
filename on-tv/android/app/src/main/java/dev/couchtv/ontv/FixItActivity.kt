@@ -26,23 +26,25 @@ class FixItActivity : Activity() {
         val fixes = ArrayList<View>()
         // Android 13 and newer, installed by hand: Allow restricted settings comes before the accessibility and overlay switches
         if (m.restricted && m.sdk >= 33 && m.appInfoScreen && ((m.watchBuild && !m.watch && m.accessScreen) || (!m.play && !m.overlay && m.overlayScreen)))
-            fixes.add(look.pill("Open App info", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.appInfoIntent(this)) }))
+            fixes.add(look.pill("Open App info", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.appInfoIntent(this)) }))
         if (m.watchBuild && !m.watch && m.accessScreen) {
             if (checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                fixes.add(look.pill("Turn on the watch now", SetupLook.Kind.INK, small = true, on = { SelfRepair.clearDeclined(this); FireHome.selfEnableWatchNow(); finish() }))
+                fixes.add(look.pill("Turn on the watch now", SetupLook.Kind.INK, couch = true, on = { SelfRepair.clearDeclined(this); FireHome.selfEnableWatchNow(); finish() }))
             }
-            fixes.add(look.pill("Open Accessibility", SetupLook.Kind.GHOST, small = true, on = { DisclosureActivity.openAccessibility(this) }))
+            fixes.add(look.pill("Open Accessibility", SetupLook.Kind.GHOST, couch = true, on = { DisclosureActivity.openAccessibility(this) }))
         }
-        if (WakeRules.powerOnPath(WakeReturn.brand(this)) != null && m.settingsScreen) fixes.add(look.pill("Open Settings", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.settingsIntent()) }))
-        if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(look.pill("Open Display over other apps", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.overlayIntent(this)) }))
-        if (!m.play && !m.usage && m.usageScreen) fixes.add(look.pill("Open Usage access", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.usageIntent()) }))
-        fixes.chunked(2).forEach { row -> card.addView(look.actions(*row.toTypedArray()), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(8) }) }
+        if (WakeRules.powerOnPath(WakeReturn.brand(this)) != null && m.settingsScreen) fixes.add(look.pill("Open Settings", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.settingsIntent()) }))
+        if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(look.pill("Open Display over other apps", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.overlayIntent(this)) }))
+        if (!m.play && !m.usage && m.usageScreen) fixes.add(look.pill("Open Usage access", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.usageIntent()) }))
+        // one per row: 24 sp words such as "Open Display over other apps" need the card's full width
+        fixes.forEach { f -> card.addView(look.actions(f), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(8) }) }
 
-        val done = look.pill("Done", SetupLook.Kind.INK, on = { finish() })
-        val never = look.pill("Do not show again", SetupLook.Kind.GHOST, on = { WakeReturn.neverAgain(this); finish() })
+        val done = look.pill("Done", SetupLook.Kind.INK, couch = true, on = { finish() })
+        val never = look.pill("Do not show again", SetupLook.Kind.GHOST, couch = true, on = { WakeReturn.neverAgain(this); finish() })
         card.addView(look.actions(done, never), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(24) })
         setContentView(look.screen(card, null))
-        done.requestFocus()
+        // the first button on the card gets focus (the first fix, else Done)
+        (fixes.firstOrNull() ?: done).requestFocus()
     }
 
     private fun open(i: Intent) { runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }

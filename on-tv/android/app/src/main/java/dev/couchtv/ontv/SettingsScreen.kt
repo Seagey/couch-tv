@@ -217,7 +217,7 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
     private fun wakePanel() = column().apply {
         addView(h2(SetupWords.WAKE_ITEM))
         addView(para(SetupWords.WAKE_LINE))
-        wakeButton = look.pill(SetupWords.WAKE_OFF_BUTTON, SetupLook.Kind.INK) { on.wake() }
+        wakeButton = look.pill(SetupWords.WAKE_OFF_BUTTON, SetupLook.Kind.INK, couch = true) { on.wake() }
         addView(look.actions(wakeButton))
     }
 

@@ -25,18 +25,18 @@ class FixItActivity : Activity() {
     }
 
     private fun button(t: String, filled: Boolean, on: () -> Unit) = TextView(this).apply {
-        text = t; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22f); gravity = Gravity.CENTER; isFocusable = true; isClickable = true
+        text = t; setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f); gravity = Gravity.CENTER; isFocusable = true; isClickable = true
         setTextColor(if (filled) Color.WHITE else Color.rgb(20, 24, 40)); typeface = Typeface.DEFAULT_BOLD
-        setPadding(dp(28), dp(12), dp(28), dp(12))
+        setPadding(dp(36), dp(16), dp(36), dp(16)); minHeight = dp(72)
         fun look(focused: Boolean) {
             background = GradientDrawable().apply {
                 cornerRadius = dp(40).toFloat()
                 setColor(if (filled) Color.rgb(20, 24, 40) else Color.rgb(232, 236, 244))
-                if (focused) setStroke(dp(4), Color.rgb(255, 196, 0))
+                if (focused) setStroke(dp(6), Color.rgb(255, 196, 0))
             }
         }
         look(false)
-        setOnFocusChangeListener { _, f -> look(f) }
+        setOnFocusChangeListener { v, f -> look(f); v.animate().scaleX(if (f) 1.06f else 1f).scaleY(if (f) 1.06f else 1f).setDuration(140).start() }
         setOnClickListener { on() }
     }
 
@@ -63,7 +63,7 @@ class FixItActivity : Activity() {
         if (WakeRules.powerOnPath(WakeReturn.brand()) != null && m.settingsScreen) fixes.add(button("Open Settings", false) { open(WakeReturn.settingsIntent()) })
         if (!m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(button("Open Display over other apps", false) { open(WakeReturn.overlayIntent(this)) })
         if (!m.usage && m.usageScreen) fixes.add(button("Open Usage access", false) { open(WakeReturn.usageIntent()) })
-        fixes.chunked(2).forEach { r ->
+        fixes.chunked(1).forEach { r ->
             val fr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             r.forEachIndexed { i, v -> fr.addView(v, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) leftMargin = dp(16) }) }
             card.addView(fr, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) })
@@ -76,6 +76,6 @@ class FixItActivity : Activity() {
         val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(Color.rgb(196, 214, 238)) }
         frame.addView(card, android.widget.FrameLayout.LayoutParams(dp(900), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(frame)
-        done.requestFocus()
+        (fixes.firstOrNull() ?: done).requestFocus()
     }
 }

@@ -78,8 +78,8 @@ class SetupLook(val c: Context) {
      * little; the ring's room is kept around it always, so nothing moves when focus comes or goes.
      * surface: the colour behind it (the ring's gap).
      */
-    fun pill(t: String, kind: Kind = Kind.INK, small: Boolean = false, surface: Int = PAPER, on: () -> Unit = {}) = TextView(c).apply {
-        text = t; typeface = semiFace; sizeDp(if (small) 15f else 18f); gravity = Gravity.CENTER; maxLines = 1
+    fun pill(t: String, kind: Kind = Kind.INK, small: Boolean = false, surface: Int = PAPER, couch: Boolean = false, on: () -> Unit = {}) = TextView(c).apply {
+        text = t; typeface = semiFace; if (couch) setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f) else sizeDp(if (small) 15f else 18f); gravity = Gravity.CENTER; maxLines = 1
         setTextColor(if (kind == Kind.INK) Color.WHITE else if (kind == Kind.LINK) INK_2 else INK)
         if (kind == Kind.LINK) paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
         val ring = px(4); val gap = px(4)
@@ -99,15 +99,15 @@ class SetupLook(val c: Context) {
             if (kind == Kind.LINK) setTextColor(if (has) INK else INK_2)
         }
         paint(false)
-        val h = if (small) 40 else 56
-        val padX = if (kind == Kind.LINK) 14 else if (small) 18 else 30
+        val h = if (couch) 64 else if (small) 40 else 56
+        val padX = if (kind == Kind.LINK) 14 else if (couch) 36 else if (small) 18 else 30
         setPadding(px(padX) + ring + gap, 0, px(padX) + ring + gap, 0)
         minHeight = px(h) + 2 * (ring + gap); minimumHeight = minHeight
         isFocusable = true; isClickable = true
         setOnClickListener { on() }
         setOnFocusChangeListener { v, has ->
             paint(has)
-            v.animate().scaleX(if (has) 1.06f else 1f).scaleY(if (has) 1.06f else 1f).setDuration(140).start()
+            v.animate().scaleX(if (has) (if (couch) 1.08f else 1.06f) else 1f).scaleY(if (has) (if (couch) 1.08f else 1.06f) else 1f).setDuration(140).start()
         }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
