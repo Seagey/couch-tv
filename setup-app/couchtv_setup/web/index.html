@@ -95,6 +95,7 @@
   <!-- find -->
   <section data-step="find">
     <h1>Which TV is yours?</h1>
+    <p class="notice wake-lost" hidden></p>
     <p class="lede" id="find-status">Looking on your Wi-Fi…</p>
     <div id="found" class="grid"></div>
     <div id="find-help" class="card empty" hidden>
@@ -388,7 +389,11 @@
       <summary><svg viewBox="0 0 12 12" aria-hidden="true"><use href="#chev"/></svg>What will change</summary>
       <ul class="checks">
         <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Installs Couch TV and makes it your home screen.</li>
-        <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Keeps Couch TV in front when the TV home appears.</li>
+        <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Switches on a Home button watch, so Couch TV stays in front when the TV home appears.</li>
+        <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Lets Couch TV open itself when the TV comes on: Display over other apps and Usage access.</li>
+        <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Checks the TV's Power on setting, and gives you one step to do on the TV if Setup does not find it.</li>
+        <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Tests a sleep and wake, if you leave it ticked below.</li>
+        <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Offers one tick at the end: keep this computer on, so Couch TV opens when the TV turns on to its home. Nothing is added to this computer until you press Done.</li>
         <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>Keeps your apps, logins and settings. Nothing is deleted.</li>
         <li><span class="tick-icon"><svg aria-hidden="true"><use href="#check"/></svg></span>You can take it off again any time.</li>
       </ul>
@@ -401,6 +406,8 @@
       <label class="tick"><input type="radio" name="ha-send" id="ha-send-keep" value="keep" checked> Keep what the TV has</label>
     </fieldset>
     <label class="tick" hidden><input type="checkbox" id="ambient"> Switch off ambient mode</label>
+    <label class="tick"><input type="checkbox" id="sleep-test" checked> Test a sleep and wake. The TV will turn off and on for a moment, and a connected soundbar may too.</label>
+    <label class="tick"><input type="checkbox" id="restart-test"> Also test a full restart. The TV restarts and this takes about two minutes.</label>
     <p class="notice" id="plan-account" hidden></p>
     <p class="small" id="tcl-note" hidden><b>TCL:</b> after setting up, open the TV's <b>Settings, Accessibility</b> and check both Couch TV services are switched on. On TCL TVs that keeps Couch TV as the home after a restart.</p>
     <div class="planact">
@@ -459,6 +466,12 @@
         <button class="iconbtn" id="check-go" type="button" title="Check the TV again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.4-5.7M20 4v5h-5"/></svg><span class="sr">Check the TV again</span></button>
       </div>
       <p class="lede" id="fin-lede" hidden></p>
+      <div class="card flat" id="wake-row" hidden>
+        <label class="tick"><input type="checkbox" id="wake-on"> Keep this computer on so Couch TV opens when the TV turns on to its home</label>
+        <p class="small" id="wake-explain"></p>
+        <div class="actions"><button class="btn go" id="wake-done" type="button"><span>Done</span></button></div>
+        <p class="small" id="wake-line" aria-live="polite" hidden></p>
+      </div>
       <div class="tiles">
         <button class="tile p" id="connect-all-go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><div><b>Connect everything</b><small>Lights, speakers, calendar</small></div></button>
         <a class="tile" id="studio-cta" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><div><b id="studio-cta-text">Design my TV</b><small>Opens the editor</small></div></a>
@@ -469,6 +482,7 @@
       <p class="small helperline" hidden><span class="hl-text"></span> <button class="info" type="button" data-info="helper-info" aria-label="More about this">i</button></p>
       <p class="infotext" id="helper-info" hidden>Pause it or turn it off from its icon in the menu bar or tray, or from More.</p>
       <p class="notice" id="done-line" aria-live="polite" hidden></p>
+      <p class="notice wake-lost" hidden></p>
       <div class="card flat linkpanel" id="fl-panel" hidden>
         <h2>Sign in to link this TV</h2>
         <div id="fl-ask">
@@ -483,9 +497,17 @@
     </div>
   </section>
 
+  <section data-step="poweron" class="sheet">
+    <h1>One thing to do on the TV</h1>
+    <p class="lede" id="power-words"></p>
+    <p class="small">This setting lives in the TV's own menu. It is what makes Couch TV the first thing you see when the TV turns on.</p>
+    <div class="actions"><button class="btn go" id="power-go" type="button"><span>Done</span></button></div>
+  </section>
+
   <section data-step="whatdone" class="sheet">
     <h1>What was done</h1>
     <ul class="ticks small" id="done-account" hidden></ul>
+    <ul class="ticks small" id="done-autostart" hidden></ul>
     <p class="small" id="whatdone-none">Nothing to show yet.</p>
     <div class="card session" id="session-box" hidden>
       <h3>TVs set up in this session</h3>

@@ -12,10 +12,13 @@ import json
 import os
 import re
 import secrets
+import threading
+import time
 from pathlib import Path
 
 from .. import paths
 
+_LOCK = threading.RLock()     # the helper's watcher threads and its tick both write the wake list
 FILE = "helper.json"
 BRIDGE_FILE = "helper-bridge-config.json"
 MODES = ("once", "helper")
@@ -31,7 +34,8 @@ def _dir(data=None):
 
 def default():
     return {"v": 1, "mode": "once", "autostart": False, "port": DEFAULT_PORT, "pairing_key": "", "tvs": [],
-            "allow_sleep": False, "updates": True, "declined": False}
+            "allow_sleep": False, "updates": True, "declined": False, "wake_tvs": [],
+            "wake_autostart": False}
 
 
 def load(data=None):
@@ -47,6 +51,7 @@ def load(data=None):
     cfg["autostart"] = raw.get("autostart") is True
     cfg["allow_sleep"] = raw.get("allow_sleep") is True
     cfg["updates"] = raw.get("updates") is not False
+    cfg["wake_autostart"] = raw.get("wake_autostart") is True    # the "Keep this computer on" tick made the start up item
     cfg["declined"] = raw.get("declined") is True      # the person turned the helper off themselves: Setup never turns it on again by itself
     port = raw.get("port")
     if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535:
@@ -55,7 +60,35 @@ def load(data=None):
     if isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9_-]{12,128}", key):
         cfg["pairing_key"] = key
     cfg["tvs"] = clean_tvs(raw.get("tvs"))
+    cfg["wake_tvs"] = clean_wake_tvs(raw.get("wake_tvs"))
     return cfg
+
+
+def clean_wake_tvs(tvs):
+    """Android and Google TVs the helper opens Couch TV on when they wake (wakewatch.py). Each: ip, name, route ("tcp" or "tls"),
+    port, and key, sid, heard (how the TV is found again when its address changes)."""
+    out, seen = [], set()
+    for t in tvs if isinstance(tvs, list) else []:
+        if not isinstance(t, dict):
+            continue
+        ip = str(t.get("ip") or "")
+        if not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", ip) or ip in seen:
+            continue
+        seen.add(ip)
+        port = t.get("port")
+        port = port if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535 else 5555
+        row = {"ip": ip, "route": "tls" if t.get("route") == "tls" else "tcp", "port": port,
+               "name": re.sub(r"[\x00-\x1f\x7f<>]", "", str(t.get("name") or ""))[:40] or "TV"}
+        if t.get("link") == "rejected":
+            row["link"] = "rejected"      # the TV turned the key down: Setup says so (wakewatch.py)
+        if isinstance(t.get("at"), int) and not isinstance(t.get("at"), bool) and t["at"] > 0:
+            row["at"] = t["at"]           # when Setup saved this TV: the helper asks the TV again when it changes
+        for k in ("key", "sid", "heard"):
+            v = re.sub(r"[\x00-\x1f\x7f<>]", "", str(t.get(k) or ""))[:60]
+            if v:
+                row[k] = v
+        out.append(row)
+    return out
 
 
 def clean_tvs(tvs):
@@ -83,9 +116,10 @@ def _write_private(path, text):
 def save(cfg, data=None):
     p = _dir(data) / FILE
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    _write_private(tmp, json.dumps(cfg, indent=2))
-    os.replace(tmp, p)
+    with _LOCK:       # the helper's threads and its tick save the same file: one at a time, each with its own temp file
+        tmp = p.with_name("%s.%d.%d.tmp" % (p.stem, os.getpid(), threading.get_ident()))
+        _write_private(tmp, json.dumps(cfg, indent=2))
+        os.replace(tmp, p)
     return p
 
 
@@ -182,6 +216,58 @@ def write_bridge_config(known, cfg, data=None):
     p = _dir(data) / BRIDGE_FILE
     _write_private(p, json.dumps(bridge_config(known, cfg), indent=2))
     return p
+
+
+def add_wake_tv(entry, data=None):
+    """An Android or Google TV for the helper to open Couch TV on. A TV already there (same key, or same address) is replaced.
+    A save from Setup carries a new "at", so the helper asks the TV again at once (and the "rejected" note is cleared)."""
+    with _LOCK:
+        cfg = load(data)
+        entry = dict(entry)
+        if "at" not in entry:
+            entry["at"] = int(time.time())
+            entry.pop("link", None)
+        key = entry.get("key")
+        keep = [t for t in cfg["wake_tvs"] if t["ip"] != entry.get("ip") and not (key and t.get("key") == key)]
+        cfg["wake_tvs"] = clean_wake_tvs(keep + [entry])
+        save(cfg, data)
+        return cfg
+
+
+def move_wake_tv(was_ip, entry, data=None):
+    """A TV came back on a new address, in one step so nothing else's save lands in between."""
+    with _LOCK:
+        cfg = load(data)
+        key, new = entry.get("key"), entry.get("ip")
+        keep = [t for t in cfg["wake_tvs"] if t["ip"] not in (was_ip, new) and not (key and t.get("key") == key)]
+        cfg["wake_tvs"] = clean_wake_tvs(keep + [entry])
+        save(cfg, data)
+        return cfg
+
+
+def mark_wake_link(ip, rejected, data=None):
+    """Note in the file whether the TV turned the key down, so Setup can say so. Writes only when it changes."""
+    with _LOCK:
+        cfg = load(data)
+        changed = False
+        for t in cfg["wake_tvs"]:
+            if t["ip"] == ip and (t.get("link") == "rejected") != bool(rejected):
+                if rejected:
+                    t["link"] = "rejected"
+                else:
+                    t.pop("link", None)
+                changed = True
+        if changed:
+            save(cfg, data)
+        return changed
+
+
+def remove_wake_tv(ip=None, key=None, data=None):
+    with _LOCK:
+        cfg = load(data)
+        cfg["wake_tvs"] = [t for t in cfg["wake_tvs"] if not ((ip and t["ip"] == ip) or (key and t.get("key") == key))]
+        save(cfg, data)
+        return cfg
 
 
 def needs_helper(kind):

@@ -89,6 +89,24 @@ class Page(unittest.TestCase):
         pg.click("#tidy-skip")
         uh.reach_done(pg, timeout=30000)
 
+    def test_power_on_is_its_own_screen_after_tidy_and_the_sleep_test_is_asked_first(self):
+        pg = self.open(uh.Harness(power_manual=True))
+        self.to_plan(pg)
+        self.assertTrue(pg.is_checked("#sleep-test"))
+        self.assertIn("turn off and on for a moment", pg.inner_text("section[data-step=plan]"))
+        pg.click("#plan-details > summary")
+        shown = pg.inner_text("#plan-details").lower()
+        for part in ("display over other apps", "home button watch", "power on setting", "sleep and wake", "keep this computer on"):
+            self.assertIn(part, shown)
+        pg.click("#setup-go")
+        pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
+        pg.click("#tidy-skip")
+        pg.wait_for_selector('section[data-step="poweron"]:not([hidden])', timeout=30000)
+        self.assertIn("Power on behaviour", pg.inner_text("#power-words"))
+        self.assertNotIn("Power on behaviour", pg.inner_text("#done-autostart"))
+        pg.click("#power-go")
+        uh.reach_done(pg, timeout=30000)
+
     def no_sideways_scroll(self, pg, label):
         over = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         self.assertLessEqual(over, 0, f"{label}: the page scrolls sideways by {over}px")

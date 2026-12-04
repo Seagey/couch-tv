@@ -326,7 +326,7 @@ class Remote(unittest.TestCase):
         tv.log.clear()
         r = steps.phone_remote(tv, "/x/couch-tv-ontv.apk", steps.facts(tv))
         self.assertIn("pm grant dev.couchtv.ontv android.permission.WRITE_SECURE_SETTINGS", tv.log)
-        self.assertNotIn("appops set dev.couchtv.ontv GET_USAGE_STATS allow", tv.log)
+        self.assertIn("appops set dev.couchtv.ontv GET_USAGE_STATS allow", tv.log)   # on every Android TV now, not Fire TV only
         self.assertEqual(tv.log[-1], "cmd package set-home-activity " + steps.HOME_ACT)
         self.assertEqual(r["address"], "http://192.0.2.10:5400")
         fire = FakeTv("fire")

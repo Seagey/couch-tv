@@ -65,8 +65,8 @@
   // The screens in the order the person walked them. Back goes to the one before, skipping screens that
   // only make sense while something is running (the Allow wait, the progress screen, the blocked screen).
   var nav = [], current = null, flow = 0;
-  var TRANSIENT = { allow: 1, work: 1, blocked: 1, closed: 1 };
-  var STAGE = { whatdone: 2, "ask-ai": 2, done: 2, extras: 2, "helper-on": 2, connect: 2, "connect-done": 2 };   // tidy counts as part of Set up your TV
+  var TRANSIENT = { allow: 1, work: 1, blocked: 1, closed: 1, poweron: 1 };
+  var STAGE = { poweron: 2, whatdone: 2, "ask-ai": 2, done: 2, extras: 2, "helper-on": 2, connect: 2, "connect-done": 2 };   // tidy counts as part of Set up your TV
   var NO_STEPS = { closed: 1, undo: 1, undone: 1, done: 1 };
   var workKind = "setup";
 
@@ -83,9 +83,20 @@
     }
     chrome(step);
     if (step === "done") refreshHome();
+    if (step === "done" || step === "find") wakeLost();
     window.scrollTo(0, 0);
     var h = document.querySelector('section[data-step="' + step + '"] h1');
     if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
+
+  // A TV that turned this computer's key down: one plain line (the helper cannot ask again without the person)
+  function wakeLost() {
+    api("/api/helper/state").then(function (h) {
+      var names = (h && h.wake_lost) || [];
+      var line = names.length ? (names.length === 1 ? names[0] + ": " : names.join(", ") + ": ") +
+        "Open Couch TV Setup and press Connect to link this TV again." : "";
+      document.querySelectorAll(".wake-lost").forEach(function (p) { p.textContent = line; p.hidden = !line; });
+    }, function () {});
   }
 
   function chrome(step) {
@@ -219,7 +230,30 @@
     job("/api/update", {}, function (f, m) { if (m) text("tv-status", m + "..."); }).then(function () { refreshHome(); }, function (e) { b.disabled = false; b.textContent = "Update"; fail(e); });
   });
   $("help-go").addEventListener("click", function () { openSite(HELP_URL); });
-  $("undo-home").addEventListener("click", function () { $("more-menu").open = false; state.mode = "undo"; scan(); });
+  $("undo-home").addEventListener("click", function () { $("more-menu").open = false; state.mode = "undo"; undoStart(); });
+
+  // Take Couch TV off a TV: the TVs this computer already set up first (no network scan), then the scan if the person asks.
+  function undoStart() {
+    api("/api/known-tvs").then(function (r) {
+      var tvs = (r && r.tvs) || [];
+      if (!tvs.length) return scan();
+      clearTimeout(poll); poll = null;
+      show("find");
+      text("find-status", "TVs this computer has set up. Choose one, or look on your Wi-Fi.");
+      var box = $("found"); box.textContent = "";
+      openRow = null; rows = {};
+      $("find-help").hidden = true; $("find-watch").hidden = true; $("guide").hidden = true;
+      tvs.forEach(function (t) {
+        var card = document.createElement("div"); card.className = "card tvc";
+        var h = document.createElement("h3"); h.textContent = t.name; card.appendChild(h);
+        var small = document.createElement("p"); small.className = "small note"; small.textContent = "Address " + t.ip; card.appendChild(small);
+        var b = document.createElement("button"); b.type = "button"; b.className = "btn go"; b.textContent = "Choose this TV";
+        b.addEventListener("click", function () { pick(t.ip, null); });
+        card.appendChild(b);
+        box.appendChild(card);
+      });
+    }, scan);
+  }
   $("connect-all-go").addEventListener("click", function () { if (window.CouchConnect) window.CouchConnect.open("done"); });
   // a press on an item in More closes the menu
   $("more-menu").addEventListener("click", function (ev) { if (ev.target.closest && ev.target.closest(".tool")) $("more-menu").open = false; });
@@ -517,8 +551,8 @@
     if (known && known.kind) return known.kind;
     var named = (seen && (seen.name || seen.wireless_debugging)) || r.android_remote;
     if (named) return "google";
-    if (r.kind === "silent" || (r.adb_5555 && r.kind === "android")) return "fire";
-    return null;
+    if (r.kind === "silent") return "fire";      // nothing answers at all: a Fire TV before ADB debugging is on
+    return null;                                 // ADB alone does not tell a Fire TV from a Google TV: ask, never claim
   }
 
   function pick(ip, seen) {
@@ -544,14 +578,15 @@
   function undoShortcut(ip, seen, r, guess) {
     api("/api/info").then(function (i) {
       if (i.connected && i.ip === ip && i.facts) return connected({ facts: i.facts, route: i.route });
-      if (r.adb_5555) { state.kind = guess; return allow(); }
+      if (r.adb_5555) { state.kind = guess || "google"; return allow(); }
       askKind(r, guess);
     }, function () { askKind(r, guess); });
   }
 
   function askKind(r, guess) {
     {
-      text("kind-line", guess === "fire" ? "It looks like a Fire TV." : r.kind === "android" ? "It looks like an Android based TV." :
+      text("kind-line", guess === "fire" ? "It looks like a Fire TV." : r.kind === "android" && r.adb_5555 && !guess ?
+        "It answers over ADB, so it is an Android based TV. Pick which kind." : r.kind === "android" ? "It looks like an Android based TV." :
         "It is not answering yet. That is normal for a Fire TV before ADB debugging is on. Pick what it is.");
       document.querySelectorAll("[data-kind]").forEach(function (b) { b.classList.toggle("guess", b.dataset.kind === guess); });
       show("kind");
@@ -916,11 +951,64 @@
     named.then(function () {
       // names and a weather place are not asked here any more: an account's home details still go on the TV
       return job("/api/setup", { ambient_off: $("ambient").checked, ontv_home_off: $("ontv-off").checked, people: [], weather: null,
+        restart_test: $("restart-test").checked, sleep_test: $("sleep-test").checked,
         replace_ha: !$("ha-row").hidden && $("ha-send-yes").checked },
         working("Setting up " + name, "setup"));
     })
       .then(function (r) { finish(r, name); }, function (e) { show("plan"); fail(e); });
   });
+
+  // What setup did so Couch TV comes on when the TV does: the sleep and wake test, the permissions, the TV's Power on step,
+  // and the one choice to keep this computer on, shown ticked on the finish screen and applied only on Done or Close setup.
+  function autostartLines(a) {
+    var ul = $("done-autostart"); ul.textContent = "";
+    var row = $("wake-row"), box = $("wake-on"), say = $("wake-line");
+    say.hidden = true;
+    if (!a) { ul.hidden = true; row.hidden = true; return; }
+    var lines = [];
+    if (a.test) lines.push(a.test.words);
+    if (a.restart) lines.push(a.restart.words);
+    (a.grants || []).forEach(function (g) { if (g.status === "done") lines.push(g.words); });
+    if (a.power_on && a.power_on.status === "set") lines.push(a.power_on.words);   // the one to do by hand has its own screen
+    lines.forEach(function (l) { var li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
+    ul.hidden = !lines.length;
+    row.hidden = false;
+    var declined = !!a.helper_declined;
+    state.wakeDone = !!a.wake_on;             // already set up for this TV: the tick shows what is true, nothing waits
+    box.onchange = null;
+    box.checked = !declined && !!(a.wake_on || a.wake_default);
+    text("wake-explain", declined ?
+      "The helper is off on this computer. Ticking this turns it on, adds it to this computer's start up items and keeps this computer awake while it is plugged in." :
+      "Ticking this adds Couch TV Helper to this computer's start up items and keeps this computer awake while it is plugged in. Untick it any time.");
+    $("wake-done").hidden = state.wakeDone;
+    state.wakeAllow = declined;
+    function say_(on) {
+      say.textContent = on ? "Couch TV Helper will open Couch TV when the TV turns on to its home. Keep this computer on and plugged in." :
+        "This computer will not open Couch TV when the TV turns on.";
+      say.hidden = false;
+    }
+    // Nothing is applied until the person presses Done (or Close setup) with the tick as they want it.
+    state.wakeApply = function () {
+      if (state.wakeDone) return Promise.resolve();
+      state.wakeDone = true;
+      $("wake-done").hidden = true;
+      if (!box.checked) { say_(false); return Promise.resolve(); }
+      return api("/api/helper/wake", { on: true, allow_helper: state.wakeAllow }).then(function (r) {
+        if (r && r.declined) { say.textContent = "The helper is off on this computer, so this was left as it is."; say.hidden = false; box.checked = false; }
+        else say_(true);
+      }, function (e) { state.wakeDone = false; $("wake-done").hidden = false; fail(e); });
+    };
+    box.onchange = function () {
+      if (!state.wakeDone) return;
+      api("/api/helper/wake", { on: box.checked, allow_helper: state.wakeAllow && box.checked }).then(function (r) {
+        if (r && r.declined) { box.checked = false; say.textContent = "The helper is off on this computer, so this was left as it is."; say.hidden = false; return; }
+        say_(box.checked);
+      }, fail);
+    };
+    $("wake-done").onclick = function () { state.wakeApply(); };
+  }
+
+  $("power-go").addEventListener("click", function () { var to = state.afterPower || "done"; state.afterPower = null; show(to); });
 
   function finish(r, name) {
     var ul = $("done-account"); ul.textContent = "";
@@ -950,6 +1038,7 @@
     state.design = (r.account && r.account.design) || null;
     state.sent = !linked && !!(r.account && r.account.sent);   // the TV was told; it says "linked" when it checks in
     state.finishName = name;
+    autostartLines(r.autostart);
     var notice = r.kept_ontv ? "Couch TV's other app (the on-TV app) is still your home screen, and nothing was installed." :
       homeWords({ ok: r.front, watch_bound: r.watch_bound, warning: r.warning, other_front: r.other_front });
     text("done-line", notice);
@@ -964,8 +1053,12 @@
     // linked TV: one Connect everything step before the home (Skip for now goes to the home); else straight to the home
     if (state.linked === true && !state.kept) autoHelper();
     var next = state.linked === true && !state.kept && state.accountMode !== "off" && window.CouchConnect ? "connect" : "done";
-    show(next);
-    if (tidyOn() && !state.kept) openTidy(next);   // the optional step between progress and the next screen
+    var pw = r.autostart && r.autostart.power_on;
+    var power = !!(pw && pw.status === "manual" && !state.kept);     // one plain step on the TV, on its own screen after Tidy up
+    if (power) { text("power-words", pw.words); state.afterPower = next; }
+    var landing = power ? "poweron" : next;
+    show(landing);
+    if (tidyOn() && !state.kept) openTidy(landing);   // the optional step between progress and the next screen
   }
 
   // The finish screen follows what is true: ready, installed but not linked, or (no account on this Setup) just ready.
@@ -1157,7 +1250,7 @@
     $("ambient").checked = false; $("ontv-off").checked = true; $("undo-debug").checked = false;
     $("ha-send-keep").checked = true;
     $("helper-tv-autostart").checked = true;
-    ["plan-list", "done-account", "undo-list", "guide-steps", "found", "fl-device-code", "session-list-x"].forEach(function (id) { if ($(id)) $(id).textContent = ""; });
+    ["plan-list", "done-account", "done-autostart", "undo-list", "guide-steps", "found", "fl-device-code", "session-list-x"].forEach(function (id) { if ($(id)) $(id).textContent = ""; });
     text("plan-name", "this TV"); text("done-line", ""); text("link-status", ""); text("fl-status", ""); text("pair-status", ""); text("tls-status", "");
     text("health-text", ""); text("health-status", ""); text("undo-details", "");
     ["done-line", "done-account", "link-status", "link-fix", "fl-panel", "guide", "ontv-row", "ha-row", "tcl-note", "plan-account", "fl-device-code"].forEach(function (id) { $(id).hidden = true; });
@@ -1411,6 +1504,7 @@
       var items = [];
       if (p.switch_back_on.length) items.push("Switch back on what Couch TV switched off (" + p.switch_back_on.length + ").");
       items.push("Switch off Couch TV's Home button watch and make " + (p.home_name || "the TV's own home") + " the home again.");
+      items.push("Put back the permissions and the Power on setting that Couch TV changed, and stop this computer opening Couch TV for this TV.");
       if (p.home_installed) items.push("Remove the Couch TV home app.");
       if (p.ontv_installed) items.push("Remove the Couch TV phone remote app.");
       if (!p.home_installed && !p.ontv_installed) items.push("Couch TV is not on this TV, so there is nothing to remove.");
@@ -1453,7 +1547,8 @@
   $("helper-later-go").addEventListener("click", function () { show("extras"); });
 
   function closeSetup() {
-    api("/api/quit").then(function () { show("closed"); }, fail);
+    var pending = state.wakeApply && !$("wake-row").hidden ? state.wakeApply() : Promise.resolve();
+    pending.then(function () { return api("/api/quit"); }).then(function () { show("closed"); }, fail);
   }
   $("close-go2").addEventListener("click", closeSetup);
   $("close-go3").addEventListener("click", closeSetup);

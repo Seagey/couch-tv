@@ -242,9 +242,17 @@ def plan(tv, f, ambient_off=True, ontv_home_off=True):
                      "for TVs that loop after a restart).")
     if ambient_off and any(p in present and p not in disabled for p in AMBIENT_PKGS):
         items.append("Switch off ambient mode (the adverts and photos the TV shows when idle). It is switched off, not deleted.")
-    if any(p in present for p in STOCK_HOMES):
-        items.append("Switch on Couch TV's Home button watch. It only notices when the TV's own home comes forward and puts "
-                     "Couch TV back on top, so the TV's own home may flash up for a moment. It never reads the screen.")
+    items.append("Switch on Couch TV's Home button watch. It only notices when the TV's own home comes forward and puts "
+                 "Couch TV back on top, so the TV's own home may flash up for a moment. It never reads the screen.")
+    items.append("Let Couch TV open itself when the TV comes on: switch on Display over other apps and Usage access for it, "
+                 "and on Android 13 and newer allow its restricted settings. Undo puts each back.")
+    items.append("Check the TV's Power on setting. Where Setup can read it, it is set to Home screen. Where it does not, you get one "
+                 "step to do on the TV, with the menu for your brand.")
+    items.append("Test a sleep and wake, if you leave that ticked below: the TV turns off and on for a moment (a connected "
+                 "soundbar may too), and Setup checks Couch TV is in front when it wakes.")
+    items.append("Offer one tick on the last screen: Keep this computer on so Couch TV opens when the TV turns on to its home. It "
+                 "starts ticked, nothing is added to this computer until you press Done, and then it adds a start up item. "
+                 "Unticking it, Undo and Remove all take it away. If you turned the helper off before, it starts unticked.")
     items.append("Leave the TV's own home screen and setup app switched on, so the TV always has them when it starts. "
                  "Nothing is deleted.")
     if f.get("tcl"):
@@ -546,8 +554,8 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
     progress(0.8, "Making Couch TV the home and sending your settings")
     tv.shell(f"cmd package set-home-activity {HOME_ACT}")
     resolved = (_lines(tv.shell(RESOLVE)) or [""])[-1]
-    if tv.shell(f"appops get {HOME_PKG} SYSTEM_ALERT_WINDOW").find("allow") >= 0:
-        tv.shell(f"appops set {HOME_PKG} SYSTEM_ALERT_WINDOW default")   # no doorbell card in this setup
+    # "Display over other apps" is kept (autostart.grant switches it on below): it is what lets Couch TV open itself from the
+    # background when the TV wakes. Undo puts it back to Android's default.
     from . import widgetperms        # the doorbell card the person turned on in Widget permissions stays on
     if widgetperms.keep_after_install(tv):
         done.append("widget permissions kept")
@@ -584,8 +592,14 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
         tv.shell(f"appops set {HOME_PKG} AUTO_START allow")
         done.append("TCL: AUTO_START allowed")
 
+    progress(0.86, "Letting Couch TV open itself when the TV switches on")
+    from . import autostart
+    grants = autostart.grant(tv, present | {HOME_PKG})
+    for line in grants["lines"]:
+        done.append(line)
+
     progress(0.88, "Switching on the Home button watch")
-    watch = any(p in present for p in STOCK_HOMES)
+    watch = True      # every Android TV and Google TV: the watch is part of setup, not only on TVs with Google's home
     if watch:
         tv.shell(f"pm grant {HOME_PKG} android.permission.WRITE_SECURE_SETTINGS")
         cur = tv.shell("settings get secure enabled_accessibility_services").strip()
@@ -608,10 +622,14 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
     if watch:
         progress(0.92, "Checking the Home button watch is running")
         bound = wait_watch_bound(tv)
+    progress(0.93, "Checking the TV's Power on setting")
+    power = autostart.power_on(tv, fire)
+    if power["status"] == "set":
+        done.append(power["words"])
     progress(0.95, "Pressing Home")
     result = check_home(tv)
     progress(1.0, "Done")
-    return {"changed": done, "front": result["ok"], "home_key_opens": "Couch TV" if resolved.startswith(HOME_PKG + "/") else resolved,
+    return {"autostart": {"grants": grants["results"], "power_on": power}, "changed": done, "front": result["ok"], "home_key_opens": "Couch TV" if resolved.startswith(HOME_PKG + "/") else resolved,
             "watch": watch, "watch_bound": bound, "fire": fire, "disabled": rec["disabled"],
             "warning": watch_warning(other_watches(tv)), "other_front": result.get("other_front"),
             "ontv_alias_left": alias_left, "link": link, "link_error": link_error, "smart_kept": smart_kept}
@@ -649,11 +667,18 @@ def facts_tcl(tv):
     return "tcl" in (tv.prop("ro.product.manufacturer") + " " + tv.prop("ro.product.brand")).lower()
 
 
+_FRONT_PKG = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+/")
+
+
 def front(tv):
-    out = tv.shell("dumpsys window | grep -m1 mCurrentFocus")
-    if not out.strip():
-        out = tv.shell("dumpsys activity activities | grep -m1 mResumedActivity")
-    return out.strip()
+    """What is in front. mCurrentFocus first; when that says nothing (empty, or "mCurrentFocus=null" while the TV changes input or
+    shows its logo) the resumed activity answers (mResumedActivity, or topResumedActivity on newer Android)."""
+    out = tv.shell("dumpsys window | grep -m1 mCurrentFocus").strip()
+    if not _FRONT_PKG.search(out):
+        alt = tv.shell("dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'").strip()
+        if _FRONT_PKG.search(alt):
+            return alt
+    return out
 
 
 def check_home(tv, pkg=HOME_PKG):
@@ -686,8 +711,8 @@ def phone_remote(tv, apk_path, f, progress=lambda fr, msg=None: None):
     progress(0.85, "Giving it its permissions")
     tv.shell(f"pm grant {ONTV_PKG} android.permission.WRITE_SECURE_SETTINGS")
     tv.shell(f"appops set {ONTV_PKG} SYSTEM_ALERT_WINDOW allow")
-    if f.get("fire"):
-        tv.shell(f"appops set {ONTV_PKG} GET_USAGE_STATS allow")
+    from . import autostart       # usage access on every Android TV (it was Fire TV only), and restricted settings on Android 13 and newer
+    autostart.grant(tv, _packages(tv) | {ONTV_PKG})
     tv.shell(f"am start -n {ONTV_PKG}/.SetupActivity")
     time.sleep(3)
     # Installing an app can make Android drop couch-tv as the chosen home (seen on a TCL): say it again.
@@ -747,6 +772,9 @@ def undo(tv, progress=lambda f, msg=None: None):
     done.append("switched back on")
     from . import widgetperms        # Widget permissions: back to Android's defaults
     widgetperms.all_off(tv)
+    from . import autostart        # the sleep and wake setup: usage access, restricted settings, Power on behaviour back as it was
+    back = autostart.undo(tv)
+    done.extend(back)
     tv.shell(f"appops set {HOME_PKG} SYSTEM_ALERT_WINDOW default; appops set {HOME_PKG} WRITE_SETTINGS default; "
              f"pm revoke {HOME_PKG} android.permission.WRITE_SECURE_SETTINGS; "
              f"cmd notification disallow_listener {HOME_PKG}/{HOME_PKG}.SpotifySessionAccess")

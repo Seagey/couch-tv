@@ -45,8 +45,12 @@ them off again. With only the TV remote: Settings, Apps, See all apps, Show syst
 
 **How couch-tv stays safe now.** The TV's own home screen and setup app stay installed and on, so
 the TV always has a home to start with. couch-tv is set as the chosen home, and a small Home button
-watch puts couch-tv on top whenever the TV opens its own home (at power on, and from the Home key on
-Google TV). The TV's own home may flash up for a moment first. If couch-tv itself crashes twice in a
+watch puts couch-tv on top when the TV opens its own home from the Home key, and when the TV wakes
+(Couch TV Setup turns the watch and its permissions on as part of setup). The TV's own home may flash
+up for a moment first, and after a full restart or a power cut it can show a little longer. Set the TV's
+Power on behaviour to Home screen (Sony, TCL, Google TV: Settings, System, Power and energy, Power on
+behaviour, Home screen) so it starts on its home. For couch-tv to open every time, leave a computer on
+with Couch TV Setup: it opens couch-tv each time the TV turns on. If couch-tv itself crashes twice in a
 few minutes, it stands aside and leaves the TV's own home on screen, and tries again a few minutes
 later, so a broken couch-tv cannot hold the TV in a loop either. Only ambient mode (the idle
 adverts) and any ad tracker you name are switched off, and `apply.sh` refuses to switch off anything
