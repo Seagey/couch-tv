@@ -3,6 +3,7 @@ package dev.couchtv.ontv
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.widget.LinearLayout
 
@@ -13,12 +14,49 @@ import android.widget.LinearLayout
  * that screen. Never asks for anything the Play build lacks (WakeRules.fixPlan).
  */
 class FixItActivity : Activity() {
+    // The bottom bar is outside the scrolling steps, and what is scrolled out of view (steps, or buttons in the steps) is out of reach
+    // of the remote's geometric Up and Down. So from the bottom bar: Up goes to the last button in the steps (the list scrolls to show
+    // it), or scrolls the steps up when there is no button; Down scrolls the steps down. Down from the last step button scrolls on,
+    // then comes back to Done. Between the step buttons, Up and Down are the list's own.
+    private var stepButtons: List<View> = emptyList()
+    private var bottomButtons: List<View> = emptyList()
+    private var stepScroll: android.widget.ScrollView? = null
+    private fun scrollSteps(dir: Int): Boolean {
+        val sv = stepScroll ?: return false
+        if (!sv.canScrollVertically(dir)) return false
+        sv.smoothScrollBy(0, dir * sv.height * 2 / 3); return true
+    }
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            val f = currentFocus
+            val up = e.keyCode == KeyEvent.KEYCODE_DPAD_UP; val down = e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+            if (f != null && f in bottomButtons) {
+                if (up) { if (stepButtons.isNotEmpty()) stepButtons.last().requestFocus() else scrollSteps(-1); return true }
+                if (down) { scrollSteps(1); return true }
+            }
+            if (down && f != null && stepButtons.isNotEmpty() && f === stepButtons.last()) {
+                if (!scrollSteps(1)) bottomButtons.first().requestFocus()
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(e)
+    }
+
+    /** A ScrollView that scrolls a focused button in with [pad] to spare, so its focus ring (outside the button's own bounds) is never cut by the edge. */
+    private class RingScroll(c: android.content.Context, private val pad: Int) : android.widget.ScrollView(c) {
+        override fun computeScrollDeltaToGetChildRectOnScreen(rect: android.graphics.Rect): Int {
+            rect.inset(-pad, -pad)
+            return super.computeScrollDeltaToGetChildRectOnScreen(rect)
+        }
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val look = SetupLook(this)
         val m = WakeReturn.means(this)
         val plan = WakeRules.fixPlan(WakeReturn.brand(this), m)
         val card = look.card(width = 900, padV = 30, capToScreen = true)
+        card.clipChildren = true   // what stops the scrolling steps drawing over the Done row
         card.addView(look.heading(plan.title, 34f))
         // the steps and their buttons scroll (the D-pad moves focus down them); the title above and Done below stay put
         val steps = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(look.px(12), look.px(4), look.px(12), look.px(12)); clipChildren = false; clipToPadding = false }
@@ -41,19 +79,31 @@ class FixItActivity : Activity() {
         // one per row: 24 sp words such as "Open Display over other apps" need the card's full width
         fixes.forEach { f -> steps.addView(look.actions(f), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(8) }) }
 
-        val scroll = android.widget.ScrollView(this).apply {
-            isVerticalScrollBarEnabled = true; clipChildren = false; clipToPadding = false
+        val scroll = RingScroll(this, look.px(14)).apply {
+            isVerticalScrollBarEnabled = true; isScrollbarFadingEnabled = false
+            setPadding(0, look.px(14), 0, look.px(14)); clipToPadding = false   // a focused button scrolls to 14 dp inside the edge, so its ring is whole
             addView(steps, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
         card.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val done = look.pill("Done", SetupLook.Kind.INK, couch = true, on = { finish() })
         val never = look.pill("Do not show again", SetupLook.Kind.GHOST, couch = true, on = { WakeReturn.neverAgain(this); finish() })
-        card.addView(look.actions(done, never), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.px(12) })   // the bottom bar: fixed, always its full height
+        stepButtons = fixes; bottomButtons = listOf(done, never); stepScroll = scroll
+        // room round the bar so the card's clipping (which keeps the steps off it) never cuts a focus ring; the margins keep it lined up
+        card.addView(look.actions(done, never).apply { setPadding(look.px(12), look.px(12), look.px(12), look.px(12)) },
+            LinearLayout.LayoutParams(-2, -2).apply { leftMargin = -look.px(12); topMargin = 0; bottomMargin = -look.px(8) })   // the bottom bar: fixed, always its full height
         setContentView(look.screen(card, null))
         // the first button on the card gets focus (the first fix, else Done)
-        (fixes.firstOrNull() ?: done).requestFocus()
-        scroll.post { scroll.scrollTo(0, 0) }   // focus on the first button must not hide the first steps
+        // Focus: the first fix button when it is on screen at the top of the steps; otherwise Done (it is always on screen), and
+        // Up reaches the buttons by scrolling. The steps always start at the top, so the first lines are never hidden.
+        scroll.post {
+            scroll.scrollTo(0, 0)
+            val f = fixes.firstOrNull()
+            val r = android.graphics.Rect()
+            val fits = f != null && run { f.getDrawingRect(r); steps.offsetDescendantRectToMyCoords(f, r); r.bottom <= scroll.height }
+            (if (fits) f!! else done).requestFocus()
+            scroll.scrollTo(0, 0)
+        }
     }
 
     private fun open(i: Intent) { runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }

@@ -7,6 +7,8 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -52,6 +54,42 @@ class FixItActivity : Activity() {
         }
     }
 
+    // The bottom bar is outside the scrolling steps, and what is scrolled out of view (steps, or buttons in the steps) is out of reach
+    // of the remote's geometric Up and Down. So from the bottom bar: Up goes to the last button in the steps (the list scrolls to show
+    // it), or scrolls the steps up when there is no button; Down scrolls the steps down. Down from the last step button scrolls on,
+    // then comes back to Done. Between the step buttons, Up and Down are the list's own.
+    private var stepButtons: List<View> = emptyList()
+    private var bottomButtons: List<View> = emptyList()
+    private var stepScroll: android.widget.ScrollView? = null
+    private fun scrollSteps(dir: Int): Boolean {
+        val sv = stepScroll ?: return false
+        if (!sv.canScrollVertically(dir)) return false
+        sv.smoothScrollBy(0, dir * sv.height * 2 / 3); return true
+    }
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            val f = currentFocus
+            val up = e.keyCode == KeyEvent.KEYCODE_DPAD_UP; val down = e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+            if (f != null && f in bottomButtons) {
+                if (up) { if (stepButtons.isNotEmpty()) stepButtons.last().requestFocus() else scrollSteps(-1); return true }
+                if (down) { scrollSteps(1); return true }
+            }
+            if (down && f != null && stepButtons.isNotEmpty() && f === stepButtons.last()) {
+                if (!scrollSteps(1)) bottomButtons.first().requestFocus()
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(e)
+    }
+
+    /** A ScrollView that scrolls a focused button in with [pad] to spare, so its focus ring (outside the button's own bounds) is never cut by the edge. */
+    private class RingScroll(c: android.content.Context, private val pad: Int) : android.widget.ScrollView(c) {
+        override fun computeScrollDeltaToGetChildRectOnScreen(rect: android.graphics.Rect): Int {
+            rect.inset(-pad, -pad)
+            return super.computeScrollDeltaToGetChildRectOnScreen(rect)
+        }
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val m = WakeReturn.means(this)
@@ -60,7 +98,7 @@ class FixItActivity : Activity() {
         val card = CappedColumn(this, maxH).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(44), dp(28), dp(44), dp(28))
             background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(32).toFloat() }
-            clipChildren = false; clipToPadding = false
+            // clipChildren stays on: it is what stops the scrolling steps drawing over the Done row
         }
         card.addView(text(plan.title, 32f, bold = true))
         // the steps and one button per step that has a screen to open on this TV (WakeReturn.means): these scroll
@@ -79,8 +117,9 @@ class FixItActivity : Activity() {
         if (!m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(button("Open Display over other apps", false) { open(WakeReturn.overlayIntent(this)) })
         if (!m.usage && m.usageScreen) fixes.add(button("Open Usage access", false) { open(WakeReturn.usageIntent()) })
         fixes.forEach { f -> steps.addView(f, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) }) }
-        val scroll = android.widget.ScrollView(this).apply {
-            isVerticalScrollBarEnabled = true; isFillViewport = false; clipChildren = false; clipToPadding = false
+        val scroll = RingScroll(this, dp(14)).apply {
+            isVerticalScrollBarEnabled = true; isScrollbarFadingEnabled = false; isFillViewport = false
+            setPadding(0, dp(14), 0, dp(14)); clipToPadding = false   // a focused button scrolls to 14 dp inside the edge, so its ring is whole
             addView(steps, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
         card.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -88,12 +127,22 @@ class FixItActivity : Activity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(14), dp(14), dp(14), dp(4)); clipChildren = false; clipToPadding = false }
         val done = button("Done", true) { finish() }
         row.addView(done)
-        row.addView(button("Do not show again", false) { WakeReturn.neverAgain(this); finish() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(16) })
+        val never = button("Do not show again", false) { WakeReturn.neverAgain(this); finish() }
+        row.addView(never, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(16) })
+        stepButtons = fixes; bottomButtons = listOf(done, never); stepScroll = scroll
         card.addView(row, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
         val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(Color.rgb(196, 214, 238)); setPadding(0, dp(24), 0, dp(24)); clipChildren = false; clipToPadding = false }
         frame.addView(card, android.widget.FrameLayout.LayoutParams(dp(900), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(frame)
-        (fixes.firstOrNull() ?: done).requestFocus()
-        scroll.post { scroll.scrollTo(0, 0) }   // focus on the first button must not hide the first steps
+        // Focus: the first fix button when it is on screen at the top of the steps; otherwise Done (it is always on screen), and
+        // Up reaches the buttons by scrolling. The steps always start at the top, so the first lines are never hidden.
+        scroll.post {
+            scroll.scrollTo(0, 0)
+            val f = fixes.firstOrNull()
+            val r = android.graphics.Rect()
+            val fits = f != null && run { f.getDrawingRect(r); steps.offsetDescendantRectToMyCoords(f, r); r.bottom <= scroll.height }
+            (if (fits) f!! else done).requestFocus()
+            scroll.scrollTo(0, 0)
+        }
     }
 }
