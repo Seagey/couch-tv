@@ -76,14 +76,14 @@ On the same TV these were switched off with no ill effect over an evening of use
 
 On a TCL Google TV (reported on a TCL Smart TV Pro, Android 14) the TV's own boot manager can stop
 the Home button watch from starting, so Home falls back to Google TV after each restart. Since 0.13, couch-tv adds an empty TV input on TCL TVs only, which TCL lets start at boot. Open the app once after
-installing so it is switched on. Other TVs are unchanged and show no new input. This is unconfirmed
-until it is tested on a real TCL.
+installing so it is switched on. Other TVs are unchanged and show no new input. Check it on a real TCL
+and tell us how it goes.
 
 **A fix confirmed on a real TCL (0.12, without the TV input):** from a computer, once, run
 `adb shell appops set app.couchtv.launcher AUTO_START allow` (on some TCL builds the op is named `APP_AUTO_START` instead, and `AUTO_START` answers "Unknown operation string"; run `adb shell appops get app.couchtv.launcher` to see which name your TV lists), then on the TV itself open Settings,
 Accessibility and switch on **Home button watch** and **Home gear button** with the remote (not over
 ADB). After a real power cut at the wall the TV went straight to couch-tv with no flash of Google
-TV, and TCL kept AUTO_START allowed. It is not yet known which of the two steps does it, so do both. If the two services are not in the Accessibility menu yet, open couch-tv once, then set AUTO_START and write `enabled_accessibility_services` and `accessibility_enabled 1` over ADB: on that TCL the services only appeared in the menu once they were actually running.
+TV, and TCL kept AUTO_START allowed. Which of the two steps does it is open, so do both. If the two services are not in the Accessibility menu yet, open couch-tv once, then set AUTO_START and write `enabled_accessibility_services` and `accessibility_enabled 1` over ADB: on that TCL the services only appeared in the menu once they were actually running.
 
 **Not on every TCL.** On a second TCL (Smart TV Pro, build G08 AU02, Android 14, 0.12) the same two steps survived a restart from the TV's menu but not a real power cut: TCL set AUTO_START back to `ignore` about 20 seconds after boot, and only the Home gear button came back, not the Home button watch. TCL's own Safety Guard app has no switch for this, so on that TV ADB is the only way to allow it. What brought it back from a computer: set AUTO_START, run `cmd package set-home-activity`, start couch-tv, then write `enabled_accessibility_services` with the Home gear button alone first, and then with both. Writing both at once did not bring the Home button watch back.
 
@@ -130,8 +130,7 @@ adb shell cmd package set-home-activity dev.couchtv.ontv/.HomeAlias
 
 On that TV it did not last through a power cut at the wall: the setting went back to `deny`, and the
 commands had to be run again. Some TVs also offer **Allow restricted settings** under Settings, Apps,
-Couch TV, the three dots; this has not been checked on that TCL. couch-tv does not yet do any of this
-by itself.
+Couch TV, the three dots; check it on your TCL. Do this by hand; couch-tv leaves it to you.
 
 ## Hisense Google TV: the Google home after every restart or wake
 

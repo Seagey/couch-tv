@@ -139,9 +139,9 @@ setup page on the TV also offers it, as an optional step.
   "kids_mode": { "pin": "2580", "shows": ["Bluey", { "title": "Peppa Pig", "service": "abc-iview" }], "apps": ["abc-iview"] } }
 ```
 
-### What it cannot do
+### What it leaves to you
 
-What it cannot do, plainly: once a show is open, your child is inside Netflix (or iview, or Disney+)
+What it leaves to you, plainly: once a show is open, your child is inside Netflix (or iview, or Disney+)
 and can browse anything that app offers. Pair kids mode with the app's own kids profile and limits:
 
 - Netflix's Kids profile with its maturity rating and title blocking (Profile and Parental Controls,
@@ -156,7 +156,7 @@ against someone with a computer on your Wi-Fi.
 
 On an Apple TV it is in Couch TV, with the bridge, and Apple's own TV button still opens Apple's
 home, so pair it with Apple's Restrictions: [APPLE-TV.md](APPLE-TV.md#kids-mode) has the steps. Not
-on the Roku channel yet.
+on the Roku channel.
 
 Every setting and the full list of limits: [CONFIG.md](CONFIG.md#kids-mode).
 
@@ -511,7 +511,7 @@ They look like the shows: glass cards on the Night look, tiles on Classic, and t
 like any other card in the row. With Keep watching switched off, or with nothing to keep watching, the
 row stays for your cards and its heading says "Your cards". There is no switch in Home settings: take
 `home.custom_cards` out of `config.json` to hide them. It works wherever the home is this web page
-(Android and Google TV, LG, Samsung, the on-TV app); the Roku and Apple TV homes do not show them yet.
+(Android and Google TV, LG, Samsung, the on-TV app); the Roku and Apple TV homes leave them out.
 
 ## Smart home
 
@@ -542,13 +542,13 @@ They win over `config.json` on that TV; About, Reset home settings goes back to 
 | Turkish | `tr` | 24 hour | Yes | Yes |
 | Serbian Latin | `sr-Latn-RS` | 24 hour | Yes | Yes |
 | Polish | `pl` | 24 hour | Yes, since 0.13 | Yes, since 0.13 |
-| Dutch | `nl` | 24 hour | Yes, since 0.13 | Not yet |
-| Hebrew, with full right-to-left layout | `he` | 24 hour | Yes | Not yet |
-| French | `fr` | 24 hour | Yes | Not yet |
+| Dutch | `nl` | 24 hour | Yes, since 0.13 | |
+| Hebrew, with full right-to-left layout | `he` | 24 hour | Yes | |
+| French | `fr` | 24 hour | Yes | |
 | Czech | `cs` | 24 hour | Yes, since 0.13 | Yes, since 0.13 |
 | Brazilian Portuguese | `pt` | 24 hour | Yes, since 0.13 | Yes, since 0.13 |
-| Arabic, with full right-to-left layout | `ar` | 12 hour | Yes, since 0.13 | Not yet |
-| Romanian | `ro` | 24 hour | Yes | Not yet |
+| Arabic, with full right-to-left layout | `ar` | 12 hour | Yes, since 0.13 | |
+| Romanian | `ro` | 24 hour | Yes | |
 | Simplified Chinese | `zh-CN` | 24 hour | Yes | Yes |
 | Korean | `ko` | 12 hour (오전/오후) | Yes | Yes |
 
@@ -556,7 +556,7 @@ The TV home and the phone remote both speak English, Spanish (`es`, for Spain an
 Mexican Spanish (`es-MX`: computadora, celular, presionar, clima and the rest), Italian (`it`),
 German (`de`), Turkish (`tr`), Serbian Latin (`sr-Latn-RS`), Czech (`cs`, 24 hour clock, since 0.13), Polish (`pl`, since 0.13), Brazilian Portuguese (`pt`, since 0.13), Dutch (`nl`, TV home only for now, since 0.13) and Hebrew (`he`, with full right-to-left layout and 24 hour clock, TV
 home only for now), Arabic (`ar`, with full right-to-left layout, TV home only for now, since 0.13) and Romanian (`ro`, TV home only for now), and Simplified Chinese (`zh-CN`, 24 hour clock). The TV home and the phone remote also speak Korean (`ko`). The TV home also speaks French (`fr`, 24 hour clock); the phone
-remote has no French yet. Italian, German, Turkish, Serbian, Czech, Polish, Brazilian Portuguese, Dutch, Hebrew, Romanian and Simplified Chinese use a 24 hour clock by
+remote has no French. Italian, German, Turkish, Serbian, Czech, Polish, Brazilian Portuguese, Dutch, Hebrew, Romanian and Simplified Chinese use a 24 hour clock by
 default unless you pick 12 hour.
 
 The optional smart-home controls are translated too. The phone has its own choice (TV menu,

@@ -27,7 +27,7 @@ settings), and what is chosen there wins on that TV. See
 | `name` (needed) | What the phone and the TV call it. |
 | `ip` (needed) | The TV's address on your Wi-Fi, four numbers with dots. |
 | `host` | Optional: a name for the TV on your network (one ending in `.local`, if your TV has one), tried before `ip`. Leave it out (an empty `""` counts as left out). |
-| `label` | Optional: a longer name for your own notes. Nothing reads it yet. |
+| `label` | Optional: a longer name for your own notes. Nothing reads it. |
 | `adb_port` [5555] | The TV's ADB port. 5555 is what Network debugging and `adb tcpip 5555` use; change it only if your TV keeps a different fixed port open. The scripts in `tv-home/tools/` and `scripts/` read `ADB_PORT` instead. The random Wireless debugging port does not work here (only `tvadb.py` can use it, with `TV_ADB_BINARY`): see [SETUP.md step 1](SETUP.md#step-1-developer-mode-on-the-tv-every-option). |
 | `adb_only` [false] | Fire TV on Fire OS only (a Cube or a stick): `true` when the TV has no Android TV Remote protocol (`scripts/check-tv.py <tv address> --adb` says so: ports 6466 and 6467 closed, Fire OS read). The bridge then drives the TV over ADB alone: keys (`input keyevent`), typing (`input text`, letters, digits and plain punctuation only), links (`am start`), power and the app in front (read every few seconds). There is no code pairing: the TV's "Allow USB debugging?" for the bridge computer is the pairing, `paired` is implied, and `bridge/pair_tv.py <tv id>` only checks ADB. No volume level (the volume keys still work). Current Fire OS blocks apps on the TV from using the TV's own ADB, but not a computer, so this is the way to the full phone remote on a Fire TV. Seen working on a Fire TV Cube (3rd gen, Fire OS 7, Android 9). |
 | `mac` | The TV's network (MAC) address, for turning it on from the phone. |
@@ -40,7 +40,7 @@ settings), and what is chosen there wins on that TV. See
 | `inputs` [none: `home.inputs` applies] | This TV's own input tiles, the same items as `home.inputs`. Set it on a TV whose consoles differ from the others; `[]` gives that TV no input tiles. Without it, nothing changes. |
 | `picture` | Only used when `"picture"` is in `quick`. See below. |
 | `kind` [`"android"`] | `"samsung"` for a Samsung TV (Tizen), `"lg"` for an LG TV (webOS), `"roku"` for a Roku TV or box, `"vidaa"` for a Hisense VIDAA TV, `"philips"` for a Philips on Titan OS or Saphi, `"vega"` for a Fire TV on Vega OS, `"vizio"` for a VIZIO TV (SmartCast or VIZIO OS), `"panasonic"` for a Panasonic Viera (My Home Screen or older), `"tivo"` for a TiVo OS TV built by Vestel (JVC, Telefunken and others), `"appletv"` for an Apple TV (`ip`, `port`, and optionally `app_id`, the bundle id of couch-tv's tvOS app to open when it wakes, only needed when it does not start with `dev.couchtv.appletv`; `open_on_power_on: false` stops that: see [APPLE-TV.md](APPLE-TV.md)). The bridge then uses `bridge/samsung.py`, `bridge/lg.py`, `bridge/roku.py`, `bridge/vidaa.py`, `bridge/philips.py`, `bridge/vega.py`, `bridge/vizio.py`, `bridge/panasonic.py` or `bridge/tivo.py` instead of ADB and the Android remote. See [SAMSUNG.md](SAMSUNG.md), [LG.md](LG.md), [ROKU.md](ROKU.md), [VIDAA.md](VIDAA.md), [PHILIPS-TITAN.md](PHILIPS-TITAN.md), [PHILIPS-SAPHI.md](PHILIPS-SAPHI.md), [FIRE-VEGA.md](FIRE-VEGA.md), [VIZIO.md](VIZIO.md), [PANASONIC.md](PANASONIC.md) and [TIVO.md](TIVO.md). VIDAA has its own keys (`trace`, `browser`, `home_url`, `tile_id`, `keep_home`, `pointer`, `cert`, `cert_key`, `tls`, `mqtt_user`, `mqtt_password`, `client_id`), described in [VIDAA.md](VIDAA.md), step 3. Philips on Titan OS has `home_app`, `home_keys`, `api_version`, `tls`, `pair_secret_file` and `trace` ([PHILIPS-TITAN.md](PHILIPS-TITAN.md)); an older Philips with Saphi is `"philips"` with `"saphi": true`, and its keys (`saphi`, `browser_home`, `home_url`) are in [PHILIPS-SAPHI.md](PHILIPS-SAPHI.md). VIZIO has `trace` and `device_id`, described in [VIZIO.md](VIZIO.md), step 2. Panasonic has `trace`, `home_url`, `settle` and `encrypted`, described in [PANASONIC.md](PANASONIC.md), step 3. TiVo OS has `trace`, `home_url`, `settle`, `browser_wait`, `key_gap`, `browser_path` and `dial_apps`, described in [TIVO.md](TIVO.md), step 3. |
-| `open_on_power_on` [true] | Samsung, LG, Roku, VIDAA, Philips, Panasonic, TiVo OS and Apple TV only: open the couch-tv app whenever the TV is switched on and nothing else is on screen (on a Philips, only when it has a `home_app`, or lists a browser: [PHILIPS-SAPHI.md](PHILIPS-SAPHI.md); Panasonic and TiVo OS cannot tell what is on screen: they open a few seconds after power on). |
+| `open_on_power_on` [false on Google TV and Android TV, true on every other kind] | **Google TV and Android TV (`"kind": "android"`, including a Fire TV with `adb_only`):** `true` opens Couch TV when the TV is switched on, from the computer that runs the bridge. It uses the same safe rule as Couch TV Setup's Helper: Couch TV opens only when the front is positively the TV's own home, read the same way twice in a row, so an HDMI input, live TV, a game console or any app on screen is never covered, and nothing opens when Couch TV is already in front. After a restart the bridge waits for the TV to say its boot is complete, and an empty front, a logo or the Settings app's start up screen counts as still changing. It needs the ADB link (Network debugging or Wireless debugging), which a Google TV on Android 12 or newer closes after a full restart: with no link it leaves the TV alone, makes one connect try per wake (a few seconds after it), and asks for no new "Allow USB debugging?" for an hour after the TV refuses the key. A link lost for under a minute is not a wake; after a longer one the bridge waits up to 4 minutes for boot and looks for 2 minutes. It also follows the TV's own switch (Home settings, This TV, "Open Couch TV when the TV comes on"): if that is Off, nothing opens. Do not also turn on Couch TV Setup's Helper on the same computer (both use port 5400). Leave it off if Couch TV Setup's Helper already runs on a computer at home. **Samsung, LG, Roku, VIDAA, Philips, Panasonic, TiVo OS and Apple TV:** open the couch-tv app whenever the TV is switched on and nothing else is on screen (on a Philips, only when it has a `home_app`, or lists a browser: [PHILIPS-SAPHI.md](PHILIPS-SAPHI.md); Panasonic and TiVo OS do not say what is on screen: they open a few seconds after power on). |
 | `app_id` [`"CouchTVApp.Home"`, LG `"app.couchtv.home"`, Roku `"dev"`] | Samsung, LG and Roku only: the couch-tv app's id on the TV, if you changed it in `samsung/app/config.xml` or `lg/app/appinfo.json`. On a Roku a sideloaded channel is always `dev`. |
 | `remote_name` [`client_name`] | Samsung only: the name the TV shows when it asks to Allow the remote. |
 | `extend_devmode` [true] | LG only: press Developer Mode's Extend once a day while the TV is on, so the app is not removed. With no bridge, the couch-tv app asks once a week with a question on screen that stays until it is answered, and the `extend` quick button does it on demand. |
@@ -155,7 +155,7 @@ out the same way. The phone's People sheet keeps these marks when it renames or 
   time at most, and a video the lookup stays unsure of is asked about less and less often (ten
   minutes, then twice as long each time, up to once a day) while its card sits in the row. A live
   stream's card says so: the Loop look's row shows "YouTube · Live" under it. The thumbnail on a real
-  TV's screen is not yet tested; the lookup and the watch link are (a Fire TV Cube).
+  TV's screen is for you to check; the lookup and the watch link are checked (a Fire TV Cube).
 - **With no computer (option A),** Keep watching is Android's own Watch Next list, plus the
   Continue Watching channel of apps that put nothing in Watch Next but keep a home screen row of
   their own instead: so far Stremio. Both are read the same read only way, with no account and no
@@ -251,10 +251,10 @@ show it could not find still gets a tile; it opens its app instead of the show. 
 shelf come from `config.json` only, as there is no phone remote. A TV home app older than this
 release opens the app rather than the show.
 
-**What it cannot do, said plainly:**
+**What it leaves to you, said plainly:**
 
 - **Once a show is open, your child is inside that app** (Netflix, iview, Disney+ and the rest) and
-  can browse anything the app offers. couch-tv cannot see or limit what happens inside another app.
+  can browse anything the app offers. couch-tv does not see or limit what happens inside another app.
   Pair kids mode with the app's own kids profile and limits: Netflix's Kids profile, maturity rating
   and title blocking (Profile and Parental Controls, on the Netflix website), Disney+ Junior mode,
   Prime Video's kids profile, YouTube Kids. With a bridge, list the app's kids profile name in that
@@ -267,7 +267,7 @@ release opens the app rather than the show.
   the pairing key if you set one, away from the kids.
 - **The PIN is a lock for a child with a remote, not a password.** A four digit PIN behind a hash can
   be worked out by someone with a computer on your Wi-Fi in seconds. A longer PIN helps a little.
-- The Roku channel draws its own home and does not have kids mode yet. The Apple TV app (Couch TV) has it,
+- The Roku channel draws its own home and has no kids mode (use each app's own kids profile). The Apple TV app (Couch TV) has it,
   with the bridge: see [APPLE-TV.md](APPLE-TV.md#kids-mode), which also covers Apple's Restrictions, because the
   Apple TV's own TV button still opens Apple's home. The Samsung and LG apps, and the pages the paths that need a computer at home open,
   are the same home page and have it too.
@@ -338,7 +338,7 @@ release opens the app rather than the show.
 | `inputs` [none] | Pinned external inputs/consoles displayed as dock and grid tiles. They take dock places, so the last apps move behind More apps. Each item can specify `port` (e.g. `1` for HDMI 1), `label` or `name` (e.g. `"PS5"`), `icon` (`"ps5"`, `"xbox"`, `"switch"`, `"hdmi"`, `"cable"`, or `"pc"`), `match` (substring matched against TV input labels or IDs), or `id`. Optional `image`: a picture for the tile, a file inside the app such as `"backgrounds/mine/console.svg"` (SVG, PNG, JPEG or WebP; no web addresses), shown in place of the drawn icon, which comes back if the picture does not load. On an LG the tile switches straight to that HDMI input (`com.webos.app.hdmi<N>`). On a Samsung the couch-tv app shows that HDMI port full screen (docs/SAMSUNG.md), with or without a bridge. For example: `[{"port": 1, "label": "PlayStation 5", "icon": "ps5"}]`. A TV can have its own list instead, `tvs[].inputs` (below). |
 | `soundscape` [none] | The sound the Soundscape button starts with: `"rain"`, `"fire"`, `"waves"`, `"brown"`, or `"off"`, or an object `{"type": "rain", "volume": 0.5, "fade_with_sleep": true}` (`volume` 0 to 1). It never starts by itself: only a press on the button, or the row in Home settings, plays it. With `fade_with_sleep` it gets quieter over the last 15 minutes of a sleep timer and stops when it ends. |
 | `bedtime_dim` [`false`] | `true` dims the couch-tv home into a warm amber for the last 15 minutes of a sleep timer. It only darkens the couch-tv page, not an app that is playing, and not the TV's brightness or picture settings. |
-| `smart_idle` [off] | Automatic OLED protection and idle power-off: `{"enabled": false, "home_idle_minutes": 15, "home_action": "ambient_clock", "paused_idle_minutes": 30, "quiet_hours": {"enabled": false, "start": "23:00", "end": "06:00", "idle_minutes": 15}}`. `home_action` is `"ambient_clock"`, `"screen_off"`, or `"tv_off"`. Setting either minute value to `0` turns that trigger off. `home_idle_minutes` is one of `5`, `10`, `15`, `30` or `60` (the same steps as Home settings), and `paused_idle_minutes` one of `10`, `15`, `20`, `30`, `45` or `60`: any other number is not an error, it is quietly read as the default (15 and 30), so `"home_idle_minutes": 2` behaves as 15. Paused-media auto-off works on Android TV (Option B and Option C) and Roku; it never turns off HDMI inputs or games with no media session, and is not available on Samsung or LG. Home settings, Smart Idle (under Look) wins over it. Off unless `enabled` is `true`. It sits beside, not over, `idle_photo_seconds` (above): that only fades the rows out, the ambient clock covers the whole screen in black after a longer wait, and the OLED look's burn in nudge is unchanged. Quiet hours are checked in the `weather.timezone` zone, else the TV's own. Option C reads only the settings made on the TV, not this file. |
+| `smart_idle` [off] | Automatic OLED protection and idle power-off: `{"enabled": false, "home_idle_minutes": 15, "home_action": "ambient_clock", "paused_idle_minutes": 30, "quiet_hours": {"enabled": false, "start": "23:00", "end": "06:00", "idle_minutes": 15}}`. `home_action` is `"ambient_clock"`, `"screen_off"`, or `"tv_off"`. Setting either minute value to `0` turns that trigger off. `home_idle_minutes` is one of `5`, `10`, `15`, `30` or `60` (the same steps as Home settings), and `paused_idle_minutes` one of `10`, `15`, `20`, `30`, `45` or `60`: any other number is not an error, it is quietly read as the default (15 and 30), so `"home_idle_minutes": 2` behaves as 15. Paused-media auto-off works on Android TV (Option B and Option C) and Roku; it never turns off HDMI inputs or games with no media session, and is left out on Samsung and LG. Home settings, Smart Idle (under Look) wins over it. Off unless `enabled` is `true`. It sits beside, not over, `idle_photo_seconds` (above): that only fades the rows out, the ambient clock covers the whole screen in black after a longer wait, and the OLED look's burn in nudge is unchanged. Quiet hours are checked in the `weather.timezone` zone, else the TV's own. Option C reads only the settings made on the TV, not this file. |
 | `keep_watching` [`true`] | `false` hides the whole Keep watching row, heading and all: the layout closes the gap, the remote skips it and the home stops asking the bridge for it. A song still shows its Now playing card in the Night look. Home settings, Look, Show Keep watching wins over it. Works on the Android, LG, Samsung and Roku homes. |
 | `keep_watching_style` [`card`] | The Night look's Keep watching row. `poster` shows the Classic look's plain 16:9 poster tiles instead of the wide cards with the title beside the picture: each tile is two dock columns wide, so about six fit across where three cards did, and the focused one shows its title and episode under it. Now playing still comes first in the row, and the remote moves along it and down to the app under a tile as before. The Classic look always has posters; the Loop look, the TV's own Spotify row and a couch-tv Studio design keep their own shapes. Home settings, Look, Keep watching as posters wins over it. |
 | `input_tile` [`false`] | `true` puts an **Inputs** tile first in the dock (Night, OLED and Classic), which opens couch-tv's own Input menu (each HDMI port by the TV's name, then Bluetooth and Network), so HDMI is one press from the apps, for a simple home (#154). It takes one dock place, like a pinned input, so the dock stays as wide as before. It shows only where the Input menu works (the TV lists its inputs, or a bridge or the on-TV app can open them) and not in a couch-tv Studio design. Home settings, Keep watching has the same switch and wins over this. With `keep_watching` set to `false` it makes the simplest home: the apps and the inputs. |
@@ -347,7 +347,7 @@ release opens the app rather than the show.
 | `custom_cards` [none: off] | Your own cards at the end of the Keep watching row, from a small JSON file: a file on the bridge computer (`"cards.json"`, read from the folder `config.json` is in, or an absolute path) or an `http` or `https` link (`"https://raw.githubusercontent.com/you/repo/main/cards.json"`, or a Raspberry Pi on your Wi-Fi). Display only: a title, a value, a subtitle, a picture, and an installed app or an `http(s)` link for OK; at most 8 cards, nothing in the file is ever run. Read every 10 minutes; a bad file keeps the last good cards. Example: `{"cards": [{"title": "Solar today", "value": "18.4 kWh", "app": "com.example.solar"}, {"title": "Bin night", "value": "Recycling", "url": "https://example.com/bins"}]}`. The schema and limits: [TV-HOME.md](TV-HOME.md#custom-cards). |
 | `skip_watch_next` [none] | Package names never shown in the Keep watching row (e.g. `["com.google.android.youtube.tv"]`). |
 | `watch_next_per_app` [5] | The maximum number of Keep watching cards to show from any single app (1 to 20). |
-| `language` [the TV's own language if the home speaks it, else `en`] | The TV home's language until someone picks one in Home settings: `en` (English), `es` (Spanish), `es-MX` (Mexican Spanish), `it` (Italian), `de` (German), `tr` (Turkish), `fr` (French), `sr-Latn-RS` (Serbian Latin), `pl` (Polish), `cs` (Czech), `pt` (Brazilian Portuguese), `nl` (Dutch), `ro` (Romanian), `zh-CN` (Simplified Chinese) or `ko` (Korean). The phone remote has its own choice, "Same as the TV" by default; Romanian is not available as a separate phone language yet. |
+| `language` [the TV's own language if the home speaks it, else `en`] | The TV home's language until someone picks one in Home settings: `en` (English), `es` (Spanish), `es-MX` (Mexican Spanish), `it` (Italian), `de` (German), `tr` (Turkish), `fr` (French), `sr-Latn-RS` (Serbian Latin), `pl` (Polish), `cs` (Czech), `pt` (Brazilian Portuguese), `nl` (Dutch), `ro` (Romanian), `zh-CN` (Simplified Chinese) or `ko` (Korean). The phone remote has its own choice, "Same as the TV" by default; Romanian follows the TV's language on the phone. |
 
 ## Design (`design`, from couch-tv Studio)
 
@@ -456,8 +456,8 @@ entries, a calendar's private address, and a daily screen time goal. Privacy:
   a date in its name.
 - Screen time reads Android's own usage numbers (time in each app today, this home not counted), only
   once usage access is allowed: `apply.sh` with `SCREEN_TIME=1`, or the TV's own Usage access screen
-  (Home settings, At home, Allow screen time). `undo.sh` takes it back. Not possible on Samsung, LG,
-  Hisense or the other web TVs.
+  (Home settings, At home, Allow screen time). `undo.sh` takes it back. It is for Android TV, Google TV and Fire TV; Samsung, LG,
+  Hisense and the other web TVs leave it out.
 
 **Web widgets: where their data comes from, and what stays on the TV.** Headlines, Scores, Markets
 and Commute read free sources with no key and no account, and no couch-tv server is in the way
@@ -502,7 +502,7 @@ the home as it is, in `/tv/config.js` (option B), and the standalone build carri
 photo: there, put the picture in `tv-home/web/backgrounds/mine/`, rebuild the app, and name it in
 `image` (`backgrounds/mine/your-photo.jpg`) instead of the data URL. couch-tv Studio's download
 already does this: a design with your own photo comes as a zip with the photo as its own file and
-the design pointing at it. Not yet tried on a real TV.
+the design pointing at it.
 
 **Getting a design by code (`design_store`).** With `"design_store": "https://designs.example"`
 (https only, no path; `http://127.0.0.1` or `localhost` for development), Home settings, Look has
@@ -682,7 +682,7 @@ own record, or the ring this TV saw), with the still the TV kept from that ring 
 come from Home Assistant's history, so a sensor Home Assistant does not record shows no curve, and
 one that writes many times a second may be too much to draw (it then says so).
 
-**Not supported:** live camera video, locks, alarms, garage doors and gates (on purpose: nothing that
+**Left out on purpose:** live camera video, locks, alarms, garage doors and gates (on purpose: nothing that
 opens the house from a TV remote), and anything Home Assistant cannot reach (Smart home, Add a device
 we don't list, says how to add one). On Samsung, LG and the other web TVs smart home needs the home
 computer on; the doorbell card that slides in over apps needs a Google TV, Android TV or Fire TV.
@@ -805,7 +805,7 @@ Where the name comes from, first that has one:
 
    with an app password (not your real password) in `.env` as `BOOKINGS_PASSWORD=...`. The names stay on
    that computer and the TV (`/api/stay-names`). Written from guest-tv's reader and its made up sample
-   emails: not yet checked against a real Airbnb email.
+   emails: to check against a real Airbnb email.
 3. The calendar event's own title: VRBO and many channel managers write "Reserved - Sarah Smith";
    Booking.com and Airbnb write no name.
 

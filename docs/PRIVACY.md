@@ -5,7 +5,7 @@ tracking, ad and automatic content recognition (ACR) apps: the ones that report 
 including what comes in over HDMI. Privacy clean is an opt in step that does.
 
 **What it does:** it switches off known tracking and ad apps it can find on your TV, reversibly.
-It does not remove all tracking, and it cannot promise to: a lot of it lives in the TV's own system,
+It does not remove all tracking, and no tool can promise that: a lot of it lives in the TV's own system,
 in apps couch-tv must not touch, or on the maker's servers. Pair it with the menu switches below.
 
 ## Using it
@@ -80,11 +80,11 @@ run unless you set `KEEP_AMBIENT=1`, so it is not on this list.
 **TCL Google TV:** a TCL P69K (Android 12) ships Samba TV as `tv.samba.ssm.ui`, and it is on the list above. Other TCL models may differ.
 
 **Hisense (Google TV), Philips and onn:** no ACR or ad app made by these brands was found in a
-source we could check, so nothing brand specific is switched off on them yet. The Google apps above
+source we could check, so nothing brand specific is switched off on them. The Google apps above
 still are. Their tracking is switched off in the TV's menu (below). If you find one, open an issue
 with the package name and a source.
 
-## What it cannot do
+## What it leaves out
 
 - **Samsung (Tizen), LG (webOS), Hisense VIDAA, Roku, Vizio and Panasonic** are not Android: there are
   no apps for couch-tv to switch off. Use their menu switches below.

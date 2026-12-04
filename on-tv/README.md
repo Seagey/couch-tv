@@ -103,7 +103,7 @@ it can switch wireless debugging back on after a restart, the way Shizuku does).
    or Couch Original. Later opens show **Couch TV is ready** with Open the home and **Settings**.
    Settings is a list and a panel: **Edit your home** (a QR to the phone page, where widgets, the town,
    calendars and photos are set), **Phone remote** (pictures of the phone remote's two pages, the pairing QR
-   and code, New code, Forget phones, and, only on a TV where the phone cannot press keys yet, **Set it up**:
+   and code, New code, Forget phones, and, only on a TV where the phone's key link is not connected, **Set it up**:
    three screens to Developer options, the debugging switch and Connect, with Wireless debugging pairing on
    Android 13 and newer), **Undo Couch TV** (the TV's own home back on Home, the Home button watch off, then
    Android's own Uninstall question for Couch TV) and **Help** (a QR to couchtv.joshuaseage.com/help).
@@ -215,9 +215,9 @@ Step by step on a Fire TV Stick, with the things that will save you time: [docs/
 Works on Fire TV sticks, Cubes and TVs that run **Fire OS** (6 on Android 7.1, 7 on Android 9, 8 on
 Android 11). Fire OS 6 (Fire TV Stick 4K 1st gen and older sticks) needs a release newer than 0.3,
 and network debugging on port 5555, because wireless pairing starts at Android 11. It does
-**not** work on the newer sticks that run **Vega OS**, which cannot sideload apps at all.
+**not** work on the newer sticks that run **Vega OS**, which take no APKs: apps go on with Amazon's Vega tools ([docs/FIRE-VEGA.md](../docs/FIRE-VEGA.md)).
 
-Amazon's launcher cannot be switched off, and the Home key starts it by name, so no setting can
+Amazon's launcher stays on, and the Home key starts it by name, so no setting can
 hand the Home key to another app. Instead, with **Use as home screen** on, Couch TV notices
 Amazon's home coming on screen and puts its own home back on top. It does nothing on any other
 kind of TV. Two things to know:
@@ -247,7 +247,7 @@ On a Fire TV the quick buttons also gain **Input** (the TV's own HDMI picker).
 
 **Current Fire OS (6.7.1.1, 7.6.6.9, 8.1.0.3 and newer) blocks apps on the TV from using the
 TV's own ADB** (Amazon's fix for CVE-2024-27350, 2024, which it backported to Fire OS 6). So on an up
-to date Fire TV, the key link cannot work, and Settings, Phone remote says so (no Set it up button there). The phone remote's keys, typing, power off and "what's
+to date Fire TV, the key link is off, and Settings, Phone remote says so (no Set it up button there). The phone remote's keys, typing, power off and "what's
 playing" do not work there; opening apps, playing a show by name, volume on the TV's own speaker
 and the sleep timer still do. ADB from another computer is not blocked, so for the full phone
 remote on a Fire TV use option B (the bridge), or Amazon's own Fire TV phone app for the keys.
@@ -369,7 +369,7 @@ who watched it. It fills again as you watch.
 
 ## Power on
 
-The TV cannot wake itself: in standby the app is not running. Use the TV's own remote, HDMI-CEC
+The TV wakes from its own remote, HDMI-CEC or a computer: in standby the app is not running. Use the TV's own remote, HDMI-CEC
 from another device, or Wake-on-LAN from anything that stays on (a phone shortcut, a router, a
 Raspberry Pi running the computer bridge). On some TVs `POST /api/power {"state":"on"}` works for
 a minute or so after "off", while the TV is still in light standby.
@@ -407,12 +407,12 @@ out every computer, so reconnect yours afterwards).
 | "App not installed" | An older Couch TV signed differently is on the TV (uninstall it first), the download was cut short (download it again), there is too little space (keep 100 MB free), or Play Protect blocked it: in Google Play, your profile, Play Protect, switch off "Scan apps with Play Protect" while you install, then switch it back on (thanks prabakaran-offc, #138). |
 | "Allow debugging?" never appears | Network debugging is off, or the TV suppresses the question (seen on an Android 14 Google TV). Use wireless debugging pairing instead. |
 | Worked, then stopped after a restart | Port 5555 is often switched off by a restart. Pair wireless debugging once: the app then turns it back on and finds the new port after every restart. |
-| Wireless debugging will not switch on | The TV is on Ethernet. Android only allows it on Wi-Fi. |
+| Wireless debugging does not switch on | The TV is on Ethernet. Android only allows it on Wi-Fi. |
 | The phone page does not load | Phone and TV must be on the same network. The address changes if the router gives the TV a new one; reserve it in the router. iPhone asks for Local Network access once. On an Android 17 phone, Chrome showing `ERR_TOO_MANY_RETRIES` means Chrome needs Settings, Apps, Chrome, Permissions, Nearby devices, Allow. |
 | Apps do not open from the phone | Android blocked an app start from the background. Connect ADB once: the app then has the permission it needs. |
 | Home button still goes to Google's home | See "Use it as the home screen". |
 | Server not answering after a TV update | Open Couch TV once; it also starts at boot. |
-| Keep watching stays empty | Connect ADB (the TV reads what is playing through it), then watch a show for a minute. Apps that do not say what is playing, YouTube and music never land there. See "Keep watching and people". On a current Fire TV, where Connect ADB cannot work, grant READ_TV_LISTINGS instead (Fire TV (Fire OS), above). |
+| Keep watching stays empty | Connect ADB (the TV reads what is playing through it), then watch a show for a minute. Apps that do not say what is playing, YouTube and music never land there. See "Keep watching and people". On a current Fire TV, where Connect ADB is not available, grant READ_TV_LISTINGS instead (Fire TV (Fire OS), above). |
 | App icons look soft on a big TV | Update the app: icons are now drawn at 256 px from the sharpest icon each app ships. Older versions drew them at the TV's own density, often 96 px. |
 
 ## How it works

@@ -86,6 +86,41 @@ def ensure_adb_key(path=None):
     return path
 
 
+# Open Couch TV when a Google TV or Android TV is switched on ("open_on_power_on": true). The same safe rule Couch TV Setup's
+# Helper uses (setup-app/couchtv_setup/helper/wakewatch.py): Couch TV opens only when the front is positively the TV's own home,
+# read the same way twice in a row. An input, live TV, a game console or any app on screen is never covered, and an empty front,
+# a logo or the Settings app's FallbackHome (a TV that is still starting) counts as still changing. After a restart the bridge
+# waits for the TV to say its boot is complete before it looks at all.
+HOME_PKG = "app.couchtv.launcher"
+ONTV_PKG = "dev.couchtv.ontv"
+HOME_ACT = HOME_PKG + "/.MainActivity"
+ONTV_ACT = ONTV_PKG + "/.SetupActivity"
+OWN_OPEN_EXTRA = "couchtv_own_open"   # the mark Couch TV reads to tell a start by the bridge or Setup from a hand open
+OURS = (HOME_PKG, ONTV_PKG)
+STOCK_HOMES = ("com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.amazon.tv.launcher")
+RESOLVE_HOME = "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+_FRONT_RE = re.compile(r"([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)/")
+_START_FAILED = re.compile(r"(?m)^\s*(Error|Exception|java\.lang)|does not exist|Permission Denial|SecurityException")
+
+
+def front_from(out):
+    """The package named in a dumpsys line ("" when it names none: a logo, a change of input, a screen that is off)."""
+    m = _FRONT_RE.search(out or "")
+    return m.group(1) if m else ""
+
+
+def still_changing(pkg):
+    """An empty front, or the Settings app (its FallbackHome shows while a TV starts up): not a screen to decide on."""
+    low = (pkg or "").lower()
+    return not low or "settings" in low or "fallback" in low or "setupwraith" in low
+
+
+def not_a_home(pkg):
+    """Never a home: anything that looks like Settings, an input or live TV."""
+    low = pkg.lower()
+    return any(w in low for w in ("settings", "setupwraith", "fallback", "livetv", "tvinput", ".tvx", "hdmi", "inputs"))
+
+
 CLIENT_NAME = config.CLIENT_NAME
 TV_BROADCAST = os.environ.get("TV_BROADCAST", "255.255.255.255")  # Wake-on-LAN; set to your subnet broadcast if it does not wake
 # Which TVs exist (host, last IP, MAC for Wake-on-LAN, paired or not): config.json.
@@ -193,6 +228,26 @@ class TV:
         # Wake-on-LAN is tried when a mac is set, unless "wake_on_lan": false.
         self.wake_on_lan = cfg.get("wake_on_lan", True) is not False
         self.phone_keyboard = cfg.get("phone_keyboard", True) is not False  # false: TV keeps its own on-screen keyboard
+        # "open_on_power_on": true opens Couch TV when the TV is switched on to its own home (off unless set; see the safe rule above).
+        self.open_on_power_on = cfg.get("open_on_power_on", False) is True
+        self.power_hook_log = []
+        self._seen_off = False     # the TV was off, or its link was lost, since Couch TV last opened or the bridge started
+        self._was_linked = False
+        self._power_task = None
+        self.POWER_POLL_S = 2.0    # seconds between looks (tests set 0)
+        self.POWER_ADB_POLLS = 20  # how long the ADB link is waited for after a wake (a Google TV closes it after a restart)
+        self.POWER_BOOT_POLLS = 40 # how long boot is waited for (sys.boot_completed)
+        self.POWER_LOOK_POLLS = 15 # how long the front is watched for a home that has settled
+        # After a wake that followed a lost link (standby with Wi-Fi off, or a restart) the TV may be slow: a Toshiba starts its
+        # apps about 70 s after boot. Wait up to 4 minutes for boot and look for 2 minutes.
+        self.POWER_BOOT_POLLS_LOSS = 120
+        self.POWER_LOOK_POLLS_LOSS = 60
+        self.POWER_LOSS_MIN_S = 60.0   # a link lost for less than this is a blip, not a wake
+        self._lost_at = None
+        self._wake_after_loss = False
+        self.POWER_CONNECT_DELAY_S = 4.0   # the wait before the one connect try
+        self.POWER_AUTH_WAIT_S = 3600.0    # after the TV refused the key, do not ask again for this long
+        self._adb_auth_refused_at = None
         # Per-TV state the server keeps (what is playing, sleep timer, picture mode, ...).
         self.state = {"playing": {"item": None}, "media_now": {}, "seen_playing": {},
                       "sleep": {"ends": None, "handle": None}, "waking": {"on": False},
@@ -250,6 +305,11 @@ class TV:
         self._listeners.add(fn)
 
     def _changed(self, *_):
+        if self.open_on_power_on:
+            try:
+                self._note_power()
+            except Exception:
+                self.log.exception("power on check failed")
         for fn in list(self._listeners):
             try:
                 fn()
@@ -414,6 +474,147 @@ class TV:
         if not (self.remote and self.connected):
             raise TVUnavailable("TV not connected", key="err_tv_not_connected")
 
+    # ---------- open Couch TV when the TV is switched on (open_on_power_on, Android TV and Google TV) ----------
+    def _note_power(self):
+        """Called on every state change. A wake is the TV coming on after it was off, or after its link was lost (a restart, or
+        standby that switched Wi-Fi off). The bridge starting with the TV already on is not a wake."""
+        on = self.is_on
+        linked = bool(self.connected)
+        now = time.monotonic()
+        if on is False:
+            self._seen_off = True
+        if self._was_linked and not linked:
+            self._lost_at = now
+        if linked and not self._was_linked and self._lost_at is not None:
+            # the link is back: a wake only if it was down for more than a blip (standby that switched Wi-Fi off, or a restart)
+            if now - self._lost_at > self.POWER_LOSS_MIN_S:
+                self._seen_off = True
+                self._wake_after_loss = True
+            self._lost_at = None
+        self._was_linked = linked
+        if on is True and self._seen_off:
+            self._seen_off = False
+            self._start_power_task()
+
+    def _start_power_task(self):
+        if self._power_task is not None and not self._power_task.done():
+            return
+        try:
+            self._power_task = asyncio.get_running_loop().create_task(self._open_on_wake())
+        except RuntimeError:
+            pass   # no running loop (never in the bridge)
+
+    def _power_note(self, what):
+        self.log.info("power on: %s", what)
+        self.power_hook_log = (self.power_hook_log + [(time.strftime("%H:%M:%S"), what)])[-8:]
+
+    async def _read_front(self):
+        """The package in front from ADB: mCurrentFocus first, then the resumed activity. "" when the TV says nothing."""
+        out = await self.adb("shell", "dumpsys window | grep -m1 mCurrentFocus", timeout=8)
+        pkg = front_from(out)
+        if not pkg:
+            out = await self.adb("shell", "dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'", timeout=8)
+            pkg = front_from(out)
+        return pkg
+
+    async def _home_packages(self):
+        """The real launchers: Google's and Amazon's own, and the one the TV resolves as its home. Never Couch TV's own."""
+        homes = set(STOCK_HOMES)
+        out = await self.adb("shell", RESOLVE_HOME, timeout=8)
+        lines = [l.strip() for l in (out or "").splitlines() if l.strip()]
+        resolved = lines[-1] if lines else ""
+        if "/" in resolved:
+            p = resolved.split("/", 1)[0]
+            if PACKAGE_RE.fullmatch(p) and p not in OURS and not not_a_home(p):
+                homes.add(p)
+        return homes
+
+    async def _open_couch_tv(self):
+        """Opens the home app (else the phone remote app), marked as ours. True when the TV said it started."""
+        pkgs = await self.installed_packages() or set()
+        if HOME_PKG in pkgs:
+            act = HOME_ACT
+        elif ONTV_PKG in pkgs:
+            act = ONTV_ACT
+        else:
+            return False
+        out = await self.adb("shell", "am", "start", "-n", act, "--ez", OWN_OPEN_EXTRA, "true", timeout=10) or ""
+        return "Starting: Intent" in out and not _START_FAILED.search(out)
+
+    async def _own_switch_off(self):
+        """The TV's own switch (Home settings, This TV, "Open Couch TV when the TV comes on") writes couchtv_open_on_switch_on:
+        "0" is off. Missing or anything else is on."""
+        out = (await self.adb("shell", "settings get global couchtv_open_on_switch_on", timeout=8) or "").strip()
+        return out == "0"
+
+    async def _power_link(self):
+        """One connect try per wake, a few seconds after it (the port is often shut for a moment right after a wake), then watch
+        adb_ok. A link that is known down is not connected to (a Google TV 12 or newer closes the port after a full restart), and
+        after a real refusal of the key ("Allow USB debugging?" turned down) nothing asks again for an hour."""
+        poll = self.POWER_POLL_S
+        if self.adb_ok:
+            return True
+        await asyncio.sleep(self.POWER_CONNECT_DELAY_S)
+        refused = self._adb_auth_refused_at is not None and time.monotonic() - self._adb_auth_refused_at < self.POWER_AUTH_WAIT_S
+        if not self.adb_ok and not self.adb_known_down and not refused:
+            if await self.adb_connect():
+                return True
+        for _ in range(self.POWER_ADB_POLLS):
+            if self.adb_ok:
+                return True
+            await asyncio.sleep(poll)
+        return False
+
+    async def _open_on_wake(self):
+        """The TV came on. Wait for its link, and for boot to finish, then watch the front: open Couch TV only when it settles
+        on the TV's own home (the same package twice in a row). Never over an input, live TV or an app. Never raises."""
+        poll = self.POWER_POLL_S
+        after_loss, self._wake_after_loss = self._wake_after_loss, False
+        boot_polls = self.POWER_BOOT_POLLS_LOSS if after_loss else self.POWER_BOOT_POLLS
+        look_polls = self.POWER_LOOK_POLLS_LOSS if after_loss else self.POWER_LOOK_POLLS
+        try:
+            if not await self._power_link():
+                self._power_note("TV came on, no ADB link to look with, left alone")
+                return
+            if await self._own_switch_off():
+                self._power_note("TV came on, the TV's own switch is off, left alone")
+                return
+            for _ in range(boot_polls):
+                boot = (await self.adb("shell", "getprop sys.boot_completed", timeout=8) or "").strip()
+                if boot == "1":
+                    break
+                await asyncio.sleep(poll)
+            else:
+                self._power_note("TV came on, still starting, left alone")
+                return
+            homes = await self._home_packages()
+            prev, tried = None, 0
+            for _ in range(look_polls):
+                pkg = await self._read_front()
+                if pkg in OURS:
+                    self._power_note("TV came on, couch-tv already open")
+                    return
+                if still_changing(pkg):
+                    prev = None            # empty, a logo or FallbackHome: still changing, never opened on
+                elif pkg == prev:          # the same thing twice in a row: the screen has settled
+                    if pkg not in homes:
+                        self._power_note(f"TV came on in {pkg}, left alone")
+                        return
+                    if tried < 2:
+                        tried += 1
+                        if await self._open_couch_tv():
+                            await asyncio.sleep(poll)
+                            if await self._read_front() in OURS:
+                                self._power_note("TV came on, opened couch-tv")
+                                return
+                    prev = None
+                else:
+                    prev = pkg
+                await asyncio.sleep(poll)
+            self._power_note("TV came on, the screen did not settle on its home, left alone")
+        except Exception as e:
+            self._power_note(f"TV came on, could not open couch-tv: {type(e).__name__}")
+
     # ---------- remote protocol ----------
     async def key(self, name, hold=False):
         code = resolve_key(name)
@@ -558,8 +759,12 @@ class TV:
             self._dev = dev if ok else None
             self.adb_ok = bool(ok)
             self._adb_lost_at = None if ok else time.monotonic()
+            if ok:
+                self._adb_auth_refused_at = None
         except Exception as e:
             self.log.info("adb not available: %s %s", type(e).__name__, e)
+            if re.search(r"auth|unauthori[sz]ed|denied", f"{type(e).__name__} {e}", re.I):
+                self._adb_auth_refused_at = time.monotonic()
             await self._adb_close()
             self.adb_ok = False
             self._adb_lost_at = time.monotonic()

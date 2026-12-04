@@ -28,7 +28,7 @@ If yours is one of those, the test will say it could not log in. That is a usefu
 Please still send it.
 
 The certificate comes from Hisense's Android app (RemoteNOW). You need an Android phone, or RemoteNOW from
-Google Play in an Android emulator on your computer: there is no iPhone only way yet. Current RemoteNOW keeps
+Google Play in an Android emulator on your computer: there is no iPhone only way. Current RemoteNOW keeps
 the certificate in a keystore, and `scripts/vidaa-cert.py` opens it when it has no password, or tells you
 plainly when it is locked (thanks trentosc, #131).
 

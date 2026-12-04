@@ -2,7 +2,7 @@
 
 **Read this first.**
 
-- **One real Titan OS TV has answered the read only check, and nothing more yet.** A 43PUS8909/12 (2024,
+- **One real Titan OS TV has answered the read only check, and nothing more.** A 43PUS8909/12 (2024,
   Germany), not paired: see "The first real TV" below. Everything else here was tested against a pretend
   Philips TV on a computer (`tests/philips_standin.py`). Philips does not publish the newer parts of its
   network remote, so some of it is our best reading, and pairing on a real TV will probably show something
@@ -10,7 +10,7 @@
 - **Phone remote only, today.** The bridge can drive the TV: power, keys, volume, inputs, opening the TV's
   apps, and the Claude ask on top of those. **couch-tv's home does not open on a Titan OS TV**, because
   Titan OS only runs a web page that is a Titan app, and that needs either a Titan developer account
-  (Titan's DevView app) or a couch-tv app in Titan's store. Neither exists yet. "The home" below says
+  (Titan's DevView app) or a couch-tv app in Titan's store. Until then the phone remote works and the home stays Philips's. "The home" below says
   exactly what is missing and what is already built for it.
 - **Mostly Philips TVs sold in Europe.** Titan OS is on Philips TVs from 2023 in Europe (all of the 2026
   range, and many 2023 to 2025 models below the flagships). Philips TVs are not a normal retail item in
@@ -58,9 +58,8 @@ answers on port 1926 and is not Android.
   ([PHILIPS-SAPHI.md](PHILIPS-SAPHI.md)): once paired it will try to open couch-tv's page in the TV's browser
   at power on, unless `"browser_home": false`. **Whether the TV really opens a page is not settled.** Unpaired,
   `POST activities/browser` on 1926 answered 200 with the web page "Ok" (not JSON), but the owner saw nothing
-  open on the screen. Paired, it is untested. Plain port 1925 answers 403.
-- "system" also lists `"textentry"` and `"inputkey": ["key", "unicode"]`, so typing from the phone may be
-  possible. Not built, not tested.
+  open on the screen. Paired, it is for you to check. Plain port 1925 answers 403.
+- "system" also lists `"textentry"` and `"inputkey": ["key", "unicode"]`, so typing from the phone may be possible. Not built.
 - Without a login, `powerstate`, `audio/volume` and `activities/current` answer 401 (they want the login).
   `sources`, `sources/current` and `applications` answer 403. Whether they answer once paired is unknown.
 - Finding it on the network, with the TV on (read only, 12 November 2026). One SSDP search for `ssdp:all`
@@ -85,9 +84,9 @@ Tested against the stand in only:
 | Volume | Up, down and mute, and the level (the TV reports it) |
 | Inputs | The inputs the TV lists, by name ("HDMI 2") or number, from the phone and the Claude ask |
 | Apps | Opens any app the TV lists. Only an app the TV listed is ever sent back to it |
-| What is in front | If the TV says (unconfirmed on Titan OS) |
+| What is in front | If the TV says (to check on Titan OS) |
 
-Not possible or not built: couch-tv's home (below), typing from the phone, opening a show inside an app
+Not built, or needing a Titan app: couch-tv's home (below), typing from the phone, opening a show inside an app
 (apps open on their own page and you pick the show), "what is playing", screenshots, ADB tools.
 
 ## The home
@@ -96,7 +95,7 @@ Titan OS has no way to replace its home screen, no sideloading, no developer mod
 we found, no web browser app. A web page only runs on the TV as a Titan app. So couch-tv's home can only
 open inside a Titan app that shows couch-tv's page, and the bridge then opens that app each time the TV is
 switched on, the way the Samsung and LG versions open theirs. (The first real TV does list a "browser"
-activity to its network remote, which may be a way round this: "The first real TV" above. Untested.) Searched on 12 November 2026, these are the
+activity to its network remote, which may be a way round this: "The first real TV" above. To check.) Searched on 12 November 2026, these are the
 routes, closest to "opens by itself at power on" first:
 
 1. **A couch-tv app in Titan's store.** A tile on every Titan OS TV, no account for anyone. Titan reviews
@@ -118,7 +117,7 @@ routes, closest to "opens by itself at power on" first:
 Ruled out, with the reason:
 
 - **Launching a web page over the network** (DIAL, an HbbTV companion launch). Titan's device table lists
-  DIAL and SSDP as not supported on Philips 2023 to 2025.
+  DIAL and SSDP as missing on Philips 2023 to 2025.
 - **A store app that opens any web address** (a browser, a signage or dashboard viewer, a photo frame).
   None found on Titan OS.
 - **A "switch on with" setting** that opens a chosen app at power on. None found.
@@ -130,7 +129,7 @@ Ruled out, with the reason:
 
 - `titan/index.html`, couch-tv's start page for a Titan app. The bridge serves it at
   `http://<computer>:5400/titan/`. It asks for the bridge's pairing key once with the TV remote (if one
-  is set), then opens the home. Hosted anywhere else (a public https address, if Titan will not take a home
+  is set), then opens the home. Hosted anywhere else (a public https address, if Titan takes no home
   network address), it moves to the bridge given as `?bridge=192.0.2.20:5400`, or asks for it once.
 - `"home_app"` in config.json: the name of the app on the TV that shows couch-tv. An app called "Couch TV"
   is used without it. When the TV comes on and nothing else is in front, the bridge opens it; the phone's
@@ -152,7 +151,7 @@ bridge stopped:
 
 It checks the TV answers, stops with an explanation if the pairing key (step 2 below) is not saved, asks before
 the TV shows a PIN, pairs, reads power, volume and apps, and prints the entry for `config.json` (it does not
-write the file; add `--mac <tv mac>` to have the MAC in it). Not tried on a paired real TV yet. The long way,
+write the file; add `--mac <tv mac>` to have the MAC in it). Paired use on a real TV is for you to check. The long way,
 step by step:
 
 1. **The TV's address.** Settings, Network (or Wireless and networks), Network status. Give it a fixed
@@ -207,7 +206,7 @@ use the TV's own input list on a Philips.
 only reads. It settles:
 
 - whether a Titan OS TV answers JointSpace on 1926, and on which API version
-- whether pairing works with our reading of the pairing fields (marked UNCONFIRMED in `bridge/philips.py`)
+- whether pairing works with our reading of the pairing fields (marked to check in `bridge/philips.py`)
 - what the TV's app list looks like, whether DevView is in it, and what it says is in front with an app
   open and with Titan's home open
 - the inputs and the volume

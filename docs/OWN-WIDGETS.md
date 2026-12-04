@@ -42,8 +42,8 @@ happens in their copy of this repository.
    option B serves your `tv-home/web` from the bridge. Put the design under the `design` key of `config.json`
    ([CONFIG.md](CONFIG.md), "Design").
 
-A design with your widget **cannot** go through couch-tv Studio's store as a code (the store's gate is ours,
-and it drops kinds it does not know), and it cannot be sold or kept in an account yet. It stays on your TV.
+A design with your widget **stays out of** couch-tv Studio's store as a code (the store's gate is ours,
+and it drops kinds it does not know), and it is not sold or kept in an account. It stays on your TV.
 
 ## To sell it, or keep it in your account
 

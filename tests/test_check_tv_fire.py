@@ -1,5 +1,5 @@
 """scripts/check-tv.py on a Fire TV: it says, before anyone installs, that current Fire OS blocks the TV's own
-ADB (so option C's phone remote cannot press keys or type) and points to option B. The builds named are the
+ADB (so option C's phone remote needs option B to press keys and type) and points to option B. The builds named are the
 ones docs/FIRE-TV-STICK.md and on-tv/README.md list. Nothing here touches a TV."""
 import contextlib
 import importlib.util
@@ -47,7 +47,7 @@ class Verdict(unittest.TestCase):
         text = run_check(facts("7.6.6.9"))
         self.assertIn("blocks the TV's own ADB", text)
         self.assertIn("option B", text)
-        self.assertIn("C. Lives on the TV:         yes, but the phone remote cannot press keys or type", text)
+        self.assertIn("C. Lives on the TV:         yes, with option B (a computer left on at home) for the phone remote to press keys and type", text)
 
     def test_an_older_build_may_still_allow_it(self):
         text = run_check(facts("7.3.2.0"))

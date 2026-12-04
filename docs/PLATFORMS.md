@@ -1,6 +1,6 @@
 # What works on each TV
 
-This page says, for each kind of TV, which of the three ways to run couch-tv works and what you can and cannot do on it.
+This page says, for each kind of TV, which of the three ways to run couch-tv works and what you can do on it.
 
 ## On this page
 
@@ -29,27 +29,27 @@ Sources and test reports: [TV-COMPATIBILITY.md](TV-COMPATIBILITY.md). Brand by b
 
 A, B and C are the [three ways to run it](../README.md#three-ways-to-run-it).
 
-| Your TV | A. TV home only | B. Computer bridge | C. Lives on the TV |
-|---|---|---|---|
-| **Google TV** (Sony, TCL, Hisense Google TV, Philips and others) | Yes | Yes | Partial. Newer models may ask for a pairing code again after a restart |
-| **Google TV box** (Google TV Streamer, Chromecast with Google TV, Onn) | Yes | Yes | Partial, as above |
-| **Older Android TV** (Android 7.1 to 11) | Yes | Yes | Yes |
-| **Android 6 TV** (Xiaomi Mi TV 4A, PatchWall) | Works with couch-tv 0.13 or later | Not reported | Works with couch-tv 0.13 or later, set up from a computer (no Wi-Fi pairing) |
-| **XGIMI projector** (Android TV 11, XK03H; Elfin Flip Plus WK03C) | Yes, through `apply.sh` (reported by users; the WK03C also needs its setup wizard switched off and `render_height` 720, see [the report](TV-COMPATIBILITY.md)) | Not reported | Yes. "Use as home screen" alone does not take the Home button there: use `apply.sh` (option A). No Wireless debugging: USB debugging opens ADB on 5555 (thanks nithinjak, [#159](https://github.com/Seagey/couch-tv/issues/159)) |
-| **Bell Streamer** (Bell Canada, Android TV 12) | Yes ([#168](https://github.com/Seagey/couch-tv/issues/168)): Bell's Fibe TV app is the home, so `apply.sh` switches the Home button watch on and couch-tv comes back after Fibe flashes up. Opening Fibe from the couch-tv tile works; a Fibe button on the remote brings couch-tv back instead | Not reported | Not reported |
-| **Nvidia Shield** | Yes | Yes | Yes |
-| **Fire TV on Fire OS** (Fire OS 6, 7 and 8: Fire TV Stick 4K 1st gen and newer, Stick 4K Max, Cube) | Partial. Takes the Home key back on Fire OS 7 and 8 (Amazon's home flashes up first); on Fire OS 6 the accessibility watcher did not hold (use option C) | Partial (Home key watch on Fire OS 7 and 8 only) | Partial. It takes the Home key back (including Fire OS 6 with `couch-tv-ontv-watch.apk`), but on current Fire OS the phone remote cannot press keys or type ([why](../on-tv/README.md#fire-tv-fire-os)) |
-| **Fire TV on Vega OS** (Stick 4K Select and newer) | App only, built once with Amazon's free developer tools | With a computer at home that stays on: an app that opens itself when the stick comes up. Amazon's Home button still opens Amazon's home; the phone remote works while couch-tv is in front, and Netflix and YouTube open from the phone ([how](FIRE-VEGA.md)) | No |
-| **Samsung** (Tizen) | App only, opened from Samsung's app row (or reopened by its Autorun Last App) | With a computer at home: yes, as an app that opens itself, not a true home screen ([how](SAMSUNG.md)) | No |
-| **LG** (webOS) | App only, opened from LG's app row, while Developer Mode lasts | With a computer at home: as an app that opens itself, like the Samsung. Built, and run on ten real LGs so far ([how](LG.md)) | No |
-| **Roku** (TV or box) | App only, a sideloaded channel opened from Roku's home row, while Developer Mode is on | With a computer at home: as a channel that opens itself, not a true home screen. Built from Roku's documentation, first real Roku reports wanted ([how](ROKU.md)) | No |
-| **Hisense with VIDAA** | App only: a tile on the app row where the firmware allows it, else the TV's browser | With a computer at home that stays on: a page that opens itself in the TV's browser. VIDAA's Home button still opens VIDAA's home unless you opt in with `keep_home` ([how](VIDAA.md)). On older firmware the TV Browser gives the page a mouse cursor only, so you point and click ([what to expect](VIDAA.md#what-to-expect-on-older-vidaa-firmware-field-report-firmware-p0218)) | No |
-| **Philips with Titan OS** (mostly Europe) | Needs a Titan app: a Titan store app or Titan's DevView, not there yet | With a computer at home that stays on: the phone remote works now (power, keys, volume, inputs, apps). The home opens once there is a Titan app ([how](PHILIPS-TITAN.md)) | No |
-| **Older Philips with Saphi** (about 2015 to 2019, not Android) | No | With a computer at home that stays on: phone remote, and couch-tv's page opens in the TV's browser if your set offers one. Philips's Home button still opens Philips's menu ([how](PHILIPS-SAPHI.md)) | No |
-| **VIZIO** (SmartCast, VIZIO OS) | No (no browser, no sideloading) | **Phone remote**, with a computer at home that stays on: power, volume, inputs and opening apps. Also a way to load the home in the TV's webview when you run a script, tried on one set ([how](VIZIO.md#the-home)) | No |
-| **Panasonic Viera** (My Home Screen and older Vieras) | No | With a computer at home that stays on: phone remote, and a page that opens itself in the TV's browser. Panasonic's Home button still opens Panasonic's home ([how](PANASONIC.md)) | No |
-| **Apple TV** | No: Apple lets no app replace its home | With a computer at home that stays on: phone remote (keys, sleep and wake, opening apps), and the couch-tv home as an Apple TV app, Couch TV (free with your own Apple ID and a Mac, reinstalled weekly by the computer at home). Apple's Home button still opens Apple's home ([how](APPLE-TV.md)) | No |
-| **TiVo OS** (JVC, Telefunken and other Vestel built sets) | No | With a computer at home that stays on: phone remote, and a page that opens itself in the TV's browser from a Speed Dial tile you add once. TiVo's Home button still opens TiVo's home. Run on one real JVC so far ([how](TIVO.md)) | No |
+| Your TV | A. TV home only | B. Computer bridge | C. Lives on the TV | When you switch the TV on |
+|---|---|---|---|---|
+| **Google TV** (Sony, TCL, Hisense Google TV, Philips and others) | Yes | Yes | Partial. Newer models may ask for a pairing code again after a restart | Couch TV opens when you switch the TV on. After a full restart Google TV may show first; Couch TV Setup on a computer that stays on opens Couch TV every time |
+| **Google TV box** (Google TV Streamer, Chromecast with Google TV, Onn) | Yes | Yes | Partial, as above | Couch TV opens when you switch the TV on. After a full restart Google TV may show first; Couch TV Setup on a computer that stays on opens Couch TV every time |
+| **Older Android TV** (Android 7.1 to 11) | Yes | Yes | Yes | Couch TV opens when you switch the TV on. A computer with Couch TV Setup left on opens it every time |
+| **Android 6 TV** (Xiaomi Mi TV 4A, PatchWall) | Works with couch-tv 0.13 or later | Not reported | Works with couch-tv 0.13 or later, set up from a computer (no Wi-Fi pairing) | Couch TV opens when you switch the TV on (it is the home). Couch TV Setup needs Android 7.1 or newer |
+| **XGIMI projector** (Android TV 11, XK03H; Elfin Flip Plus WK03C) | Yes, through `apply.sh` (reported by users; the WK03C also needs its setup wizard switched off and `render_height` 720, see [the report](TV-COMPATIBILITY.md)) | Not reported | Yes. "Use as home screen" alone does not take the Home button there: use `apply.sh` (option A). No Wireless debugging: USB debugging opens ADB on 5555 (thanks nithinjak, [#159](https://github.com/Seagey/couch-tv/issues/159)) | Couch TV opens when you switch the TV on. A computer with Couch TV Setup left on opens it every time |
+| **Bell Streamer** (Bell Canada, Android TV 12) | Yes ([#168](https://github.com/Seagey/couch-tv/issues/168)): Bell's Fibe TV app is the home, so `apply.sh` switches the Home button watch on and couch-tv comes back after Fibe flashes up. Opening Fibe from the couch-tv tile works; a Fibe button on the remote brings couch-tv back instead | Not reported | Not reported | Couch TV opens when you switch the TV on. A computer with Couch TV Setup left on opens it every time |
+| **Nvidia Shield** | Yes | Yes | Yes | Couch TV opens when you switch the TV on. A computer with Couch TV Setup left on opens it every time |
+| **Fire TV on Fire OS** (Fire OS 6, 7 and 8: Fire TV Stick 4K 1st gen and newer, Stick 4K Max, Cube) | Partial. Takes the Home key back on Fire OS 7 and 8 (Amazon's home flashes up first); on Fire OS 6 the accessibility watcher did not hold (use option C) | Partial (Home key watch on Fire OS 7 and 8 only) | Partial. It takes the Home key back (including Fire OS 6 with `couch-tv-ontv-watch.apk`), and on current Fire OS the phone remote presses keys and types with a computer left on at home ([why](../on-tv/README.md#fire-tv-fire-os)) | Amazon's home shows first, then Couch TV takes over. A computer with Couch TV Setup left on opens Couch TV every time |
+| **Fire TV on Vega OS** (Stick 4K Select and newer) | App only, built once with Amazon's free developer tools | With a computer at home that stays on: an app that opens itself when the stick comes up. Amazon's Home button still opens Amazon's home; the phone remote works while couch-tv is in front, and Netflix and YouTube open from the phone ([how](FIRE-VEGA.md)) | No | A computer at home that stays on opens it every time |
+| **Samsung** (Tizen) | App only, opened from Samsung's app row (or reopened by its Autorun Last App) | With a computer at home: yes, as an app that opens itself, not a true home screen ([how](SAMSUNG.md)) | No | A computer at home that stays on opens it every time |
+| **LG** (webOS) | App only, opened from LG's app row, while Developer Mode lasts | With a computer at home: as an app that opens itself, like the Samsung. Built, and run on ten real LGs so far ([how](LG.md)) | No | A computer at home that stays on opens it every time |
+| **Roku** (TV or box) | App only, a sideloaded channel opened from Roku's home row, while Developer Mode is on | With a computer at home: as a channel that opens itself, not a true home screen. Built from Roku's documentation, first real Roku reports wanted ([how](ROKU.md)) | No | A computer at home that stays on opens it every time |
+| **Hisense with VIDAA** | App only: a tile on the app row where the firmware allows it, else the TV's browser | With a computer at home that stays on: a page that opens itself in the TV's browser. VIDAA's Home button still opens VIDAA's home unless you opt in with `keep_home` ([how](VIDAA.md)). On older firmware the TV Browser gives the page a mouse cursor only, so you point and click ([what to expect](VIDAA.md#what-to-expect-on-older-vidaa-firmware-field-report-firmware-p0218)) | No | A computer at home that stays on opens it every time, in the TV's browser |
+| **Philips with Titan OS** (mostly Europe) | Couch TV's home needs a Titan app, from Titan's store or a Titan developer account. Until then the phone remote works and the home stays Philips's | With a computer at home that stays on: the phone remote works now (power, keys, volume, inputs, apps). The home needs a Titan app first ([how](PHILIPS-TITAN.md)) | No | The phone remote works now, from a computer at home that stays on. The home opens at switch on once it is a Titan app |
+| **Older Philips with Saphi** (about 2015 to 2019, not Android) | No | With a computer at home that stays on: phone remote, and couch-tv's page opens in the TV's browser if your set offers one. Philips's Home button still opens Philips's menu ([how](PHILIPS-SAPHI.md)) | No | A computer at home that stays on opens it every time, in the TV's browser if your set offers one |
+| **VIZIO** (SmartCast, VIZIO OS) | No (no browser, no sideloading) | **Phone remote**, with a computer at home that stays on: power, volume, inputs and opening apps. Also a way to load the home in the TV's webview when you run a script, tried on one set ([how](VIZIO.md#the-home)) | No | A computer at home that stays on runs the phone remote. The home opens in the TV's web view when you run the script |
+| **Panasonic Viera** (My Home Screen and older Vieras) | No | With a computer at home that stays on: phone remote, and a page that opens itself in the TV's browser. Panasonic's Home button still opens Panasonic's home ([how](PANASONIC.md)) | No | A computer at home that stays on opens it every time, in the TV's browser |
+| **Apple TV** | No: Apple lets no app replace its home | With a computer at home that stays on: phone remote (keys, sleep and wake, opening apps), and the couch-tv home as an Apple TV app, Couch TV (free with your own Apple ID and a Mac, reinstalled weekly by the computer at home). Apple's Home button still opens Apple's home ([how](APPLE-TV.md)) | No | A Mac at home that stays on opens it every time |
+| **TiVo OS** (JVC, Telefunken and other Vestel built sets) | No | With a computer at home that stays on: phone remote, and a page that opens itself in the TV's browser from a Speed Dial tile you add once. TiVo's Home button still opens TiVo's home. Run on one real JVC so far ([how](TIVO.md)) | No | A computer at home that stays on opens it every time, in the TV's browser |
 
 ## It depends on the model, not the brand
 
@@ -77,7 +77,7 @@ YouTube button). It stays on, and a Home button watch (an accessibility service,
 **Fire TV (Fire OS):** the phone remote and app launching work (with option C on current Fire OS,
 the phone remote's keys and typing do not: Amazon blocks an app from using the TV's own ADB, so
 use option B for the full remote). Fire OS has no Android TV Remote protocol (ports 6466 and 6467
-are closed, so `pair_tv.py` cannot pair), so for option B put `"adb_only": true` on the TV in
+are closed, so `pair_tv.py` does not pair there), so for option B put `"adb_only": true` on the TV in
 `config.json` ([CONFIG.md](CONFIG.md), The TVs): the bridge then sends keys, typing and links over
 ADB from the computer instead (seen working on a Fire TV Cube 3rd gen, Fire OS 7). Amazon does not let another home
 screen replace its own, so couch-tv watches for Amazon's home and puts its own home back on top;
@@ -151,16 +151,16 @@ no screenshots. Newer firmware needs a certificate you take from your own copy o
 
 **On older VIDAA firmware** (field report on firmware P0218, thanks trentosc, #131) it connects, pairs, and
 opens itself from a bookmark saved in the TV Browser, but that browser gives a page a mouse cursor only,
-never the D pad: you point and click, couch-tv's own settings and app management can't be reached from the
+never the D pad: you point and click, couch-tv's own settings and app management are reached from a computer or phone, not from the
 couch, and loading is slow. For the full couch-tv on a Hisense, plug in a Google TV streamer.
 
 ### Philips with Titan OS
 
-**At a glance.** Works as: the phone remote for now; couch-tv's home waits for a Titan app. Needs: a computer at home that stays on, and a key from Philips's own phone app that you save yourself. Home button: the home stays Philips's for now.
+**At a glance.** Works as: the phone remote for now; couch-tv's home needs a Titan app. Needs: a computer at home that stays on, and a key from Philips's own phone app that you save yourself. Home button: the home stays Philips's for now.
 
 **Philips with Titan OS:** the phone remote works now: power, keys, volume, inputs, opening the
 TV's apps and the assistant on top of those. couch-tv's home needs a Titan app to open on the TV: a
-couch-tv app in Titan's store, or Titan's DevView developer app. Neither is there yet, so for now the home
+couch-tv app in Titan's store, or Titan's DevView developer app. Until then the phone remote works and the home
 stays Philips's. Pairing needs a key from Philips's own phone app that you save yourself (couch-tv does
 not include it). Mostly Philips TVs sold in Europe from 2023. Setup, limits and the home routes:
 [PHILIPS-TITAN.md](PHILIPS-TITAN.md).
@@ -260,6 +260,6 @@ can tell a Samsung from a Google TV without touching anything. Or, by hand: on t
 11). If you see "Android TV OS", it works. Details and sources:
 [TV-COMPATIBILITY.md](TV-COMPATIBILITY.md).
 
-Later, once Developer options are on ([step 1](SETUP.md#step-1-developer-mode-on-the-tv-every-option)), `check-tv.py <tv address> --adb` also reads the
+Once Developer options are on ([step 1](SETUP.md#step-1-developer-mode-on-the-tv-every-option)), `check-tv.py <tv address> --adb` also reads the
 Android version and the maker. That one makes the TV ask "Allow USB debugging?" and saves this
 computer's key in `~/.android/adbkey`, so it waits until you have decided to go ahead.
