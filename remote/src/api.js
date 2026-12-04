@@ -104,6 +104,7 @@ export const api = {
   openContinue: (id, who) => call('POST', '/api/continue/open', { id, who }, 60000),
   hideContinue: (id) => call('POST', '/api/continue/hide', { id }),
   config: () => call('GET', '/api/config'),
+  customCards: () => call('GET', '/api/custom-cards'),   // the household's own cards (home.custom_cards)
   screens: () => call('GET', '/api/screens'),
   sleep: () => call('GET', '/api/sleep'),
   key: (key, hold = false) => call('POST', '/api/key', hold ? { key, hold: true } : { key }),

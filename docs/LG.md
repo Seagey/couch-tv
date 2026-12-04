@@ -253,7 +253,8 @@ ares tools) does anything, and Wake-on-LAN.
 | "Who's watching?" in an app | You pick the profile on the TV |
 | Typing into the TV from the phone | Only while the TV shows its own keyboard |
 | Turning the TV on from the phone | From Quick Start+ standby, yes. From fully off, only if the TV allows Wake-on-LAN (see "Turning it on") |
-| What is playing, a progress bar, screenshots, the Claude ask's "look at the screen" | No. LG gives none of these to the network remote |
+| What is playing, a progress bar | No. LG gives neither to the network remote |
+| Screenshots (the phone remote's TV screen view, the Claude ask's "look at the screen") | Yes, over the network remote. Netflix and other protected video show black |
 | Keep watching | From couch-tv's own history only (what you started through couch-tv) |
 | Picture mode switch, ADB tools, re-disabling the stock home | No (Android only) |
 
@@ -453,14 +454,16 @@ any installed app (not only Netflix/YouTube).
 
 What was checked on an OLED55GX6LA (webOS 5), December 2026:
 
-| App | LG id | Content deep link | Card / launch fields |
+| App | LG id | Content deep link | Card / `/api/play` |
 |---|---|---|---|
-| Netflix | `netflix` | **Works** — `contentId` `m=https://api-global.netflix.com/catalog/titles/movies/<id>&source_type=4` | JustWatch / `/api/play` (unchanged) |
+| Netflix | `netflix` | **Works** — `contentId` `m=https://api-global.netflix.com/catalog/titles/movies/<id>&source_type=4` | JustWatch Android path (unchanged); WEBOS offer also returns a payload |
 | YouTube | `youtube.leanback.v4` | **Works** — `params.contentTarget` `https://www.youtube.com/tv?v=<id>` | JustWatch / `/api/play` (unchanged) |
-| DRTV | `dk.dr.drtv.webos2` | **Works** — `params.contentTarget` with the series page, e.g. `https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022` (opens the series; may still ask for a profile / login before play) | `"app": "lg.dk.dr.drtv.webos2", "contentTarget": "https://www.dr.dk/drtv/serie/..."` |
-| Viaplay | `viaplay-lg` | **Params accepted** — `contentTarget` is read (a bad URL shows Viaplay error 5100 instead of the login splash); a reliable title URL for this TV was not found while logged out | `"contentTarget": "<viaplay title URL>"` when you have one that works on your set |
-| SkyShowtime | `com.skyshowtime.tv` | **App only** — `contentTarget` / Peacock-style deeplink URLs and bare UUIDs left the app on its home hero (same as a plain launch) | `"app": "lg.com.skyshowtime.tv"` |
-| TV 2 Play | `tv2play` | **App only** — `contentTarget` / `contentId` with `play.tv2.dk` series URLs left the app on its home | `"app": "dk.tv2.tv2play"` |
+| DRTV | `dk.dr.drtv.webos2` | **Works** — JustWatch `deeplinkURL(platform: WEBOS)` → `params.contentTarget` (series or episode URL). Custom cards the same | `/api/play` launches the WEBOS payload; card: `"app": "lg.dk.dr.drtv.webos2", "contentTarget": "https://www.dr.dk/drtv/serie/..."` |
+| Viaplay | `viaplay-lg` | **Works via JustWatch WEBOS** — `contentTarget` is a `viaplay.dk/...` URL when JustWatch has one; empty → plain app / search | `/api/play` uses the WEBOS payload when the target is non-empty |
+| SkyShowtime | `com.skyshowtime.tv` | **App only** — no usable WEBOS offer in DK JustWatch; manual `contentTarget` left the app on its home hero | `"app": "lg.com.skyshowtime.tv"` |
+| TV 2 Play | `tv2play` | **App only** — JustWatch WEBOS offer exists but `contentTarget` is empty; play falls through to search / plain launch | `"app": "dk.tv2.tv2play"` |
+| Apple TV | `com.apple.appletv` | JustWatch WEBOS often has a `tv.apple.com` `contentTarget` | `/api/play` when the catalogue maps the offer |
+| Prime Video | `amazon` | JustWatch WEBOS may return `amzn1.dv.gti...` style targets | `/api/play` when launchable |
 
 Example custom card (DRTV series):
 
@@ -641,7 +644,8 @@ into the LG runs the full couch-tv home.
   into the dock with Arrange apps (or `POST /api/app-order`) (#89).
 - **A slow LG?** Switch on `home.lighter` first: on two 2025 LGs it took a key press from about 50 ms
   to 16 ms (#89). `home.hi_res: false` also shrinks the app from 22 MB to under 6 MB.
-- No screenshots, no "what is playing", no profile picking, no pressing Play inside other apps.
+- No "what is playing", no profile picking, no pressing Play inside other apps. Screenshots of
+  protected video (Netflix and others) are black.
 
 ## On a rooted LG
 

@@ -1199,7 +1199,18 @@ async def play(title, season=None, episode=None, service=None, who=None, resume=
 
     method, started = None, None
     pkg = pkg_of(app)
-    if app["deeplink"] == "jw" and link and tv.can_deeplink(app):
+    # Episode-level JustWatch offers (Android / WEBOS) override the show page when present.
+    if ep_info:
+        ep_pick = next((p for p in ep_info["providers"] if p["service"] == app["id"]), None)
+        if ep_pick:
+            if ep_pick.get("webos"):
+                pick = {**pick, "webos": ep_pick["webos"]}
+    # LG: Netflix/YouTube keep the existing intent path; other apps use JustWatch's WEBOS payload
+    # (id + params/contentId) when contentTarget/contentId is non-empty — see finder.webos_launchable.
+    use_jw_intent = app["deeplink"] == "jw" and link and tv.can_deeplink(app)
+    if tv.kind == "lg" and use_jw_intent and app["id"] not in ("netflix", "youtube"):
+        use_jw_intent = False
+    if use_jw_intent:
         cold = app.get("cold")
         if cold == "background":
             cold = await tv.front_package() != pkg
@@ -1239,6 +1250,24 @@ async def play(title, season=None, episode=None, service=None, who=None, resume=
                 note_key, note_vars = "note_opened_samsung_pressed_play", {"title": best["title"], "app": app["name"]}
         except Exception as e:
             log.warning("samsung title link failed for %s: %s", app["id"], e)
+    if method is None and tv.kind == "lg" and finder.webos_launchable(pick.get("webos")):
+        w = pick["webos"]
+        params = dict(w.get("params") or {})
+        target = (params.get("contentTarget") or "").strip()
+        if not target:
+            params.pop("contentTarget", None)
+        content_id = (w.get("contentId") or "").strip() or None
+        try:
+            await tv.launch_package(pkg, content_id=content_id, params=params or None)
+            if await tv.wait_for_app({pkg}, timeout=10):
+                method = "deeplink"
+                note = f"Opened {best['title']} in {app['name']}."
+                note_key, note_vars = "note_opened_title_page", {"title": best["title"], "app": app["name"]}
+                if ep_info and season:
+                    note = f"Opened season {season} episode {ep_info['episode']} in {app['name']}."
+                    note_key, note_vars = "note_opened_episode", {"season": season, "episode": ep_info["episode"]}
+        except Exception as e:
+            log.warning("webOS JustWatch deeplink failed for %s: %s", app["id"], e)
     if method is None:
         method, note = await search_in_app(app, best["title"], best)
         note_key, note_vars = _search_note_fields(method, app, best["title"])

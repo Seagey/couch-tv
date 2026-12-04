@@ -10,9 +10,11 @@ Tests: `bridge/test_deeplinks.py` (raw links) and `bridge/test_play.py` (the ful
 path). Screenshots go to `bridge/data/deeplink-shots/` and `bridge/data/play-shots/` (local).
 
 For **LG webOS** content deep links (custom cards / `POST /api/launch` with `contentId` /
-`contentTarget` / `params`), see [docs/LG.md](../docs/LG.md). Those are not JustWatch intents:
-the bridge passes them through `ssap://system.launcher/launch`. Netflix and YouTube on LG still
-use the paths below's cousins (`contentId` / `contentTarget`) from `bridge/lg.py` `start_intent`.
+`contentTarget` / `params`), see [docs/LG.md](../docs/LG.md). `/api/play` on LG also requests
+JustWatch `deeplinkURL(platform: WEBOS)` and, when `contentTarget` / `contentId` is non-empty,
+launches that payload via SSAP (DRTV, Viaplay, …). Empty targets fall through to plain app /
+search. Netflix and YouTube on LG still use the existing `start_intent` paths
+(`contentId` / `contentTarget`) in `bridge/lg.py`.
 
 ## Results
 

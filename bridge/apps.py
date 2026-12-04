@@ -14,14 +14,16 @@ bridge opens and watches whichever one the TV has (`package` stays the Google TV
 APPS = [
     # Danish / Nordic streaming apps seen on LG webOS 5 (OLED55GX). Content deep links (where the
     # TV accepts them) use custom cards / POST /api/launch with contentTarget — see docs/LG.md.
+    # JustWatch technicalNames (DK): drdk, skyshowtime, viaplay, tv2dk. WEBOS deeplinkURL often
+    # has a ready contentTarget (DRTV, Viaplay); TV 2 Play / SkyShowtime usually empty → app only.
     {"id": "drtv", "name": "DRTV", "package": "lg.dk.dr.drtv.webos2", "colour": "#E31C23",
-     "jw": [], "deeplink": "app"},
+     "jw": ["drdk"], "deeplink": "app"},
     {"id": "skyshowtime", "name": "SkyShowtime", "package": "lg.com.skyshowtime.tv", "colour": "#6C2EB9",
-     "jw": [], "deeplink": "app"},
+     "jw": ["skyshowtime"], "deeplink": "app"},
     {"id": "viaplay", "name": "Viaplay", "package": "lg.viaplay-lg", "colour": "#FE3E7D",
-     "jw": [], "deeplink": "app"},
+     "jw": ["viaplay"], "deeplink": "app"},
     {"id": "tv2-play", "name": "TV 2 Play", "package": "dk.tv2.tv2play", "colour": "#E4002B",
-     "jw": [], "deeplink": "app"},
+     "jw": ["tv2dk"], "deeplink": "app"},
     # Netflix left in the background for a while asks "Who's watching?" when a link brings it
     # back, and then drops the show. Started fresh it goes straight
     # to the show, resumed where the profile was up to, in about 20 s (DEEPLINKS.md).

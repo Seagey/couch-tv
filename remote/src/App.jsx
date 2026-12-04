@@ -223,6 +223,9 @@ export default function App() {
     setHidden(Array.isArray(s.hidden_apps) ? s.hidden_apps : []);
   }).catch(() => {}); }, [reach, tvId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.apps().then((d) => setApps(d.apps)).catch(() => setApps((a) => a || false)); api.screens().then((d) => setScreens(d.screens)).catch(() => {}); }, [reach]);
+  // The household's own cards (home.custom_cards): shown under Ideas for tonight on Watch
+  const [cards, setCards] = useState([]);
+  useEffect(() => { api.customCards().then((d) => setCards((d.cards || []).filter((c) => c.app || c.url))).catch(() => {}); }, [reach]);
   useEffect(() => { if (tab === 'watch' && apps === false) api.apps().then((d) => setApps(d.apps)).catch(() => {}); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const whoNow = useRef(who);
   whoNow.current = who;
@@ -323,6 +326,14 @@ export default function App() {
     .then(() => { setCont((c) => (c || recs?.continue || []).filter((s) => s.id !== show.id)); say(t('kw_removed', { title: show.title })); })
     .catch((e) => say(e.message, 'err'));
   const onLaunch = (a) => run(api.launch(a.id), t('opening', { app: a.name })).then((r) => { if (r && !wide) goTo('remote'); });
+  const onCard = (c) => {
+    const extras = {};
+    if (c.contentId) extras.contentId = c.contentId;
+    if (c.contentTarget) extras.contentTarget = c.contentTarget;
+    if (c.params) extras.params = c.params;
+    return run(api.launch(c.app || c.url, Object.keys(extras).length ? extras : undefined), t('opening', { app: c.title }))
+      .then((r) => { if (r && !wide) goTo('remote'); });
+  };
   const onScreen = (s) => (s.ready ? run(api.openScreen(s.id), (r) => tBridge(r.note_key, r.note_vars, r.note) || t('opening', { app: s.name })) : say(tBridge(s.note_key, s.note_vars, s.note) || t('not_set_up')));
   const onAsk = (text) => api.ask(text, who).then((r) => { loadRecs(); return r; });
   const onSleep = async (m) => {
@@ -440,7 +451,7 @@ export default function App() {
       {wide && askOn && !kidIds.includes(who) && <AskButton onAsk={openAsk} quiet={Boolean(offState)} />}
     </div>
   );
-  const watch = <Watch pull={pull} people={people} who={who || people[0]?.id || 'both'} recs={recs} cont={cont === undefined ? (recs === false ? false : recs?.continue) : cont} apps={apps} hidden={hidden} screens={screens} serviceName={serviceName} onPlay={onPlay} onRemove={onRemoveCont} onLaunch={onLaunch} onScreen={onScreen} wide={wide} />;
+  const watch = <Watch pull={pull} people={people} who={who || people[0]?.id || 'both'} recs={recs} cont={cont === undefined ? (recs === false ? false : recs?.continue) : cont} apps={apps} hidden={hidden} screens={screens} serviceName={serviceName} onPlay={onPlay} onRemove={onRemoveCont} onLaunch={onLaunch} onScreen={onScreen} cards={cards} onCard={onCard} wide={wide} />;
 
   return (
     <div className={`app ${wide ? 'is-wide' : ''} ${offState ? 'is-off' : ''}`}>

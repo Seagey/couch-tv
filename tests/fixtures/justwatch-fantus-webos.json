@@ -1,0 +1,42 @@
+{
+  "popularTitles": {
+    "edges": [
+      {
+        "node": {
+          "id": "ts349245",
+          "objectType": "SHOW",
+          "content": {
+            "title": "Fantus and the Machines",
+            "originalReleaseYear": 2021,
+            "posterUrl": "/poster/310545627/{profile}/fantus-og-maskinene.{format}",
+            "shortDescription": "A series for the very youngest, following fascinating machines like airplanes and potato harvesters. We study the machines at work, together with the mascot Fantus. Season 3.",
+            "runtime": 7,
+            "backdrops": [
+              {
+                "backdropUrl": "/backdrop/273060684/{profile}/fantus-og-maskinene.{format}"
+              },
+              {
+                "backdropUrl": "/backdrop/300696392/{profile}/fantus-og-maskinene.{format}"
+              }
+            ],
+            "externalIds": {
+              "imdbId": "tt22816090"
+            }
+          },
+          "offers": [],
+          "tizen": [],
+          "webos": [
+            {
+              "monetizationType": "FREE",
+              "deeplinkURL": "{ \"id\": \"dk.dr.drtv.webos2\", \"params\": { \"contentTarget\": \"https://www.dr.dk/drtv/episode/fantus-og-maskinerne_-gravemaskine_278087\" }}",
+              "package": {
+                "technicalName": "drdk",
+                "clearName": "DRTV"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

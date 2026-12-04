@@ -1,0 +1,303 @@
+{
+  "popularTitles": {
+    "edges": [
+      {
+        "node": {
+          "id": "ts23835",
+          "objectType": "SHOW",
+          "content": {
+            "title": "Masha and the Bear",
+            "originalReleaseYear": 2009,
+            "posterUrl": "/poster/42786884/{profile}/masha-and-the-bear.{format}",
+            "shortDescription": "Masha is an energetic three-year-old who can\u2019t seem to keep herself out of trouble. Bear is a warm, fatherly figure that does his best to guide his friend and keep her from harm, often ending up the unintended victim of her misadventures.",
+            "runtime": 7,
+            "backdrops": [
+              {
+                "backdropUrl": "/backdrop/341568411/{profile}/masha-and-the-bear.{format}"
+              },
+              {
+                "backdropUrl": "/backdrop/323210218/{profile}/masha-and-the-bear.{format}"
+              },
+              {
+                "backdropUrl": "/backdrop/239788546/{profile}/masha-and-the-bear.{format}"
+              },
+              {
+                "backdropUrl": "/backdrop/239788544/{profile}/masha-and-the-bear.{format}"
+              },
+              {
+                "backdropUrl": "/backdrop/175904169/{profile}/masha-and-the-bear.{format}"
+              }
+            ],
+            "externalIds": {
+              "imdbId": "tt1884856"
+            }
+          },
+          "offers": [
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://play.hbomax.com/video/watch/403a686b-db69-40fe-af75-69d0bb90d2c6?utm_source=universal_search#Intent;launchFlags=0x00800000;scheme=https;end",
+              "standardWebURL": "https://play.hbomax.com/video/watch/403a686b-db69-40fe-af75-69d0bb90d2c6?utm_source=universal_search",
+              "package": {
+                "clearName": "HBO Max",
+                "technicalName": "max"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://play.hbomax.com/video/watch/403a686b-db69-40fe-af75-69d0bb90d2c6?utm_source=universal_search#Intent;launchFlags=0x00800000;scheme=https;end",
+              "standardWebURL": "https://play.hbomax.com/video/watch/403a686b-db69-40fe-af75-69d0bb90d2c6?utm_source=universal_search",
+              "package": {
+                "clearName": "HBO Max",
+                "technicalName": "max"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://www.netflix.com/watch/70286901#Intent;launchFlags=0x00800000;scheme=https;package=com.netflix.ninja;S.source=30;end",
+              "standardWebURL": "https://www.netflix.com/title/70286901",
+              "package": {
+                "clearName": "Netflix",
+                "technicalName": "netflix"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://www.netflix.com/watch/70286901#Intent;launchFlags=0x00800000;scheme=https;package=com.netflix.ninja;S.source=30;end",
+              "standardWebURL": "https://www.netflix.com/title/70286901",
+              "package": {
+                "clearName": "Netflix",
+                "technicalName": "netflix"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://www.netflix.com/watch/70286901#Intent;launchFlags=0x00800000;scheme=https;package=com.netflix.ninja;S.source=30;end",
+              "standardWebURL": "https://www.netflix.com/title/70286901",
+              "package": {
+                "clearName": "Netflix Kids",
+                "technicalName": "netflixkids"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://www.netflix.com/watch/70286901#Intent;launchFlags=0x00800000;scheme=https;package=com.netflix.ninja;S.source=30;end",
+              "standardWebURL": "https://www.netflix.com/title/70286901",
+              "package": {
+                "clearName": "Netflix Kids",
+                "technicalName": "netflixkids"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://viaplay.dk/serier/masha-og-bjornen/saeson-1/afsnit-1?utm_source=partner&utm_medium=partner_catalog&partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240/2A77-3E69-F349-91F6-30CE-J#Intent;scheme=viaplay;package=com.viaplay.android;end",
+              "standardWebURL": "https://viaplay.dk/serier/masha-og-bjornen/saeson-1/afsnit-1?utm_source=partner&utm_medium=partner_catalog&partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240/2A77-3E69-F349-91F6-30CE-J",
+              "package": {
+                "clearName": "Viaplay",
+                "technicalName": "viaplay"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://viaplay.dk/serier/masha-og-bjornen/saeson-1/afsnit-1?utm_source=partner&utm_medium=partner_catalog&partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240/2A77-3E69-F349-91F6-30CE-J#Intent;scheme=viaplay;package=com.viaplay.android;end",
+              "standardWebURL": "https://viaplay.dk/serier/masha-og-bjornen/saeson-1/afsnit-1?utm_source=partner&utm_medium=partner_catalog&partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240/2A77-3E69-F349-91F6-30CE-J",
+              "package": {
+                "clearName": "Viaplay",
+                "technicalName": "viaplay"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://android.tv.hbo/splash?type=serie&guid=78d1754e-09a2-473b-9c73-4964430fe1a0&title=masha-and-the-bear#Intent;scheme=hbo;end",
+              "standardWebURL": "https://dk.hbonordic.com/series/masha-and-the-bear/season-1/episode-1/78d1754e-09a2-473b-9c73-4964430fe1a0",
+              "package": {
+                "clearName": "HBO",
+                "technicalName": "hbo"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://android.tv.hbo/splash?type=serie&guid=78d1754e-09a2-473b-9c73-4964430fe1a0&title=masha-and-the-bear#Intent;scheme=hbo;end",
+              "standardWebURL": "https://dk.hbonordic.com/series/masha-and-the-bear/season-1/episode-1/1f10ced-00dc84b3269",
+              "package": {
+                "clearName": "HBO",
+                "technicalName": "hbo"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://tv2play.dk/details/090f5dcf-6051-4a1a-990c-e34db49f2dad#Intent;scheme=http;component=dk.tv2.tv2playtv/dk.tv2.tv2playtv.details.DetailsActivity;end",
+              "standardWebURL": "https://play.tv2.dk/serie/masha-og-bjoernen-oiii/1/det-foerste-moede-090f5dcf-6051-4a1a-990c-e34db49f2dad",
+              "package": {
+                "clearName": "TV 2",
+                "technicalName": "tv2dk"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "intent://tv2play.dk/details/090f5dcf-6051-4a1a-990c-e34db49f2dad#Intent;scheme=http;component=dk.tv2.tv2playtv/dk.tv2.tv2playtv.details.DetailsActivity;end",
+              "standardWebURL": "https://play.tv2.dk/serie/masha-og-bjoernen-oiii/1/det-foerste-moede-090f5dcf-6051-4a1a-990c-e34db49f2dad",
+              "package": {
+                "clearName": "TV 2",
+                "technicalName": "tv2dk"
+              }
+            }
+          ],
+          "tizen": [
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"org.tizen.netflix-app\",\"action_data\":\"\"}",
+              "package": {
+                "technicalName": "netflix"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"org.tizen.netflix-app\",\"action_data\":\"\"}",
+              "package": {
+                "technicalName": "netflix"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"org.tizen.netflix-app\",\"action_data\":\"\"}",
+              "package": {
+                "technicalName": "netflixkids"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"org.tizen.netflix-app\",\"action_data\":\"\"}",
+              "package": {
+                "technicalName": "netflixkids"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"u5Sh825pOW.app\",\"action_data\":\"\"}",
+              "package": {
+                "technicalName": "hbo"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"u5Sh825pOW.app\",\"action_data\":\"\"}",
+              "package": {
+                "technicalName": "hbo"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"niYSnzL6h1.Viaplay\",\"action_data\":\"https://viaplay.dk/serier/masha-og-bjornen/saeson-1/afsnit-1?utm_source=partner&utm_medium=partner_catalog&partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240/2A77-3E69-F349-91F6-30CE-J\"}",
+              "package": {
+                "technicalName": "viaplay"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"niYSnzL6h1.Viaplay\",\"action_data\":\"https://viaplay.dk/serier/masha-og-bjornen/saeson-1/afsnit-1?utm_source=partner&utm_medium=partner_catalog&partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240/2A77-3E69-F349-91F6-30CE-J\"}",
+              "package": {
+                "technicalName": "viaplay"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"6DHxGmooOg.tv2\",\"action_data\":\"\"}",
+              "package": {
+                "technicalName": "tv2dk"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{\"id\":\"6DHxGmooOg.tv2\",\"action_data\":\"\"}",
+              "package": {
+                "technicalName": "tv2dk"
+              }
+            }
+          ],
+          "webos": [
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\" : \"netflix\", \"params\" : { \"contentTarget\":\"-Q m=http%3A%2F%2Fapi-global.netflix.com%2Fcatalog%2Ftitles%2Fmovies%2F70286901\"}}",
+              "package": {
+                "technicalName": "netflix",
+                "clearName": "Netflix"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\" : \"netflix\", \"params\" : { \"contentTarget\":\"-Q m=http%3A%2F%2Fapi-global.netflix.com%2Fcatalog%2Ftitles%2Fmovies%2F70286901\"}}",
+              "package": {
+                "technicalName": "netflix",
+                "clearName": "Netflix"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\" : \"netflix\", \"params\" : { \"contentTarget\":\"-Q m=http%3A%2F%2Fapi-global.netflix.com%2Fcatalog%2Ftitles%2Fmovies%2F70286901\"}}",
+              "package": {
+                "technicalName": "netflixkids",
+                "clearName": "Netflix Kids"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\" : \"netflix\", \"params\" : { \"contentTarget\":\"-Q m=http%3A%2F%2Fapi-global.netflix.com%2Fcatalog%2Ftitles%2Fmovies%2F70286901\"}}",
+              "package": {
+                "technicalName": "netflixkids",
+                "clearName": "Netflix Kids"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\": \"viaplay-lg\", \"params\": { \"contentTarget\": \"https://viaplay.dk/serier/masha-og-bjornen/saeson-1/afsnit-1?utm_source=partner&utm_medium=partner_catalog&partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240/2A77-3E69-F349-91F6-30CE-J\" }}",
+              "package": {
+                "technicalName": "viaplay",
+                "clearName": "Viaplay"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\": \"viaplay-lg\", \"params\": { \"contentTarget\": \"https://viaplay.dk/serier/masha-og-bjornen/saeson-1/afsnit-1?utm_source=partner&utm_medium=partner_catalog&partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240/2A77-3E69-F349-91F6-30CE-J\" }}",
+              "package": {
+                "technicalName": "viaplay",
+                "clearName": "Viaplay"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\": \"tv2play\", \"params\": { \"contentTarget\": \"\" }}",
+              "package": {
+                "technicalName": "tv2dk",
+                "clearName": "TV 2"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\": \"tv2play\", \"params\": { \"contentTarget\": \"\" }}",
+              "package": {
+                "technicalName": "tv2dk",
+                "clearName": "TV 2"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\": \"tv.accedo.hboctv\", \"params\": { \"contentTarget\": \"\" }}",
+              "package": {
+                "technicalName": "hbo",
+                "clearName": "HBO"
+              }
+            },
+            {
+              "monetizationType": "FLATRATE",
+              "deeplinkURL": "{ \"id\": \"tv.accedo.hboctv\", \"params\": { \"contentTarget\": \"\" }}",
+              "package": {
+                "technicalName": "hbo",
+                "clearName": "HBO"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

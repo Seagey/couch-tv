@@ -45,10 +45,13 @@ function Poster({ show, sub, onPlay, onRemove, dim }) {
   );
 }
 
-export function Watch({ pull, people, who, recs, cont: contIn, apps, hidden, screens, serviceName, onPlay, onRemove, onLaunch, onScreen, wide }) {
+export function Watch({ pull, people, who, recs, cont: contIn, apps, hidden, screens, serviceName, onPlay, onRemove, onLaunch, onScreen, cards, onCard, wide }) {
   const cont = contIn || [];
   const picks = (recs?.picks || []).filter((s) => s.playable !== false);
   const ready = (screens || []).filter((s) => s.ready);
+  // a card whose app this TV says is not installed would only fail: it shows on the TVs that have it
+  const missing = new Set((apps || []).filter((a) => a.installed === false).map((a) => a.package));
+  const shortcuts = (cards || []).filter((c) => !c.app || !missing.has(c.app));
   const [showPicks, setShowPicks] = useState(false);
   useEffect(() => setShowPicks(false), [who]);
   return (
@@ -81,6 +84,16 @@ export function Watch({ pull, people, who, recs, cont: contIn, apps, hidden, scr
 
       <section>
         <h3>{t('ideas_tonight')}</h3>
+        {shortcuts.map((c, i) => {
+          const logo = c.image || logoFor({ package: c.app });
+          return (
+            <button key={`idea-${c.title}-${i}`} className="row-btn cell shortcut" onClick={() => { tick(); onCard(c); }}>
+              <span className="row-icon">{logo ? <img src={logo} alt="" /> : <Ic.Play />}</span>
+              <span className="row-text"><b>{c.title}</b>{(c.subtitle || c.value) && <small>{c.subtitle || c.value}</small>}</span>
+              <Ic.Chevron className="row-chev" />
+            </button>
+          );
+        })}
         {!showPicks ? (
           <button className="row-btn cell" onClick={() => { tick(); setShowPicks(true); }}>
             <span className="row-icon"><Ic.Sparkle /></span>

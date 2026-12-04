@@ -1,7 +1,8 @@
 """Show finder: where a title streams in your country ("country" in config.json), from JustWatch's public GraphQL (no key).
 
 JustWatch also gives Android TV deep links (intent:// URIs) per offer and per episode, which is
-what the bridge opens on the TV.
+what the bridge opens on the TV. On LG it also returns ready-made webOS launch payloads via
+`deeplinkURL(platform: WEBOS)` (`{"id", "params": {"contentTarget": ...}}`).
 """
 import html
 import json
@@ -27,6 +28,9 @@ _OFFER = ("monetizationType deeplinkURL(platform: ANDROID_TV) standardWebURL "
 # form Samsung's own Universal Guide uses (Prime: a gti, Stan: a guid, Binge: an EventId, ...).
 _TIZEN_OFFER = "monetizationType deeplinkURL(platform: TIZENOS) package { technicalName }"
 
+# LG webOS: JustWatch returns a JSON launch payload (app id + params/contentId) ready for SSAP.
+_WEBOS_OFFER = "monetizationType deeplinkURL(platform: WEBOS) package { technicalName }"
+
 SEARCH = """
 query($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter) {
   popularTitles(country: $country, first: $first, filter: $filter) {
@@ -35,16 +39,18 @@ query($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilt
         title originalReleaseYear posterUrl shortDescription runtime backdrops { backdropUrl }
         externalIds { imdbId } }
       offers(country: $country, platform: ANDROID_TV) { %s }
-      tizen: offers(country: $country, platform: TIZENOS) { %s } } } } }
-""" % (_OFFER, _TIZEN_OFFER)
+      tizen: offers(country: $country, platform: TIZENOS) { %s }
+      webos: offers(country: $country, platform: WEBOS) { %s } } } } }
+""" % (_OFFER, _TIZEN_OFFER, _WEBOS_OFFER)
 
 EPISODES = """
 query($country: Country!, $language: Language!, $id: ID!) {
   node(id: $id) { ... on Show { seasons {
     content(country: $country, language: $language) { seasonNumber }
     episodes { content(country: $country, language: $language) { episodeNumber title runtime }
-      offers(country: $country, platform: ANDROID_TV) { %s } } } } } }
-""" % _OFFER
+      offers(country: $country, platform: ANDROID_TV) { %s }
+      webos: offers(country: $country, platform: WEBOS) { %s } } } } } }
+""" % (_OFFER, _WEBOS_OFFER)
 
 _session = None
 
@@ -113,27 +119,92 @@ def _tizen_links(offers):
     return out
 
 
-def _providers(offers, tizen_offers=None):
-    """One entry per app, cheapest way to watch first. Unknown services are kept, unplayable."""
-    tizen = _tizen_links(tizen_offers)
-    best = {}
+def _webos_links(offers):
+    """JustWatch WEBOS deeplinkURL → {id, params?, contentId?} per technicalName."""
+    out = {}
     for o in offers or []:
-        tech = o["package"]["technicalName"]
+        try:
+            d = json.loads(o.get("deeplinkURL") or "")
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or not d.get("id"):
+            continue
+        entry = {"id": d["id"]}
+        params = d.get("params")
+        if isinstance(params, dict) and params:
+            entry["params"] = params
+        cid = d.get("contentId")
+        if isinstance(cid, str) and cid.strip():
+            entry["contentId"] = cid.strip()
+        out.setdefault(o["package"]["technicalName"], entry)
+    return out
+
+
+def webos_launchable(w):
+    """True when the WEBOS payload has a non-empty contentTarget or contentId to open."""
+    if not w or not isinstance(w, dict):
+        return False
+    if (w.get("contentId") or "").strip():
+        return True
+    params = w.get("params") or {}
+    return bool((params.get("contentTarget") or "").strip())
+
+
+def _providers(offers, tizen_offers=None, webos_offers=None):
+    """One entry per app, cheapest way to watch first. Unknown services are kept, unplayable.
+
+    Android TV offers carry the usual deeplink/web fields. Tizen / WEBOS-only packages (no Android
+    row — common for free broadcasters on LG) still get a provider from those platform offers.
+    """
+    tizen = _tizen_links(tizen_offers)
+    webos = _webos_links(webos_offers)
+    best = {}
+
+    def add(tech, kind, *, name=None, deeplink=None, web=None):
         app = apps.BY_JW.get(tech)
         key = app["id"] if app else tech
-        kind = KIND.get(o["monetizationType"], "other")
-        cur = best.get(key)
-        if cur and KIND_ORDER.get(cur["kind"], 9) <= KIND_ORDER.get(kind, 9):
-            continue
-        best[key] = {
+        row = {
             "service": key,
-            "name": app["name"] if app else o["package"]["clearName"],
+            "name": app["name"] if app else (name or tech),
             "kind": kind,
             "playable": bool(app and app["deeplink"] != "none"),
-            "deeplink": o.get("deeplinkURL"),
+            "deeplink": deeplink,
             "tizen": tizen.get(tech),
-            "web": html.unescape(o.get("standardWebURL") or "") or None,
+            "webos": webos.get(tech),
+            "web": web,
         }
+        cur = best.get(key)
+        if not cur or KIND_ORDER.get(kind, 9) < KIND_ORDER.get(cur["kind"], 9):
+            if cur:
+                row["deeplink"] = row["deeplink"] or cur.get("deeplink")
+                row["web"] = row["web"] or cur.get("web")
+                row["tizen"] = row["tizen"] or cur.get("tizen")
+                row["webos"] = row["webos"] or cur.get("webos")
+            best[key] = row
+            return
+        if not cur.get("deeplink") and deeplink:
+            cur["deeplink"] = deeplink
+        if not cur.get("web") and web:
+            cur["web"] = web
+        if not cur.get("tizen") and tizen.get(tech):
+            cur["tizen"] = tizen.get(tech)
+        if not cur.get("webos") and webos.get(tech):
+            cur["webos"] = webos.get(tech)
+
+    for o in offers or []:
+        tech = o["package"]["technicalName"]
+        add(tech, KIND.get(o["monetizationType"], "other"),
+            name=o["package"].get("clearName"),
+            deeplink=o.get("deeplinkURL"),
+            web=html.unescape(o.get("standardWebURL") or "") or None)
+    for o in webos_offers or []:
+        tech = o["package"]["technicalName"]
+        add(tech, KIND.get(o["monetizationType"], "other"),
+            name=o["package"].get("clearName") or tech)
+    for o in tizen_offers or []:
+        tech = o["package"]["technicalName"]
+        add(tech, KIND.get(o["monetizationType"], "other"))
+
     return sorted(best.values(), key=lambda p: (not p["playable"], KIND_ORDER.get(p["kind"], 9)))
 
 
@@ -149,7 +220,7 @@ def _shape(node):
         "overview": c.get("shortDescription"),
         "runtime_min": c.get("runtime"),
         "imdb": (c.get("externalIds") or {}).get("imdbId"),
-        "providers": _providers(node.get("offers"), node.get("tizen")),
+        "providers": _providers(node.get("offers"), node.get("tizen"), node.get("webos")),
     }
 
 
@@ -199,7 +270,7 @@ def _ep(s, e):
     c = e["content"]
     return {"season": s["content"]["seasonNumber"], "episode": c["episodeNumber"],
             "name": c.get("title"), "runtime_min": c.get("runtime"),
-            "providers": _providers(e.get("offers"))}
+            "providers": _providers(e.get("offers"), webos_offers=e.get("webos"))}
 
 
 async def episode_providers(jw_id, season, episode=None):
