@@ -62,7 +62,17 @@ for (const v of [true, "snow", "rain"]) {
 ok(on("snow", false, false) && !on(true, false, false), "always snow shows with the weather hidden, true does not");
 
 // the row says why when the effect is off here
-ok(/sub: LIGHTER \|\| OLD_ENGINE \? t\("wx_ambient_off_lighter"\) : OLED \|\| LOOP \? t\("wx_ambient_off_look"\) : t\("wx_ambient_sub"\)/.test(app), "the row says it is off because of Lighter home or the look");
+ok(/sub: LIGHTER \? t\("wx_ambient_off_lighter"\) : OLD_ENGINE \? t\("wx_ambient_off_engine"\) : OLED \|\| LOOP \? t\("wx_ambient_off_look"\) : t\("wx_ambient_sub"\)/.test(app), "the row names the real reason: Lighter home, an old engine, or the look");
+// the sub line, run as app.js picks it
+const why = (LIGHTER, OLD_ENGINE, OLED, LOOP) => LIGHTER ? "wx_ambient_off_lighter" : OLD_ENGINE ? "wx_ambient_off_engine" : OLED || LOOP ? "wx_ambient_off_look" : "wx_ambient_sub";
+ok(why(false, true, false, false) === "wx_ambient_off_engine", "an old WebView with Lighter home off says the old engine, not Lighter home");
+ok(why(true, true, false, false) === "wx_ambient_off_lighter" && why(true, false, false, false) === "wx_ambient_off_lighter", "Lighter home on says Lighter home");
+ok(why(false, false, true, false) === "wx_ambient_off_look" && why(false, false, false, true) === "wx_ambient_off_look" && why(false, false, false, false) === "wx_ambient_sub", "the look, and the plain line when nothing blocks it");
+for (const lang of Object.keys(S)) ok(typeof S[lang].wx_ambient_off_engine === "string" && S[lang].wx_ambient_off_engine.length > 0 && !/[\u2013\u2014]/.test(S[lang].wx_ambient_off_engine), lang + " has wx_ambient_off_engine");
+// the Weather section stays visible with any rain and snow pick, always snow included
+ok(/weather: wx \|\| !!WX_AMBIENT \|\| WX_SUN_GRADE,/.test(app), "the Weather section shows for any rain and snow pick");
+const weatherShown = (wx, amb, sun) => wx || !!amb || sun;
+ok(weatherShown(false, "snow", false) && weatherShown(false, "rain", false) && weatherShown(false, true, false) && !weatherShown(false, false, false), "Always snow keeps the Weather section visible, off does not");
 for (const lang of Object.keys(S)) for (const k of ["wx_ambient_off_lighter", "wx_ambient_off_look"]) {
   ok(typeof S[lang][k] === "string" && S[lang][k].length > 0 && !/[\u2013\u2014]/.test(S[lang][k]), lang + " has " + k);
 }

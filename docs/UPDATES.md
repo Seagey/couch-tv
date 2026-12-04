@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.31**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.32**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 5 December 2026: release 0.13.32, rain and snow all the time, and a QR code for Couch TV Setup
+
+Home settings, Weather, Ambient weather effects is now one pick: Off, Match the real weather, Always snow or Always rain, and a design can ask for Always snow or Always rain too (the TV needs this version to show them; older versions only know on and off). The effect pauses under the ambient clock, Screen off and the OLED look, and a line says why it is off when Lighter home, an old browser or the look is stopping it. Step 1 of the on-TV app and the Fix it card show a Get Couch TV Setup QR code, so a phone can open the page that puts Setup on a computer. Home settings, This TV, Running says when a computer with Couch TV Setup opens Couch TV at switch on. The Helper keeps counting a wake if the link to the TV drops again before Couch TV opens, including after a restart. The World clocks help is shorter, and "When you switch the TV on" and "Open Couch TV when the TV comes on" read in the TV's language. [Release notes](../RELEASE-NOTES-0.13.32.md).
 
 ### 4 December 2026: release 0.13.31, a computer that really opens Couch TV every time
 

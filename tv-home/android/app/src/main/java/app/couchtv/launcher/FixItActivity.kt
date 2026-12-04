@@ -47,7 +47,7 @@ class FixItActivity : Activity() {
         words.addView(text(WakeRules.GET_SETUP_TITLE, 20f, bold = true))
         words.addView(text(WakeRules.GET_SETUP_LINE, 16f, colour = Color.rgb(68, 66, 76)), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
         return LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; tag = "get-setup"
             addView(box); addView(words, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(14) })
         }
     }

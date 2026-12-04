@@ -44,7 +44,10 @@ class SetupScreens(val look: SetupLook) {
         }
         val row = if (other != null) look.actions(main, other) else look.actions(main)
         // something beside the buttons (the walk-through's pairing QR), pushed to the right end
-        if (side != null) { (row.layoutParams as LinearLayout.LayoutParams).width = ViewGroup.LayoutParams.MATCH_PARENT; row.addView(View(look.c), LinearLayout.LayoutParams(0, 1, 1f)); row.addView(side) }
+        // The Get Couch TV Setup code follows the buttons with no spacer: a spacer with weight makes the row hand every child the whole width,
+        // so the code's words could not tell how much room is left (they ran off the card). Without weights each child gets what is left.
+        if (side is SideRow) row.addView(side, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = look.px(28) })
+        else if (side != null) { (row.layoutParams as LinearLayout.LayoutParams).width = ViewGroup.LayoutParams.MATCH_PARENT; row.addView(View(look.c), LinearLayout.LayoutParams(0, 1, 1f)); row.addView(side) }
         card.addView(row)
         if (done != null && after == null) card.addView(done)
         if (note != null) card.addView(look.note(note.first, note.second))
@@ -75,6 +78,8 @@ class SetupScreens(val look: SetupLook) {
 
     companion object {
         const val GET_SETUP_TAG = "get-setup"
+        /** The code on the Get Couch TV Setup screens: a square this many dp, so a phone reads it across the room. */
+        const val GET_SETUP_CODE_DP = 84
         /** A QR code (Qr.kt, the same code as the home page draws), black on white with a quiet zone. */
         fun qrBitmap(text: String): Bitmap? = runCatching {
             val m = Qr.matrix(text); val q = 4; val n = m.size + q * 2; val scale = 8
@@ -86,16 +91,48 @@ class SetupScreens(val look: SetupLook) {
         }.getOrNull()
     }
 
-    /** "Get Couch TV Setup" with its QR: the box on the left, the two lines beside it (mockup 6). Null when the code cannot be drawn. */
+    /**
+     * "Get Couch TV Setup" with its QR: the code on the left, the two lines beside it (mockup 6). The code keeps its full size whatever
+     * the row has left; the words give way (they wrap narrower, and go if there is no room at all). Null when the code cannot be drawn.
+     */
     fun getSetupSide(): View? {
         val qr = qrBitmap(WakeRules.GET_SETUP_URL) ?: return null
         val col = LinearLayout(look.c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        col.addView(look.line(WakeRules.GET_SETUP_TITLE, 20f, SetupLook.INK).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD })
-        col.addView(look.line(WakeRules.GET_SETUP_LINE, 16f), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(4) })
-        return LinearLayout(look.c).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; tag = GET_SETUP_TAG
-            addView(qrBox(qr, 84))
-            addView(col, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = look.px(14) })
+        col.addView(look.line(WakeRules.GET_SETUP_TITLE, 17f, SetupLook.INK).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD })
+        col.addView(look.line(WakeRules.GET_SETUP_LINE, 14f), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(2) })
+        return SideRow(look.c, look.px(12), look.px(84)).apply { tag = GET_SETUP_TAG; addView(qrBox(qr, GET_SETUP_CODE_DP)); addView(col) }
+    }
+
+    /**
+     * A box then words. The box is measured first at its own size and never given less. The words go beside it when there is room
+     * (MIN_WORDS_DP or more); when the row is too full they drop under it, shortened to the one line that says what it is, so the code
+     * is always whole and square, wherever the row put this.
+     */
+    class SideRow(c: android.content.Context, private val gap: Int, private val minWords: Int) : ViewGroup(c) {
+        private var stacked = false
+        override fun onMeasure(w: Int, h: Int) {
+            val box = getChildAt(0); val words = getChildAt(1) as ViewGroup
+            box.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            val avail = if (MeasureSpec.getMode(w) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else MeasureSpec.getSize(w)
+            val left = avail - box.measuredWidth - gap
+            stacked = left < minWords
+            words.getChildAt(0).visibility = if (stacked) View.GONE else View.VISIBLE     // the title waits for room; the line stays
+            val room = if (stacked) maxOf(box.measuredWidth, minOf(avail, minWords * 2)) else minOf(left, 100_000)
+            words.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            if (stacked) setMeasuredDimension(maxOf(box.measuredWidth, words.measuredWidth), box.measuredHeight + gap / 2 + words.measuredHeight)
+            else setMeasuredDimension(box.measuredWidth + gap + words.measuredWidth, maxOf(box.measuredHeight, words.measuredHeight))
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val box = getChildAt(0); val words = getChildAt(1); val h = b - t
+            if (stacked) {
+                box.layout(0, 0, box.measuredWidth, box.measuredHeight)
+                val y = box.measuredHeight + gap / 2
+                words.layout(0, y, words.measuredWidth, y + words.measuredHeight)
+            } else {
+                box.layout(0, (h - box.measuredHeight) / 2, box.measuredWidth, (h - box.measuredHeight) / 2 + box.measuredHeight)
+                val x = box.measuredWidth + gap
+                words.layout(x, (h - words.measuredHeight) / 2, x + words.measuredWidth, (h - words.measuredHeight) / 2 + words.measuredHeight)
+            }
         }
     }
 

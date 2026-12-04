@@ -6902,7 +6902,7 @@
       inputs: !!p.dock,                                       // pinned input tiles: in the design's dock (design.js dock), not in its app widgets
       wxNumbers: wx,
       location: wx || has(PLACE_USE) || WX_AMBIENT === true || WX_SUN_GRADE,
-      weather: wx || WX_AMBIENT === true || WX_SUN_GRADE,
+      weather: wx || !!WX_AMBIENT || WX_SUN_GRADE,   // the Weather section shows for any rain and snow pick, always snow too (its location line is only for the real weather)
       apps: !!p.dock,
       people: !!(p.people || has(PEOPLE_USE)),
       quick: !!(p.quick || has(["quick"])),
@@ -7179,7 +7179,7 @@
         else updateAmbientWeather();
         clock();
       } },
-      { kind: "cycle", key: "wx-ambient", label: t("wx_ambient"), sub: LIGHTER || OLD_ENGINE ? t("wx_ambient_off_lighter") : OLED || LOOP ? t("wx_ambient_off_look") : t("wx_ambient_sub"),
+      { kind: "cycle", key: "wx-ambient", label: t("wx_ambient"), sub: LIGHTER ? t("wx_ambient_off_lighter") : OLD_ENGINE ? t("wx_ambient_off_engine") : OLED || LOOP ? t("wx_ambient_off_look") : t("wx_ambient_sub"),
         value: WX_AMBIENT === "snow" ? t("wx_ambient_snow") : WX_AMBIENT === "rain" ? t("wx_ambient_rain") : WX_AMBIENT ? t("wx_ambient_real") : t("off"), act: function () {
         WX_AMBIENT = !WX_AMBIENT ? true : WX_AMBIENT === true ? "snow" : WX_AMBIENT === "snow" ? "rain" : false;   // Off, Match the real weather, Always snow, Always rain
         ST.ambient_weather = WX_AMBIENT; saveSettings();
