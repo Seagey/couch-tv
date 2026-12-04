@@ -56,6 +56,15 @@ def key_refused(exc, reached=None):
     return reached is True
 
 
+def tls_reset(exc):
+    """The link was reset or aborted (ConnectionResetError, ConnectionAbortedError, or their words)."""
+    root = errors.root(exc)
+    if isinstance(root, (ConnectionResetError, ConnectionAbortedError)):
+        return True
+    text = errors.detail(exc).lower()
+    return "connection reset" in text or "connection aborted" in text or "forcibly closed" in text
+
+
 class TvError(Exception):
     """A problem to show the person as it is: plain words, no traceback. `detail` is the technical
     part, shown only behind the page's Details disclosure; `extra` goes to the page as it is."""
@@ -111,7 +120,12 @@ class Tv:
         except Exception as e:
             if errors.is_local_network_block(e, dest=self.ip):
                 raise TvError(errors.blocked_message(), errors.LOCAL_NETWORK_CODE, errors.detail(e)) from e
-            refused = key_refused(e, self._knock())
+            reached = self._knock()
+            refused = key_refused(e, reached)
+            if not refused and self.route == "tls" and reached is True and tls_reset(e):
+                # Windows: a TV that turns the client certificate down resets the link before Python reads
+                # the TLS alert, so the refusal shows only as a reset on a port that still answers.
+                refused = True
             if not refused:
                 # off at the wall, asleep, restarting, Wireless debugging off after a restart: not a "no"
                 raise TvError(errors.ASLEEP, "lost", errors.detail(e), refused=False) from e
