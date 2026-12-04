@@ -8,7 +8,8 @@ The safe rule, always: Couch TV only opens when the front is positively the TV's
 twice in a row. An empty or unknown front (a logo, a switch of input, a screen that says nothing) never opens it. An HDMI input,
 live TV, a game console or any app that is on screen is never covered, and nothing is opened when Couch TV is already in front.
 
-Cheap by design: while the TV is awake or asleep the only thing asked is `dumpsys power` (a few bytes), every 5 seconds. The
+Cheap by design: every 5 seconds one shell call asks `dumpsys power` (a few bytes). While the TV is asleep that is all; while it is awake
+the same call also reads the card's Fix it for me request and, every 30 s, writes the heartbeat. The
 window is read only after a wake. A TV that turns the key down is asked once a day at most (never a prompt on the TV every
 half minute), and the network is searched for a moved TV once an hour at most, and only after the link has been down a while.
 
@@ -36,12 +37,14 @@ REJECTED_WORDS = "Open Couch TV Setup and press Connect to link this TV again."
 # The card on the TV (FixItActivity, "Fix it for me") talks to this watcher through three fixed global settings, no network
 # listener, nothing from the TV put in a command except a number checked against a pattern:
 #   HEARTBEAT_KEY  written by this watcher, the TV's own clock in seconds, about every 30 s while the TV is awake: "a computer is here".
-#   REQUEST_KEY    written by the card when the person presses Fix it for me: its time in milliseconds. Read on every poll.
-#   RESULT_KEY     written here when the fix is done: "<request>:<ok|power|failed>". The card shows plain words for it.
-HEARTBEAT_KEY, REQUEST_KEY, RESULT_KEY = "couchtv_helper_seen", "couchtv_fix_request", "couchtv_fix_result"
+#   REQUEST_KEY    written by the card when the person presses Fix it for me: its time in milliseconds. Read on every awake poll.
+#   RESULT_KEY     written here when the fix is done: "<request>:working" when claimed, then "<request>:<ok|power|check|failed>". The card shows plain words for it.
+HEARTBEAT_KEY, REQUEST_KEY, RESULT_KEY = autostart.HEARTBEAT_KEY, autostart.REQUEST_KEY, autostart.RESULT_KEY
 HEARTBEAT_EVERY = 30      # seconds between heartbeats (the card counts one under two minutes old as fresh)
 REQUEST_MAX_AGE = 180     # a request older than this (the card was closed long ago) is cleared and not acted on
-REQUEST_RE = re.compile(r"^\d{10,16}$")
+REQUEST_RE = re.compile(r"[0-9]{10,16}")      # ASCII digits only (used with fullmatch)
+NOW_RE = re.compile(r"[0-9]{1,12}")
+M_REQ, M_NOW = "@@REQ", "@@NOW"              # marker lines between the two answers
 STATES = ("watching", "asleep", "looking", "opened", "left", "reconnecting", "rejected")
 
 
@@ -213,8 +216,7 @@ class WakeWatcher:
             was_down = self.down_since is not None
             self.down_since = None
             self.homes = home_packages(self.tv)
-            self.next_beat = 0
-            self._grant()
+            self._beat()                 # "a computer is here" first, so a card that opens right after standby sees it
             self.last = "awake"
             if was_down:
                 return self._woke()
@@ -243,59 +245,75 @@ class WakeWatcher:
 
     # ---- the card on the TV: heartbeat, and Fix it for me ----
 
+    def _beat(self):
+        """The heartbeat now (the TV's own clock): a link that comes back after standby says "a computer is here" before anything else."""
+        self.tv.shell(f"settings put global {HEARTBEAT_KEY} $(date +%s)")
+        self.next_beat = self.clock() + HEARTBEAT_EVERY
+
     def _look(self):
-        """One short ask: the power state, a Fix it for me request if there is one (and the TV's clock to judge its age by), and, about
-        every HEARTBEAT_EVERY seconds, the heartbeat. Answers (wakefulness, request id or None)."""
-        cmd = f"dumpsys power | grep -m1 mWakefulness=; settings get global {REQUEST_KEY}; date +%s"
-        now = self.clock()
-        if now >= self.next_beat:
-            cmd += f"; settings put global {HEARTBEAT_KEY} $(date +%s)"
-            self.next_beat = now + HEARTBEAT_EVERY
+        """One short ask. Asleep, only the power state comes back. Awake (or dreaming) the same call also reads a Fix it for me request
+        and the TV's clock (to judge its age by) and, about every HEARTBEAT_EVERY seconds, writes the heartbeat. The two answers sit
+        between marker lines, so nothing is read by guessing. Answers (wakefulness, request id or None)."""
+        beat = ""
+        due = self.clock() >= self.next_beat
+        if due:
+            beat = f" settings put global {HEARTBEAT_KEY} $(date +%s);"
+            self.next_beat = self.clock() + HEARTBEAT_EVERY
+        cmd = ("dumpsys power | grep -m1 mWakefulness= | { read l; echo \"$l\"; case \"$l\" in *Awake*|*Dreaming*)" + beat +
+               f" echo {M_REQ}; settings get global {REQUEST_KEY}; echo {M_NOW}; date +%s;; esac; }}")
         out = self.tv.shell(cmd) or ""
         m = re.search(r"mWakefulness=(\w+)", out)
         wake = None
         if m:
             w = m.group(1).lower()
             wake = "awake" if w == "awake" else "dream" if w == "dreaming" else "asleep"
-        # only the two answers: the request ("null" when there is none) and the clock. A TV may also print a "Failed to write ... Broken pipe" line.
-        rest = [l.strip() for l in out.splitlines() if l.strip() == "null" or l.strip().isdigit()]
-        req = None
-        if len(rest) >= 2 and REQUEST_RE.match(rest[0]) and rest[1].isdigit():
-            age = int(rest[1]) - int(rest[0]) // 1000
-            if -60 <= age <= REQUEST_MAX_AGE:
-                req = rest[0]
-            else:
-                self.tv.shell(f"settings delete global {REQUEST_KEY}")     # stale: the card was closed long ago
-        return wake, req
+        if due and wake not in ("awake", "dream"):
+            self.next_beat = 0                      # it was not written (asleep): write it at the first awake look
+        lines = [l.rstrip("\r") for l in out.split("\n")]
+        if M_REQ not in lines or M_NOW not in lines or lines.index(M_REQ) > lines.index(M_NOW):
+            return wake, None
+        a, b = lines.index(M_REQ), lines.index(M_NOW)
+        asked = lines[a + 1:b]
+        tail = [l for l in lines[b + 1:] if l.strip()]
+        if len(asked) != 1 or not tail or not NOW_RE.fullmatch(tail[0].strip()):
+            return wake, None                       # "null" (nothing asked), or a value that is not one plain number: never acted on
+        value = asked[0].strip()
+        if not REQUEST_RE.fullmatch(value):
+            return wake, None
+        age = int(tail[0].strip()) - int(value) // 1000
+        if -60 <= age <= REQUEST_MAX_AGE:
+            return wake, value
+        self._clear(value)                          # stale: the card was closed long ago
+        return wake, None
 
-    def _grant(self):
-        """The card can only write its request with the secure settings grant, which Setup gives the home app already: give it to
-        the phone remote app too (the same grant, fixed text), only where that app is on this TV."""
-        try:
-            have = steps._packages(self.tv)
-            for pkg in OURS:
-                if pkg in have:
-                    self.tv.shell(f"pm grant {pkg} android.permission.WRITE_SECURE_SETTINGS")
-        except TvError:
-            raise
-        except Exception:
-            pass
+    def _clear(self, req):
+        """Takes the request back, but only if it is still this one (the card may have asked again). req is ASCII digits, checked."""
+        self.tv.shell(f'[ "$(settings get global {REQUEST_KEY})" = "{req}" ] && settings delete global {REQUEST_KEY}')
 
     def _fix(self, req):
         """The same repair Setup runs (the permissions, the Home button watch, the home choice) and the Power on step, then the answer.
-        ok: done. power: done, and one thing is left that only the TV's own menu can set. failed: it did not hold. Never opens a screen."""
+        The request is claimed first ("<request>:working" in the result), so it runs once. It runs only while one of the Couch TV
+        apps is in front (the card is): never over an HDMI input, live TV or an app, which answers failed.
+        ok: done. power: done, and the one thing left is the TV's own Power on menu (a brand known to have one). check: done, and the
+        Power on setting could not be read, so the person is asked to look. failed: it did not hold. Never opens a screen."""
+        have = (self.tv.shell(f"settings get global {RESULT_KEY}") or "").strip()
+        if have.startswith(req + ":"):
+            return                                   # already claimed or answered
+        self.tv.shell(f"settings put global {RESULT_KEY} {req}:working")
         code = "failed"
         try:
-            autostart.repair(self.tv)
-            have = steps._packages(self.tv)
-            held = all(autostart._op_is(self.tv, HOME_PKG, op) for op in ("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS")) if HOME_PKG in have else True
-            if held:
-                code = "power" if autostart.power_on(self.tv)["status"] == "manual" else "ok"
+            if front_pkg(self.tv) in OURS:
+                autostart.repair(self.tv)
+                have = steps._packages(self.tv)
+                held = all(autostart._op_is(self.tv, HOME_PKG, op) for op in ("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS")) if HOME_PKG in have else True
+                if held:
+                    p = autostart.power_on(self.tv)["status"]
+                    code = "ok" if p != "manual" else "power" if autostart.has_power_menu(self.tv) else "check"
         except TvError:
             raise
         except Exception:
             code = "failed"
-        self.tv.shell(f"settings delete global {REQUEST_KEY}")
+        self._clear(req)
         self.tv.shell(f"settings put global {RESULT_KEY} {req}:{code}")
         self.fixed += 1
         self.last_words = "Fixed Couch TV opening at power on, as the TV asked." if code != "failed" else "Could not finish the fix the TV asked for."

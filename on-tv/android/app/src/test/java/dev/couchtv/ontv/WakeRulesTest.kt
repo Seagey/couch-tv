@@ -318,6 +318,8 @@ class WakeRulesTest {
         assertEquals(WakeRules.FixCode.OK, WakeRules.parseResult("1800000000123:ok", "1800000000123"))
         assertEquals(WakeRules.FixCode.POWER, WakeRules.parseResult("1800000000123:power", "1800000000123"))
         assertEquals(WakeRules.FixCode.FAILED, WakeRules.parseResult("1800000000123:failed\n", "1800000000123"))
+        assertEquals(WakeRules.FixCode.CHECK, WakeRules.parseResult("1800000000123:check", "1800000000123"))
+        assertNull(WakeRules.parseResult("1800000000123:working", "1800000000123"))     // claimed, not done yet
         assertNull(WakeRules.parseResult("1800000000122:ok", "1800000000123"))     // an old answer
         assertNull(WakeRules.parseResult("1800000000123:maybe", "1800000000123"))
         assertNull(WakeRules.parseResult("", "1800000000123"))
@@ -326,12 +328,16 @@ class WakeRulesTest {
     }
     @Test fun theFixWordsArePlain() {
         assertEquals("Fixed. Couch TV will open next time.", WakeRules.fixWords(WakeRules.FixCode.OK))
+        assertTrue(WakeRules.FIX_FAILED.endsWith("The steps are below."))
+        assertTrue(WakeRules.FIX_SILENT.endsWith("The steps are below."))
+        assertEquals("Fixed. If Couch TV still does not open, check the TV's Power on setting.", WakeRules.fixWords(WakeRules.FixCode.CHECK))
+        assertEquals(75_000L, WakeRules.FIX_WAIT_MS)
         assertEquals("Your computer will fix this. It takes about 10 seconds.", WakeRules.FIX_LINE)
         for (w in listOf(WakeRules.FIX_BUTTON, WakeRules.FIX_LINE, WakeRules.FIX_WORKING, WakeRules.SHOW_STEPS, WakeRules.FIX_OK,
-                         WakeRules.FIX_POWER, WakeRules.FIX_FAILED, WakeRules.FIX_SILENT)) {
+                         WakeRules.FIX_POWER, WakeRules.FIX_CHECK, WakeRules.FIX_FAILED, WakeRules.FIX_SILENT, WakeRules.OPEN_SETTINGS)) {
             assertFalse(w, w.contains('–') || w.contains('—'))
             assertFalse(w, w.contains("Beta") || w.contains("Experimental"))
         }
-        for (c in listOf(WakeRules.FixCode.OK, WakeRules.FixCode.POWER, WakeRules.FixCode.FAILED, null)) assertTrue(WakeRules.fixWords(c).isNotEmpty())
+        for (c in listOf(WakeRules.FixCode.OK, WakeRules.FixCode.POWER, WakeRules.FixCode.CHECK, WakeRules.FixCode.FAILED, null)) assertTrue(WakeRules.fixWords(c).isNotEmpty())
     }
 }

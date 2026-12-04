@@ -971,6 +971,10 @@ def api(method, path, body):
 
         def undo_job(p):
             try:
+                hconfig.remove_wake_tv(ip=ip, key=key)   # first: the helper stops looking after this TV, so it cannot answer a Fix it for me while Undo runs
+            except Exception:
+                pass
+            try:
                 return steps.undo(tv, p)
             finally:
                 try:

@@ -260,8 +260,8 @@ object WakeRules {
     const val RESULT_KEY = "couchtv_fix_result"
     /** A heartbeat younger than this means a computer is looking after this TV right now (the Helper beats every 30 s). */
     const val HELPER_FRESH_S = 120L
-    /** The card waits this long for the answer (the repair takes about 10 s, and the Helper looks every 5 s). */
-    const val FIX_WAIT_MS = 45_000L
+    /** The card waits this long for the answer, counted from when the request is written (the repair takes about 10 s, the Helper looks every 5 s, and a TV that dropped its link backs off up to 60 s before it is asked again). */
+    const val FIX_WAIT_MS = 75_000L
 
     /** [seenSec]: the heartbeat as read, [nowSec]: this TV's clock. A beat a little ahead of the clock still counts; a long way ahead (the clock moved) does not. */
     fun helperFresh(seenSec: Long?, nowSec: Long): Boolean = seenSec != null && nowSec - seenSec in -10L..HELPER_FRESH_S
@@ -277,15 +277,20 @@ object WakeRules {
     fun canOfferFix(helperFresh: Boolean, enabled: Boolean, neverAgain: Boolean, play: Boolean, ownsWake: Boolean, canWrite: Boolean): Boolean =
         helperFresh && enabled && !neverAgain && !play && ownsWake && canWrite
 
-    enum class FixCode { OK, POWER, FAILED }
+    /** CHECK: fixed, but this TV's Power on setting could not be read or set, so the person is asked to look at it. */
+    enum class FixCode { OK, POWER, CHECK, FAILED }
 
     /** The answer for request [id], or null while the answer is not there (or is for another request). */
     fun parseResult(value: String?, id: String): FixCode? {
         val v = value?.trim() ?: return null
         val at = v.indexOf(':')
         if (at <= 0 || v.substring(0, at) != id) return null
-        return when (v.substring(at + 1)) { "ok" -> FixCode.OK; "power" -> FixCode.POWER; "failed" -> FixCode.FAILED; else -> null }
+        return when (v.substring(at + 1)) { "ok" -> FixCode.OK; "power" -> FixCode.POWER; "check" -> FixCode.CHECK; "failed" -> FixCode.FAILED; else -> null }
     }
+
+    /** A card opened before the computer's heartbeat was written looks again this often, for this long. */
+    const val HELPER_LOOK_EVERY_MS = 3_000L
+    const val HELPER_LOOK_FOR_MS = 60_000L
 
     const val FIX_BUTTON = "Fix it for me"
     const val FIX_LINE = "Your computer will fix this. It takes about 10 seconds."
@@ -293,11 +298,14 @@ object WakeRules {
     const val SHOW_STEPS = "Show me the steps"
     const val FIX_OK = "Fixed. Couch TV will open next time."
     const val FIX_POWER = "Nearly fixed. One setting is left that only the TV can change: Power on behaviour, then Home screen."
-    const val FIX_FAILED = "Your computer could not finish this. Show me the steps."
-    const val FIX_SILENT = "Your computer did not answer. Check it is on, or show me the steps."
+    const val FIX_CHECK = "Fixed. If Couch TV still does not open, check the TV's Power on setting."
+    const val FIX_FAILED = "Your computer could not finish this. The steps are below."
+    const val FIX_SILENT = "Your computer did not answer. Check it is on. The steps are below."
+    const val OPEN_SETTINGS = "Open Settings"
     fun fixWords(code: FixCode?): String = when (code) {
         FixCode.OK -> FIX_OK
         FixCode.POWER -> FIX_POWER
+        FixCode.CHECK -> FIX_CHECK
         FixCode.FAILED -> FIX_FAILED
         null -> FIX_SILENT
     }

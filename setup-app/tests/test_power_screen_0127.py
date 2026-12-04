@@ -52,10 +52,12 @@ def couch_tv(**kw):
     return tv
 
 
+# steps.time and autostart.time are the one shared time module: patch it once (a second patch leaked a no-op sleep into later modules)
 _SLEEP = mock.patch.object(autostart.time, "sleep", lambda s: None)
 
 
 def setUpModule():
+    assert steps.time is autostart.time
     _SLEEP.start()
 
 
@@ -64,22 +66,27 @@ def tearDownModule():
 
 
 class OpenPowerScreen(unittest.TestCase):
-    def test_opens_the_power_screen_and_says_one_short_line(self):
+    def test_opens_generic_settings_with_the_generic_words(self):
         tv = couch_tv()
         r = autostart.open_power_screen(tv)
         self.assertTrue(r["opened"])
-        self.assertEqual(r["screen"], "power")
-        self.assertEqual(r["words"], "On the TV, pick Power on behaviour, then Home screen, then press Back.")
-        self.assertEqual(tv.started, [ACTION])
+        self.assertEqual(r["screen"], "settings")
+        self.assertEqual(r["words"], "On the TV, pick System, Power and energy, Power on behaviour, then Home screen, then press Back.")
+        self.assertEqual(tv.started, ["android.settings.SETTINGS"])
         self.assertEqual(r["again"], "Open it on the TV again")
 
-    def test_falls_back_to_the_generic_settings_screen(self):
-        tv = couch_tv(screens={"android.settings.SETTINGS": MAIN})
-        r = autostart.open_power_screen(tv)
-        self.assertTrue(r["opened"])
-        self.assertEqual(r["screen"], "settings")
-        self.assertEqual(tv.started, ["android.settings.SETTINGS"])
-        self.assertIn("Power on behaviour", r["words"])
+    def test_the_unconfirmed_energy_modes_screen_is_not_used_even_when_it_resolves(self):
+        self.assertEqual(autostart.POWER_SCREENS, ())
+        tv = couch_tv()                       # ACTION resolves in ScreenTv
+        autostart.open_power_screen(tv)
+        self.assertNotIn(ACTION, tv.started)
+
+    def test_a_confirmed_screen_listed_later_is_tried_first(self):
+        tv = couch_tv()
+        with mock.patch.object(autostart, "POWER_SCREENS", (("power", ACTION),)):
+            r = autostart.open_power_screen(tv)
+        self.assertEqual(r["screen"], "power")
+        self.assertEqual(r["words"], autostart.SHORT_POWER)
 
     def test_an_action_that_resolves_to_nothing_is_never_started(self):
         tv = couch_tv(screens={})
@@ -88,15 +95,25 @@ class OpenPowerScreen(unittest.TestCase):
         self.assertEqual(tv.started, [])
         self.assertIn("Power on behaviour", r["words"])      # the written menu is still given
 
-    def test_a_start_that_errors_tries_the_next_screen(self):
-        tv = couch_tv(start_error={ACTION})
-        r = autostart.open_power_screen(tv)
-        self.assertEqual(r["screen"], "settings")
-        self.assertEqual(tv.started, [ACTION, "android.settings.SETTINGS"])
+    def test_a_start_that_errors_opens_nothing(self):
+        tv = couch_tv(start_error={"android.settings.SETTINGS"})
+        self.assertFalse(autostart.open_power_screen(tv)["opened"])
 
-    def test_a_start_that_does_not_come_to_the_front_tries_the_next_screen(self):
-        tv = couch_tv(stay={ACTION})
-        self.assertEqual(autostart.open_power_screen(tv)["screen"], "settings")
+    def test_a_start_that_does_not_come_to_the_front_is_not_counted(self):
+        tv = couch_tv(stay={"android.settings.SETTINGS"})
+        self.assertFalse(autostart.open_power_screen(tv)["opened"])
+
+    def test_the_front_must_be_the_exact_package_not_a_longer_name_that_contains_it(self):
+        tv = couch_tv(screens={"android.settings.SETTINGS": MAIN}, stay={"android.settings.SETTINGS"})
+        tv.front_pkg = HOME
+        orig = tv._one
+        def sneaky(c):
+            if c.startswith("am start -a"):
+                tv.front_pkg = "evil.com.android.tv.settings.fake"
+                return "Starting: Intent { act=x }"
+            return orig(c)
+        tv._one = sneaky
+        self.assertFalse(autostart.open_power_screen(tv)["opened"])
 
     def test_nothing_opens_when_couch_tv_was_not_in_front(self):
         for other in ("com.android.tv", "com.google.android.apps.tv.launcherx", "com.example.game"):
@@ -124,7 +141,7 @@ class OpenPowerScreen(unittest.TestCase):
         autostart.open_power_screen(tv)
         for c in tv.log:
             if c.startswith(("am start", "cmd package resolve-activity")):
-                self.assertRegex(c, r"-a (com\.google\.android\.tv\.settings\.energymodes|android\.settings\.SETTINGS)$")
+                self.assertRegex(c, r"-a android\.settings\.SETTINGS$")
 
     def test_opening_a_screen_changes_nothing_so_undo_still_works(self):
         tv = couch_tv(power_key={("global", "power_on_behavior"): "last_input"})

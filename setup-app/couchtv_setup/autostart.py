@@ -29,6 +29,8 @@ from .tv import TvError
 HOME = steps.HOME_PKG
 ONTV = steps.ONTV_PKG
 RECORD_FILE = steps.RECORD_DIR + "/autostart"
+# The card on the TV (Fix it for me) talks to the Helper through these three global settings (helper/wakewatch.py). Undo removes them.
+HEARTBEAT_KEY, REQUEST_KEY, RESULT_KEY = "couchtv_helper_seen", "couchtv_fix_request", "couchtv_fix_result"
 ANDROID_13 = 33                                   # "restricted settings" came with Android 13 (API 33)
 VALUE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,40}$")
 # What was changed, noted on the TV so Undo can reverse exactly that.
@@ -134,12 +136,13 @@ def power_steps(facts_or_tv):
     return GENERIC_STEP
 
 
-# The screens that hold Power on behaviour, nearest first. Only fixed intent actions, never anything the TV or the page says.
-# power_screen: Google TV and Android TV's "Energy modes" screen (action com.google.android.tv.settings.energymodes,
-# com.android.tv.settings/.device.eco.EnergyModesActivity, read from `dumpsys package com.android.tv.settings` on a Google TV
-# image, Android 14). The makers' own menus (Sony, TCL, Hisense) have no screen of their own that was found in any dump or
-# document here, so they get the generic Settings screen. Each is started only when `cmd package resolve-activity` finds it.
-POWER_SCREENS = (("power", "com.google.android.tv.settings.energymodes"),)
+# The screens that hold Power on behaviour, nearest first, each a fixed intent action (never anything the TV or the page says), started only
+# when `cmd package resolve-activity` finds it. None is listed yet: Google TV's "Energy modes" screen (action
+# com.google.android.tv.settings.energymodes, EnergyModesActivity) was tried on the Google TV Android 14 emulator and did not open a
+# screen of its own, and nothing confirms it holds Power on behaviour, so it is not used. Sony, TCL and Hisense have no screen of their
+# own in any dump or document here. Everything opens the generic Settings screen, with the generic words. A screen is added to this
+# tuple only once it is confirmed on a TV or an image.
+POWER_SCREENS = ()
 SETTINGS_SCREEN = ("settings", "android.settings.SETTINGS")
 SHORT_POWER = "On the TV, pick Power on behaviour, then Home screen, then press Back."
 SHORT_SETTINGS = "On the TV, pick System, Power and energy, Power on behaviour, then Home screen, then press Back."
@@ -156,6 +159,15 @@ def _resolve(tv, action):
     return last if steps.ACT_RE.match(last) else None
 
 
+_FRONT_RE = re.compile(r"([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)/")
+
+
+def _front_pkg(tv):
+    """The exact package of the window in front, "" when the TV does not say."""
+    m = _FRONT_RE.search(steps.front(tv))
+    return m.group(1) if m else ""
+
+
 def open_power_screen(tv):
     """Open the closest settings screen for Power on behaviour on the TV. Only when Couch TV is in front first (an HDMI input,
     live TV or an app is never covered). Nothing is changed on the TV, so Undo has nothing to put back.
@@ -166,7 +178,7 @@ def open_power_screen(tv):
         if not (_front_has(tv, HOME) or _front_has(tv, ONTV)):
             return {"opened": False, "screen": None, "words": menu, "again": OPEN_AGAIN,
                     "why": "Couch TV was not on screen, so the TV's settings were not opened."}
-        for kind, action in POWER_SCREENS + (SETTINGS_SCREEN,):
+        for kind, action in tuple(POWER_SCREENS) + (SETTINGS_SCREEN,):
             comp = _resolve(tv, action)
             if not comp:
                 continue
@@ -174,12 +186,18 @@ def open_power_screen(tv):
             if "Starting: Intent" not in out or re.search(r"(?m)^\s*(Error|Exception|java\.lang)|does not exist|Permission Denial", out):
                 continue
             time.sleep(1.5)
-            if comp.split("/", 1)[0] in steps.front(tv):
+            if _front_pkg(tv) == comp.split("/", 1)[0]:
                 return {"opened": True, "screen": kind, "words": SHORT_POWER if kind == "power" else SHORT_SETTINGS, "again": OPEN_AGAIN}
     except TvError:
         pass
     return {"opened": False, "screen": None, "words": menu, "again": OPEN_AGAIN,
             "why": "Setup could not open the TV's settings."}
+
+
+def has_power_menu(tv):
+    """True when this TV's brand is one known to have a Power on behaviour menu (BRAND_STEP). Others may, but this does not guess."""
+    text = " ".join((tv.prop("ro.product.manufacturer") or "", tv.prop("ro.product.brand") or "")).lower()
+    return any(b in text for b in BRAND_STEP)
 
 
 def power_on(tv, fire=None):
@@ -385,6 +403,8 @@ def undo(tv):
             tv.shell(f"settings put {parts[1]} {parts[2]} {parts[3]}")
             back.append("Power on behaviour put back")
     tv.shell(f"rm -f {RECORD_FILE}")
+    for key in (HEARTBEAT_KEY, REQUEST_KEY, RESULT_KEY):
+        tv.shell(f"settings delete global {key}")
     return back
 
 

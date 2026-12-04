@@ -39,8 +39,9 @@ class FixItActivity : Activity() {
             val f = currentFocus
             val up = e.keyCode == KeyEvent.KEYCODE_DPAD_UP; val down = e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
             if (f != null && f in bottomButtons && stepScroll?.visibility == View.VISIBLE) {
-                if (up) { if (stepButtons.isNotEmpty()) stepButtons.last().requestFocus() else scrollSteps(-1); return true }
-                if (down) { scrollSteps(1); return true }
+                // when nothing scrolls, fall through: Up from Done then reaches the buttons above the steps (Fix it for me)
+                if (up) { if (stepButtons.isNotEmpty()) { stepButtons.last().requestFocus(); return true } else if (scrollSteps(-1)) return true }
+                if (down && scrollSteps(1)) return true
             }
             if (down && f != null && stepButtons.isNotEmpty() && f === stepButtons.last()) {
                 if (!scrollSteps(1)) bottomButtons.first().requestFocus()
@@ -81,7 +82,7 @@ class FixItActivity : Activity() {
             }
             fixes.add(look.pill("Open Accessibility", SetupLook.Kind.GHOST, couch = true, on = { DisclosureActivity.openAccessibility(this) }))
         }
-        if (WakeRules.powerOnPath(WakeReturn.brand(this)) != null && m.settingsScreen) fixes.add(look.pill("Open Settings", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.settingsIntent()) }))
+        if (WakeRules.powerOnPath(WakeReturn.brand(this)) != null && m.settingsScreen) fixes.add(look.pill(WakeRules.OPEN_SETTINGS, SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.settingsIntent()) }))
         if (!m.play && !m.overlay && m.sdk > 28 && m.overlayScreen) fixes.add(look.pill("Open Display over other apps", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.overlayIntent(this)) }))
         if (!m.play && !m.usage && m.usageScreen) fixes.add(look.pill("Open Usage access", SetupLook.Kind.GHOST, couch = true, on = { open(WakeReturn.usageIntent()) }))
         // one per row: 24 sp words such as "Open Display over other apps" need the card's full width
@@ -101,17 +102,21 @@ class FixItActivity : Activity() {
         val helper = WakeReturn.canOfferFix(this)
         stepButtons = if (helper) emptyList() else fixes; bottomButtons = listOf(done, never); stepScroll = scroll
         var fixBtn: View? = null
-        if (helper) {
-            scroll.visibility = View.GONE
+        // The block with the big button. At first, when the computer is already there; or later, when a card that opened before the
+        // computer's heartbeat was written finds it (a TV just out of standby): then the steps stay as they are.
+        fun addHelper(initial: Boolean) {
+            if (initial) scroll.visibility = View.GONE
             val lineV = look.line(WakeRules.FIX_LINE, 24f)
             val status = look.line("", 24f).apply { visibility = View.GONE }
             val fix = look.pill(WakeRules.FIX_BUTTON, SetupLook.Kind.INK, couch = true)
             fix.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
             val show = look.pill(WakeRules.SHOW_STEPS, SetupLook.Kind.GHOST, couch = true)
             fixBtn = fix
+            if (!initial) show.visibility = View.GONE
             fun reveal() {
                 if (scroll.visibility == View.VISIBLE) return
                 scroll.visibility = View.VISIBLE; stepButtons = fixes; show.visibility = View.GONE
+                lineV.visibility = View.GONE          // the steps get the room on a 1080p screen
             }
             fun say(t: String) { status.text = t; status.visibility = View.VISIBLE }
             show.setOnClickListener { reveal(); (fixes.firstOrNull() ?: done).requestFocus() }
@@ -132,9 +137,9 @@ class FixItActivity : Activity() {
                         if (a == null) WakeReturn.withdrawFix(this@FixItActivity)
                         say(WakeRules.fixWords(a))
                         if (a == WakeRules.FixCode.OK) { fix.visibility = View.GONE; show.visibility = View.GONE; done.requestFocus() }
-                        else if (a == WakeRules.FixCode.POWER) {
+                        else if (a == WakeRules.FixCode.POWER || a == WakeRules.FixCode.CHECK) {
                             show.visibility = View.GONE
-                            if (m.settingsScreen) { openMode = true; (fix as TextView).text = "Open Settings"; fix.requestFocus() }
+                            if (m.settingsScreen) { openMode = true; (fix as TextView).text = WakeRules.OPEN_SETTINGS; fix.requestFocus() }
                             else { fix.visibility = View.GONE; done.requestFocus() }
                         } else { reveal(); fix.requestFocus() }
                     }
@@ -146,6 +151,15 @@ class FixItActivity : Activity() {
             block.addView(look.actions(fix, show).apply { setPadding(look.px(12), look.px(4), look.px(12), look.px(12)) },
                 LinearLayout.LayoutParams(-2, -2).apply { leftMargin = -look.px(12); topMargin = 0 })
             card.addView(block, 1)
+        }
+        if (helper) addHelper(true) else {
+            val t0 = SystemClock.elapsedRealtime()
+            ui.postDelayed(object : Runnable {
+                override fun run() {
+                    if (WakeReturn.canOfferFix(this@FixItActivity)) addHelper(false)
+                    else if (SystemClock.elapsedRealtime() - t0 < WakeRules.HELPER_LOOK_FOR_MS) ui.postDelayed(this, WakeRules.HELPER_LOOK_EVERY_MS)
+                }
+            }, WakeRules.HELPER_LOOK_EVERY_MS)
         }
         // room round the bar so the card's clipping (which keeps the steps off it) never cuts a focus ring; the margins keep it lined up
         card.addView(look.actions(done, never).apply { setPadding(look.px(12), look.px(12), look.px(12), look.px(12)) },
