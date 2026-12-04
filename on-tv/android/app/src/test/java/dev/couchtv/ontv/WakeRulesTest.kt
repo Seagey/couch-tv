@@ -429,21 +429,8 @@ class WakeRulesTest {
         assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(kept + st(70_000, OWN)))
         assertEquals("another app or an input in front is the same", emptyList<WakeRules.Start>(), WakeRules.startsKept(home, WakeRules.Front.INPUT))
         assertEquals(home, WakeRules.startsKept(home, WakeRules.Front.OURS))
-        assertEquals("nothing known and Couch TV in front: keep them", home, WakeRules.startsKept(home, WakeRules.Front.UNKNOWN))
-        assertEquals("nothing known and Couch TV not in front: forget them", emptyList<WakeRules.Start>(), WakeRules.startsKept(home, WakeRules.Front.UNKNOWN, couchInFront = false))
-        assertEquals("nothing known but Couch TV in front: keep them", home, WakeRules.startsKept(home, WakeRules.Front.UNKNOWN, couchInFront = true))
+        assertEquals("nothing known: keep them", home, WakeRules.startsKept(home, WakeRules.Front.UNKNOWN))
         assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(WakeRules.startsKept(home, WakeRules.Front.OURS) + st(70_000, HAND)))
-    }
-    @Test fun clearingAtTheBootCheckKeepsHandStarts() {
-        val all = listOf(st(1_000, OWN), st(2_000, HOME), st(3_000, HAND))
-        val hand = listOf(st(3_000, HAND))
-        for (f in listOf(WakeRules.Front.STOCK_HOME, WakeRules.Front.INPUT, WakeRules.Front.OTHER)) {
-            assertEquals(f.name, hand.map { it.at }, WakeRules.startsKept(all, f).map { it.at })
-        }
-        assertEquals(hand.map { it.at }, WakeRules.startsKept(all, WakeRules.Front.UNKNOWN, couchInFront = false).map { it.at })
-        assertEquals("only OWN and HOME are dropped", listOf(WakeRules.StartKind.HAND), WakeRules.startsKept(all, WakeRules.Front.STOCK_HOME).map { it.kind })
-        assertEquals("kept as they are", all, WakeRules.startsKept(all, WakeRules.Front.OURS))
-        assertEquals(WakeRules.BootVerdict.HAND_FIRST, WakeRules.bootVerdict(WakeRules.startsKept(all, WakeRules.Front.STOCK_HOME)))
     }
     @Test fun theCheckWordsUseTheGoogleTvName() {
         assertEquals("Fixed. If Couch TV still does not open, check the TV's Power-on behaviour.", WakeRules.fixWords(WakeRules.FixCode.CHECK, googleTv = true))

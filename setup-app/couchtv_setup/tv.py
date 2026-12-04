@@ -148,6 +148,19 @@ class Tv:
         time.sleep(2)
         self._open()
 
+    def ask(self, cmd, timeout_s=8):
+        """One shell try: no reconnect, no retry. Raises what the connection raises. For checks that must not wait (is the TV back?)."""
+        if self.dev is None:
+            raise OSError("not connected")
+        return self.dev.shell(cmd, timeout_s=timeout_s, read_timeout_s=timeout_s) or ""
+
+    def reopen(self):
+        """Closes and opens the connection again in one short try (a TV that restarted drops it). Raises TvError "lost" when the
+        port is gone (on the Wireless debugging route too: its certificate is read again, nothing is paired again)."""
+        self.close()
+        self.dev = None
+        self._open(10)
+
     def _retry(self, fn):
         last = None
         for attempt in range(TRIES):

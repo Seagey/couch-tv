@@ -132,16 +132,9 @@ object WakeRules {
         return if (first.kind == StartKind.HAND) BootVerdict.HAND_FIRST else BootVerdict.CAME_ON
     }
 
-    /**
-     * At a restart, starts noted before decide only count if Couch TV stayed on screen: when the TV's own home, an input or another app is in
-     * front at decide, they did not. The same when the front is not known ([Front.UNKNOWN]) and Couch TV is not in front [couchInFront].
-     * What is cleared is Couch TV's own and the TV's home role starts (OWN and HOME): a start by hand (HAND) is the person, it is kept.
-     */
-    fun startsKept(starts: List<Start>, frontAtBoot: Front, couchInFront: Boolean = true): List<Start> {
-        val gone = frontAtBoot == Front.STOCK_HOME || frontAtBoot == Front.INPUT || frontAtBoot == Front.OTHER ||
-            (frontAtBoot == Front.UNKNOWN && !couchInFront)
-        return if (gone) starts.filter { it.kind == StartKind.HAND } else starts
-    }
+    /** At a restart, starts noted before decide only count if Couch TV stayed on screen: when the TV's own home, an input or another app is in front at decide, they did not. */
+    fun startsKept(starts: List<Start>, frontAtBoot: Front): List<Start> =
+        if (frontAtBoot == Front.STOCK_HOME || frontAtBoot == Front.INPUT || frontAtBoot == Front.OTHER) emptyList() else starts
 
     /** A miss counted by the look back for this boot is not counted again when the boot call arrives late. */
     fun keepMissCounted(boot: Boolean, lookBackCountedIt: Boolean): Boolean = boot && lookBackCountedIt

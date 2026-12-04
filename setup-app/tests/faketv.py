@@ -56,6 +56,10 @@ class FakeTv:
         self.system_starts = 1       # sys.system_server.start_count
         self.crashes = 0             # the next N set-home-activity calls land while Android's system crashes and restarts itself
         self.booting = 0             # polls of sys.boot_completed that still say 0 after a restart
+        self.silent = False          # the TV does not answer a quick ask (asleep, Wi-Fi dropped)
+        self.dropped = False         # the connection dropped (a restart does that); reopen() brings it back
+        self.drop_on_crash = False   # a crash also drops the connection
+        self.port_gone = False       # reopen() finds no port (Wireless debugging off)
         self.no_system_marker = False  # a TV that gives no pid and no start count
 
     # what the steps call
@@ -86,6 +90,17 @@ class FakeTv:
         self.packages.add("app.couchtv.launcher" if "home" in path else "dev.couchtv.ontv")
         progress(1.0)
         return "Success"
+
+    def ask(self, cmd, timeout_s=8):
+        if self.silent or self.dropped:
+            raise OSError("no answer")
+        return self.shell(cmd)
+
+    def reopen(self):
+        from couchtv_setup.tv import TvError
+        if self.port_gone or self.silent:
+            raise TvError("We can't reach your TV.", "lost")
+        self.dropped = False
 
     def shell(self, cmd, timeout_s=60):
         self.log.append(cmd)
@@ -137,6 +152,7 @@ class FakeTv:
             self.system_pid += 1
             self.system_starts += 1
             self.booting = 3
+            self.dropped = self.drop_on_crash
             self.chosen = None
             return ""
         if c.startswith("cmd package set-home-activity"):

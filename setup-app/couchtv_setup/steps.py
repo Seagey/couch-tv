@@ -489,13 +489,43 @@ def had_couch_app(tv):
     return bool(_packages(tv) & {HOME_PKG, ONTV_PKG})
 
 
+# How long a TV that stopped answering is given to come back before the step says it lost the TV (wall clock, checked around every call),
+# and how long a TV that did restart is given to be ready. Tests set them short.
+RESTART_PROBE_S = 60
+RESTART_READY_S = 120
+
+
+def _ask(tv, cmd):
+    """One quick try, no reconnect and no retry (Tv.shell retries for about 30 s per call, which a restart check must not do)."""
+    return (tv.ask(cmd) if hasattr(tv, "ask") else tv.shell(cmd)) or ""
+
+
+def _lost(detail=None):
+    from . import errors
+    return TvError(errors.ASLEEP, "lost", detail)
+
+
+def _reopen(tv, deadline):
+    """Reopens the connection (a restart drops it; the same for the Wireless debugging route, which reconnects with its own
+    certificate). True when it is open again. A port that is gone gives False; it is tried again until the deadline."""
+    if time.time() >= deadline:
+        return False
+    try:
+        if hasattr(tv, "reopen"):
+            tv.reopen()
+        return True
+    except Exception:
+        time.sleep(3)
+        return False
+
+
 def system_marker(tv):
     """What tells one run of the TV's Android system from the next: the pid of system_server and, where Android 11 and newer keep it,
     sys.system_server.start_count. The kernel's uptime does not change when only the system restarts (seen on a Toshiba Google TV),
     so it is no use. "" when the TV gives neither. Never raises."""
     try:
-        pid = (tv.shell("pidof system_server") or "").strip().split()
-        count = (tv.shell("getprop sys.system_server.start_count") or "").strip()
+        pid = _ask(tv, "pidof system_server").strip().split()
+        count = _ask(tv, "getprop sys.system_server.start_count").strip()
     except Exception:
         return ""
     pid = pid[0] if pid and pid[0].isdigit() else ""
@@ -503,36 +533,38 @@ def system_marker(tv):
     return f"{pid}/{count}" if (pid or count) else ""
 
 
-def _boot_done(tv):
-    return (tv.shell("getprop sys.boot_completed") or "").strip() == "1"
-
-
-def system_restarted(tv, before):
-    """True when the TV's Android system restarted since `before` (system_marker): its marker changed, or it is not finished starting
-    (sys.boot_completed is not 1) or does not answer. With no marker from before and a TV that says it is ready, False: the
-    failure is told as it is. Never raises."""
-    try:
-        if not _boot_done(tv):
-            return True
-        after = system_marker(tv)
-        return bool(before and after and after != before)
-    except Exception:
-        return True
-
-
-def wait_system_ready(tv, timeout=120):
-    """Waits until the TV's system is back: sys.boot_completed is 1 and the package manager answers. True when it is, False when
-    it was not ready in `timeout` seconds (the step is then tried anyway). Never raises."""
-    deadline = time.time() + timeout
+def system_restarted(tv, before, limit=None):
+    """True when the TV answers and its Android system restarted since `before` (system_marker): the marker changed, or
+    sys.boot_completed is not 1. False when it answers and nothing changed (the failure is told as it is).
+    A TV that does not answer (asleep, Wi-Fi dropped) is not a restart: the connection is reopened and asked again until `limit`
+    seconds in all (wall clock) have passed, then the TV is lost and TvError "lost" is raised with its own words."""
+    deadline = time.time() + (RESTART_PROBE_S if limit is None else limit)
     while True:
         try:
-            if _boot_done(tv) and "package:" in (tv.shell("pm path android") or ""):
+            boot = _ask(tv, "getprop sys.boot_completed").strip()
+            after = system_marker(tv)
+            if boot != "1":
+                return True
+            return bool(before and after and after != before)
+        except Exception as e:
+            if not _reopen(tv, deadline):
+                if time.time() >= deadline:
+                    raise _lost(str(e)[:200]) from None
+
+
+def wait_system_ready(tv, limit=None):
+    """Waits until the TV's system is back: sys.boot_completed is 1 and the package manager answers. Every call is one quick try,
+    a dropped connection is reopened, and the whole wait stops at `limit` seconds (wall clock): then TvError "lost"."""
+    deadline = time.time() + (RESTART_READY_S if limit is None else limit)
+    while True:
+        try:
+            if _ask(tv, "getprop sys.boot_completed").strip() == "1" and "package:" in _ask(tv, "pm path android"):
                 time.sleep(3)                 # services settle a moment after the package manager answers
                 return True
         except Exception:
-            pass
+            _reopen(tv, deadline)
         if time.time() >= deadline:
-            return False
+            raise _lost("the TV was not ready again in time")
         time.sleep(2)
 
 

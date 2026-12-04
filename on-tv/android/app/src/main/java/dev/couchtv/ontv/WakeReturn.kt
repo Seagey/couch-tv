@@ -199,10 +199,7 @@ object WakeReturn {
     private fun decide(c: Context, boot: Boolean, wentOff: WakeRules.Front) {
         if (!ownsWake(c)) { Log.i(TAG, "wake: the other Couch TV app holds the home, staying quiet"); return }
         val now = currentFront(c, boot)
-        if (boot) {   // starts that did not stay on screen are forgotten; a hand start stays
-            val kept = WakeRules.startsKept(starts.toList(), now, App.inForeground)
-            starts.clear(); starts.addAll(kept)
-        }
+        if (boot && WakeRules.startsKept(starts.toList(), now).isEmpty()) starts.clear()   // those starts did not stay on screen
         if (WakeRules.alreadyThere(now)) {
             // Couch TV is in front already. After a restart that only counts as coming on by itself when the first start was ours or the TV's home role.
             if (boot && WakeRules.bootVerdict(starts.toList()) == WakeRules.BootVerdict.HAND_FIRST) {

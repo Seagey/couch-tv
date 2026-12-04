@@ -114,6 +114,42 @@ class Setup(unittest.TestCase):
         steps.make_home(tv, APK)
         self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 2)
 
+    def test_a_tv_that_stops_answering_is_lost_not_restarted(self):
+        tv = FakeTv("google")
+        tv.fail_on = "cmd package set-home-activity"       # the TV stops answering during the step
+        tv.silent = True
+        seen = []
+        with mock.patch.object(steps, "RESTART_PROBE_S", 0.2):
+            with self.assertRaises(TvError) as e:
+                steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "lost")
+        self.assertIn("can't reach your TV", str(e.exception))
+        self.assertNotIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
+
+    def test_restart_that_drops_the_connection_reconnects_and_retries(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        tv.drop_on_crash = True
+        seen = []
+        with mock.patch.object(steps, "RESTART_PROBE_S", 5):
+            steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 2)
+
+    def test_restart_with_the_port_gone_is_lost(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        tv.drop_on_crash = True
+        tv.port_gone = True
+        seen = []
+        with mock.patch.object(steps, "RESTART_PROBE_S", 0.2):
+            with self.assertRaises(TvError) as e:
+                steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "lost")
+        self.assertNotIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
+
     def test_normal_refusal_is_not_retried(self):
         tv = FakeTv("google")
         tv.refuse_home = True
