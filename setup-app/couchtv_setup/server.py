@@ -510,7 +510,7 @@ def helper_api(name, body):
         hconfig.add_wake_tv(_wake_entry(tv))
         before = hconfig.load()
         had = before["mode"] == "helper" and before["autostart"]
-        out = _auto_helper()
+        out = _auto_helper(by_wake=True)
         if not had and hconfig.load()["autostart"]:
             cfg = hconfig.load()
             cfg["wake_autostart"] = True            # this tick made the start up item: unticking, Undo and Remove take it away
@@ -523,6 +523,8 @@ def helper_api(name, body):
         if moved:
             want = False
         hconfig.turn_on(want)
+        if body.get("by") != "wake":
+            _helper_has_other_need()      # the person (or a link, or Connect everything) wants the helper: never the tick alone
         if want:
             hautostart.enable()
         else:
@@ -573,19 +575,32 @@ def _wake_on(tv):
         return False
 
 
-def _auto_helper():
+def _helper_has_other_need():
+    """Something besides the Keep this computer on tick wants the helper running: the start up item is no longer the tick's alone."""
+    try:
+        cfg = hconfig.load()
+        if cfg.get("wake_autostart"):
+            cfg["wake_autostart"] = False
+            hconfig.save(cfg)
+    except Exception:
+        pass
+
+
+def _auto_helper(by_wake=False):
     """Turns the helper on by itself, with start with the computer on, so nobody has to hunt for it. Called only after a TV is linked,
     when Connect everything is pressed, or when the website's connect or send-now finds only this window running: never before.
     Not when the person turned it off themselves. From a temporary copy (Downloads) the helper still starts for this session and
     the answer carries the one line about moving the app (the login item needs the move). Never raises."""
     try:
+        if not by_wake:
+            _helper_has_other_need()          # a linked TV's designs, Connect everything, the website's send now
         cfg = hconfig.load()
         if cfg["declined"]:
             return {"on": False, "declined": True}
         if cfg["mode"] == "helper" and cfg["autostart"] and hsingle.running():
             return {"on": True, "already": True}
         keep = (S.intent, S.smart_kind)      # a link waiting for the page is not lost
-        out = helper_api("on", {"autostart": True})
+        out = helper_api("on", {"autostart": True, "by": "wake"} if by_wake else {"autostart": True})
         S.intent, S.smart_kind = keep
         return {"on": out.get("mode") == "helper", "autostart": out.get("autostart"), "move_first": out.get("move_first")}
     except Exception:

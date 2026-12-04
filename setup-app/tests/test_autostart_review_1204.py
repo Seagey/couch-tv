@@ -199,6 +199,32 @@ class StartUpItem(unittest.TestCase):
         self.assertNotIn("disable", self.calls)
         self.assertTrue(hconfig.load()["autostart"])
 
+    def test_it_stays_when_a_link_or_connect_everything_turned_the_helper_on_after_the_tick(self):
+        server.api("POST", "/api/helper/wake", {"on": True})
+        self.assertTrue(hconfig.load()["wake_autostart"])
+        server._auto_helper()                    # what linking a TV, Connect everything or the website's send now call
+        self.assertFalse(hconfig.load()["wake_autostart"])
+        self.calls.clear()
+        server.api("POST", "/api/helper/wake", {"on": False})
+        self.assertNotIn("disable", self.calls)
+        self.assertTrue(hconfig.load()["autostart"])
+
+    def test_undo_keeps_it_when_the_person_turns_start_with_the_computer_on_after_the_tick(self):
+        server.api("POST", "/api/helper/wake", {"on": True})
+        server.api("POST", "/api/helper/on", {"autostart": True})      # the person's own switch in Setup
+        self.calls.clear()
+        server.api("POST", "/api/undo", {})
+        self.assertNotIn("disable", self.calls)
+        self.assertTrue(hconfig.load()["autostart"])
+
+    def test_it_stays_when_another_tv_is_still_in_the_wake_list(self):
+        server.api("POST", "/api/helper/wake", {"on": True})
+        hconfig.add_wake_tv({"ip": "192.0.2.50", "name": "Study", "key": "k2"})
+        self.calls.clear()
+        server.api("POST", "/api/helper/wake", {"on": False})
+        self.assertNotIn("disable", self.calls)
+        self.assertTrue(hconfig.load()["autostart"])
+
     def test_it_stays_when_the_person_had_turned_start_with_the_computer_on_themselves(self):
         hconfig.turn_on(True)
         server.api("POST", "/api/helper/wake", {"on": True})
