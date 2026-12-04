@@ -974,7 +974,7 @@ Switching it on means every TV and phone needs the key, so do all of this in one
    "bridge": { "host": "your-computer.local", "port": 5400, "pairing_key": "<your key>" }
    ```
 2. **Google TV, Android TV and Fire TV (option B):** the TV home needs a `couch-tv-home.apk` newer
-   than 0.12 (0.12 and older cannot carry a key; until a newer release is out, build it with
+   than 0.12 (0.12 and older carry no key; until a newer release is out, build it with
    `scripts/build-apk.sh`). Then run `apply.sh` again for each TV, the same way as the first time.
    It reads the key from `config.json` and hands it to the TV:
    ```sh

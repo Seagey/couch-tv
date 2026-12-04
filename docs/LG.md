@@ -295,7 +295,7 @@ Use the same name as the TV's `id` in `config.json` (here `lounge`), or set `are
 Check it with `ares-launch --device lounge com.palmdts.devmode`: the Developer Mode app opens on
 the TV.
 
-**An AI agent cannot type the passphrase** into `--getkey`'s prompt. Piping it in fetches the key but
+**An AI agent leaves the passphrase to the person: it types nothing** into `--getkey`'s prompt. Piping it in fetches the key but
 the passphrase is not stored, and ssh then fails ("All configured authentication methods failed",
 [#45](https://github.com/Seagey/couch-tv/issues/45)). Give it all at once instead:
 

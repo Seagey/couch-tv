@@ -28,7 +28,7 @@ Couch TV opens when you switch the TV on. On Android TV and Google TV, Couch TV 
 
 ### 4 December 2026: release 0.13.25, an Android 7.0 fix and clearer widgets
 
-Some Android 7.0 TVs (for example a Sony Bravia) said "Check the TV is online" for every design code because they lacked a security certificate. Couch TV now carries it, so designs reach them; install this version once from a computer or USB stick, because the in-app update cannot reach the download on Android 7.0 until this version is on. The TV says why a code fails (for example a wrong TV clock or a slow connection). You can add, rename, remove and reorder people from your phone with no computer and no account. World clocks show every picked city when there is room, YouTube Music has its own icon, app names show on a two across app grid, sample text matches what a real home shows, and Hourly and This week follow your 12 or 24 hour clock and today's date.
+Some Android 7.0 TVs (for example a Sony Bravia) said "Check the TV is online" for every design code because they lacked a security certificate. Couch TV now carries it, so designs reach them; install this version once from a computer or USB stick, because the in-app update does not reach the download on Android 7.0 until this version is on. The TV says why a code fails (for example a wrong TV clock or a slow connection). You can add, rename, remove and reorder people from your phone with no computer and no account. World clocks show every picked city when there is room, YouTube Music has its own icon, app names show on a two across app grid, sample text matches what a real home shows, and Hourly and This week follow your 12 or 24 hour clock and today's date.
 
 ### 4 December 2026: release 0.13.24, small home screen fixes
 
