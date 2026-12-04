@@ -65,6 +65,7 @@ class FakeTlsTv(threading.Thread):
         self.keep_listening = False
 
     def run(self):
+        raw = None
         try:
             raw, _ = self.listener.accept()
             cmd, *_ = read_packet(raw)
@@ -88,6 +89,13 @@ class FakeTlsTv(threading.Thread):
                     break
         except Exception as e:
             self.error = e
+            # a real adbd drops the connection at once when it turns a key down; a socket left open here makes
+            # the client wait for its own timeout instead (seen on Windows with a short reopen)
+            if raw is not None:
+                try:
+                    raw.close()
+                except OSError:
+                    pass
         finally:
             if not self.keep_listening:
                 self.listener.close()
