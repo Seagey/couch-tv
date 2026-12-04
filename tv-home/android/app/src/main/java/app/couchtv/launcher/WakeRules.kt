@@ -109,25 +109,31 @@ object WakeRules {
     fun isMiss(sinceWake: Long, cameOnSinceWake: Boolean, wantedOpen: Boolean, handOpenedAfterRestart: Boolean = false): Boolean =
         wantedOpen && !cameOnSinceWake && sinceWake <= MISS_WINDOW_MS && (sinceWake > CAME_ON_MS || handOpenedAfterRestart)
 
-    // ----------------------------------------------------------------------- real TV test 4 Dec 2026 (Toshiba Google TV)
+    // ----------------------------------------------------------------------- real TV test 4 Dec 2026 (a real Google TV)
 
     /**
-     * A restart reopen that is late, or that only follows the person opening Couch TV by hand, is a miss, not Couch TV coming on by itself.
-     * The real TV: the restart path ran after the person had opened Couch TV by hand (the app's process first started from that hand open),
-     * the reopen then said "intent delivered to the running instance", counted as coming on within [CAME_ON_MS], and no card showed.
-     * [restart]: the wake is the TV finishing a restart. [sinceBootMs]: elapsed ms since the TV booted when the restart path ran (an Android TV
-     * hands out BOOT_COMPLETED 15 to 40 s after the kernel starts, so only a path later than [RESTART_LATE_MS] is late; the Google home had been
-     * in front for 25 s or more by then). [handOpened]: a start of Couch TV not made by this app (a launcher, the Home key, `am start`) has come
-     * since the process began. True for anything that is not a restart (a wake is judged by the time since the wake alone).
+     * Who started Couch TV, in order. After a restart, Couch TV came on by itself when the first start was this app's own reopen ([StartKind.OWN],
+     * the extra [EXTRA_OWN_OPEN]) or the TV starting its home role ([StartKind.HOME], the HOME category). It is a miss when the first start was
+     * a real hand start ([StartKind.HAND]: a launcher, `am start`) before either: a real Google TV ran its restart path after the person opened
+     * Couch TV by hand, and that reopen counted as coming on, so no card showed. No clock is used: Couch TV is often the home itself, and a
+     * TV's BOOT_COMPLETED can come late.
      */
-    const val RESTART_LATE_MS = 60_000L
-    fun reopenCountsAsCameOn(restart: Boolean, sinceBootMs: Long, handOpened: Boolean): Boolean =
-        !restart || (!handOpened && sinceBootMs <= RESTART_LATE_MS)
+    enum class StartKind { OWN, HOME, HAND }
+    class Start(val at: Long, val kind: StartKind)
+    enum class BootVerdict { NONE, CAME_ON, HAND_FIRST }
 
-    /** The extra every start made by this app itself carries, so a start without it is the person's (or a launcher's). */
+    /** The extra every start made by this app (and the Helper and Setup on its behalf) carries. */
     const val EXTRA_OWN_OPEN = "couchtv_own_open"
-    /** The system starting the home role at boot carries the HOME category: that is the TV bringing Couch TV on by itself, not a hand open. */
-    fun startedByHand(hasOwnExtra: Boolean, isHomeIntent: Boolean) = !hasOwnExtra && !isHomeIntent
+    fun startKind(hasOwnExtra: Boolean, isHomeIntent: Boolean): StartKind =
+        if (hasOwnExtra) StartKind.OWN else if (isHomeIntent) StartKind.HOME else StartKind.HAND
+
+    fun bootVerdict(starts: List<Start>): BootVerdict {
+        val first = starts.minByOrNull { it.at } ?: return BootVerdict.NONE
+        return if (first.kind == StartKind.HAND) BootVerdict.HAND_FIRST else BootVerdict.CAME_ON
+    }
+
+    /** A boot is judged once per process: BOOT_COMPLETED and the watch binding both call it, and the second call must not reset what was seen. */
+    fun shouldJudgeBoot(boot: Boolean, alreadyJudged: Boolean): Boolean = !(boot && alreadyJudged)
 
     /** Show the card now? [misses]: counted so far, including this one. */
     fun showCard(misses: Int, neverAgain: Boolean, sinceLastCardMs: Long?): Boolean =

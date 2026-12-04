@@ -232,7 +232,7 @@ class SetupActivity : Activity() {
     private fun openTheHome() {
         Store.putStr(SetupSteps.DONE_KEY, "1")
         if (screen == SetupSteps.Screen.OPEN_STEP) show(SetupSteps.Screen.READY)
-        startActivity(Intent(this, HomeActivity::class.java))
+        startActivity(Intent(this, HomeActivity::class.java).putExtra(WakeRules.EXTRA_OWN_OPEN, true))
     }
 
     // ------------------------------------------------------------------------------------------- the key walk-through
@@ -354,7 +354,7 @@ class SetupActivity : Activity() {
                     // the home was cleared from above this screen: open it again, and keep this screen under it
                     SetupSteps.SettingsBack.REOPEN_HOME -> {
                         show(backTo)
-                        if (runCatching { startActivity(Intent(this, HomeActivity::class.java)) }.isFailure) finish()
+                        if (runCatching { startActivity(Intent(this, HomeActivity::class.java).putExtra(WakeRules.EXTRA_OWN_OPEN, true)) }.isFailure) finish()
                     }
                 }
             }
@@ -454,7 +454,7 @@ class SetupActivity : Activity() {
     private fun backFromUpdate(i: Intent?): Boolean {
         if (i?.getBooleanExtra("updated", false) != true) return false
         i.removeExtra("updated")
-        startActivity(Intent(this, HomeActivity::class.java))
+        startActivity(Intent(this, HomeActivity::class.java).putExtra(WakeRules.EXTRA_OWN_OPEN, true))
         return true
     }
 

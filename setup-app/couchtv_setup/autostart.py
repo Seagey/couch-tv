@@ -291,7 +291,13 @@ def wake_if_asleep(tv, wait=15, to_home=True):
             return {"woke": True, "awake": False, "front": steps.front(tv)}
         time.sleep(2)
         seen = steps.front(tv)
+        # The TV's own home must be in front twice, a few seconds apart: a TV set to Last used input shows its home for a moment, then switches
+        # to the HDMI input, and that input is never covered.
         if to_home and not (HOME in seen or ONTV in seen) and any(h in seen for h in steps.STOCK_HOMES):
+            time.sleep(4)
+            again = steps.front(tv)
+            if not any(h in again for h in steps.STOCK_HOMES):
+                return {"woke": True, "awake": True, "front": again}
             tv.key("HOME")
             _wait_front(tv, HOME, 6)
             seen = steps.front(tv)

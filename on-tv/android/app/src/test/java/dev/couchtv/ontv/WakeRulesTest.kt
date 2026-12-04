@@ -341,42 +341,55 @@ class WakeRulesTest {
         for (c in listOf(WakeRules.FixCode.OK, WakeRules.FixCode.POWER, WakeRules.FixCode.CHECK, WakeRules.FixCode.FAILED, null)) assertTrue(WakeRules.fixWords(c).isNotEmpty())
     }
 
-    // ---- real TV test 4 Dec 2026 (Toshiba Google TV): the late restart reopen, and Google TV's own words
-    @Test fun aRestartReopenInTimeCountsAsComingOn() {
-        assertTrue(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = 30_000, handOpened = false))
-        assertTrue(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = WakeRules.RESTART_LATE_MS, handOpened = false))
+    // ---- real TV test 4 Dec 2026 (Toshiba Google TV): who started Couch TV, in order
+    private fun st(at: Long, k: WakeRules.StartKind) = WakeRules.Start(at, k)
+    private val OWN = WakeRules.StartKind.OWN
+    private val HOME = WakeRules.StartKind.HOME
+    private val HAND = WakeRules.StartKind.HAND
+    @Test fun startKindsAreToldApart() {
+        assertEquals(OWN, WakeRules.startKind(hasOwnExtra = true, isHomeIntent = false))
+        assertEquals(OWN, WakeRules.startKind(hasOwnExtra = true, isHomeIntent = true))
+        assertEquals(HOME, WakeRules.startKind(hasOwnExtra = false, isHomeIntent = true))
+        assertEquals(HAND, WakeRules.startKind(hasOwnExtra = false, isHomeIntent = false))
     }
-    @Test fun aLateRestartReopenIsNotComingOnByItself() {
-        assertFalse(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = WakeRules.RESTART_LATE_MS + 1, handOpened = false))
-        assertFalse(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = 90_000, handOpened = false))
-    }
-    @Test fun aRestartReopenAfterAHandOpenIsNotComingOnByItself() {
-        assertFalse(WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = 20_000, handOpened = true))
-    }
-    @Test fun aWakeThatIsNotARestartIsJudgedByTheClockAlone() {
-        assertTrue(WakeRules.reopenCountsAsCameOn(restart = false, sinceBootMs = 900_000, handOpened = true))
-    }
-    @Test fun theRealTvCaseIsAMissWithTheCard() {
-        // late restart reopen (65 s after boot), the person opens Couch TV by hand 4 s after it: counted, and the card shows
-        val cameOn = WakeRules.reopenCountsAsCameOn(restart = true, sinceBootMs = 65_000, handOpened = true)
-        assertFalse(cameOn)
-        assertTrue(WakeRules.isMiss(4_000, cameOn, wantedOpen = true, handOpenedAfterRestart = true))
+    @Test fun theRealToshibaCaseIsAMissWithTheCard() {
+        // watch off, boot, Google home, hand open at 65 s, then the restart path reopens (own, 66 s)
+        val starts = listOf(st(65_000, HAND), st(66_000, OWN))
+        assertEquals(WakeRules.BootVerdict.HAND_FIRST, WakeRules.bootVerdict(starts))
+        assertTrue(WakeRules.isMiss(2_000, false, true, handOpenedAfterRestart = true))
         assertTrue(WakeRules.showCard(1, neverAgain = false, sinceLastCardMs = null))
         assertFalse("never again still wins", WakeRules.showCard(1, neverAgain = true, sinceLastCardMs = null))
         assertFalse("card gap still wins", WakeRules.showCard(2, neverAgain = false, sinceLastCardMs = 60_000))
-        assertTrue("the Fix it for me button shows when the Helper heartbeat is fresh", WakeRules.canOfferFix(true, true, false, false, true, true))
-        assertFalse("and not when it is stale", WakeRules.canOfferFix(false, true, false, false, true, true))
+        assertTrue("the Fix it for me button shows with a fresh Helper heartbeat", WakeRules.canOfferFix(true, true, false, false, true, true))
+        assertFalse(WakeRules.canOfferFix(false, true, false, false, true, true))
+    }
+    @Test fun theWatchReopenAtThirtySecondsCameOn() {
+        val starts = listOf(st(30_000, OWN), st(70_000, HAND))
+        assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(starts))
+    }
+    @Test fun theSystemStartingCouchTvAsHomeAtSeventySecondsCameOn() {
+        assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(listOf(st(70_000, HOME))))
+        assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(listOf(st(70_000, HOME), st(75_000, HAND))))
+    }
+    @Test fun aHelperStartWithTheMarkCameOn() {
+        assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(listOf(st(20_000, OWN))))
+    }
+    @Test fun aSecondBootCallAfterComingOnKeepsIt() {
+        val starts = listOf(st(30_000, OWN))
+        assertTrue(WakeRules.shouldJudgeBoot(boot = true, alreadyJudged = false))
+        assertFalse("the watch binding at 75 s must not judge the boot again", WakeRules.shouldJudgeBoot(boot = true, alreadyJudged = true))
+        assertTrue("a screen on wake is always judged", WakeRules.shouldJudgeBoot(boot = false, alreadyJudged = true))
+        assertEquals(WakeRules.BootVerdict.CAME_ON, WakeRules.bootVerdict(starts))
+    }
+    @Test fun noStartsYetIsNoVerdictAndOrderBeatsListOrder() {
+        assertEquals(WakeRules.BootVerdict.NONE, WakeRules.bootVerdict(emptyList()))
+        assertEquals(WakeRules.BootVerdict.HAND_FIRST, WakeRules.bootVerdict(listOf(st(9, OWN), st(3, HAND))))
     }
     @Test fun aHandOpenInsideTheFirstTwelveSecondsIsOnlyAMissAfterARestart() {
         assertFalse(WakeRules.isMiss(4_000, false, true))
         assertFalse(WakeRules.isMiss(4_000, false, false, handOpenedAfterRestart = true))
         assertFalse(WakeRules.isMiss(5 * 60_000L + 1, false, true, handOpenedAfterRestart = true))
         assertFalse(WakeRules.isMiss(4_000, true, true, handOpenedAfterRestart = true))
-    }
-    @Test fun onlyAStartWithoutOurMarkAndNotTheHomeRoleIsAHandOpen() {
-        assertTrue(WakeRules.startedByHand(hasOwnExtra = false, isHomeIntent = false))
-        assertFalse("our own reopen", WakeRules.startedByHand(hasOwnExtra = true, isHomeIntent = false))
-        assertFalse("the TV starting its home at boot is Couch TV coming on", WakeRules.startedByHand(hasOwnExtra = false, isHomeIntent = true))
     }
     @Test fun googleTvReadsGoogleTvHomeScreen() {
         val m = WakeRules.Means(overlay = false, watch = false, watchBuild = true, usage = false, sdk = 30, googleTv = true)

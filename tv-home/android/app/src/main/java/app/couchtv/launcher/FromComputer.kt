@@ -18,7 +18,7 @@ import android.os.Bundle
 class FromComputer : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        val go = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val go = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(WakeRules.EXTRA_OWN_OPEN, true)   // a computer's start, not the person's
         // only the known extras, kept in this process: what MainActivity gets is a one time number, so Android
         // starting it again later with the same intent carries nothing
         intent?.let { i -> go.putExtra(EXTRA, Handed.put(StartRules.only(i))) }

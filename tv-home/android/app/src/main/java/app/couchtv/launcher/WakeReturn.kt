@@ -44,8 +44,8 @@ object WakeReturn {
     @Volatile private var wanted = false    // the rule wanted to open Couch TV at this wake
     @Volatile private var missCounted = false
     @Volatile private var wakeIsRestart = false   // the last wake was the TV finishing a restart
-    @Volatile private var restartSinceBoot = 0L   // elapsed ms since boot when that restart path ran
-    @Volatile private var handOpenedAt = -1L      // elapsedRealtime Couch TV was last started by something other than this app; -1 never
+    @Volatile private var bootJudged = false      // this process already judged its boot (BOOT_COMPLETED and the watch binding both call onWake)
+    private val starts = java.util.concurrent.CopyOnWriteArrayList<WakeRules.Start>()   // every start of Couch TV since the process began, with who made it
     @Volatile private var lastWake = -100_000L
     @Volatile private var pausedAt = -100_000L
     @Volatile private var dreaming = false
@@ -188,10 +188,12 @@ object WakeReturn {
     fun onWake(c: Context, boot: Boolean) {
         if (!available()) return
         val now = SystemClock.elapsedRealtime()
+        if (!WakeRules.shouldJudgeBoot(boot, bootJudged)) return   // the second boot call keeps what the first saw (cameOnAt, wanted)
         if (now - lastWake < 4_000) return
         lastWake = now; dreaming = false
+        if (boot) bootJudged = true
         cameOnAt = -1; missCounted = false; wanted = false
-        wakeIsRestart = boot; restartSinceBoot = now
+        wakeIsRestart = boot
         // Feature off: nothing opens, and nothing is counted as a miss
         if (!enabled(c)) { wakeAt = -1; return }
         wakeAt = now
@@ -219,9 +221,10 @@ object WakeReturn {
         if (!ownsWake(c)) { Log.i(TAG, "wake: the other Couch TV app holds the home, staying quiet"); return }
         val now = currentFront(c, boot)
         if (WakeRules.alreadyThere(now)) {
-            // Couch TV is in front already. After a late restart that only means the person opened it by hand: not "came on by itself".
-            if (WakeRules.reopenCountsAsCameOn(boot, restartSinceBoot, handOpenedAt >= 0)) { cameOnAt = SystemClock.elapsedRealtime(); return }
-            if (WakeRules.shouldReopen(wentOff, WakeRules.Front.STOCK_HOME, enabled(c))) { wanted = true; selfCheck(c) }
+            // Couch TV is in front already. After a restart that only counts as coming on by itself when the first start was ours or the TV's home role.
+            if (boot && WakeRules.bootVerdict(starts.toList()) == WakeRules.BootVerdict.HAND_FIRST) {
+                if (WakeRules.shouldReopen(wentOff, WakeRules.Front.STOCK_HOME, enabled(c))) { wanted = true; selfCheck(c) }
+            } else cameOnAt = SystemClock.elapsedRealtime()
             return
         }
         if (WakeRules.shouldReopen(wentOff, now, enabled(c))) {
@@ -287,13 +290,15 @@ object WakeReturn {
     private fun selfCheck(c: Context) {
         if (wakeAt < 0) return
         val since = SystemClock.elapsedRealtime() - wakeAt
-        // A restart reopen that is late, or that follows a hand open, is not Couch TV coming on by itself (WakeRules.reopenCountsAsCameOn)
-        val hand = wakeIsRestart && handOpenedAt >= 0
-        if (since <= WakeRules.CAME_ON_MS && WakeRules.reopenCountsAsCameOn(wakeIsRestart, restartSinceBoot, hand)) {
+        // After a restart: came on by itself when the first start was ours or the TV's home role; a hand start first is a miss (WakeRules.bootVerdict)
+        val verdict = if (wakeIsRestart) WakeRules.bootVerdict(starts.toList()) else WakeRules.BootVerdict.NONE
+        if (verdict == WakeRules.BootVerdict.CAME_ON) { if (cameOnAt < 0) cameOnAt = SystemClock.elapsedRealtime(); return }
+        val handFirst = verdict == WakeRules.BootVerdict.HAND_FIRST
+        if (since <= WakeRules.CAME_ON_MS && !handFirst) {
             if (cameOnAt < 0) cameOnAt = SystemClock.elapsedRealtime()
             return
         }
-        if (WakeRules.isMiss(since, cameOnAt >= 0, wanted, hand) && !missCounted) { missCounted = true; recordMiss(c) }
+        if (WakeRules.isMiss(since, cameOnAt >= 0 && !handFirst, wanted, handFirst) && !missCounted) { missCounted = true; recordMiss(c) }
     }
 
     /**
@@ -304,9 +309,9 @@ object WakeReturn {
     fun noteStart(c: Context, intent: Intent?) {
         val own = intent?.getBooleanExtra(WakeRules.EXTRA_OWN_OPEN, false) == true
         val home = intent?.hasCategory(Intent.CATEGORY_HOME) == true
-        if (!WakeRules.startedByHand(own, home)) return
-        handOpenedAt = SystemClock.elapsedRealtime()
-        if (wakeIsRestart && wakeAt >= 0) main.post { selfCheck(c) }
+        val kind = WakeRules.startKind(own, home)
+        starts.add(WakeRules.Start(SystemClock.elapsedRealtime(), kind))
+        if (kind == WakeRules.StartKind.HAND && wakeIsRestart && wakeAt >= 0) main.post { selfCheck(c) }
     }
 
     private fun recordMiss(c: Context) {

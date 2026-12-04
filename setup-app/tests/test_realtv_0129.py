@@ -175,5 +175,45 @@ class GoogleTvWords(unittest.TestCase):
             self.assertNotIn("–", s)
 
 
+class HomeFlashThenInput(unittest.TestCase):
+    def test_a_tv_on_last_used_input_is_not_covered(self):
+        tv = StandbyTv("google", installed=(HOME,), a11y="app.couchtv.launcher/.FireWatch")
+        seen = iter([GOOGLE_HOME + "/.home.HomeActivity", "com.example.hdmi.input/.Main"])
+        with mock.patch.object(steps, "front", lambda t: next(seen, "com.example.hdmi.input/.Main")):
+            r = autostart.wake_if_asleep(tv)
+        self.assertTrue(r["awake"])
+        self.assertNotIn("HOME", tv.keys)
+        self.assertIn("hdmi", r["front"])
+
+
+class OwnOpenMark(unittest.TestCase):
+    """Setup and the Helper open Couch TV with the extra the app reads to tell them from a hand open (WakeRules.EXTRA_OWN_OPEN)."""
+
+    def test_the_extra_name_matches_the_apps(self):
+        import re
+        src = open(os.path.join(HERE, "..", "..", "tv-home", "android", "app", "src", "main", "java", "app", "couchtv", "launcher", "WakeRules.kt")).read()
+        self.assertIn('EXTRA_OWN_OPEN = "%s"' % steps.OWN_OPEN_EXTRA, src)
+
+    def test_the_helper_opens_the_home_app_with_the_mark(self):
+        from couchtv_setup.helper import wakewatch
+        tv = AutoTv("google", installed=(HOME,))
+        tv.front_pkg = GOOGLE_HOME
+        wakewatch.open_couch_tv(tv)
+        starts = [c for c in tv.log if c.startswith("am start")]
+        self.assertTrue(starts and all("--ez couchtv_own_open true" in c for c in starts), starts)
+
+    def test_the_helper_opens_the_phone_remote_app_with_the_mark_first(self):
+        from couchtv_setup.helper import wakewatch
+        tv = AutoTv("google", installed=(ONTV,))
+        wakewatch.open_couch_tv(tv)
+        starts = [c for c in tv.log if c.startswith("am start")]
+        self.assertTrue(starts and "--ez couchtv_own_open true" in starts[0], tv.log)
+
+    def test_setup_start_activity_marks_the_home_app_only(self):
+        tv = AutoTv("google", installed=(HOME,))
+        steps.start_activity(tv, steps.HOME_ACT, " --es x y")
+        self.assertIn("am start -n %s --es x y --ez couchtv_own_open true" % steps.HOME_ACT, tv.log)
+
+
 if __name__ == "__main__":
     unittest.main()

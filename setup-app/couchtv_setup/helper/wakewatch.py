@@ -86,9 +86,12 @@ def open_couch_tv(tv):
     """Opens Couch TV: the home app when it is installed, else the phone remote app. Answers True when the TV said it started."""
     pkgs = steps._packages(tv)
     if HOME_PKG in pkgs:
-        out = tv.shell(f"am start -n {steps.HOME_ACT}") or ""
+        out = tv.shell(f"am start -n {steps.HOME_ACT} --ez {steps.OWN_OPEN_EXTRA} true") or ""
         return "Starting: Intent" in out and not re.search(r"(?m)^\s*(Error|Exception|java\.lang)|does not exist|Permission Denial", out)
     if ONTV_PKG in pkgs:
+        out = tv.shell(f"am start -n {ONTV_PKG}/.HomeActivity --ez {steps.OWN_OPEN_EXTRA} true") or ""    # marked as ours, like the home app's
+        if "Starting: Intent" in out and not re.search(r"(?m)^\s*(Error|Exception|java\.lang)|does not exist|Permission Denial", out):
+            return True
         out = tv.shell(f"monkey -p {ONTV_PKG} -c android.intent.category.LEANBACK_LAUNCHER 1") or ""
         return "Events injected: 1" in out
     return False

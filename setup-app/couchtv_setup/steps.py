@@ -23,6 +23,7 @@ from .tv import TvError
 
 HOME_PKG = "app.couchtv.launcher"
 HOME_ACT = f"{HOME_PKG}/.MainActivity"
+OWN_OPEN_EXTRA = "couchtv_own_open"      # the extra Couch TV reads to tell its own, the Helper's and Setup's starts from a hand open (WakeRules.EXTRA_OWN_OPEN)
 # Only a computer over ADB can open these two (android.permission.DUMP, which the shell holds and TV apps do not):
 FROM_COMPUTER = f"{HOME_PKG}/.FromComputer"   # the same settings as MainActivity used to take from anyone (0.13.15)
 SETUP_LINK = f"{HOME_PKG}/.SetupLink"         # the account link, and it answers that it has it (0.13.15)
@@ -465,6 +466,8 @@ def need_link_version(tv):
 
 def start_activity(tv, act, extras="", before=""):
     """am start, and what it says is read: Android answers a start that did not happen with words, not a failure."""
+    if act == HOME_ACT:
+        extras += f" --ez {OWN_OPEN_EXTRA} true"        # Setup opening Couch TV is not the person opening it (the self check tells them apart)
     out = tv.shell(f"{before}am start -n {act}{extras}") or ""
     if "Starting: Intent" not in out or re.search(r"(?m)^\s*(Error|Exception|java\.lang|Security exception)|does not exist|"
                                                   r"Permission Denial|SecurityException", out):

@@ -142,7 +142,7 @@ def music_on(tv):
         raise TvError("The TV did not let Couch TV see what is playing. Update Couch TV on the TV, then try again.", "music_refused")
     front = tv.shell("dumpsys activity activities | grep -m 1 mResumedActivity", timeout_s=15) or ""
     if f"{steps.HOME_PKG}/" in front:
-        tv.shell(f"am start -n {steps.HOME_PKG}/.MainActivity --ez restart true", timeout_s=15)
+        tv.shell(f"am start -n {steps.HOME_PKG}/.MainActivity --ez restart true --ez {steps.OWN_OPEN_EXTRA} true", timeout_s=15)
         return {"on": True, "now": True}
     return {"on": True, "now": False}
 

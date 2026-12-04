@@ -90,7 +90,7 @@ class Wake(unittest.TestCase):
         w = watcher(tv)
         sleep_then_wake(w, tv, GOOGLE_HOME)
         self.assertEqual(w.step(), "opened")
-        self.assertEqual(tv.started(), ["am start -n " + steps.HOME_ACT])
+        self.assertEqual(tv.started(), ["am start -n " + steps.HOME_ACT + " --ez couchtv_own_open true"])
         self.assertEqual(tv.front_pkg, HOME)
         self.assertEqual(w.opened, 1)
 
@@ -338,7 +338,7 @@ class Reconnect(unittest.TestCase):
         tv.front_pkg = GOOGLE_HOME
         w.clk.t += 100
         self.assertEqual(w.step(), "opened")
-        self.assertEqual(tv.started(), ["am start -n " + steps.HOME_ACT])
+        self.assertEqual(tv.started(), ["am start -n " + steps.HOME_ACT + " --ez couchtv_own_open true"])
 
     def test_a_restart_that_boots_to_an_input_is_not_covered(self):
         tv = WakeTv("google")
