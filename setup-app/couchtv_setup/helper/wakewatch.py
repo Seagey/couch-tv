@@ -132,7 +132,8 @@ class WakeWatcher:
             self.tv = self.connect(self.entry)
         except Exception as e:
             self.tv = None
-            rejected = getattr(e, "code", None) in REJECTED_CODES
+            # only a real refusal of the key; a TV that is off, asleep or restarting is not one
+            rejected = getattr(e, "code", None) in REJECTED_CODES and getattr(e, "extra", {}).get("refused") is True
         if self.tv is None:
             self.fails += 1
             if rejected:

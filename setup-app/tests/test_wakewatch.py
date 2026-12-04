@@ -248,6 +248,84 @@ class Wake(unittest.TestCase):
         self.assertEqual(w.step(), "opened")
 
 
+class RefusedOrAsleep(unittest.TestCase):
+    """A TV that is off at the wall is not a TV that turned the key down (review N1)."""
+
+    def test_real_error_strings_for_a_tv_that_is_off(self):
+        import errno
+        import socket
+        from couchtv_setup.tv import key_refused
+        off = [
+            socket.timeout("timed out"),
+            TimeoutError("[Errno 60] Operation timed out"),
+            ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"),
+            OSError(errno.EHOSTDOWN, "Host is down"),
+            OSError(errno.EHOSTUNREACH, "No route to host"),
+            OSError(errno.ENETUNREACH, "Network is unreachable"),
+            ConnectionResetError(errno.ECONNRESET, "Connection reset by peer"),
+        ]
+        for e in off:
+            self.assertFalse(key_refused(e), repr(e))
+            self.assertFalse(key_refused(e, reached=False), repr(e))
+
+    def test_real_error_strings_for_a_key_the_tv_turned_down(self):
+        from couchtv_setup.tv import key_refused
+        import ssl
+        for e in (RuntimeError("device unauthorized. Please check the confirmation dialog on your device."),
+                  ssl.SSLError(1, "[SSL: TLSV1_ALERT_UNKNOWN_CA] tlsv1 alert unknown ca (_ssl.c:2559)"),
+                  ssl.SSLError(1, "[SSL: SSLV3_ALERT_BAD_CERTIFICATE] sslv3 alert bad certificate")):
+            self.assertTrue(key_refused(e), repr(e))
+            self.assertTrue(key_refused(e, reached=True), repr(e))
+        from adb_shell.exceptions import AdbTimeoutError
+        self.assertTrue(key_refused(AdbTimeoutError("Never got one of the expected responses: [b'CNXN']")))
+        # the link opened and the TV then never answered the "Allow?" step
+        self.assertTrue(key_refused(TimeoutError("timed out"), reached=True))
+
+    def test_tv_open_on_a_closed_port_says_lost_not_refused(self):
+        import socket
+        from couchtv_setup.tv import Tv
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()                       # nothing listens: connection refused
+        for route in ("tcp", "tls"):
+            with self.assertRaises(TvError) as cm:
+                Tv("127.0.0.1", object(), route=route, port=port, allow_wait_s=2)
+            self.assertEqual(cm.exception.code, "lost", route)
+            self.assertIs(cm.exception.extra.get("refused"), False)
+
+    def test_a_tv_that_is_off_overnight_works_next_morning(self):
+        err = {"on": True}
+        tries = []
+        tv = WakeTv("google")
+
+        def connect(e):
+            tries.append(w.clk.t)
+            if err["on"]:
+                raise TvError("asleep", "lost", "TimeoutError: timed out", refused=False)
+            return tv
+        w = watcher(tv, connect=connect, locate=lambda e: None)
+        while w.clk.t < 8 * 3600:
+            w.step()
+            w.clk.t += 5
+        self.assertNotEqual(w.state, "rejected")
+        self.assertGreater(len(tries), 50)             # normal backoff, not one try a day
+        err["on"] = False
+        tv.front_pkg = GOOGLE_HOME
+        for _ in range(30):
+            w.clk.t += 5
+            w.step()
+        self.assertGreaterEqual(w.opened, 1)           # the later reconnect counts as a wake
+
+    def test_a_reconnect_after_a_unreachable_run_with_no_refused_flag_is_not_rejected(self):
+        # an older TvError with the code but no flag must not stop the helper for a day
+        def connect(e):
+            raise TvError("no", "not_allowed")
+        w = watcher(WakeTv("google"), connect=connect, locate=lambda e: None)
+        w.step()
+        self.assertNotEqual(w.state, "rejected")
+
+
 class Reconnect(unittest.TestCase):
     def test_a_link_lost_in_standby_that_comes_back_counts_as_a_wake(self):
         tv = WakeTv("google")
@@ -335,7 +413,7 @@ class Reconnect(unittest.TestCase):
 
             def connect(e):
                 tries.append(w.clk.t)
-                raise TvError("no", code)
+                raise TvError("no", code, refused=True)
             looks = []
             w = watcher(WakeTv("google"), connect=connect, locate=lambda e: looks.append(1))
             while w.clk.t < 3600 * 12:
@@ -360,7 +438,7 @@ class Reconnect(unittest.TestCase):
             tries.append(w.clk.t)
             if ok["on"]:
                 return tv
-            raise TvError("no", "not_allowed")
+            raise TvError("no", "not_allowed", refused=True)
         w = watcher(tv, connect=connect)
         w.step()
         self.assertEqual(w.state, "rejected")

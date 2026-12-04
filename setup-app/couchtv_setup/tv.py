@@ -10,8 +10,10 @@ setup app installs exactly the way apply.sh does (push in 64 KB parts, md5 check
 the shell if the TV stalls on push).
 """
 import base64
+import errno
 import hashlib
 import io
+import socket
 import time
 
 from adb_shell.adb_device import AdbDevice, AdbDeviceTcp
@@ -24,6 +26,34 @@ PART = 64 * 1024
 B64_STEP = 32 * 1024
 B64_UNPACK = 64
 TRIES = 3
+
+
+# What a TV that is off, asleep or restarting gives back, as opposed to a TV that answered and turned the key down.
+_UNREACHABLE_ERRNOS = {errno.ECONNREFUSED, errno.EHOSTDOWN, errno.EHOSTUNREACH, errno.ENETUNREACH, errno.ENETDOWN,
+                       errno.ETIMEDOUT, errno.ECONNRESET, errno.EPIPE, errno.ECONNABORTED}
+_UNREACHABLE_WORDS = ("timed out", "timeout", "connection refused", "host is down", "no route to host",
+                      "network is unreachable", "connection reset", "broken pipe", "name or service not known")
+_REFUSED_WORDS = ("unauthorized", "not authorized", "auth rejected", "authentication failed", "certificate unknown",
+                  "unknown ca", "bad certificate", "certificate required", "handshake failure", "alert",
+                  "never got one of the expected responses")   # adb-shell: the link opened, the "Allow?" step never came
+
+
+def key_refused(exc, reached=None):
+    """True only when the TV answered and turned this computer's key down (ADB "unauthorized", a refused
+    pairing). A timeout, a refused socket, "host is down" or no route is a TV that is off or asleep: False.
+    `reached` says the TCP link opened first (True), did not (False) or was not checked (None)."""
+    text = errors.detail(exc).lower()
+    if any(w in text for w in _REFUSED_WORDS):
+        return True
+    if reached is False:
+        return False
+    root = errors.root(exc)
+    if isinstance(root, OSError) and (getattr(root, "errno", None) in _UNREACHABLE_ERRNOS
+                                      or isinstance(root, (TimeoutError, socket.timeout))):
+        return reached is True and isinstance(root, (TimeoutError, socket.timeout))
+    if any(w in text for w in _UNREACHABLE_WORDS):
+        return reached is True and ("timed out" in text or "timeout" in text) and "reset" not in text
+    return reached is True
 
 
 class TvError(Exception):
@@ -54,6 +84,16 @@ class Tv:
         self._opener = opener
         self._open(allow_wait_s)
 
+    def _knock(self):
+        """After a failed connect: does the TV's port answer at all? (a TV that is off or asleep does not)"""
+        if self._opener:
+            return None
+        try:
+            socket.create_connection((self.ip, self.port), timeout=5).close()
+            return True
+        except OSError:
+            return False
+
     def _open(self, wait_s=15):
         try:
             if self._opener:
@@ -71,11 +111,15 @@ class Tv:
         except Exception as e:
             if errors.is_local_network_block(e, dest=self.ip):
                 raise TvError(errors.blocked_message(), errors.LOCAL_NETWORK_CODE, errors.detail(e)) from e
+            refused = key_refused(e, self._knock())
+            if not refused:
+                # off at the wall, asleep, restarting, Wireless debugging off after a restart: not a "no"
+                raise TvError(errors.ASLEEP, "lost", errors.detail(e), refused=False) from e
             if self.route == "tls":
                 raise TvError("The TV did not let this computer in over Wireless debugging. Pair again with a "
-                              "new code from the TV.", "not_paired", errors.detail(e)) from e
+                              "new code from the TV.", "not_paired", errors.detail(e), refused=True) from e
             raise TvError("The TV did not let this computer in. Press Allow on the TV when it asks (tick Always "
-                          "allow), then try again.", "not_allowed", errors.detail(e)) from e
+                          "allow), then try again.", "not_allowed", errors.detail(e), refused=True) from e
         self.dev = dev
 
     def close(self):
