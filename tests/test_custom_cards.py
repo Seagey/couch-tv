@@ -66,6 +66,44 @@ class CleanTests(unittest.TestCase):
         self.assertEqual(out.get("app"), "com.netflix.ninja")
         self.assertNotIn("url", out)
 
+    def test_content_launch_fields(self):
+        out = custom_cards.clean([{
+            "title": "Fantus",
+            "app": "lg.dk.dr.drtv.webos2",
+            "contentTarget": "https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022",
+            "contentId": "278022",
+            "params": {"autoplay": True, "bad key": "x", "ok": "y"},
+        }])[0]
+        self.assertEqual(out["app"], "lg.dk.dr.drtv.webos2")
+        self.assertEqual(out["contentTarget"], "https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022")
+        self.assertEqual(out["contentId"], "278022")
+        self.assertEqual(out["params"], {"autoplay": True, "ok": "y"})
+        # content fields without an app are dropped
+        bare = custom_cards.clean([{
+            "title": "t",
+            "contentTarget": "https://www.dr.dk/drtv/serie/x_1",
+            "url": "https://example.com/bins",
+        }])[0]
+        self.assertEqual(bare, {"title": "t", "url": "https://example.com/bins"})
+        for bad in ("https://a.b/$(x)", "a b", "x';y", ""):
+            with self.subTest(bad=bad):
+                c = custom_cards.clean([{"title": "t", "app": "com.netflix.ninja", "contentTarget": bad}])[0]
+                self.assertNotIn("contentTarget", c)
+
+    def test_launch_fields(self):
+        self.assertEqual(custom_cards.launch_fields({}), (None, None))
+        self.assertEqual(
+            custom_cards.launch_fields({"contentTarget": "https://www.dr.dk/drtv/serie/x_1"}),
+            (None, {"contentTarget": "https://www.dr.dk/drtv/serie/x_1"}),
+        )
+        cid, params = custom_cards.launch_fields({
+            "contentId": "m=https://www.netflix.com/watch/1",
+            "contentTarget": "https://www.youtube.com/tv?v=x",
+            "params": {"foo": "bar"},
+        })
+        self.assertEqual(cid, "m=https://www.netflix.com/watch/1")
+        self.assertEqual(params, {"foo": "bar", "contentTarget": "https://www.youtube.com/tv?v=x"})
+
 
 class SourceAndConfigTests(unittest.TestCase):
     def test_off_by_default(self):

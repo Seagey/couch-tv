@@ -495,6 +495,9 @@ The file (a bare list of cards works too):
 | `subtitle` | Optional, the small line. Up to 60 characters. |
 | `image` | Optional. An `http` or `https` link to a picture. Anything else is ignored. |
 | `app` | Optional. What OK opens: an installed app, by its Android package name (for example `com.netflix.ninja`). It goes through the same check and launch as the app tiles. |
+| `contentId` | Optional, only with `app`. Passed to the TV's launch as `contentId` (LG Netflix-style). Up to 1000 characters; no spaces or shell metacharacters. |
+| `contentTarget` | Optional, only with `app`. Folded into launch `params.contentTarget` (LG YouTube / DRTV-style). Same limits as `contentId`. |
+| `params` | Optional, only with `app`. A small object of extra launch params (at most 16 keys; values are strings, numbers or booleans). Merged with `contentTarget` when both are set. |
 | `url` | Optional, used only when there is no `app`. An `http` or `https` link that OK opens on the TV. |
 
 The limits are hard: at most 8 cards (the rest are left out), each piece of text cut to its length,

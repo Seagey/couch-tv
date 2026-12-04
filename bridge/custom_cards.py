@@ -10,11 +10,14 @@ The file:
     {"cards": [
       {"title": "Solar today", "value": "18.4 kWh", "subtitle": "Roof panels",
        "image": "https://example.com/sun.png", "app": "com.example.solar"},
+      {"title": "Fantus", "app": "lg.dk.dr.drtv.webos2",
+       "contentTarget": "https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022"},
       {"title": "Bin night", "value": "Recycling", "url": "https://example.com/bins"}
     ]}
 
 A bare list of cards works too. Anything else in the file is ignored, and so is any card without
-a title. The TV home asks the bridge (GET /api/custom-cards) every 10 minutes.
+a title. With `app`, optional `contentId`, `contentTarget`, and `params` are kept for LG (and
+similar) content launches. The TV home asks the bridge (GET /api/custom-cards) every 10 minutes.
 """
 import json
 import os
@@ -26,12 +29,17 @@ MAX_CARDS = 8
 MAX_BYTES = 64 * 1024        # the whole file
 TITLE_MAX, SUBTITLE_MAX, VALUE_MAX = 40, 60, 24
 URL_MAX = 1000
+CONTENT_MAX = 1000           # contentId / contentTarget / each params value
+PARAMS_MAX_KEYS = 16
 FETCH_EVERY = 60             # seconds the bridge keeps an answer before reading the source again
 
 PACKAGE_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")   # the same check as tv.check_package
 # http(s) only, and nothing a shell or an HTML attribute could trip on (quotes, spaces, backslashes, $ and `)
 URL_RE = re.compile(r"https?://[^\s'\"<>\\`$]+", re.IGNORECASE)
+# LG launch strings: http(s) links, ids, or short deeplink URIs (no spaces / shell metacharacters)
+CONTENT_RE = re.compile(r"[^\s'\"<>\\`$]+")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
+_PARAM_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 
 
 def _text(v, most):
@@ -59,6 +67,55 @@ def _url(v):
     return ""
 
 
+def _content(v):
+    """A contentId or contentTarget string for LG (or other) launch params."""
+    if not isinstance(v, str):
+        return ""
+    s = _CONTROL.sub("", v).strip()
+    if not s or len(s) > CONTENT_MAX or not CONTENT_RE.fullmatch(s):
+        return ""
+    return s
+
+
+def _params(v):
+    """A small JSON object of launch params. Keys are identifiers; values are plain scalars."""
+    if not isinstance(v, dict) or len(v) > PARAMS_MAX_KEYS:
+        return None
+    out = {}
+    for k, raw in v.items():
+        if not isinstance(k, str) or not _PARAM_KEY.fullmatch(k):
+            continue
+        if isinstance(raw, bool):
+            out[k] = raw
+        elif isinstance(raw, (int, float)):
+            out[k] = raw
+        elif isinstance(raw, str):
+            s = _content(raw)
+            if s:
+                out[k] = s
+        if len(out) >= PARAMS_MAX_KEYS:
+            break
+    return out or None
+
+
+def launch_fields(data):
+    """From a card or POST /api/launch body: (content_id, params).
+
+    `contentTarget` is folded into params (LG Application Manager style). Empty → (None, None).
+    """
+    if not isinstance(data, dict):
+        return None, None
+    content_id = _content(data.get("contentId")) or None
+    params = _params(data.get("params"))
+    target = _content(data.get("contentTarget"))
+    if target:
+        params = dict(params or {})
+        params.setdefault("contentTarget", target)
+    if not content_id and not params:
+        return None, None
+    return content_id, params
+
+
 def clean(data):
     """The cards the TV may show, from whatever the file held. Never raises."""
     raw = data.get("cards") if isinstance(data, dict) else data
@@ -84,6 +141,15 @@ def clean(data):
         app = c.get("app")
         if isinstance(app, str) and len(app) <= 200 and PACKAGE_RE.fullmatch(app):
             card["app"] = app
+            cid = _content(c.get("contentId"))
+            if cid:
+                card["contentId"] = cid
+            ct = _content(c.get("contentTarget"))
+            if ct:
+                card["contentTarget"] = ct
+            params = _params(c.get("params"))
+            if params:
+                card["params"] = params
         else:
             link = _url(c.get("url"))
             if link:

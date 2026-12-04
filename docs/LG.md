@@ -447,7 +447,27 @@ press, so turning the TV on from the phone also lands on couch-tv. `"open_on_pow
 `config.json` turns the hook off.
 
 Netflix titles open with the title in the launch (`contentId`), YouTube videos with the video's
-address (`contentTarget`), as LG's own integrations do. Other apps just open.
+address (`contentTarget`), as LG's own integrations do. Custom cards and `POST /api/launch` can also
+pass `contentId`, `contentTarget`, and/or a `params` object through to `system.launcher/launch` for
+any installed app (not only Netflix/YouTube).
+
+What was checked on an OLED55GX6LA (webOS 5), December 2026:
+
+| App | LG id | Content deep link | Card / launch fields |
+|---|---|---|---|
+| Netflix | `netflix` | **Works** — `contentId` `m=https://api-global.netflix.com/catalog/titles/movies/<id>&source_type=4` | JustWatch / `/api/play` (unchanged) |
+| YouTube | `youtube.leanback.v4` | **Works** — `params.contentTarget` `https://www.youtube.com/tv?v=<id>` | JustWatch / `/api/play` (unchanged) |
+| DRTV | `dk.dr.drtv.webos2` | **Works** — `params.contentTarget` with the series page, e.g. `https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022` (opens the series; may still ask for a profile / login before play) | `"app": "lg.dk.dr.drtv.webos2", "contentTarget": "https://www.dr.dk/drtv/serie/..."` |
+| Viaplay | `viaplay-lg` | **Params accepted** — `contentTarget` is read (a bad URL shows Viaplay error 5100 instead of the login splash); a reliable title URL for this TV was not found while logged out | `"contentTarget": "<viaplay title URL>"` when you have one that works on your set |
+| SkyShowtime | `com.skyshowtime.tv` | **App only** — `contentTarget` / Peacock-style deeplink URLs and bare UUIDs left the app on its home hero (same as a plain launch) | `"app": "lg.com.skyshowtime.tv"` |
+| TV 2 Play | `tv2play` | **App only** — `contentTarget` / `contentId` with `play.tv2.dk` series URLs left the app on its home | `"app": "dk.tv2.tv2play"` |
+
+Example custom card (DRTV series):
+
+```json
+{"title": "Fantus", "subtitle": "DRTV", "app": "lg.dk.dr.drtv.webos2",
+ "contentTarget": "https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022"}
+```
 
 ## The Home button Helper (opt-in)
 

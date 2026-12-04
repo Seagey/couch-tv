@@ -395,6 +395,17 @@ being typed. `COUCHTV_NO_BONJOUR=1` in the environment switches that off.
 {"app": "netflix"}
 ```
 `app` can be a known id from `/api/apps`, a raw package name, or a URL (deep link).
+
+On an LG TV you may also pass content launch fields (same shape as custom cards):
+
+```json
+{"app": "lg.dk.dr.drtv.webos2",
+ "contentTarget": "https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022"}
+```
+
+`contentId` is sent as SSAP `contentId`; `contentTarget` is folded into `params.contentTarget`;
+`params` is a small object of extra launch params. Drivers that do not take these fields ignore them
+and only open the app. See [docs/LG.md](../docs/LG.md) for which apps accept which form.
 ```json
 {"ok": true, "app": {"id": "netflix", "name": "Netflix", "package": "com.netflix.ninja"}}
 ```

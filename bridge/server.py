@@ -882,10 +882,13 @@ async def h_apps(request):
     return ok(apps=out)
 
 
-async def launch_app(app):
+async def launch_app(app, content_id=None, params=None):
     await settle_builds()   # the build this TV has, not the one apps.py names, from the first launch on
     pkg = pkg_of(app)
-    method = await tv.launch_package(pkg)
+    try:
+        method = await tv.launch_package(pkg, content_id=content_id, params=params)
+    except TypeError:
+        method = await tv.launch_package(pkg)
     got = await tv.wait_for_app({pkg}, timeout=8)
     if not got and app["id"] == "home":
         await tv.key("home")
@@ -898,8 +901,12 @@ async def h_launch(request):
     target = data.get("app")
     if not target or not isinstance(target, str):
         raise ApiError(400, "app is required", key="err_app_required")
+    content_id, launch_params = custom_cards.launch_fields(data)
     if "://" in target:
-        await tv.start_intent(target)
+        try:
+            await tv.start_intent(target, content_id=content_id, params=launch_params)
+        except TypeError:
+            await tv.start_intent(target)
         await asyncio.sleep(2)
         record_action(request, "launch", {"app": target}, True)
         return ok(app=apps.describe_package(tv.current_package))
@@ -926,7 +933,7 @@ async def h_launch(request):
         await tv.key("home")
         record_action(request, "launch", {"app": "home"}, True)
         return ok(app=apps.describe_package(pkg_of(app)))
-    got, _ = await launch_app(app)
+    got, _ = await launch_app(app, content_id=content_id, params=launch_params)
     record_action(request, "launch", {"app": target}, bool(got))
     if not got:
         await installed_packages(max_age=0)

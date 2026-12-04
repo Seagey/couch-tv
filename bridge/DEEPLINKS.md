@@ -9,6 +9,11 @@ If not, it falls back (last column).
 Tests: `bridge/test_deeplinks.py` (raw links) and `bridge/test_play.py` (the full `/api/play`
 path). Screenshots go to `bridge/data/deeplink-shots/` and `bridge/data/play-shots/` (local).
 
+For **LG webOS** content deep links (custom cards / `POST /api/launch` with `contentId` /
+`contentTarget` / `params`), see [docs/LG.md](../docs/LG.md). Those are not JustWatch intents:
+the bridge passes them through `ssap://system.launcher/launch`. Netflix and YouTube on LG still
+use the paths below's cousins (`contentId` / `contentTarget`) from `bridge/lg.py` `start_intent`.
+
 ## Results
 
 | App | Package on this TV | What the bridge sends | Result on this TV | Fallback |

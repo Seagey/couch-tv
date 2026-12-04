@@ -99,26 +99,62 @@
   });
   send("log", "apps on this TV: " + lgApps.length + ", shown: " + shown.map(function (a) { return a.label; }).join(", "));
 
-  function bridgeLaunch(pkg) {
+  function bridgeLaunch(pkg, opts) {
     if (!BRIDGE) return;
+    var body = TV_ID ? { app: pkg, tv: TV_ID } : { app: pkg };
+    if (opts) {
+      if (opts.contentId) body.contentId = opts.contentId;
+      if (opts.contentTarget) body.contentTarget = opts.contentTarget;
+      if (opts.params) body.params = opts.params;
+    }
     var x = new XMLHttpRequest();
     x.open("POST", BRIDGE + "/api/launch");
     x.setRequestHeader("Content-Type", "application/json");
     if (S.key) x.setRequestHeader("Authorization", "Bearer " + S.key);
-    x.send(JSON.stringify(TV_ID ? { app: pkg, tv: TV_ID } : { app: pkg }));
+    x.send(JSON.stringify(body));
   }
 
-  function launch(pkg) {
+  function launchIds(pkg) {
     var a = byPkg[pkg], m = MAP[pkg];
     var ids = a ? [a.id] : [];
     if (m) (m.ids || []).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
     if (!ids.length && /\./.test(pkg)) ids.push(pkg);
+    return ids;
+  }
+
+  function launchPayload(id, opts) {
+    var payload = { id: id };
+    opts = opts || {};
+    if (opts.contentId) payload.contentId = opts.contentId;
+    var params = opts.params && typeof opts.params === "object" ? Object.assign({}, opts.params) : {};
+    if (opts.contentTarget) params.contentTarget = opts.contentTarget;
+    if (Object.keys(params).length) payload.params = params;
+    return payload;
+  }
+
+  function launch(pkg) {
+    var ids = launchIds(pkg);
     if (!ids.length) return false;
     (function attempt(i) {
       if (i >= ids.length) { send("log", "launch failed for " + pkg + ", asking the bridge"); bridgeLaunch(pkg); return; }
       luna("luna://com.webos.applicationManager/launch", { id: ids[i] }, function (r) {
         if (r && r.returnValue) send("log", "launched " + ids[i]);
         else { send("log", "launch " + ids[i] + ": " + (r ? r.errorText || r.errorCode : "no answer")); attempt(i + 1); }
+      });
+    })(0);
+    return true;
+  }
+
+  // Custom card content deep link: same ids as launch, with contentId and/or params.contentTarget.
+  function launchContent(pkg, opts) {
+    var ids = launchIds(pkg);
+    if (!ids.length) return false;
+    opts = opts || {};
+    (function attempt(i) {
+      if (i >= ids.length) { send("log", "content launch failed for " + pkg + ", asking the bridge"); bridgeLaunch(pkg, opts); return; }
+      luna("luna://com.webos.applicationManager/launch", launchPayload(ids[i], opts), function (r) {
+        if (r && r.returnValue) send("log", "content launched " + ids[i]);
+        else { send("log", "content launch " + ids[i] + ": " + (r ? r.errorText || r.errorCode : "no answer")); attempt(i + 1); }
       });
     })(0);
     return true;
@@ -164,6 +200,7 @@
   window.TVOS = {
     apps: function () { return JSON.stringify(shown); },
     launch: launch,
+    launchContent: launchContent,
     iconUrl: iconUrl,
     bannerUrl: function () { return null; },
     extendDevMode: extendDevMode,

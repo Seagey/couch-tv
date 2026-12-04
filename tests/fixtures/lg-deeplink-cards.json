@@ -1,0 +1,15 @@
+{
+  "cards": [
+    {
+      "title": "Fantus og Maskinerne",
+      "subtitle": "DRTV",
+      "app": "lg.dk.dr.drtv.webos2",
+      "contentTarget": "https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022"
+    },
+    {
+      "title": "Paw Patrol",
+      "subtitle": "SkyShowtime (app only on webOS 5)",
+      "app": "lg.com.skyshowtime.tv"
+    }
+  ]
+}

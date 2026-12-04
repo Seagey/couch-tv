@@ -62,6 +62,19 @@ const both = CC.clean([{ title: "t", app: "com.netflix.ninja", url: "https://x.y
 assert.strictEqual(both.app, "com.netflix.ninja");
 assert(!("url" in both));
 
+// LG content launch fields ride with app
+const fantus = CC.clean([{
+  title: "Fantus",
+  app: "lg.dk.dr.drtv.webos2",
+  contentTarget: "https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022",
+  contentId: "278022",
+  params: { autoplay: true, "bad key": "no", ok: "y" },
+}])[0];
+assert.strictEqual(fantus.contentTarget, "https://www.dr.dk/drtv/serie/fantus-og-maskinerne_278022");
+assert.strictEqual(fantus.contentId, "278022");
+assert.strictEqual(JSON.stringify(fantus.params), JSON.stringify({ autoplay: true, ok: "y" }));
+assert(!("contentTarget" in CC.clean([{ title: "t", contentTarget: "https://x.y", url: "https://x.y" }])[0]));
+
 // HTML stays as typed (app.js sets it with textContent)
 assert.strictEqual(CC.clean([{ title: "<img src=x onerror=alert(1)>" }])[0].title, "<img src=x onerror=alert(1)>");
 

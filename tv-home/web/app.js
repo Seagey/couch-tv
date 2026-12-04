@@ -5044,7 +5044,10 @@
   }
   function openCard(c) {
     if (!c || (!c.app && !c.url)) return;
-    if (c.app && TV && TV.launch && tvLaunch(c.app)) return;
+    var hasContent = !!(c.contentId || c.contentTarget || c.params);
+    // Local TV launch cannot pass content params unless the platform hook supports them (LG).
+    if (c.app && TV && TV.launch && !hasContent && tvLaunch(c.app)) return;
+    if (c.app && hasContent && TV && TV.launchContent && tvLaunchContent(c)) return;
     if (c.url && TV && TV.openUrl) {
       if (TV.openUrl(c.url)) return;
       status(t("err_philips_no_browser") || "No browser installed");
@@ -5057,7 +5060,19 @@
       status(t("computer_off"));
       return;
     }
-    api("POST", "/api/launch", { app: c.app || c.url }).catch(function (e) { status(tBridge(e.key, e.vars, e.message)); });
+    var body = { app: c.app || c.url };
+    if (c.contentId) body.contentId = c.contentId;
+    if (c.contentTarget) body.contentTarget = c.contentTarget;
+    if (c.params) body.params = c.params;
+    api("POST", "/api/launch", body).catch(function (e) { status(tBridge(e.key, e.vars, e.message)); });
+  }
+  function tvLaunchContent(c) {
+    designVideo("opening", true);
+    return videoOpening(TV.launchContent(c.app, {
+      contentId: c.contentId || null,
+      contentTarget: c.contentTarget || null,
+      params: c.params || null
+    }));
   }
   function setCards(list) {
     if (!list) return;   // not JSON, or nothing came back: keep the last good cards

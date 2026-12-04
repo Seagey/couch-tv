@@ -255,7 +255,9 @@ class LGTV:
             )
 
     def can_deeplink(self, app):
-        return app.get("id") in ("netflix", "youtube")
+        # Netflix and YouTube: JustWatch / watch links open the title (start_intent).
+        # DRTV and Viaplay: custom cards / POST /api/launch can pass contentTarget (see docs/LG.md).
+        return app.get("id") in ("netflix", "youtube", "drtv", "viaplay")
 
     # ---------- app ids ----------
     def _package_of(self, lg_id):
@@ -1105,8 +1107,12 @@ class LGTV:
             payload["params"] = params
         await self._request("system.launcher/launch", payload, timeout=10)
 
-    async def launch_package(self, package):
-        """Open an app. Tries each LG id the app is known by, installed ones first."""
+    async def launch_package(self, package, content_id=None, params=None):
+        """Open an app. Tries each LG id the app is known by, installed ones first.
+
+        Optional content_id / params are passed through system.launcher/launch (Netflix uses
+        contentId; YouTube and DRTV use params.contentTarget; cards may pass either).
+        """
         self.require()
         ids = self._candidates(package)
         if not ids:
@@ -1120,7 +1126,7 @@ class LGTV:
         last = None
         for lid in installed or ids:
             try:
-                await self._launch(lid)
+                await self._launch(lid, content_id=content_id, params=params)
                 return "remote"
             except LGError as e:
                 last = e
@@ -1130,9 +1136,9 @@ class LGTV:
             vars={"package": package, "error": str(last)},
         )
 
-    async def start_intent(self, uri, package=None, cold=False):
+    async def start_intent(self, uri, package=None, cold=False, content_id=None, params=None):
         """Open a show. Netflix and YouTube links open the title (as LG's own integrations do it);
-        any other app just opens."""
+        other apps can take contentId / params (or a plain http(s) link as contentTarget)."""
         self.require()
         self.quiet_until = time.monotonic() + 20
         pkg = package or apps.BY_ID.get("netflix" if netflix_id(uri) else "youtube" if youtube_id(uri) else "", {}).get("package")
@@ -1145,15 +1151,28 @@ class LGTV:
             lid = (self._candidates(app["package"]) or ["youtube.leanback.v4"])[0]
             await self._launch(lid, params={"contentTarget": f"https://www.youtube.com/tv?v={youtube_id(uri)}"})
             return "remote"
-        if "://" in uri and not pkg:
-            import custom_cards
+        import custom_cards
+        if content_id or params:
+            if not pkg:
+                raise messages.with_key(
+                    ValueError("content launch needs an app"),
+                    "err_lg_content_needs_app",
+                )
+            await self.launch_package(pkg, content_id=content_id, params=params)
+            return "remote"
+        if pkg and "://" in (uri or ""):
+            link = custom_cards.web_url(uri)
+            if link:
+                await self.launch_package(pkg, params={"contentTarget": link})
+                return "remote"
+        if "://" in (uri or "") and not pkg:
             link = custom_cards.web_url(uri)
             if link:
                 await self._launch("com.webos.app.browser", params={"target": link})
                 return "browser"
         if not pkg:
             raise messages.with_key(
-                ValueError("LG TVs only open links for Netflix and YouTube"),
+                ValueError("LG TVs only open links for Netflix and YouTube, or with an app and content params"),
                 "err_lg_only_netflix_youtube",
             )
         await self.launch_package(pkg)
