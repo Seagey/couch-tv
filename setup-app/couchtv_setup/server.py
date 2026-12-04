@@ -853,7 +853,7 @@ def api(method, path, body):
                 # no answer at all: a TV asleep in standby (or gone to a new address), not a switch left off
                 raise TvError(errors.ASLEEP, "timeout", errors.detail(r))
             if r:
-                raise TvError("The TV is not letting computers in yet. Check USB debugging (on Fire TV: ADB debugging) "
+                raise TvError("The TV is not letting computers in. Check USB debugging (on Fire TV: ADB debugging) "
                               "is switched on, as in the steps, then try again.", "closed", errors.detail(r),
                               fix=steps.next_fix(kind, ip in _known(), tried, closed=True))
             try:
@@ -976,10 +976,10 @@ def api(method, path, body):
                 said = None
             if said:
                 raise TvError(str(said)[:200], "remote_locked" if e.code == 429 else "remote_said") from e
-            raise TvError("The phone remote app on the TV is not answering yet. Open Couch TV on the TV once, then try again.",
+            raise TvError("The phone remote app on the TV is not answering. Open Couch TV on the TV once, then try again.",
                           "remote_down") from e
         except Exception as e:
-            raise TvError("The phone remote app on the TV is not answering yet. Open Couch TV on the TV once, then try again.",
+            raise TvError("The phone remote app on the TV is not answering. Open Couch TV on the TV once, then try again.",
                           "remote_down") from e
     if path == "/api/debug-off":
         tv = need_tv()
@@ -1080,7 +1080,7 @@ def _update_tv(tv, progress):
 
 def _connect_everything():
     """Connect everything for /v1/connect: connected only when something is truly connected and nothing waits for the person;
-    only speakers found is "found" (Couch TV cannot play to them yet); nothing found is an error."""
+    only speakers found is "found" (they play through Home Assistant); nothing found is an error."""
     found = connectall.scan()
     S.connect_things = {t["kind"]: t for t in found}
     waiting, got, seen = [], 0, 0
@@ -1100,7 +1100,7 @@ def _connect_everything():
         return {"state": "connected"}
     if seen:
         return {"state": "found"}
-    raise direct.Said("error", "Nothing found on your Wi-Fi yet.")
+    raise direct.Said("error", "Nothing found on your Wi-Fi.")
 
 
 def _direct_connect(kind, tv):

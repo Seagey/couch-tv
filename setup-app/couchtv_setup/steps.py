@@ -223,7 +223,7 @@ def plan(tv, f, ambient_off=True, ontv_home_off=True):
         if ontv_home_off and f.get("fire"):
             items.append("Couch TV's other app (the on-TV app) is already this TV's home screen, with its own Home button "
                          "watch. This switches the on-TV app's Home button watch off and takes back its permission, then makes "
-                         "Couch TV's home app the home. Fire OS won't let a computer switch its home entry off, which is fine "
+                         "Couch TV's home app the home. Fire OS keeps its home entry on, which is fine "
                          "because without its watch it stays in the background. The on-TV app stays installed.")
         elif ontv_home_off:
             items.append("Couch TV's other app (the on-TV app) is already this TV's home screen, with its own Home button "
@@ -457,7 +457,7 @@ def version_at_least(have, want):
 def need_link_version(tv):
     ver = app_version(tv, HOME_PKG)
     if not ver:
-        raise TvError("Couch TV is not on this TV yet. Run the setup first.", "not_installed")
+        raise TvError("Couch TV is not on this TV. Run the setup first.", "not_installed")
     if not version_at_least(ver, LINK_SINCE):
         raise TvError("Couch TV on this TV is too old to link. Update it first.", "old_app",
                       f"Couch TV {ver} on the TV")

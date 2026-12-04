@@ -115,5 +115,47 @@ class ServerSide(unittest.TestCase):
         self.assertIn("is switched on for you", src)
 
 
+class Connect(unittest.TestCase):
+    def test_airtouch_has_its_own_connect_and_speakers_say_where_they_play(self):
+        from couchtv_setup import connectview
+        at = connectview.row({"kind": "airtouch", "name": "AirTouch air con", "state": "ready"})
+        self.assertEqual((at["state"], at["step"]["label"], at["counted"]), ("needs_step", "Connect", False))
+        done = connectview.row({"kind": "airtouch", "name": "AirTouch air con", "state": "connected"})
+        self.assertEqual((done["state"], done["counted"]), ("connected", True))
+        for kind in ("sonos", "chromecast", "airplay"):
+            r = connectview.row({"kind": kind, "name": kind, "state": "ready"})
+            self.assertEqual((r["state"], r["note"], r["counted"]), ("found", "Found. Plays through Home Assistant.", False))
+        js = open(os.path.join(os.path.dirname(HERE), "couchtv_setup", "web", "connect.js"), encoding="utf-8").read()
+        self.assertIn("Found. Plays through Home Assistant.", js)
+        self.assertIn('a === "airtouch"', js)
+
+
+class Words(unittest.TestCase):
+    """Row 17: what a person sees in Setup carries none of the words that say a thing cannot be done."""
+    BANNED = (r"\bcannot\b", r"can't", r"can\u2019t", r"not supported", r"not possible", r"\bwill not\b", r"won't", r"coming soon", r"\bbeta\b",
+              r"[\u2013\u2014]")
+
+    def test_the_pages_and_the_helper_menu_use_plain_words(self):
+        import re
+        web = os.path.join(os.path.dirname(HERE), "couchtv_setup", "web")
+        for name in ("index.html", "app.js", "connect.js", "smart.js", "live.js", "perms.js", "tidy.js"):
+            text = open(os.path.join(web, name), encoding="utf-8").read()
+            text = re.sub(r"(?m)^\s*//.*$", "", text)
+            text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+            for pat in self.BANNED:
+                self.assertIsNone(re.search(pat, text, re.I), f"{name}: {pat}")
+
+    def test_the_extras_screen_and_the_readme_name_switch_on(self):
+        root = os.path.dirname(HERE)
+        html = open(os.path.join(root, "couchtv_setup", "web", "index.html"), encoding="utf-8").read()
+        self.assertIn("Opens Couch TV when you switch the TV on", html)
+        self.assertIn("Couch TV works on its own. A computer that stays on also opens it every time you switch the TV on.", html)
+        self.assertNotIn("The TV needs no computer", html)
+        readme = open(os.path.join(root, "README.md"), encoding="utf-8").read()
+        for old in ("(not yet tried on a real Roku)", "Not through this app", "Vega OS cannot install apps", "The last screen asks", "off until you pick it"):
+            self.assertNotIn(old, readme)
+        self.assertIn("Keep this computer on so Couch TV opens when the TV turns on to its home", readme)
+
+
 if __name__ == "__main__":
     unittest.main()

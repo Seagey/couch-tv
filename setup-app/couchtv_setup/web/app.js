@@ -286,7 +286,7 @@
   // once its switch is on (the person never comes back to press Next).
   var poll = null, openRow = null, rows = {}, detailsOpen = {};
   var PILL = { ready: ["Ready", "ok"], code: ["Type the code", "warn"], pair: ["One step on the TV", "warn"],
-               "switch": ["One step on the TV", "warn"], other: ["Found. Can't install from here yet", "dim"] };
+               "switch": ["One step on the TV", "warn"], other: ["Needs the Helper", "dim"] };
 
   function onFind() { return !document.querySelector('[data-step="find"]').hidden; }
 
@@ -389,7 +389,7 @@
     var before = rows; rows = {};
     box.textContent = "";
     var usable = tvs.filter(function (t) { return t.android || t.status === "other"; });
-    text("find-status", usable.length === 0 ? "No TV found yet." : usable.length === 1 ? "This one is on your Wi-Fi right now." : "These are on your Wi-Fi right now.");
+    text("find-status", usable.length === 0 ? "No TV found." : usable.length === 1 ? "This one is on your Wi-Fi right now." : "These are on your Wi-Fi right now.");
     $("find-help").hidden = usable.length > 0;
     $("find-watch").hidden = !usable.length;
     usable.forEach(function (t) {
@@ -591,7 +591,7 @@
     {
       text("kind-line", guess === "fire" ? "It looks like a Fire TV." : r.kind === "android" && r.adb_5555 && !guess ?
         "It answers over ADB, so it is an Android based TV. Pick which kind." : r.kind === "android" ? "It looks like an Android based TV." :
-        "It is not answering yet. That is normal for a Fire TV before ADB debugging is on. Pick what it is.");
+        "It is not answering. That is normal for a Fire TV before ADB debugging is on. Pick what it is.");
       document.querySelectorAll("[data-kind]").forEach(function (b) { b.classList.toggle("guess", b.dataset.kind === guess); });
       show("kind");
       document.querySelectorAll("[data-kind]").forEach(function (b) { if (b.dataset.kind === guess) b.focus(); });
@@ -865,9 +865,9 @@
     var w = [];
     if (r.watch_bound === false) {
       w.push(state.facts && state.facts.fire ?
-        "The Home button watch is switched on, but Fire TV has not started it yet. Fire TV sometimes needs one restart for that: " +
+        "The Home button watch is switched on, but Fire TV has not started it. Fire TV sometimes needs one restart for that: " +
         "Settings, My Fire TV, Restart. When the TV is back on its home, press Check the TV again." :
-        "The Home button watch is switched on, but the TV has not started it yet. Restart the TV once. If Home still opens " +
+        "The Home button watch is switched on, but the TV has not started it. Restart the TV once. If Home still opens " +
         "the TV's own home after that, open this app again and set it up again.");
     } else if (!r.ok && r.other_front === "ontv") {
       w.push("Couch TV's other app (the on-TV app) was in front, not the TV's own home. It still has Home switched on: " +
@@ -1048,12 +1048,12 @@
       lines.push("Couch TV installed and checked");
       if (linked) lines.push("Linked to your Couch TV account");
       else if (r.account.sent) lines.push(SENT);
-      else if (r.account.error) lines.push("Not linked yet. " + r.account.error);
+      else if (r.account.error) lines.push("Not linked. " + r.account.error);
       if (r.account.people) lines.push("Added " + r.account.people + (r.account.people === 1 ? " person" : " people") + " from your home details");
       if (r.account.town) lines.push("Weather for " + r.account.town);
       if (r.account.design) lines.push("Sent \"" + r.account.design + "\" to the TV");
     }
-    if (r.account_error) { lines.push("Not linked yet. " + r.account_error); checkAccount(); }
+    if (r.account_error) { lines.push("Not linked. " + r.account_error); checkAccount(); }
     if (r.speed && r.speed.cls) {
       lines.push("Measured how smoothly it draws: " + ({ a: "Slow", b: "Everyday", c: "Quick", d: "Fast" })[r.speed.cls] + (linked ? " (Couch TV Studio uses this)" : ""));
     }
@@ -1555,7 +1555,7 @@
   function helperOn(autostart, extra) {
     return api("/api/helper/on", { autostart: !!autostart }).then(function (r) {
       // "start with the computer" is refused from a temporary copy: say why, in one line, instead of leaving it silently off
-      text("helper-on-line", (r && r.move_first ? r.move_first + " Until then it will not start with this computer. " : "") +
+      text("helper-on-line", (r && r.move_first ? r.move_first + " It starts with this computer once that is done. " : "") +
         (OS === "mac" ? "Look for it in your menu bar." : "Look for it in your tray."));
       show("helper-on");
     }, fail);

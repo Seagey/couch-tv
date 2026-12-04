@@ -48,7 +48,7 @@ def headline(state):
     if not state.get("running"):
         return "Starting"
     if not n:
-        return "Running. No TV added yet."
+        return "Running. No TV added."
     if ready == n:
         return "Running. %d TV%s connected." % (n, "" if n == 1 else "s")
     return "Running. %d of %d TVs reachable." % (ready, n)

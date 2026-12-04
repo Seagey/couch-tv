@@ -110,7 +110,7 @@ class FakeTv:
             raise TvError("The TV did not let this computer in. Press Allow on the TV when it asks (tick Always allow), then try again.",
                           "not_allowed", refused=True)
         if self.port_gone or self.silent:
-            raise TvError("We can't reach your TV.", "lost")
+            raise TvError("Setup is not reaching your TV.", "lost")
         self.dropped = False
 
     def shell(self, cmd, timeout_s=60):

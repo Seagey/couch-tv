@@ -352,8 +352,27 @@ def sleep_wake(tv, pkg=HOME, settle=6, wait=15, agree=True):
         return {"status": "unchecked", "front": "", "remote": True, "words": LOST_WORDS}
 
 
+WATCH_RE = re.compile(re.escape(HOME) + r"/[A-Za-z0-9_.]*FireWatch")
+
+
+def watch_listed(tv):
+    """True when Couch TV's Home button watch is in the TV's accessibility list (read now)."""
+    return bool(WATCH_RE.search(tv.shell("settings get secure enabled_accessibility_services") or ""))
+
+
+def watch_held(tv, wait=6):
+    """The watch is listed and, where the TV says what is bound (dumpsys accessibility), bound too. Fire OS lists it and binds it only
+    after a restart, so there listed is all that can be read. Waits up to `wait` seconds for the bind."""
+    if not watch_listed(tv):
+        return False
+    if "Bound services:" not in (tv.shell("dumpsys accessibility") or "") or (tv.prop("ro.product.manufacturer") or "").lower() == "amazon":
+        return True
+    return steps.wait_watch_bound(tv, wait)
+
+
 def rebind_watch(tv, present=None):
-    """The Home button watch taken out of the accessibility list and put back, the way Setup does it at install."""
+    """The Home button watch taken out of the accessibility list and put back, the way Setup does it at install. Read back:
+    True only when the list names the watch afterwards (False when Couch TV's home app is not on the TV)."""
     present = steps._packages(tv) if present is None else present
     if HOME not in present:
         return False
@@ -368,19 +387,21 @@ def rebind_watch(tv, present=None):
         time.sleep(2)
     tv.shell(f"settings put secure enabled_accessibility_services {':'.join(rest + [steps.WATCH])}")
     tv.shell("settings put secure accessibility_enabled 1")
-    return True
+    return watch_listed(tv)
 
 
 def repair(tv):
-    """What fixes a TV that woke on its own home: the home choice, the permissions, the watch."""
+    """What fixes a TV that woke on its own home: the home choice, the permissions, the watch. Answers True only when the watch is listed
+    (and bound, where the TV says) afterwards: the repair is not held when Android keeps it off."""
     present = steps._packages(tv)
     tv.shell(f"cmd package set-home-activity {steps.HOME_ACT}")
     if steps.facts_tcl(tv):
         tv.shell(f"appops set {HOME} AUTO_START allow")
     grant(tv, present)
+    if HOME not in present:
+        return True                    # no home app of ours here: no watch to hold
     rebind_watch(tv, present)
-    if present & set(steps.STOCK_HOMES):
-        steps.wait_watch_bound(tv, 6)
+    return watch_held(tv)
 
 
 def test_and_repair(tv, agree=True):

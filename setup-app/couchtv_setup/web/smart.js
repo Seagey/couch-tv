@@ -63,7 +63,7 @@
     minp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") mgo.click(); });
     mrow.appendChild(minp); mrow.appendChild(mgo); ul.appendChild(mrow);
     $("sh-looking").hidden = true;
-    say("sh-status", any ? "" : "Nothing found yet. Check this computer is on the home Wi-Fi, or add it by address.");
+    say("sh-status", any ? "" : "Nothing found. Check this computer is on the home Wi-Fi, or add it by address.");
     $("sh-at-label").hidden = !!S.air_from_ha;   // the air con is already there: no AirTouch to ask for
     $("sh-next").disabled = !(S.ha || S.hue || S.airtouch);
   }
@@ -110,7 +110,7 @@
     hueAddr = a || hueAddr;
     show("smart-hue"); say("sh-hue-status", ""); say("sh-hue-wait", "Waiting for the button");
     job("/api/smart/hue", { address: hueAddr }).then(function () { return state(); }).then(function () { show("smart"); paintFound(); say("sh-status", "Hue is connected."); },
-      function (e) { say("sh-hue-wait", "Not yet"); say("sh-hue-status", e.message); });
+      function (e) { say("sh-hue-wait", "Waiting"); say("sh-hue-status", e.message); });
   }
   function atUse(a) {
     say("sh-status", "Reading the AirTouch zones...");
@@ -130,7 +130,7 @@
     state().then(function (s) {
       if (!s.account) { say("sh-rooms-note", s.account_error || "Link Couch TV Setup to your account first, then come back here."); $("sh-save").disabled = true; return; }
       var tvs = s.account.tvs || [];
-      if (!tvs.length) { say("sh-rooms-note", "No TVs in your account yet. Set up a TV first."); $("sh-save").disabled = true; return; }
+      if (!tvs.length) { say("sh-rooms-note", "Your account has no TVs. Set up a TV first."); $("sh-save").disabled = true; return; }
       if (!s.account.trusted) say("sh-rooms-note", "To save keys, open Setup from the website's Set up my TV button on this computer.");
       $("sh-save").disabled = false;
       tvs.forEach(function (tv) { box.appendChild(tvCard(tv, s.choices)); });

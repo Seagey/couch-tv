@@ -478,7 +478,7 @@ def speed_words(now, earlier=None):
 def speed(tv, sleep=time.sleep):
     """Read only. The same check Setup makes after install (health.speed_test), with an earlier one beside it."""
     if steps.HOME_PKG not in steps._packages(tv):
-        raise TvError("Couch TV is not on this TV yet. Set it up first, then check.", "no_home")
+        raise TvError("Couch TV is not on this TV. Set it up first, then check.", "no_home")
     key = steps.serial(tv)
     earlier = _LAST_SPEED.get(key)
     now = health.speed_test(tv, sleep=sleep)

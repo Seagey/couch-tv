@@ -1,7 +1,8 @@
 """What the "Connect everything" screen shows, and what it counts (mockups 06 and 07, 3 Dec 2026).
 
 The engine (connectall) says what it found. This turns that into honest rows for the page:
-- Sonos, Chromecast, AirPlay (and AirTouch): "Found". Couch TV cannot play to them yet without Home Assistant, so they get no
+- AirTouch: one Connect button (the Smart home card's own flow). Ticked once its zones are read.
+- Sonos, Chromecast, AirPlay: "Found. Plays through Home Assistant."  they play through Home Assistant, so they get no
   green tick and are never counted.
 - Home Assistant "Sign in once"; Hue "Press the button on the Hue bridge"; Matter "Type its code".
 - Calendar, town, people, guest Wi-Fi and the TV itself: "From your account", ticked and counted.
@@ -9,7 +10,7 @@ The count on the done screen is only what is truly connected or from the account
 """
 from . import connectall
 
-FOUND_ONLY = ("sonos", "chromecast", "airplay", "airtouch")
+FOUND_ONLY = ("sonos", "chromecast", "airplay")
 FROM_ACCOUNT = ("calendar", "town", "people", "guest_wifi", "tv")
 STEP_LABEL = {"home_assistant": "Sign in once", "hue": "Press the button on the Hue bridge", "matter": "Type its code"}
 ICON = {"home_assistant": ("HA", "#18BCF2"), "hue": ("Hue", "#6B4BCF"), "sonos": ("So", "#14131A"), "chromecast": ("Cc", "#44424C"),
@@ -27,7 +28,10 @@ def row(t):
     if kind in FROM_ACCOUNT:
         state, note, step = "account", t.get("detail") or "From your account", None
     elif kind in FOUND_ONLY:
-        state, note, step = "found", "Found", None
+        state, note, step = "found", "Found. Plays through Home Assistant.", None
+    elif kind == "airtouch" and t.get("state") != "connected":
+        # AirTouch has its own Connect: the Smart home card's flow (read the zones, or add it by address)
+        state, note, step = "needs_step", "Connect", {"label": "Connect", "action": "airtouch"}
     elif t.get("state") == "connected":
         state, note, step = "connected", "", None
     else:

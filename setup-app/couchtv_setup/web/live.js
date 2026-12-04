@@ -234,7 +234,7 @@
       return api("/api/live/watch").then(function (s) {
         var shows = s.keep.shows.map(function (x) { return x.title + " (" + x.app + ")"; }).join(", ");
         row("Keep watching, Keep watching row, Up next",
-          s.keep.count ? s.keep.count + " on the go now: " + shows + "." : "Nothing on the go yet. Shows you start in Netflix, YouTube and most apps show here.",
+          s.keep.count ? s.keep.count + " on the go now: " + shows + "." : "Nothing on the go. Shows you start in Netflix, YouTube and most apps show here.",
           s.keep.ok ? "From the TV" : "Not shared", s.keep.ok ? "ok" : "warn");
         row("Picks for you", "Made on the TV from everyone's Keep watching. Add people in your account.", "From the TV", "ok");
         var np = s.now.playing ? "Playing now: " + (s.now.playing.title || "something") + " (" + s.now.playing.app + ")." : "Nothing playing now.";

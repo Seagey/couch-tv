@@ -255,6 +255,7 @@ class WakeWatcher:
                 self.next_beat = 0       # the TV's settings are not up yet (a restart): written at the first awake look
             if woke:
                 self.state = "looking"
+                self.boot = down_for > LINK_WAKE_S      # down over a minute: maybe a restart, so the TV's home gets the long look
                 if not self._wait_boot():
                     return "down"
             self.homes = home_packages(self.tv)
@@ -346,9 +347,9 @@ class WakeWatcher:
         code = "failed"
         try:
             if front_pkg(self.tv) in OURS:
-                autostart.repair(self.tv)
+                watch_ok = autostart.repair(self.tv)
                 have = steps._packages(self.tv)
-                held = all(autostart._op_is(self.tv, HOME_PKG, op) for op in ("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS")) if HOME_PKG in have else True
+                held = watch_ok and all(autostart._op_is(self.tv, HOME_PKG, op) for op in ("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS")) if HOME_PKG in have else True
                 if held:
                     p = autostart.power_on(self.tv)["status"]
                     code = "ok" if p != "manual" else "power" if autostart.has_power_menu(self.tv) else "check"
