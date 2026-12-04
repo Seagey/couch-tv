@@ -12,16 +12,37 @@ KIND_NAMES = {"android": "Google TV", "samsung": "Samsung", "lg": "LG", "roku": 
 STUDIO_URL = "https://couchtv.joshuaseage.com"
 
 
+def _link_row(tv, state):
+    """The helper's own look at this TV's link (state["wake"]), matched by address, else by name."""
+    for w in state.get("wake") or []:
+        if (tv.get("ip") and w.get("ip") == tv.get("ip")) or (not tv.get("ip") and w.get("name") and w.get("name") == tv.get("name")):
+            return w
+    return None
+
+
+def tv_status(tv, state=None):
+    """ready | connect (the TV turned this computer's key down) | asleep | waiting | down. Only "ready" counts as connected:
+    a TV that answers on its port but turned the key down, is asleep or is still being found is never ready."""
+    link = ((_link_row(tv, state or {}) or {}).get("state") or "")
+    if link == "rejected":
+        return "connect"
+    if link == "asleep":
+        return "asleep"
+    if link == "reconnecting":
+        return "waiting"
+    return "ready" if tv.get("ready") else "down"
+
+
 def dot(state):
     """green: running with every TV reachable. amber: running, a TV unreachable. grey: paused or starting."""
     if state.get("paused") or not state.get("running"):
         return "grey"
-    return "green" if all(t.get("ready") for t in state.get("tvs") or []) else "amber"
+    return "green" if all(tv_status(t, state) == "ready" for t in state.get("tvs") or []) else "amber"
 
 
 def headline(state):
     n = len(state.get("tvs") or [])
-    ready = sum(1 for t in state.get("tvs") or [] if t.get("ready"))
+    ready = sum(1 for t in state.get("tvs") or [] if tv_status(t, state) == "ready")
     if state.get("paused"):
         return "Paused"
     if not state.get("running"):
@@ -33,9 +54,12 @@ def headline(state):
     return "Running. %d of %d TVs reachable." % (ready, n)
 
 
-def tv_line(tv):
+TV_WORDS = {"ready": "ready", "connect": "needs Connect", "asleep": "asleep", "waiting": "waiting for the TV", "down": "not reachable"}
+
+
+def tv_line(tv, state=None):
     kind = KIND_NAMES.get(tv.get("kind"), "TV")
-    return "%s: %s, %s" % (tv.get("name") or "TV", kind, "ready" if tv.get("ready") else "not reachable")
+    return "%s: %s, %s" % (tv.get("name") or "TV", kind, TV_WORDS[tv_status(tv, state)])
 
 
 def wake_line(w):
@@ -70,7 +94,7 @@ def build(state):
     items = [{"id": "status", "label": "Couch TV Helper", "enabled": False},
              {"id": "headline", "label": headline(state), "enabled": False}]
     for i, tv in enumerate(state.get("tvs") or []):
-        items.append({"id": "tv%d" % i, "label": tv_line(tv), "enabled": False})
+        items.append({"id": "tv%d" % i, "label": tv_line(tv, state), "enabled": False})
     for i, w in enumerate(state.get("wake") or []):
         items.append({"id": "wake%d" % i, "label": wake_line(w), "enabled": False})
     items += [{"id": "-"},
