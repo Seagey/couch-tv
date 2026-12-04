@@ -245,7 +245,9 @@ class TV:
         self.POWER_LOSS_MIN_S = 60.0   # a link lost for less than this is a blip, not a wake
         self._lost_at = None
         self._wake_after_loss = False
-        self._power_adb_failed = False  # the one connect this feature makes failed: never ask "Allow USB debugging?" again until ADB works
+        self.POWER_CONNECT_DELAY_S = 4.0   # the wait before the one connect try
+        self.POWER_AUTH_WAIT_S = 3600.0    # after the TV refused the key, do not ask again for this long
+        self._adb_auth_refused_at = None
         # Per-TV state the server keeps (what is playing, sleep timer, picture mode, ...).
         self.state = {"playing": {"item": None}, "media_now": {}, "seen_playing": {},
                       "sleep": {"ends": None, "handle": None}, "waking": {"on": False},
@@ -546,20 +548,19 @@ class TV:
         return out == "0"
 
     async def _power_link(self):
-        """One connect at most, then watch adb_ok. Never asks "Allow USB debugging?" again after a failed connect, and leaves a link
-        that is known down alone (a Google TV 12 or newer closes the port after a full restart)."""
+        """One connect try per wake, a few seconds after it (the port is often shut for a moment right after a wake), then watch
+        adb_ok. A link that is known down is not connected to (a Google TV 12 or newer closes the port after a full restart), and
+        after a real refusal of the key ("Allow USB debugging?" turned down) nothing asks again for an hour."""
         poll = self.POWER_POLL_S
         if self.adb_ok:
-            self._power_adb_failed = False
             return True
-        if not self.adb_known_down and not self._power_adb_failed:
+        await asyncio.sleep(self.POWER_CONNECT_DELAY_S)
+        refused = self._adb_auth_refused_at is not None and time.monotonic() - self._adb_auth_refused_at < self.POWER_AUTH_WAIT_S
+        if not self.adb_ok and not self.adb_known_down and not refused:
             if await self.adb_connect():
                 return True
-            self._power_adb_failed = True
-            return False
         for _ in range(self.POWER_ADB_POLLS):
             if self.adb_ok:
-                self._power_adb_failed = False
                 return True
             await asyncio.sleep(poll)
         return False
@@ -758,8 +759,12 @@ class TV:
             self._dev = dev if ok else None
             self.adb_ok = bool(ok)
             self._adb_lost_at = None if ok else time.monotonic()
+            if ok:
+                self._adb_auth_refused_at = None
         except Exception as e:
             self.log.info("adb not available: %s %s", type(e).__name__, e)
+            if re.search(r"auth|unauthori[sz]ed|denied", f"{type(e).__name__} {e}", re.I):
+                self._adb_auth_refused_at = time.monotonic()
             await self._adb_close()
             self.adb_ok = False
             self._adb_lost_at = time.monotonic()

@@ -26,6 +26,7 @@ class Fake(tv.TV):
         self.connects = 0
         self.connected = True
         self.POWER_POLL_S = 0
+        self.POWER_CONNECT_DELAY_S = 0
 
     _on = None
 
@@ -136,12 +137,31 @@ class Rule(unittest.TestCase):
         t = self.go([HOME, HOME], boot=["0"])
         self.assertFalse(t.opened())
 
-    def test_no_link_opens_nothing_and_connects_once(self):
+    def test_no_link_opens_nothing_and_connects_once_per_wake(self):
         t = self.go([HOME, HOME], link=False)
         self.assertFalse(t.opened())
         self.assertEqual(t.connects, 1)
-        run(t._open_on_wake())            # the next wake does not ask the TV to "Allow USB debugging?" again
-        self.assertEqual(t.connects, 1)
+        run(t._open_on_wake())            # the next wake tries once more (the port is often shut right after a wake)
+        self.assertEqual(t.connects, 2)
+
+    def test_a_refused_key_is_not_asked_again(self):
+        t = Fake(dict(CFG, open_on_power_on=True), fronts=[HOME, HOME], link=False)
+        t._adb_auth_refused_at = tv.time.monotonic()
+        t.POWER_ADB_POLLS = 3
+        run(t._open_on_wake())
+        self.assertEqual(t.connects, 0)
+
+    def test_a_first_refusal_then_the_link_comes_up_still_opens(self):
+        t = Fake(dict(CFG, open_on_power_on=True), fronts=[HOME, HOME], link=False)
+        orig = t.adb_connect
+
+        async def connect():
+            await orig()
+            t.adb_ok = True          # the TV opened its port a moment later
+            return False
+        t.adb_connect = connect
+        run(t._open_on_wake())
+        self.assertTrue(t.opened())
 
     def test_known_down_link_is_not_connected_to(self):
         t = Fake(dict(CFG, open_on_power_on=True), fronts=[HOME, HOME], link=False)

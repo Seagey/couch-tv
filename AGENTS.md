@@ -281,7 +281,7 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
   opens it whenever the Apple TV wakes. Apple's own Home button still opens Apple's home: Apple lets no app
   replace it. Couch TV goes on the Apple TV free, from a Mac with Xcode and your own Apple ID, but Apple
   makes that run out after 7 days, so the Mac at home has to stay on and reinstall it each week (a script
-  does it, twice a week to be safe), or you pay Apple US$99 a year for a one time install. On the Apple TV, type with its own on-screen keyboard; what is playing and a volume level are left out. Tell us how it goes on your Apple TV." Ask them to open an issue afterwards with what `scripts/appletv-check.py` printed and how Couch
+  does it, twice a week to be safe), or you pay Apple US$99 a year for a one time install. On the Apple TV, type with its own on-screen keyboard; what is playing and a volume level are left out. Built and checked in Apple's tvOS Simulator. Tell us how it goes on your Apple TV." Ask them to open an issue afterwards with what `scripts/appletv-check.py` printed and how Couch
   TV went. Run `scripts/appletv-check.py` (read only) before the yes, pair only after it. Couch TV needs a
   Mac: without one, offer the remote only. Signing in to Xcode is theirs to do (never ask for the Apple ID
   password), and their team id goes only in `tvos/Config/Signing.mine.xcconfig`, which git ignores.

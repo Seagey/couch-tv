@@ -1,7 +1,6 @@
 # Testing couch-tv on a VIZIO TV
 
-Thank you for offering. The VIZIO version of couch-tv is new, and your report on a real VIZIO is what finishes it, so
-This guide is the one safe test, and you do not need to be technical to do it. It
+Thank you for offering. The VIZIO version of couch-tv is new, and your report on a real VIZIO is what finishes it. This guide is the one safe test, and you do not need to be technical to do it. It
 takes about 15 minutes, most of it setting up.
 
 On a VIZIO, couch-tv is a phone remote: power, volume, inputs and opening apps. Its home page does not open
