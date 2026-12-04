@@ -51,6 +51,9 @@ class SelfRepair : JobService() {
 
         fun declined(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(DECLINED, false)
 
+        /** The person turned the watch off (WatchService.onUnbind with the screen on, or Couch TV's own switch). */
+        fun markDeclined(c: Context) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DECLINED, true).apply() }
+
         /** The person switched Make Home open Couch TV on again: the watch is wanted again. */
         fun clearDeclined(c: Context) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DECLINED, false).apply() }
 

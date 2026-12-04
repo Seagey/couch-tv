@@ -286,6 +286,7 @@ object HisenseAllow {
             val mine = list.filter { it == me || it == "${c.packageName}/.WatchService" }
             if (mine.isEmpty()) return
             val others = list - mine.toSet()
+            WatchService.ownChange()   // the unbind this causes is ours, not the person turning the watch off (N2)
             android.provider.Settings.Secure.putString(cr, key, (others + "${c.packageName}/.Off").joinToString(":"))
             later.postDelayed({
                 runCatching {
