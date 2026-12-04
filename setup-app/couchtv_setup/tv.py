@@ -93,17 +93,19 @@ class Tv:
         self._opener = opener
         self._open(allow_wait_s)
 
-    def _knock(self):
+    def _knock(self, timeout_s=5):
         """After a failed connect: does the TV's port answer at all? (a TV that is off or asleep does not)"""
         if self._opener:
             return None
         try:
-            socket.create_connection((self.ip, self.port), timeout=5).close()
+            socket.create_connection((self.ip, self.port), timeout=timeout_s).close()
             return True
         except OSError:
             return False
 
-    def _open(self, wait_s=15):
+    def _open(self, wait_s=15, short=False):
+        """short: a quick reopen. wait_s is then the most each part may take (the connect, the Allow wait, the port knock), where
+        otherwise the connect waits 30 s. The connection's own default timeouts (used by an install later) stay as they are."""
         try:
             if self._opener:
                 self.dev = self._opener()
@@ -111,16 +113,19 @@ class Tv:
             if self.route == "tls":
                 dev = AdbDevice(TlsTransport(self.ip, self.port, self.identity.cert_path, self.identity.key_path),
                                 default_transport_timeout_s=30)
-                dev.connect(transport_timeout_s=30, auth_timeout_s=10)
+                dev.connect(transport_timeout_s=wait_s if short else 30, auth_timeout_s=min(10, wait_s) if short else 10)
             else:
                 dev = AdbDeviceTcp(self.ip, self.port, default_transport_timeout_s=max(30, wait_s))
-                dev.connect(rsa_keys=[self.identity.signer()], auth_timeout_s=wait_s)
+                if short:
+                    dev.connect(rsa_keys=[self.identity.signer()], transport_timeout_s=wait_s, auth_timeout_s=wait_s)
+                else:
+                    dev.connect(rsa_keys=[self.identity.signer()], auth_timeout_s=wait_s)
         except TvError:
             raise
         except Exception as e:
             if errors.is_local_network_block(e, dest=self.ip):
                 raise TvError(errors.blocked_message(), errors.LOCAL_NETWORK_CODE, errors.detail(e)) from e
-            reached = self._knock()
+            reached = self._knock(min(5, wait_s)) if short else self._knock()
             refused = key_refused(e, reached)
             if not refused and self.route == "tls" and reached is True and tls_reset(e):
                 # Windows: a TV that turns the client certificate down resets the link before Python reads
@@ -154,12 +159,13 @@ class Tv:
             raise OSError("not connected")
         return self.dev.shell(cmd, timeout_s=timeout_s, read_timeout_s=timeout_s) or ""
 
-    def reopen(self):
-        """Closes and opens the connection again in one short try (a TV that restarted drops it). Raises TvError "lost" when the
-        port is gone (on the Wireless debugging route too: its certificate is read again, nothing is paired again)."""
+    def reopen(self, timeout_s=10):
+        """Closes and opens the connection again in one short try of about `timeout_s` seconds in all (a TV that restarted drops
+        it). Raises TvError "lost" when the port is gone (on the Wireless debugging route too: its certificate is read again,
+        nothing is paired again), and the "Press Allow" or "pair again" error when the TV turns this computer down."""
         self.close()
         self.dev = None
-        self._open(10)
+        self._open(max(1, timeout_s / 2), short=True)      # the connect and the Allow wait each take at most half
 
     def _retry(self, fn):
         last = None

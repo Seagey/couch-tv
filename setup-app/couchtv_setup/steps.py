@@ -495,9 +495,14 @@ RESTART_PROBE_S = 60
 RESTART_READY_S = 120
 
 
-def _ask(tv, cmd):
+def _left(deadline, most):
+    """Seconds one call may take: `most`, or what is left before `deadline` (never less than 1)."""
+    return max(1.0, min(most, deadline - time.time()))
+
+
+def _ask(tv, cmd, timeout_s=8):
     """One quick try, no reconnect and no retry (Tv.shell retries for about 30 s per call, which a restart check must not do)."""
-    return (tv.ask(cmd) if hasattr(tv, "ask") else tv.shell(cmd)) or ""
+    return (tv.ask(cmd, timeout_s=timeout_s) if hasattr(tv, "ask") else tv.shell(cmd)) or ""
 
 
 def _lost(detail=None):
@@ -505,51 +510,71 @@ def _lost(detail=None):
     return TvError(errors.ASLEEP, "lost", detail)
 
 
+REFUSED_CODES = ("not_allowed", "not_paired")
+
+
 def _reopen(tv, deadline):
-    """Reopens the connection (a restart drops it; the same for the Wireless debugging route, which reconnects with its own
-    certificate). True when it is open again. A port that is gone gives False; it is tried again until the deadline."""
+    """Reopens the connection (a restart drops it; the Wireless debugging route reconnects with its own certificate). True when
+    it is open again, False when the port is gone (tried again until the deadline). A TV that turns this computer down
+    (the "Press Allow" or "pair again" words) is raised at once, as it is: that is an answer, not a lost TV."""
     if time.time() >= deadline:
         return False
     try:
         if hasattr(tv, "reopen"):
-            tv.reopen()
+            tv.reopen(_left(deadline, 10))
         return True
+    except TvError as e:
+        if e.code in REFUSED_CODES or e.extra.get("refused") is True:
+            raise
+        time.sleep(min(3, max(0, deadline - time.time())))
+        return False
     except Exception:
-        time.sleep(3)
+        time.sleep(min(3, max(0, deadline - time.time())))
         return False
 
 
-def system_marker(tv):
-    """What tells one run of the TV's Android system from the next: the pid of system_server and, where Android 11 and newer keep it,
-    sys.system_server.start_count. The kernel's uptime does not change when only the system restarts (seen on a Toshiba Google TV),
-    so it is no use. "" when the TV gives neither. Never raises."""
-    try:
-        pid = _ask(tv, "pidof system_server").strip().split()
-        count = _ask(tv, "getprop sys.system_server.start_count").strip()
-    except Exception:
-        return ""
+def _read_marker(tv, deadline=None):
+    """The marker as the TV gives it: the pid of system_server and, where Android 11 and newer keep it,
+    sys.system_server.start_count. "" when the TV answers with neither. Raises when the TV does not answer."""
+    t = 8 if deadline is None else _left(deadline, 8)
+    pid = _ask(tv, "pidof system_server", t).strip().split()
+    count = _ask(tv, "getprop sys.system_server.start_count", t).strip()
     pid = pid[0] if pid and pid[0].isdigit() else ""
     count = count if count.isdigit() else ""
     return f"{pid}/{count}" if (pid or count) else ""
 
 
+def system_marker(tv):
+    """What tells one run of the TV's Android system from the next (the kernel's uptime does not change when only the system
+    restarts, seen on a Toshiba Google TV). "" when the TV gives nothing or does not answer. Never raises."""
+    try:
+        return _read_marker(tv)
+    except Exception:
+        return ""
+
+
 def system_restarted(tv, before, limit=None):
     """True when the TV answers and its Android system restarted since `before` (system_marker): the marker changed, or
     sys.boot_completed is not 1. False when it answers and nothing changed (the failure is told as it is).
-    A TV that does not answer (asleep, Wi-Fi dropped) is not a restart: the connection is reopened and asked again until `limit`
-    seconds in all (wall clock) have passed, then the TV is lost and TvError "lost" is raised with its own words."""
+    A TV that does not answer (asleep, Wi-Fi dropped), at the boot check or at the marker read, is not a restart: the connection is
+    reopened and asked again until `limit` seconds in all (wall clock) have passed, then TvError "lost" is raised with its own
+    words. A refusal (Press Allow) is raised as it is."""
     deadline = time.time() + (RESTART_PROBE_S if limit is None else limit)
     while True:
         try:
-            boot = _ask(tv, "getprop sys.boot_completed").strip()
-            after = system_marker(tv)
+            boot = _ask(tv, "getprop sys.boot_completed", _left(deadline, 8)).strip()
+            after = _read_marker(tv, deadline)
             if boot != "1":
                 return True
             return bool(before and after and after != before)
+        except TvError as e:
+            if e.code in REFUSED_CODES or e.extra.get("refused") is True:
+                raise
+            err = e
         except Exception as e:
-            if not _reopen(tv, deadline):
-                if time.time() >= deadline:
-                    raise _lost(str(e)[:200]) from None
+            err = e
+        if not _reopen(tv, deadline) and time.time() >= deadline:
+            raise _lost(str(err)[:200]) from None
 
 
 def wait_system_ready(tv, limit=None):
@@ -558,9 +583,14 @@ def wait_system_ready(tv, limit=None):
     deadline = time.time() + (RESTART_READY_S if limit is None else limit)
     while True:
         try:
-            if _ask(tv, "getprop sys.boot_completed").strip() == "1" and "package:" in _ask(tv, "pm path android"):
+            if (_ask(tv, "getprop sys.boot_completed", _left(deadline, 8)).strip() == "1"
+                    and "package:" in _ask(tv, "pm path android", _left(deadline, 8))):
                 time.sleep(3)                 # services settle a moment after the package manager answers
                 return True
+        except TvError as e:
+            if e.code in REFUSED_CODES or e.extra.get("refused") is True:
+                raise
+            _reopen(tv, deadline)
         except Exception:
             _reopen(tv, deadline)
         if time.time() >= deadline:

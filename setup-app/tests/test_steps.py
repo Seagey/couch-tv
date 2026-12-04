@@ -150,6 +150,48 @@ class Setup(unittest.TestCase):
         self.assertNotIn("The TV restarted itself. Trying again.", seen)
         self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
 
+    def test_a_reopen_the_tv_turns_down_is_shown_as_it_is(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        tv.drop_on_crash = True
+        tv.refuse_reopen = True
+        seen = []
+        with mock.patch.object(steps, "RESTART_PROBE_S", 5):
+            with self.assertRaises(TvError) as e:
+                steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "not_allowed")
+        self.assertIn("Press Allow", str(e.exception))
+        self.assertEqual(len(tv.reopen_timeouts), 1)             # not tried again until the limit
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
+
+    def test_a_link_that_drops_between_the_boot_check_and_the_marker_read_is_not_an_answer(self):
+        tv = FakeTv("google")
+        marker = steps.system_marker(tv)
+        tv.system_pid += 1                                       # the system really restarted
+        tv.drop_after_boot_check = True
+        with mock.patch.object(steps, "RESTART_PROBE_S", 5):
+            self.assertTrue(steps.system_restarted(tv, marker))  # reopened, asked again, saw the new pid
+        self.assertEqual(len(tv.reopen_timeouts), 1)
+
+    def test_a_link_that_drops_and_never_comes_back_is_lost_not_unchanged(self):
+        tv = FakeTv("google")
+        marker = steps.system_marker(tv)
+        tv.drop_after_boot_check = True
+        tv.port_gone = True
+        with mock.patch.object(steps, "RESTART_PROBE_S", 0.2):
+            with self.assertRaises(TvError) as e:
+                steps.system_restarted(tv, marker)
+        self.assertEqual(e.exception.code, "lost")
+
+    def test_reopen_timeouts_are_short_and_inside_the_limit(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        tv.drop_on_crash = True
+        with mock.patch.object(steps, "RESTART_PROBE_S", 5):
+            steps.make_home(tv, APK)
+        self.assertTrue(tv.reopen_timeouts)
+        self.assertTrue(all(1 <= t <= 10 for t in tv.reopen_timeouts))
+
     def test_normal_refusal_is_not_retried(self):
         tv = FakeTv("google")
         tv.refuse_home = True

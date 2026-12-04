@@ -60,6 +60,9 @@ class FakeTv:
         self.dropped = False         # the connection dropped (a restart does that); reopen() brings it back
         self.drop_on_crash = False   # a crash also drops the connection
         self.port_gone = False       # reopen() finds no port (Wireless debugging off)
+        self.drop_after_boot_check = False  # the link drops between the boot check and the marker read
+        self.refuse_reopen = False   # a reopen is turned down (Allow was not pressed)
+        self.reopen_timeouts = []
         self.no_system_marker = False  # a TV that gives no pid and no start count
 
     # what the steps call
@@ -94,10 +97,18 @@ class FakeTv:
     def ask(self, cmd, timeout_s=8):
         if self.silent or self.dropped:
             raise OSError("no answer")
+        if self.drop_after_boot_check and cmd == "getprop sys.boot_completed":
+            self.drop_after_boot_check = False
+            self.dropped = True                  # answers this one, then the link drops before the next
+            return self.shell(cmd)
         return self.shell(cmd)
 
-    def reopen(self):
+    def reopen(self, timeout_s=10):
         from couchtv_setup.tv import TvError
+        self.reopen_timeouts.append(timeout_s)
+        if self.refuse_reopen:
+            raise TvError("The TV did not let this computer in. Press Allow on the TV when it asks (tick Always allow), then try again.",
+                          "not_allowed", refused=True)
         if self.port_gone or self.silent:
             raise TvError("We can't reach your TV.", "lost")
         self.dropped = False
