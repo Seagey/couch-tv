@@ -516,7 +516,7 @@ class SetupScript(Base):
     async def test_no_pairing_key_stops_before_the_pair_request(self):
         code, out = await self.run_setup()
         self.assertEqual(code, 0)
-        self.assertIn("cannot provide that key", out)
+        self.assertIn("does not include that key", out)
         self.assertEqual(self.s.sent("pair/request"), [])
 
     async def test_not_on_a_terminal_it_prints_the_next_command(self):
