@@ -5,6 +5,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -164,7 +165,23 @@ object WakeReturn {
         main.postDelayed({ decide(c, boot, wentOff) }, WakeRules.WAIT_MS)
     }
 
+    private const val OTHER_APP = "dev.couchtv.ontv"
+
+    /**
+     * N4: with both Couch TV apps on this TV, only the one that holds the home role (or is the configured home) opens
+     * at a wake; the other stays quiet. [Home key goes to] is read from Android, the other app by its package.
+     */
+    internal fun ownsWake(c: Context): Boolean {
+        val other = runCatching { c.packageManager.getPackageInfo(OTHER_APP, 0); true }.getOrDefault(false)
+        if (!other) return true
+        val homePkg = runCatching {
+            c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        }.getOrNull()
+        return WakeRules.ownsWake(HomeRole.held(c), true, homePkg == OTHER_APP, true)
+    }
+
     private fun decide(c: Context, boot: Boolean, wentOff: WakeRules.Front) {
+        if (!ownsWake(c)) { Log.i(TAG, "wake: the other Couch TV app holds the home, staying quiet"); return }
         val now = currentFront(c, boot)
         if (WakeRules.alreadyThere(now)) { cameOnAt = SystemClock.elapsedRealtime(); return }
         if (WakeRules.shouldReopen(wentOff, now, enabled(c))) {
@@ -172,6 +189,11 @@ object WakeReturn {
             wanted = true   // came on = Couch TV really arriving in front (onFront), not just asking
             if (CrashGuard.standingAside(c)) return   // a crashing couch-tv never holds the TV
             runCatching { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        } else if (WakeRules.wouldOpenIfItCouldSee(wentOff, now, enabled(c), usageAllowed(c), FireWatch.connected)) {
+            // N3: nothing can see the front here (no usage access, no watch). Nothing is opened, but a hand open soon after
+            // counts as a miss, so the Fix it card gives its steps.
+            wanted = true
+            Log.i(TAG, "wake: cannot see what is in front (no usage access, no watch): not opening, but a hand open will count")
         } else Log.i(TAG, "wake: left alone (went off ${wentOff.name}, in front ${now.name})")
     }
 
@@ -212,6 +234,19 @@ object WakeReturn {
     fun usageIntent() = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
     fun accessIntent() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
     fun settingsIntent() = Intent(Settings.ACTION_SETTINGS)
+    fun appInfoIntent(c: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${c.packageName}"))
+
+    /**
+     * Android 13 and newer, an app put on by hand (not from the Play store): its accessibility and overlay switches are
+     * greyed out until "Allow restricted settings" is on in App info (row 16, 4 Dec review). False once it is allowed.
+     */
+    fun restrictedNeeded(c: Context): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val installer = if (Build.VERSION.SDK_INT >= 33) c.packageManager.getInstallSourceInfo(c.packageName).installingPackageName else null
+        if (installer == "com.android.vending") return false
+        val mode = c.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow("android:access_restricted_settings", Process.myUid(), c.packageName)
+        mode != AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
 
     fun means(c: Context): WakeRules.Means = WakeRules.Means(
         overlay = runCatching { Settings.canDrawOverlays(c) }.getOrDefault(false),
@@ -223,7 +258,9 @@ object WakeReturn {
         overlayScreen = screenExists(c, overlayIntent(c)),
         usageScreen = screenExists(c, usageIntent()),
         accessScreen = screenExists(c, accessIntent()),
-        settingsScreen = screenExists(c, settingsIntent()))
+        settingsScreen = screenExists(c, settingsIntent()),
+        restricted = restrictedNeeded(c),
+        appInfoScreen = screenExists(c, appInfoIntent(c)))
 
     fun brand(): WakeRules.Brand = WakeRules.brand(Build.MANUFACTURER, Build.MODEL,
         Build.MANUFACTURER.equals("Amazon", ignoreCase = true))

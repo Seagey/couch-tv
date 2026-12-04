@@ -74,6 +74,28 @@ object WakeRules {
         return now == Front.STOCK_HOME
     }
 
+    /**
+     * N3 (4 Dec review): on a TV with no usage access and no watch nothing can say what is in front, so the rule never
+     * opens and no miss would ever be counted. This is the "would have opened if it could see" case: Couch TV was in
+     * front when the TV went off, the front is still unknown, and neither usage access nor the watch is there. It
+     * only lets a hand open 12 s to 5 min later count as a miss, so the card gives its steps. It opens nothing.
+     */
+    fun wouldOpenIfItCouldSee(wentOff: Front, now: Front, enabled: Boolean, usage: Boolean, watch: Boolean): Boolean =
+        enabled && wentOff == Front.OURS && now == Front.UNKNOWN && !usage && !watch
+
+    /**
+     * N4 (4 Dec review): with both Couch TV apps on one TV, only the one that holds the home role, or is the configured
+     * home, opens at a wake. [otherInstalled]: the other Couch TV app is on this TV. [iHoldHome] / [otherHoldsHome]:
+     * which one Android's home role (or the Home key) goes to. [iAmConfiguredHome]: neither holds it, and this app
+     * is the one set up as the home.
+     */
+    fun ownsWake(iHoldHome: Boolean, otherInstalled: Boolean, otherHoldsHome: Boolean, iAmConfiguredHome: Boolean): Boolean = when {
+        !otherInstalled -> true
+        iHoldHome -> true
+        otherHoldsHome -> false
+        else -> iAmConfiguredHome
+    }
+
     /** True when Couch TV is already where the person left it, so there is nothing to open and it counts as "came on". */
     fun alreadyThere(now: Front) = now == Front.OURS
 
@@ -120,11 +142,16 @@ object WakeRules {
                 /** Whether this TV has the Settings screen for each (an intent that resolves), so the card lists a path only where it exists. */
                 val overlayScreen: Boolean = true, val usageScreen: Boolean = true, val accessScreen: Boolean = true,
                 /** The TV's Settings screen resolves, for the Power settings button. */
-                val settingsScreen: Boolean = true) {
+                val settingsScreen: Boolean = true,
+                /** Android 13 and newer, installed by hand (not from the store): Accessibility and Display over other apps stay greyed out until "Allow restricted settings" is on (row 16, 4 Dec review). */
+                val restricted: Boolean = false,
+                /** This TV has the App info screen, for the Open App info button. */
+                val appInfoScreen: Boolean = true) {
         /** Android 9 and older let any app start a screen; newer ones need a running watch or "Display over other apps". */
         val canOpen: Boolean get() = sdk <= 28 || overlay || watch
     }
 
+    const val PATH_RESTRICTED = "Settings, Apps, Couch TV, the three dots menu at the top, Allow restricted settings. If the three dots are not there, try to switch the next step on once, then come back."
     const val PATH_OVERLAY = "Settings, Apps, Special app access, Display over other apps, Couch TV, On."
     const val PATH_WATCH = "Settings, Accessibility, Couch TV home watch, On."
     const val PATH_USAGE = "Settings, Apps, Special app access, Usage access, Couch TV, On."
@@ -144,12 +171,16 @@ object WakeRules {
 
     fun fixPlan(b: Brand, m: Means): FixPlan {
         val lines = ArrayList<String>()
-        val title = "Couch TV did not open when you switched the TV on"
+        val title = "Let's make Couch TV open every time"
         var n = 0
         powerOnPath(b)?.let { p ->
             n++; lines.add("Step $n. On the TV, open $p")
             n++; lines.add("Step $n. Set Power on behaviour to Home screen, not Last input.")
         }
+        // Android 13 and newer greys out the watch and overlay switches for an app installed by hand, until this is allowed
+        val needsWatch = m.watchBuild && !m.watch && m.accessScreen
+        val needsOverlay = !m.play && !m.overlay && m.sdk > 28 && m.overlayScreen
+        if (m.restricted && m.sdk >= 33 && (needsWatch || needsOverlay)) { n++; lines.add("Step $n. Allow restricted settings: $PATH_RESTRICTED") }
         // the Home button watch is a normal step on every Android TV and Google TV (owner, 4 Dec 2026)
         if (m.watchBuild && !m.watch && m.accessScreen) { n++; lines.add("Step $n. Turn on Couch TV home watch: $PATH_WATCH") }
         // the Play build has neither permission, and a TV without the screen has no path to it

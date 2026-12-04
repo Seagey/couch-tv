@@ -40,6 +40,8 @@
 
     <!-- See every app that has a TV launcher entry, so the fallback grid and app tiles can list them. -->
     <queries>
+        <!-- The other Couch TV app, so only the one that holds the home opens at power on (WakeReturn.ownsWake). -->
+        <package android:name="dev.couchtv.ontv" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />

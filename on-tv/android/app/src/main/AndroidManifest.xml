@@ -37,6 +37,8 @@
 
     <!-- See the TV's own home screens, so the Home button watch can tell a Home press from any other screen (#98). -->
     <queries>
+        <!-- The other Couch TV app, so only the one that holds the home opens at power on (WakeReturn.ownsWake). -->
+        <package android:name="app.couchtv.launcher" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />

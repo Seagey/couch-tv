@@ -7,7 +7,7 @@ import android.view.View
 import android.widget.LinearLayout
 
 /**
- * The "Fix it" card (AUTOSTART-1204 fix 3): Couch TV did not open when the TV was switched on. The steps for this
+ * The "Fix it" card (AUTOSTART-1204 fix 3): Couch TV does not yet open every time the TV is switched on. The steps for this
  * TV's brand, one per line, big enough for the couch, with Done and Do not show again. Shown by WakeReturn.
  * A step is listed only where this TV has its Settings screen (WakeReturn.means), and each has a button that opens
  * that screen. Never asks for anything the Play build lacks (WakeRules.fixPlan).
@@ -24,6 +24,9 @@ class FixItActivity : Activity() {
 
         // one button per step that has a screen to open on this TV
         val fixes = ArrayList<View>()
+        // Android 13 and newer, installed by hand: Allow restricted settings comes before the accessibility and overlay switches
+        if (m.restricted && m.sdk >= 33 && m.appInfoScreen && ((m.watchBuild && !m.watch && m.accessScreen) || (!m.play && !m.overlay && m.overlayScreen)))
+            fixes.add(look.pill("Open App info", SetupLook.Kind.GHOST, small = true, on = { open(WakeReturn.appInfoIntent(this)) }))
         if (m.watchBuild && !m.watch && m.accessScreen) {
             if (checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 fixes.add(look.pill("Turn on the watch now", SetupLook.Kind.INK, small = true, on = { SelfRepair.clearDeclined(this); FireHome.selfEnableWatchNow(); finish() }))

@@ -179,4 +179,53 @@ class WakeRulesTest {
         assertEquals(Brand.FIRE, WakeRules.brand("Whatever", fireHome = true))
         assertEquals(Brand.OTHER, WakeRules.brand("Acme"))
     }
+
+    // ---- N3: no usage access and no watch, a hand open after a wake still counts
+    @Test fun blindTvCountsAHandOpenWhenCouchTvWasInFrontAtOff() {
+        assertTrue(WakeRules.wouldOpenIfItCouldSee(Front.OURS, Front.UNKNOWN, true, usage = false, watch = false))
+        assertTrue(WakeRules.isMiss(60_000, false, true))
+        // it never opens: the safe rule is untouched
+        assertFalse(WakeRules.shouldReopen(Front.OURS, Front.UNKNOWN, true))
+    }
+    @Test fun blindRuleNeedsAllOfItsParts() {
+        assertFalse(WakeRules.wouldOpenIfItCouldSee(Front.OURS, Front.UNKNOWN, false, false, false))   // feature off
+        assertFalse(WakeRules.wouldOpenIfItCouldSee(Front.OURS, Front.UNKNOWN, true, true, false))     // usage access can see
+        assertFalse(WakeRules.wouldOpenIfItCouldSee(Front.OURS, Front.UNKNOWN, true, false, true))     // the watch can see
+        assertFalse(WakeRules.wouldOpenIfItCouldSee(Front.OTHER, Front.UNKNOWN, true, false, false))   // not on Couch TV at off
+        assertFalse(WakeRules.wouldOpenIfItCouldSee(Front.INPUT, Front.UNKNOWN, true, false, false))
+        assertFalse(WakeRules.wouldOpenIfItCouldSee(Front.UNKNOWN, Front.UNKNOWN, true, false, false))
+        for (now in listOf(Front.INPUT, Front.OTHER, Front.STOCK_HOME, Front.OURS)) assertFalse(WakeRules.wouldOpenIfItCouldSee(Front.OURS, now, true, false, false))
+    }
+
+    // ---- N4: with both Couch TV apps on one TV only the one that holds the home reopens
+    @Test fun onlyTheAppThatHoldsTheHomeOpensAtWake() {
+        assertTrue(WakeRules.ownsWake(iHoldHome = false, otherInstalled = false, otherHoldsHome = false, iAmConfiguredHome = false))
+        assertTrue(WakeRules.ownsWake(true, true, false, false))
+        assertFalse(WakeRules.ownsWake(false, true, true, true))
+        assertFalse(WakeRules.ownsWake(false, true, true, false))
+        // neither holds it (Google's own home): the configured one opens, the other stays quiet
+        assertTrue(WakeRules.ownsWake(false, true, false, true))
+        assertFalse(WakeRules.ownsWake(false, true, false, false))
+    }
+
+    // ---- row 16: Allow restricted settings
+    @Test fun restrictedSettingsStepComesBeforeTheWatchStep() {
+        val lines = WakeRules.fixPlan(Brand.SONY, means().let { WakeRules.Means(false, false, true, false, 34, false, true, true, true, true, restricted = true) }).lines
+        val r = lines.indexOfFirst { it.contains("Allow restricted settings") }
+        val w = lines.indexOfFirst { it.contains(WakeRules.PATH_WATCH) }
+        assertTrue(r >= 0 && w > r)
+        assertTrue(lines[r].contains("three dots"))
+    }
+    @Test fun noRestrictedStepWhenAllowedOrOlderAndroidOrNothingToUnlock() {
+        fun lines(sdk: Int, restricted: Boolean, watch: Boolean = false, overlay: Boolean = false) =
+            WakeRules.fixPlan(Brand.SONY, WakeRules.Means(overlay, watch, true, false, sdk, false, true, true, true, true, restricted = restricted)).lines.joinToString("\n")
+        assertFalse(lines(34, false).contains("Allow restricted settings"))
+        assertFalse(lines(30, true).contains("Allow restricted settings"))
+        assertFalse(lines(34, true, watch = true, overlay = true).contains("Allow restricted settings"))
+    }
+
+    // ---- N11: the title is plain and positive
+    @Test fun cardTitleIsPositive() {
+        for (b in Brand.values()) assertEquals("Let's make Couch TV open every time", WakeRules.fixPlan(b, means()).title)
+    }
 }

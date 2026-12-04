@@ -52,6 +52,9 @@ class FixItActivity : Activity() {
         // one button per step that has a screen to open on this TV (WakeReturn.means)
         val m = WakeReturn.means(this)
         val fixes = ArrayList<android.view.View>()
+        // Android 13 and newer, installed by hand: Allow restricted settings comes before the accessibility and overlay switches
+        if (m.restricted && m.sdk >= 33 && m.appInfoScreen && ((m.watchBuild && !m.watch && m.accessScreen) || (!m.play && !m.overlay && m.overlayScreen)))
+            fixes.add(button("Open App info", false) { open(WakeReturn.appInfoIntent(this)) })
         if (m.watchBuild && !m.watch && m.accessScreen) {
             if (checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED)
                 fixes.add(button("Turn on the watch now", true) { FireWatch.ensure(this); finish() })
