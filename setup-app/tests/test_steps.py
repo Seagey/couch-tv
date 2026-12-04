@@ -84,6 +84,46 @@ class Setup(unittest.TestCase):
         self.assertEqual(e.exception.code, "home_refused")
         self.assertEqual(disables(tv), [])
 
+    def test_system_restart_during_install_is_retried_once(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        seen = []
+        r = steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 2)
+        self.assertTrue(tv.chosen.startswith("app.couchtv.launcher/"))
+        self.assertIn("installed", r["changed"])
+        self.assertTrue(r["front"])
+        self.assertEqual(tv.booting, 0)                    # it waited until the TV said it was ready
+
+    def test_system_restart_twice_keeps_the_home_refused_words(self):
+        tv = FakeTv("google")
+        tv.crashes = 2
+        seen = []
+        with self.assertRaises(TvError) as e:
+            steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "home_refused")
+        self.assertIn("did not take Couch TV as its home screen", str(e.exception))
+        self.assertEqual(seen.count("The TV restarted itself. Trying again."), 1)   # one retry, no more
+        self.assertEqual(disables(tv), [])
+
+    def test_restart_is_seen_without_a_marker_when_the_tv_says_it_is_not_ready(self):
+        tv = FakeTv("google")
+        tv.no_system_marker = True
+        tv.crashes = 1
+        steps.make_home(tv, APK)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 2)
+
+    def test_normal_refusal_is_not_retried(self):
+        tv = FakeTv("google")
+        tv.refuse_home = True
+        seen = []
+        with self.assertRaises(TvError) as e:
+            steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "home_refused")
+        self.assertNotIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
+
     def test_second_run_changes_nothing_new(self):
         tv = FakeTv("google")
         steps.make_home(tv, APK)

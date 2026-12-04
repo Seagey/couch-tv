@@ -52,6 +52,11 @@ class FakeTv:
         self.secure = {}             # Settings.Secure values for the screen saver; a missing name is "null"
         self.refuse_secure = set()   # names the TV ignores writes to
         self.dreams = ""             # what `dumpsys dreams` prints
+        self.system_pid = 1234       # system_server's pid; a restart of Android's system gives a new one
+        self.system_starts = 1       # sys.system_server.start_count
+        self.crashes = 0             # the next N set-home-activity calls land while Android's system crashes and restarts itself
+        self.booting = 0             # polls of sys.boot_completed that still say 0 after a restart
+        self.no_system_marker = False  # a TV that gives no pid and no start count
 
     # what the steps call
     def prop(self, name):
@@ -116,6 +121,24 @@ class FakeTv:
             if "app.couchtv.launcher" in self.packages:
                 homes.append("app.couchtv.launcher/.MainActivity")
             return "\n".join(homes)
+        if c == "pidof system_server":
+            return "" if self.no_system_marker else str(self.system_pid)
+        if c == "getprop sys.system_server.start_count":
+            return "" if self.no_system_marker else str(self.system_starts)
+        if c == "getprop sys.boot_completed":
+            if self.booting > 0:
+                self.booting -= 1
+                return "0"
+            return "1"
+        if c == "pm path android":
+            return "" if self.booting > 0 else "package:/system/framework/framework-res.apk"
+        if c.startswith("cmd package set-home-activity") and self.crashes > 0:
+            self.crashes -= 1                    # the role service crashed system_server: the system restarts, the home is not taken
+            self.system_pid += 1
+            self.system_starts += 1
+            self.booting = 3
+            self.chosen = None
+            return ""
         if c.startswith("cmd package set-home-activity"):
             act = c.split()[-1]
             if not self.refuse_home:

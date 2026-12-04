@@ -132,9 +132,16 @@ object WakeRules {
         return if (first.kind == StartKind.HAND) BootVerdict.HAND_FIRST else BootVerdict.CAME_ON
     }
 
-    /** At a restart, starts noted before decide only count if Couch TV stayed on screen: when the TV's own home, an input or another app is in front at decide, they did not. */
-    fun startsKept(starts: List<Start>, frontAtBoot: Front): List<Start> =
-        if (frontAtBoot == Front.STOCK_HOME || frontAtBoot == Front.INPUT || frontAtBoot == Front.OTHER) emptyList() else starts
+    /**
+     * At a restart, starts noted before decide only count if Couch TV stayed on screen: when the TV's own home, an input or another app is in
+     * front at decide, they did not. The same when the front is not known ([Front.UNKNOWN]) and Couch TV is not in front [couchInFront].
+     * What is cleared is Couch TV's own and the TV's home role starts (OWN and HOME): a start by hand (HAND) is the person, it is kept.
+     */
+    fun startsKept(starts: List<Start>, frontAtBoot: Front, couchInFront: Boolean = true): List<Start> {
+        val gone = frontAtBoot == Front.STOCK_HOME || frontAtBoot == Front.INPUT || frontAtBoot == Front.OTHER ||
+            (frontAtBoot == Front.UNKNOWN && !couchInFront)
+        return if (gone) starts.filter { it.kind == StartKind.HAND } else starts
+    }
 
     /** A miss counted by the look back for this boot is not counted again when the boot call arrives late. */
     fun keepMissCounted(boot: Boolean, lookBackCountedIt: Boolean): Boolean = boot && lookBackCountedIt
@@ -337,13 +344,14 @@ object WakeRules {
     const val FIX_POWER = "Nearly fixed. One setting is left that only the TV can change: Power on behaviour, then Home screen."
     const val FIX_POWER_GTV = "Nearly fixed. One setting is left that only the TV can change: Power-on behaviour, then Google TV home screen."
     const val FIX_CHECK = "Fixed. If Couch TV still does not open, check the TV's Power on setting."
+    const val FIX_CHECK_GTV = "Fixed. If Couch TV still does not open, check the TV's Power-on behaviour."
     const val FIX_FAILED = "Your computer could not finish this. The steps are below."
     const val FIX_SILENT = "Your computer did not answer. Check it is on. The steps are below."
     const val OPEN_SETTINGS = "Open Settings"
     fun fixWords(code: FixCode?, googleTv: Boolean = false): String = when (code) {
         FixCode.OK -> FIX_OK
         FixCode.POWER -> if (googleTv) FIX_POWER_GTV else FIX_POWER
-        FixCode.CHECK -> FIX_CHECK
+        FixCode.CHECK -> if (googleTv) FIX_CHECK_GTV else FIX_CHECK
         FixCode.FAILED -> FIX_FAILED
         null -> FIX_SILENT
     }

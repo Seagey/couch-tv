@@ -489,6 +489,53 @@ def had_couch_app(tv):
     return bool(_packages(tv) & {HOME_PKG, ONTV_PKG})
 
 
+def system_marker(tv):
+    """What tells one run of the TV's Android system from the next: the pid of system_server and, where Android 11 and newer keep it,
+    sys.system_server.start_count. The kernel's uptime does not change when only the system restarts (seen on a Toshiba Google TV),
+    so it is no use. "" when the TV gives neither. Never raises."""
+    try:
+        pid = (tv.shell("pidof system_server") or "").strip().split()
+        count = (tv.shell("getprop sys.system_server.start_count") or "").strip()
+    except Exception:
+        return ""
+    pid = pid[0] if pid and pid[0].isdigit() else ""
+    count = count if count.isdigit() else ""
+    return f"{pid}/{count}" if (pid or count) else ""
+
+
+def _boot_done(tv):
+    return (tv.shell("getprop sys.boot_completed") or "").strip() == "1"
+
+
+def system_restarted(tv, before):
+    """True when the TV's Android system restarted since `before` (system_marker): its marker changed, or it is not finished starting
+    (sys.boot_completed is not 1) or does not answer. With no marker from before and a TV that says it is ready, False: the
+    failure is told as it is. Never raises."""
+    try:
+        if not _boot_done(tv):
+            return True
+        after = system_marker(tv)
+        return bool(before and after and after != before)
+    except Exception:
+        return True
+
+
+def wait_system_ready(tv, timeout=120):
+    """Waits until the TV's system is back: sys.boot_completed is 1 and the package manager answers. True when it is, False when
+    it was not ready in `timeout` seconds (the step is then tried anyway). Never raises."""
+    deadline = time.time() + timeout
+    while True:
+        try:
+            if _boot_done(tv) and "package:" in (tv.shell("pm path android") or ""):
+                time.sleep(3)                 # services settle a moment after the package manager answers
+                return True
+        except Exception:
+            pass
+        if time.time() >= deadline:
+            return False
+        time.sleep(2)
+
+
 def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progress=lambda f, msg=None: None,
               ontv_home_switch_off=True, account=None, smart=None, replace_ha=False):
     """smart (N12): the Home Assistant section for this TV's room (smarthome.tv_section), sent as ha_b64 with the other settings. None: "none".
@@ -517,17 +564,35 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
     _write_record(tv, rec)
 
     had_app = had_couch_app(tv)   # S7: an app of ours was here before this install
-    progress(0.05, "Copying Couch TV to the TV")
-    tv.install(apk_path, lambda f: progress(0.05 + 0.6 * f, "Copying Couch TV to the TV" if f < 1 else "Installing it"))
+    marker = system_marker(tv)
+    attempt = 0
+    while True:
+        # A real Toshiba Google TV (Android 11) restarted its own Android system during this install (the role service crashed
+        # in system_server), so the home was not taken. Nobody should see that: if the system restarted during the step, wait
+        # for the TV to be ready again and run the step once more by itself.
+        err = None
+        try:
+            progress(0.05, "Copying Couch TV to the TV")
+            tv.install(apk_path, lambda f: progress(0.05 + 0.6 * f, "Copying Couch TV to the TV" if f < 1 else "Installing it"))
+            tv.shell(f"cmd package set-home-activity {HOME_ACT}")
+            now = tv.shell("cmd shortcut get-default-launcher")
+            fire = is_fire(tv)
+            # Fire OS keeps Amazon's home as the chosen one whatever is set (priority 950, seen by killy10o10 on a
+            # Fire TV Stick 4K 2nd gen): there the Home button watch is what brings couch-tv back, so carry on.
+            if f"{HOME_PKG}/" in now or fire:
+                break
+            err = TvError("The TV did not take Couch TV as its home screen, so nothing was switched off. "
+                          "Undo takes the app off again.", "home_refused")
+        except TvError as e:
+            err = e
+        if attempt == 0 and system_restarted(tv, marker):
+            attempt = 1
+            progress(0.05, "The TV restarted itself. Trying again.")
+            wait_system_ready(tv)
+            marker = system_marker(tv)
+            continue
+        raise err
     done.append("installed")
-    tv.shell(f"cmd package set-home-activity {HOME_ACT}")
-    now = tv.shell("cmd shortcut get-default-launcher")
-    fire = is_fire(tv)
-    # Fire OS keeps Amazon's home as the chosen one whatever is set (priority 950, seen by killy10o10 on a
-    # Fire TV Stick 4K 2nd gen): there the Home button watch is what brings couch-tv back, so carry on.
-    if f"{HOME_PKG}/" not in now and not fire:
-        raise TvError("The TV did not take Couch TV as its home screen, so nothing was switched off. "
-                      "Undo takes the app off again.", "home_refused")
     tv.shell(f"pm grant {HOME_PKG} android.permission.READ_TV_LISTINGS")
     tv.shell(f"appops set {HOME_PKG} WRITE_SETTINGS allow")
 
