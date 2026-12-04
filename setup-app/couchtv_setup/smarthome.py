@@ -856,7 +856,7 @@ def matter_add(code, progress=lambda f, msg=None: None):
     cfg = hcfg.load()
     port, external = hcfg.bridge_target(cfg)
     if external:
-        raise TvError("A bridge that is not the helper's runs on this computer, so Matter cannot go through it. Stop that bridge, then try again.", "bridge_not_ours")
+        raise TvError("Matter goes through the helper's own bridge, and another bridge runs on this computer. Stop the other bridge, then quit Couch TV Helper and open it again.", "bridge_not_ours")
     base = "http://127.0.0.1:%d" % port
     hdr = {"Content-Type": "application/json", **({"Authorization": "Bearer " + cfg["pairing_key"]} if cfg["pairing_key"] else {})}
     if (got and got["how"] == "downloaded") or srv["how"] == "installed":
