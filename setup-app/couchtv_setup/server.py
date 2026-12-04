@@ -924,6 +924,10 @@ def api(method, path, body):
                 r["account_error"] = S.account_error
             return r
         return run_job("setup", setup)
+    if path == "/api/power/open":
+        # the One thing to do on the TV screen: open the closest settings screen (autostart.open_power_screen); Couch TV must be in front
+        from . import autostart
+        return autostart.open_power_screen(need_tv())
     if path == "/api/check":
         tv = need_tv()
         return run_job("check", lambda p: steps.check_home(tv))

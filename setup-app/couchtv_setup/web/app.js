@@ -84,6 +84,7 @@
     chrome(step);
     if (step === "done") refreshHome();
     if (step === "done" || step === "find") wakeLost();
+    if (step === "poweron" && state.powerOpen !== true) { state.powerOpen = true; openPower(); }
     window.scrollTo(0, 0);
     var h = document.querySelector('section[data-step="' + step + '"] h1');
     if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
@@ -1008,6 +1009,17 @@
     $("wake-done").onclick = function () { state.wakeApply(); };
   }
 
+  // One short line, and the TV's own settings screen opened for it (Couch TV must be in front: the server checks). Never covers an input.
+  function openPower() {
+    var why = $("power-why"); why.hidden = true;
+    $("power-again").hidden = false;
+    api("/api/power/open", {}).then(function (r) {
+      if (r && r.words) text("power-words", r.words);
+      why.textContent = (r && !r.opened && r.why) || ""; why.hidden = !(r && !r.opened && r.why);
+      if (r && r.again) $("power-again").querySelector("span").textContent = r.again;
+    }, function () { why.textContent = "Setup could not open the TV's settings. The words above say where to go on the TV."; why.hidden = false; });
+  }
+  $("power-again").addEventListener("click", openPower);
   $("power-go").addEventListener("click", function () { var to = state.afterPower || "done"; state.afterPower = null; show(to); });
 
   function finish(r, name) {
@@ -1055,6 +1067,7 @@
     var next = state.linked === true && !state.kept && state.accountMode !== "off" && window.CouchConnect ? "connect" : "done";
     var pw = r.autostart && r.autostart.power_on;
     var power = !!(pw && pw.status === "manual" && !state.kept);     // one plain step on the TV, on its own screen after Tidy up
+    state.powerOpen = false;
     if (power) { text("power-words", pw.words); state.afterPower = next; }
     var landing = power ? "poweron" : next;
     show(landing);

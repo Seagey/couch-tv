@@ -63,6 +63,7 @@ class Harness:
         self.kind = kind
         self.slow = slow               # seconds the "download" takes, so the progress screen can be seen
         self.features = features
+        self.power_opened = []             # one entry each time Setup opened the TV's power screen
         self.power_manual = power_manual   # True: the Power on step is one to do by hand (its own screen). Off, it is already Home screen.
         self.patches = []
         self.tvs = []
@@ -140,6 +141,8 @@ class Harness:
             mock.patch.object(autostart, "power_on", lambda tv, fire=None: (
                 {"status": "manual", "words": "On the TV: Settings, System, Power and energy, Power on behaviour, then choose Home screen."}
                 if h.power_manual else {"status": "already", "words": "The TV's Power on behaviour is already Home screen."})),
+            mock.patch.object(autostart, "open_power_screen", lambda tv: (h.power_opened.append(1) or
+                {"opened": True, "screen": "power", "words": autostart.SHORT_POWER, "again": autostart.OPEN_AGAIN})),
         ]
         if self.features is not None:
             self.patches.append(mock.patch.object(server, "FEATURES", self.features))

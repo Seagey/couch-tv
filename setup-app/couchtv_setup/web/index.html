@@ -499,9 +499,13 @@
 
   <section data-step="poweron" class="sheet">
     <h1>One thing to do on the TV</h1>
-    <p class="lede" id="power-words"></p>
+    <p class="lede" id="power-words" aria-live="polite"></p>
     <p class="small">This setting lives in the TV's own menu. It is what makes Couch TV the first thing you see when the TV turns on.</p>
-    <div class="actions"><button class="btn go" id="power-go" type="button"><span>Done</span></button></div>
+    <p class="hint" id="power-why" aria-live="polite" hidden></p>
+    <div class="actions">
+      <button class="btn go" id="power-go" type="button"><span>Done</span></button>
+      <button class="btn ghost" id="power-again" type="button" hidden><span>Open it on the TV again</span></button>
+    </div>
   </section>
 
   <section data-step="whatdone" class="sheet">

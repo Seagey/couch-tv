@@ -107,6 +107,23 @@ class Page(unittest.TestCase):
         pg.click("#power-go")
         uh.reach_done(pg, timeout=30000)
 
+    def test_power_screen_opens_on_the_tv_with_one_short_line_and_can_open_again(self):
+        h = uh.Harness(power_manual=True)
+        pg = self.open(h)
+        self.to_plan(pg)
+        pg.click("#setup-go")
+        pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
+        pg.click("#tidy-skip")
+        pg.wait_for_selector('section[data-step="poweron"]:not([hidden])', timeout=30000)
+        pg.wait_for_function("document.getElementById('power-words').textContent.indexOf('then press Back') > 0", timeout=10000)
+        self.assertEqual(len(h.power_opened), 1)
+        self.assertIn("Home screen", pg.inner_text("#power-words"))
+        pg.click("#power-again")
+        pg.wait_for_timeout(400)
+        self.assertEqual(len(h.power_opened), 2)
+        pg.click("#power-go")
+        uh.reach_done(pg, timeout=30000)
+
     def no_sideways_scroll(self, pg, label):
         over = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         self.assertLessEqual(over, 0, f"{label}: the page scrolls sideways by {over}px")

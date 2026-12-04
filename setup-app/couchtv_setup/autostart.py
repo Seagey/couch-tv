@@ -9,7 +9,8 @@ What Setup does here, all of it safe and undoable, over the ADB link it already 
   3. Android 13 and newer: "restricted settings" allowed (ACCESS_RESTRICTED_SETTINGS), so the Home button watch is not
      switched off again by Android (couch-tv issue 368).
   4. The TV's "Power on behaviour" (Home screen or Last input): read and set to Home screen where ADB can, and where
-     it cannot, the exact menu for the brand, in one plain step.
+     it cannot, open the closest settings screen on the TV (open_power_screen) and say one short line, with the exact
+     menu for the brand kept as words for when no screen can be opened.
   5. A real test: sleep, wake, look at what is in front. If Couch TV is not, run the repair and say so. An optional
      full restart test only when the person agreed.
   6. Undo reverses every one of these (undo()).
@@ -133,9 +134,58 @@ def power_steps(facts_or_tv):
     return GENERIC_STEP
 
 
+# The screens that hold Power on behaviour, nearest first. Only fixed intent actions, never anything the TV or the page says.
+# power_screen: Google TV and Android TV's "Energy modes" screen (action com.google.android.tv.settings.energymodes,
+# com.android.tv.settings/.device.eco.EnergyModesActivity, read from `dumpsys package com.android.tv.settings` on a Google TV
+# image, Android 14). The makers' own menus (Sony, TCL, Hisense) have no screen of their own that was found in any dump or
+# document here, so they get the generic Settings screen. Each is started only when `cmd package resolve-activity` finds it.
+POWER_SCREENS = (("power", "com.google.android.tv.settings.energymodes"),)
+SETTINGS_SCREEN = ("settings", "android.settings.SETTINGS")
+SHORT_POWER = "On the TV, pick Power on behaviour, then Home screen, then press Back."
+SHORT_SETTINGS = "On the TV, pick System, Power and energy, Power on behaviour, then Home screen, then press Back."
+OPEN_AGAIN = "Open it on the TV again"
+ACTION_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.]{2,80}$")
+
+
+def _resolve(tv, action):
+    """The component this action opens on the TV, or None. The action is fixed text from this file."""
+    if not ACTION_RE.match(action):
+        return None
+    out = tv.shell(f"cmd package resolve-activity --brief -a {action}") or ""
+    last = ([l.strip() for l in out.splitlines() if "/" in l] or [""])[-1]
+    return last if steps.ACT_RE.match(last) else None
+
+
+def open_power_screen(tv):
+    """Open the closest settings screen for Power on behaviour on the TV. Only when Couch TV is in front first (an HDMI input,
+    live TV or an app is never covered). Nothing is changed on the TV, so Undo has nothing to put back.
+    {"opened": bool, "screen": "power" | "settings" | None, "words": ..., "again": button words}."""
+    maker, brand = tv.prop("ro.product.manufacturer"), tv.prop("ro.product.brand")
+    menu = power_steps({"maker": maker, "brand": brand})
+    try:
+        if not (_front_has(tv, HOME) or _front_has(tv, ONTV)):
+            return {"opened": False, "screen": None, "words": menu, "again": OPEN_AGAIN,
+                    "why": "Couch TV was not on screen, so the TV's settings were not opened."}
+        for kind, action in POWER_SCREENS + (SETTINGS_SCREEN,):
+            comp = _resolve(tv, action)
+            if not comp:
+                continue
+            out = tv.shell(f"am start -a {action}") or ""
+            if "Starting: Intent" not in out or re.search(r"(?m)^\s*(Error|Exception|java\.lang)|does not exist|Permission Denial", out):
+                continue
+            time.sleep(1.5)
+            if comp.split("/", 1)[0] in steps.front(tv):
+                return {"opened": True, "screen": kind, "words": SHORT_POWER if kind == "power" else SHORT_SETTINGS, "again": OPEN_AGAIN}
+    except TvError:
+        pass
+    return {"opened": False, "screen": None, "words": menu, "again": OPEN_AGAIN,
+            "why": "Setup could not open the TV's settings."}
+
+
 def power_on(tv, fire=None):
     """Read the setting where ADB can see it. {"status": "not_needed" | "already" | "set" | "manual", "words": ...}.
-    manual: ADB cannot read or set it on this TV; words is the menu path, one step."""
+    manual: ADB cannot read or set it on this TV; words is the menu path, one step. The settings screen is opened by
+    open_power_screen, later, once the sleep and wake test is done (it needs Couch TV in front, and this must not cover it)."""
     maker = tv.prop("ro.product.manufacturer")
     brand = tv.prop("ro.product.brand")
     if fire is None:
