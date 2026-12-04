@@ -99,7 +99,15 @@ class TlsTransport(BaseTransport):
                 raise TcpTimeoutException(f"Reading from {self._host}:{self._port} timed out ({transport_timeout_s} seconds)")
         self._conn.settimeout(transport_timeout_s)
         try:
-            return self._conn.recv(numbytes)
+            data = self._conn.recv(numbytes)
         except ssl.SSLWantReadError:
             time.sleep(0.01)
             return b""
+        except ssl.SSLEOFError as e:
+            raise ConnectionResetError("the TV closed the connection") from e
+        if not data:
+            # The TV hung up. adb-shell treats an empty read as "nothing yet" and spins until its read timeout, which
+            # then looks like a TV that is slow or asleep. Windows' TLS 1.3 sends the client certificate after its own
+            # handshake is done, so a TV turning the key down shows up here, as a clean close, not as a handshake error.
+            raise ConnectionResetError("the TV closed the connection")
+        return data
