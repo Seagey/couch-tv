@@ -73,7 +73,17 @@ class FakeTlsTv(threading.Thread):
             raw.sendall(packet(b"STLS", 0x01000000, 0))
             cmd, *_ = read_packet(raw)
             self.got.append(cmd)
-            tls = self.ctx.wrap_socket(raw, server_side=True)
+            # Handshake apart from wrap_socket so a refusal leaves no half made SSLSocket holding the port open
+            # (on Windows that kept the refusal from reaching the client).
+            tls = self.ctx.wrap_socket(raw, server_side=True, do_handshake_on_connect=False)
+            try:
+                tls.do_handshake()
+            except BaseException:
+                try:
+                    tls.close()
+                except OSError:
+                    pass
+                raise
             if not tls.getpeercert(binary_form=True):
                 raise ConnectionError("no client certificate")
             tls.sendall(packet(b"CNXN", 0x01000000, 4096, b"device::ro.product.model=Fake;\x00"))

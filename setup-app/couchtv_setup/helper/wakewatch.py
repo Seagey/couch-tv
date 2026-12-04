@@ -252,7 +252,6 @@ class WakeWatcher:
             # minute (a Wi-Fi blip or the computer waking is not): a blip must never put Couch TV over a TV the person is using.
             was_down = self.down_since is not None
             down_for = self.clock() - self.down_since if was_down else 0
-            self.down_since = None
             # The TV's boot id tells a restart (a long look) from a standby or an outage.
             before_bid, bid = self.boot_id, self._boot_id_now()
             restart = bool(before_bid and bid and bid != before_bid)
@@ -262,7 +261,11 @@ class WakeWatcher:
             # A TV that drops its Wi-Fi within seconds of standby is never read as asleep, so a loss over a minute counts too (the home-only
             # rule still keeps Couch TV off an input or an app)
             woke = was_down and (self.last == "asleep" or restart or down_for > LINK_WAKE_S)
-            self.last = "awake"
+            # A wake that is decided but not yet started (the link is lost again before _woke runs) must still be a wake at the next link back:
+            # so down_since stays and the TV counts as asleep until _woke has started.
+            if not woke:
+                self.down_since = None
+            self.last = "asleep" if woke else "awake"
             try:
                 self._beat()             # "a computer is here" first, so a card that opens right after standby sees it
             except TvError:
@@ -277,6 +280,7 @@ class WakeWatcher:
             self.homes = home_packages(self.tv)
             self.pkgs = steps._packages(self.tv)
             if woke:
+                self.last = "awake"
                 return self._woke()
         try:
             wake, req = self._look()
@@ -441,6 +445,7 @@ class WakeWatcher:
         """The TV woke: watch the front for a few seconds (after a restart, up to two minutes), and open Couch TV only when it settles
         on the TV's own home. An empty front, Settings and its FallbackHome are the TV still changing, never "something else"."""
         self.state = "looking"
+        self.down_since = None       # the wake has started: the down time is spent
         boot, self.boot = self.boot, False
         # The TV's own switch (Home settings, This TV, "Open Couch TV when the TV comes on") writes this setting: 0 is Off, and then nothing
         # at all happens at a wake. Missing, or anything else, is On.

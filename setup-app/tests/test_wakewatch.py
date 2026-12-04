@@ -327,6 +327,33 @@ class RefusedOrAsleep(unittest.TestCase):
 
 
 class Reconnect(unittest.TestCase):
+    def test_a_link_that_drops_again_before_the_wake_starts_is_still_a_wake_next_time(self):
+        # down over LINK_WAKE_S with the TV last read awake: the first link back is a wake, but it is lost again before _woke starts
+        tv = WakeTv("google")
+        w = watcher(tv)
+        w.step()
+        tv.down = True
+        w.step()
+        w.clk.t += wakewatch.LINK_WAKE_S + 30
+        tv.down = False
+        tv.front_pkg = GOOGLE_HOME
+        real_beat = w._beat
+        calls = {"n": 0}
+
+        def flaky_beat():
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise TvError("lost again", "lost")
+            return real_beat()
+        w._beat = flaky_beat
+        w.clk.t += 30
+        self.assertEqual(w.step(), "down")          # three bad reads in a row used to lose the wake here
+        self.assertIsNotNone(w.down_since)
+        w.clk.t += 30
+        events = [w.step() for _ in range(30)]
+        self.assertIn("opened", events)
+        self.assertIsNone(w.down_since)
+
     def test_a_link_lost_in_standby_that_comes_back_counts_as_a_wake(self):
         tv = WakeTv("google")
         w = watcher(tv)
