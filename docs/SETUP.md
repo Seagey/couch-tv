@@ -328,7 +328,7 @@ the setup app back on ([why](TROUBLESHOOTING.md#if-your-tv-loops-after-a-restart
   update (and after you change `config.json`).
 
 **Option A with no computer** (reported by
-[udhava2-stack](https://github.com/udhava2-stack), not tested by us). Apps on the TV and the phone
+[udhava2-stack](https://github.com/udhava2-stack), reported by a user). Apps on the TV and the phone
 do the install instead of `apply.sh`:
 
 1. Do step 1 (developer mode and USB debugging). Step 2 is not needed.

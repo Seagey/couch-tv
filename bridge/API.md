@@ -602,7 +602,7 @@ one card per show (its latest episode), newest first, at most 10, nothing older 
   `backdrop`, `https://i.ytimg.com/vi/<id>/mqdefault.jpg` (320x180, 16:9, no black bars; the TV
   fetches it straight from YouTube's image host, the way it already fetches JustWatch's posters from
   theirs); until then both are `null`, and the page shows the title alone. The thumbnail on the
-  TV's screen is not yet tested on a real TV; the lookup and the watch link are (a Fire TV Cube).
+  TV's screen is for you to check on a real TV; the lookup and the watch link are (a Fire TV Cube).
   `/api/continue/open` with a video's id opens the exact video when it can: the id comes from
   YouTube's public results page (the same lookup the move feature uses, no key and no sign in, and
   warmed when the line is written), and only when the title matches and the channel or the length
@@ -618,7 +618,7 @@ one card per show (its latest episode), newest first, at most 10, nothing older 
   that card within ten minutes goes straight to the search instead of paying the lookup again, and a
   press that comes while the warm up is still running waits on it (15 s at most) rather than
   starting a second one. `GET /api/continue` itself may start that lookup in the background, for a
-  card whose id is not yet known and not lately unsure, and answers at once without it, so the next
+  card whose id is unknown and not lately unsure, and answers at once without it, so the next
   fetch of the row has the picture; for the row, "lately" grows with each unsure answer in a row (ten
   minutes, then twice as long each time, up to a day), so a video the results page never lists the
   same way is asked about a few times a day, not every ten minutes for the 30 days it stays in the
@@ -1093,7 +1093,7 @@ URLs. Credit "Data from JustWatch" somewhere quiet (their terms).
   home's language (#196).
 - 2026-11-12: Kids mode (New): `GET|POST /api/kids`, `pin` on `POST /api/who` when leaving a kids
   profile, `403` from `POST /api/ask` for a kids profile, and `kids_mode` on people in `/api/config` and `/tv/config.js`.
-- 2026-11-12: Couch TV for Apple TV (New, Beta): `GET /api/appletv/hello`, `GET /api/appletv/apps`,
+- 2026-11-12: Couch TV for Apple TV (new): `GET /api/appletv/hello`, `GET /api/appletv/apps`,
   `POST /api/appletv/open`, `POST /api/appletv/code` and `POST /api/appletv/claim` (open), and the bridge's Bonjour
   record `_couchtv._tcp` when an Apple TV is configured. `app_id` on an Apple TV is now optional: an installed app
   whose bundle id starts with `dev.couchtv.appletv` is found by itself.

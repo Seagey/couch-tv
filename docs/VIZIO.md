@@ -173,7 +173,7 @@ Start the bridge.
 
 VIZIO keeps its app list in its own cloud, not on the TV, so the bridge cannot ask the TV which apps it
 has. couch-tv carries the ids from VIZIO's own public app list (read 12 November 2026). None has been
-opened on a real VIZIO yet.
+opened on a real VIZIO; tell us how it goes.
 
 | App | Name space | App id |
 |---|---|---|
@@ -193,7 +193,7 @@ Any other app opens as `vizio.<name space>.<app id>` (for example `POST /api/lau
 `{"app": "vizio.2.61"}`), if you know its numbers. `scripts/vizio-check.py` prints the numbers of the app in
 front: open the app with the TV's own remote, run it, and say in an issue what it printed.
 
-## What is unconfirmed
+## What to check on your TV
 
 Everything is written once, in `PROTOCOL`, `KEYS` and `APPS` at the top of `bridge/vizio.py`, so a tester's
 output can correct it in one place. Two public references agree on the paths for pairing, power, keys, app

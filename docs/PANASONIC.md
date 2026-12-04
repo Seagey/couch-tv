@@ -46,7 +46,7 @@ It needs the computer that stays on. Without one there is nothing on the TV to o
 | Panasonic's own Home button | **Still opens Panasonic's home** (My Home Screen). Press Home on the phone remote to get couch-tv back |
 | Phone remote: keys, volume up and down, mute, open an app | Yes |
 | Volume level | Yes: the bridge reads and sets the level directly, so the phone's slider works |
-| Switching to HDMI 1 to 4 from the phone | Built (unconfirmed, below). The Input key works too |
+| Switching to HDMI 1 to 4 from the phone | Built (to check on your TV, below). The Input key works too |
 | More than one TV on one phone remote | Yes: one bridge runs Google TVs, Samsungs, LGs, Rokus, VIDAA TVs and Vieras together |
 | "Put on Bluey" (find and play) | The app opens on its own page and the reply says to pick the show there. No deep link into a show is known on a Viera |
 | Turning the TV on from the phone | When the TV still answers on the network: the power key. From fully off: Wake on LAN, where the TV allows it (wired works best) |
@@ -150,7 +150,7 @@ In this order, because each one needs the one before:
 5. Switch the TV off and on: does couch-tv open by itself?
 6. Open Netflix and YouTube from the phone.
 7. Switch the TV off with its remote and wait a minute: does `/api/tvs` say off? (Some sets keep answering
-   in standby; that is one of the unconfirmed points.)
+   in standby; that is one of the points to check.)
 
 ## A tile on My Home Screen (Firefox OS route, for testers only)
 
@@ -165,7 +165,7 @@ something couch-tv does for you:
 
 If you get this working, please write up the steps in an issue so they can go here.
 
-## What is unconfirmed
+## What to check on your TV
 
 These are written once, in `PROTOCOL` and `KEYS` at the top of `bridge/panasonic.py`, so a tester's trace
 can correct them in one place:
