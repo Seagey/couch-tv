@@ -66,7 +66,7 @@
   // Fire TV on Vega OS, Philips on Titan OS, VIZIO and unknown TVs: their couch-tv (where there is one)
   // does not draw Couch TV Studio designs.
   var NO_HOME = "Designs don't show on this TV.";
-  var NOT_HERE = ["Designs show on Google TV, Android TV, Fire TV, Samsung, LG, Hisense, Philips (older), TiVo OS, Panasonic, Roku and Apple TV. Plug in a Google TV box to get them on this TV."];
+  var NOT_HERE = ["Designs show on Google TV, Android TV, Fire TV, Samsung, LG, Hisense, Philips (older), TiVo OS, Panasonic, Roku and Apple TV.", "Plug in a Google TV box to get them on this TV."];
   var NOT_NATIVE = "Shows on Google TV, Android TV and Fire TV.";
   var NATIVE_PHOTO = { photo: true, artframe: true };
   var NATIVE_CHANGE = "To change this widget, change it in Couch TV Studio and send the design again.";

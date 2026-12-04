@@ -647,7 +647,7 @@
     clock: "The TV's clock says {year}. A wrong date stops secure connections: set the date and time in the TV's settings, then try again.",
     timeout: "The design server did not answer in 15 seconds. Check the TV's internet, then try again.",
     // GitHub's download host is on Let's Encrypt too, so a Couch TV without the fix cannot update itself on Android 7.0
-    android7: "Could not connect securely to the design server. On Android 7.0 that needs a Couch TV newer than 0.13.24. Install it from a computer or a USB stick: older versions cannot download updates on Android 7.0.",
+    android7: "Could not connect securely to the design server. On Android 7.0 that needs a Couch TV newer than 0.13.24. Install it from a computer or a USB stick: older versions do not download updates on Android 7.0.",
     connect: "Could not connect to the design server. Check the TV is online. If it is, check the TV's date and time: a wrong clock stops secure connections."
   };
   var CLOCK_FLOOR = 2026;   // this code was written in 2026: a TV clock before that is wrong
