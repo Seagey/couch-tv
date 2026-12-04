@@ -6997,6 +6997,8 @@
     var run = ALONE || ON_TV ? "run_alone" : OFFLINE ? "run_off" : data.bridge === false ? "run_quiet" : "run_bridge";
     var rows = [];
     if (thisTvName()) rows.push(info("tv-name", "Name", thisTvName()));
+    // Open Couch TV when the TV comes on: here at the top of This TV, not under More, Help and reset (emulator round 3, bug 6)
+    rows = rows.concat(wakeRows());
     rows.push(info("ver", t("about_version"), ver || t("about_web")));
     rows.push(info("run", t("about_running"), t(run)));
     // what the account sent (names, photos, town, guest Wi-Fi) is changed in the account; this takes it off the TV
@@ -8517,7 +8519,6 @@
     var hs = homeState(), homeRows = [];
     if (hs === "ask") homeRows.push({ kind: "action", key: "make-home", label: t("home_row"), sub: t("home_row_sub"), act: requestHome });
     else if (hs === "google_tv") homeRows.push(info("make-home", t("home_row"), "", t("home_google_tv")));
-    homeRows = homeRows.concat(wakeRows());
     var u = updRead();
     if (u && u.supported) homeRows.push({ kind: "action", key: "upd-about", label: UPD_ROW, sub: updLine(u), act: openUpdate });
     homeRows = homeRows.concat(hkRows());
