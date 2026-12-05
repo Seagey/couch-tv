@@ -121,6 +121,57 @@ class FetchTests(unittest.TestCase):
         with self.assertRaises(agenda.CalendarError):
             run(agenda.fetch("https://cal.example.com/0", s, PUBLIC))
 
+    def test_pinned_connector_prevents_dns_rebinding(self):
+        async def go():
+            pinned = {}
+            conn = agenda._pinned_connector(pinned)
+            try:
+                addrs = agenda.public_addresses("cal.example.com", 443, PUBLIC)
+                self.assertEqual(len(addrs), 1)
+                pinned[("cal.example.com", 443)] = addrs
+                got = await conn._resolver.resolve("cal.example.com", 443)
+                self.assertEqual([g["host"] for g in got], ["93.184.216.34"])
+                with self.assertRaises(OSError):
+                    await conn._resolver.resolve("unpinned.example.com", 443)
+            finally:
+                await conn.close()
+        run(go())
+
+    def test_fetch_resolves_once_per_hop(self):
+        calls = []
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        srv.settimeout(0.2)
+        port = srv.getsockname()[1]
+        accepted = []
+
+        def public_then_loopback(host, port_arg, proto=0):
+            calls.append(host)
+            ip = "93.184.216.34" if len(calls) == 1 else "127.0.0.1"
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port_arg))]
+
+        try:
+            with self.assertRaises(agenda.CalendarError):
+                async def go():
+                    orig_timeout = agenda.TIMEOUT
+                    agenda.TIMEOUT = 0.3
+                    try:
+                        return await agenda.fetch(f"https://rebind.example.com:{port}/cal.ics", resolve=public_then_loopback)
+                    finally:
+                        agenda.TIMEOUT = orig_timeout
+                run(go())
+            try:
+                conn_sock, _ = srv.accept()
+                conn_sock.close()
+                accepted.append(True)
+            except TimeoutError:
+                pass
+        finally:
+            srv.close()
+        self.assertEqual(len(calls), 1, "DNS must be resolved only once per hop")
+        self.assertEqual(accepted, [], "second-lookup loopback IP must never be connected to")
+
 
 class ServerTests(unittest.TestCase):
     def test_the_route_and_nothing_kept(self):
