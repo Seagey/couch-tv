@@ -1117,6 +1117,13 @@
       var e = obj(E[key]), m = place(e), sel = H + " " + PARTS[key].sel;
       if (key === "keep_watching" && e.auto_y) m.y += e.auto_y;
       if (moved(m)) out.push(sel + "{transform:" + tf(m) + ";transform-origin:" + PARTS[key].origin + "}");
+      // the scale shrinks the row's width too, so a smaller Keep watching stopped far short of the
+      // right edge: widen it by the same amount, so it still runs to the usual right margin
+      if (key === "keep_watching" && !e.compact && (m.s !== 1 || m.x !== 0)) {
+        var kwW = function (inset) { return "{right:auto;width:calc((100vw - " + inset + " - " + vw(m.x) + ") / " + m.s + ")}"; };
+        out.push(H + ".theme-night " + PARTS[key].sel + kwW("2 * var(--safe-x)"));
+        out.push(H + ":not(.theme-night) " + PARTS[key].sel + kwW("var(--safe-x)"));
+      }
       out.push(common(sel, e));
     });
     out.push(textRules(H + " #date", obj(E.date)));
