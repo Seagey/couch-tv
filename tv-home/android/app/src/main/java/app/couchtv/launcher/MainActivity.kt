@@ -1511,10 +1511,19 @@ class MainActivity : Activity() {
         val open = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png", "image/webp"))
-        if (packageManager.resolveActivity(open, 0) != null) return open
         val get = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        return if (packageManager.resolveActivity(get, 0) != null) get else null
+        return withRealPicker(open) ?: withRealPicker(get)
+    }
+
+    /** The intent, if something other than a placeholder answers it (#382). With a placeholder beside one real
+     *  picker, that picker is named, so Android does not ask which of the two to use. */
+    private fun withRealPicker(i: Intent): Intent? {
+        val all = packageManager.queryIntentActivities(i, 0).map { it.activityInfo }
+        val real = all.filterNot { isPlaceholderPicker(it.packageName) }
+        if (real.isEmpty()) return null
+        if (real.size == 1 && all.size > 1) i.setClassName(real[0].packageName, real[0].name)
+        return i
     }
 
     private val photoDir get() = java.io.File(filesDir, "photos").apply { mkdirs() }
