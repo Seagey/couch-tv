@@ -77,12 +77,26 @@ def check_package(package):
 
 
 def ensure_adb_key(path=None):
-    """Make the ADB key pair the TV will ask you to trust, if there is not one yet."""
+    """Make the ADB key pair the TV will ask you to trust, if there is not one yet.
+    Ensures private key has 0600 permissions."""
     path = path or ADB_KEY
     if not os.path.exists(path):
         from adb_shell.auth.keygen import keygen
         os.makedirs(os.path.dirname(path), exist_ok=True)
         keygen(path)
+        # Secure the private key (0600) and public key (0644)
+        try:
+            os.chmod(path, 0o600)
+            os.chmod(path + ".pub", 0o644)
+        except OSError:
+            pass  # Best effort; some filesystems don't support chmod
+    else:
+        # Ensure existing keys have correct permissions
+        try:
+            os.chmod(path, 0o600)
+            os.chmod(path + ".pub", 0o644)
+        except OSError:
+            pass
     return path
 
 
