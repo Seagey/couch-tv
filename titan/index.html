@@ -47,7 +47,7 @@
   "use strict";
   var Q = location.search;
   var KEY_STORE = "couchtv.key", BRIDGE_STORE = "couchtv.titan.bridge";
-  var TV = (Q.match(/[?&]tv=([a-z-]+)/) || [])[1] || "";
+  var TV = (Q.match(/[?&]tv=([a-z0-9-]+)/) || [])[1] || "";
   var msg = document.getElementById("msg"), form = document.getElementById("form"),
       field = document.getElementById("field"), err = document.getElementById("err");
 

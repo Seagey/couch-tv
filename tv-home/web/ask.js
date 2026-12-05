@@ -134,7 +134,7 @@
     var api = decodeURIComponent((Q.match(/[?&]api=([^&]+)/) || [])[1] || "");
     var key = decodeURIComponent((Q.match(/[?&]key=([^&]+)/) || [])[1] || "") || (W.COUCH_WEBOS || W.COUCH_TIZEN || W.COUCH_SETTINGS || {}).key || "";
     if (!key) { try { key = W.localStorage.getItem("couchtv.key") || ""; } catch (e) {} }
-    var tv = (Q.match(/[?&]tv=([a-z-]+)/) || [])[1] || "";
+    var tv = (Q.match(/[?&]tv=([a-z0-9-]+)/) || [])[1] || "";
     return { on: !offline && !mock && !!W.XMLHttpRequest, api: api, key: key, tv: tv };
   }
 
