@@ -574,6 +574,9 @@
     put(out, "opts", sanWOpts(kind, src.opts));
     if (inStack) return true;
     put(out, "start", SAN.b(src.start)); put(out, "pinned", SAN.b(src.pinned));
+    // on_home: the widget sits on the usual home (its clock, Keep watching and dock stay) instead of
+    // making the design a widget home; it is to look at, the remote keeps to the home (widget mode below)
+    put(out, "on_home", SAN.b(src.on_home));
     if (kind === "stack") {
       // a smart stack: up to 10 widgets taking turns in one place (never a stack in a stack)
       out.items = SAN.list(src.items, 10, function (it) { var o = {}; return sanWidget(obj(it), o, true) ? o : undefined; }) || [];
@@ -967,14 +970,14 @@
     // screen: past that it goes behind the home, so the apps stay on top
     var cover = 0;
     objs.forEach(function (o) {
-      if (o.type === "widget" || o.layer === "back" || o.hidden || (o.type === "shape" && (o.variant === "line" || o.variant === "outline"))) return;   // widgets are the home itself (widget mode)
+      if ((o.type === "widget" && !o.on_home) || o.layer === "back" || o.hidden || (o.type === "shape" && (o.variant === "line" || o.variant === "outline"))) return;   // widgets are the home itself (widget mode); one on the home counts like a card
       cover += areaOf(o);
       if (cover > LIMIT.cover * SCREEN) { o.layer = "back"; note("Big things were moved behind the home so the apps stay on top."); }
     });
     // and cards, words and widgets together, in front or behind, at most 60%: past that they are left out
     var all = 0;
     d.objects = objs.filter(function (o) {
-      if (o.hidden || o.type === "shape" || o.type === "widget") return true;
+      if (o.hidden || o.type === "shape" || (o.type === "widget" && !o.on_home)) return true;
       all += areaOf(o);
       if (all > LIMIT.coverAll * SCREEN) { note("Cards and words covering most of the screen were left out, so the home can be seen."); return false; }
       return true;
@@ -1856,8 +1859,9 @@
       while (layers[side].firstChild) layers[side].removeChild(layers[side].firstChild);
       nodes.forEach(function (n) { layers[side].appendChild(n); });
     });
-    // widget mode: a design with widgets is the home; the home's own parts step aside (widgets.css)
-    var wm = objs.some(function (o) { o = obj(o); return o.type === "widget" && o.hidden !== true; });
+    // widget mode: a design with widgets is the home; the home's own parts step aside (widgets.css).
+    // A widget marked on_home leaves the home as it is.
+    var wm = objs.some(function (o) { o = obj(o); return o.type === "widget" && o.hidden !== true && o.on_home !== true; });
     if (wm !== ROOT.classList.contains("cd-wmode")) { ROOT.classList.toggle("cd-wmode", wm); if (hooks.apps) hooks.apps(); }
     NAV.refresh();
     pollRooms(objs);
