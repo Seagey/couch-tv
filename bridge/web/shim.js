@@ -85,6 +85,10 @@
     } catch (e) {}
   }
 
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   var shown = false;
   function showPairing(why) {
     if (shown) return;
@@ -98,7 +102,7 @@
     document.head.appendChild(css);
     var d = document.createElement('div');
     d.id = 'ctv-pair';
-    d.innerHTML = '<div class="box"><h1>Pair this phone</h1><p>' + (why || 'Type the pairing key from your computer or config.json.') + '</p>' +
+    d.innerHTML = '<div class="box"><h1>Pair this phone</h1><p>' + esc(why || 'Type the pairing key from your computer or config.json.') + '</p>' +
       '<input id="ctv-key" type="password" autocomplete="current-password" placeholder="Pairing key" aria-label="Pairing key">' +
       '<button class="go" id="ctv-go">Pair</button><div class="msg" id="ctv-msg" role="status"></div></div>';
     (document.body ? Promise.resolve() : new Promise(function (r) { document.addEventListener('DOMContentLoaded', r); })).then(function () {
