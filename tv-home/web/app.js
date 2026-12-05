@@ -35,7 +35,7 @@
   if (KEY) { try { localStorage.setItem("couchtv.key", KEY); } catch (e) {} }
   else { try { KEY = localStorage.getItem("couchtv.key") || ""; } catch (e) {} }
   // which TV this page is on (the launcher adds ?tv=<id> on any TV that is not the default); none = living room
-  var TV_ID = (Q.match(/[?&]tv=([a-z-]+)/) || [])[1] || "";
+  var TV_ID = (Q.match(/[?&]tv=([a-z0-9-]+)/) || [])[1] || "";
   // The launcher's saved copy of this page, opened when the computer is off (or when there is no
   // computer at all): scenes, clock, weather straight from Open-Meteo and the apps in the saved
   // order; nothing that needs the bridge.
