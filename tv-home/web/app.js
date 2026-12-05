@@ -6996,7 +6996,9 @@
   function setupPhoneRows() {
     var rows = [];
     if (inboxCan()) rows.push(inboxRow("top-inbox-now"));
-    rows.push(info("phone-note", t("set_phone2_head"), "", t("set_phone2_sub")));
+    // no code is drawn where phoneQr() draws none (phoneLinkFn null, or no QR maker): then say where to go, never "scan the code"
+    var noCode = !phoneLinkFn() || !window.TVQR;
+    rows.push(info("phone-note", t("set_phone2_head"), "", t(noCode ? "set_phone2_sub_nocode" : "set_phone2_sub")));
     return rows;
   }
   // How the home is running (Home settings, This TV, Running). With no home computer, but a computer with Couch TV Setup looking
