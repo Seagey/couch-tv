@@ -145,7 +145,7 @@ console.log("Running beginner fixes browser tests...");
   const all = await page.evaluate(() => document.body.innerText);
   ok(!/Sydney/.test(all), "no sample town anywhere on the classic home");
   const d = await page.evaluate(() => document.getElementById("date").textContent);
-  ok(/Weather: pick your town in Home settings, Location/.test(d), "it says where to pick a town (" + d + ")");
+  ok(/Weather: pick your town in Home settings, Set up from your phone/.test(d), "it says where to pick a town (" + d + ")");
   await page.close();
 }
 {

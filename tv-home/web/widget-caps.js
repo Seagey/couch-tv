@@ -106,10 +106,10 @@
   var OPEN = "Hold OK and pick Settings (or OK on the gear at the screen edge), then Home settings. The remote's Settings button opens the TV's menu.";
   var SEND = "Tap Send to my TV, then on the TV: Settings, More, Designs, Get a design, and type the code.";
   function inStudio(what) { return ["Open your design in Couch TV Studio on your phone.", "Tap the widget, then " + what + ".", SEND]; }
-  var TOWN = [OPEN, "Go down to Location and press OK.", "Pick Search for a town or city, type your town, then press OK.", "Pick your town in the list. The weather shows within a minute."];
+  var TOWN = [OPEN, "Pick Set up from your phone and press OK.", "Scan the code with your phone, then search for your town and pick it.", "The weather shows within a minute. Or in Couch TV Studio: tap the widget, then Your details."];
   // a weather widget can also have a place of its own (its Place setting, Hold OK on the widget)
   var TOWN_OWN = TOWN.concat(["Or for this widget only: hold OK on it, pick Edit on the TV, then Place."]);
-  var BEACH = [OPEN, "Go down to Location and press OK.", "Pick Search for a town or city, type the beach town nearest you, then press OK.", "Pick it in the list. The swell shows within a minute (inland towns have no swell)."];
+  var BEACH = [OPEN, "Pick Set up from your phone and press OK.", "Scan the code with your phone, then search for the beach town nearest you and pick it.", "The swell shows within a minute (inland towns have no swell). Or in Couch TV Studio: tap the widget, then Your details."];
   var BEACH_OWN = BEACH.concat(["Or for this widget only: hold OK on it, pick Edit on the TV, then Beach."]);
   var PHOTOS_ANDROID = [OPEN, "Go down to Look and scenes, then down to Your photos.", "Pick Add photos from a USB drive or this TV, and choose up to 50 photos.", "Or put one photo in the widget itself, in Couch TV Studio."];
   var PHOTOS_LINK = [OPEN, "Go down to Look and scenes, then down to Your photos.", "Pick Add a photo from a web address, type the photo's address, then press OK.", "Or put one photo in the widget itself, in Couch TV Studio."];
@@ -161,7 +161,7 @@
   var AGENT_NEED = "The Couch TV app on this TV or a home computer running Couch TV, for your agent to reach the TV";
   var OPEN_ASK = "Move to the Ask AI widget and press OK, then pick Set up.";
 
-  var TOWN_NEED = "Your town, set on the TV";
+  var TOWN_NEED = "Your town, set from your phone";
   var PHOTOS_NEED = "Your photos on the TV, or one photo put in the widget";
   var WATCH_NEED = "The Couch TV app on this TV or a home computer that stays on";
   // Now playing with no computer: the TV lets Couch TV see its media sessions, switched on once from Couch TV Setup (lane D, 28 Nov 2026)
@@ -202,7 +202,7 @@
       setup: setup("designer", inStudio("pick the date, and a year for a one off day, and type its name").concat(["Or on the TV: hold OK on the widget, then pick Edit on the TV."])), until: "Always shows the count", build: "",
       ok: "Nothing: it is to look at", platforms: EVERY(), sizes: sz(["tile", "wtile", "small"], [2, 2]) },
     date: { name: "Date", status: "works", what: "Today's date, with the weather if you like", needs: ["Nothing for the date. The weather line needs your town"],
-      setup: setup("nothing", ["Nothing to set up for the date.", "For the weather, " + OPEN.charAt(0).toLowerCase() + OPEN.slice(1), "Go down to Location, pick Search for a town or city, type your town, then press OK.", "To show the weather or change the date style: hold OK on the widget, then pick Edit on the TV."]),
+      setup: setup("nothing", ["Nothing to set up for the date.", "For the weather, " + OPEN.charAt(0).toLowerCase() + OPEN.slice(1), "Pick Set up from your phone, scan the code with your phone, then search for your town and pick it.", "To show the weather or change the date style: hold OK on the widget, then pick Edit on the TV."]),
       until: "Always shows the date", build: "",
       ok: "Opens Calendar: this month and today", platforms: EVERY(), sizes: sz(["line", "wline", "tile", "small"], [2, 1]) },
     month: { name: "Month", status: "works", what: "This month's calendar, with today marked", needs: ["Nothing: it uses the TV's own clock"],
@@ -241,7 +241,7 @@
     air: { name: "Air quality", status: "works", what: "How clean the air is, as a number and a word", needs: [TOWN_NEED],
       setup: setup("tv", TOWN_OWN), until: "\"Set your town\"", build: "",
       ok: "Opens Air quality: the next 12 hours", platforms: plat("setup", "computer", "setup"), sizes: sz(["tile", "wtile", "small"], [2, 2]) },
-    surf: { name: "Surf", status: "works", what: "The swell (height, seconds apart, direction) and the wind at the beach picked for it, or your town", needs: ["Your town, set on the TV: pick the beach town nearest you", "A town near the coast: inland there is no swell"],
+    surf: { name: "Surf", status: "works", what: "The swell (height, seconds apart, direction) and the wind at the beach picked for it, or your town", needs: ["Your town, set from your phone: pick the beach town nearest you", "A town near the coast: inland there is no swell"],
       setup: setup("tv", BEACH_OWN), until: "\"Set your town\", or \"No surf reading here\" inland", build: "",
       ok: "Opens Surf: the swell by the hour today", platforms: plat("setup", "computer", "setup"), sizes: sz(["wtile", "small", "medium"], [4, 2]) },
 
@@ -445,7 +445,7 @@
     // Couch TV Studio's section of Home settings), never in a design
     commute: { name: "Commute", status: "setup", what: "The usual drive to work or school by road, and when to leave to arrive on time. No live traffic",
       needs: ["Your town, and where you drive to, set on the TV (never in the design)"],
-      setup: setup("tv", [OPEN, "Go down to Location and set your town, if it is not set yet.", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick Where to: type the town or suburb you drive to and pick it. Leave from is your home's town unless you pick another.", "For when to leave: pick Arrive by and the minutes past the hour, then Minutes to spare and Weekdays only."]),
+      setup: setup("tv", [OPEN, "Pick Set up from your phone and set your town there, if it is not set yet.", "On the TV: hold OK on the widget, then Edit on the TV (or Edit on your phone).", "Pick Where to: type the town or suburb you drive to and pick it. Leave from is your home's town unless you pick another.", "For when to leave: pick Arrive by and the minutes past the hour, then Minutes to spare and Weekdays only."]),
       until: "\"Set where you drive to\", and where", build: "",
       ok: "Opens the drive: how long, how far, and when to leave", platforms: plat("setup", "computer", "setup", { android: "The places are kept on the TV. Drive time without traffic.", web: "Works while the home computer is on. The places are kept on the TV." }), sizes: sz(["tile", "wtile", "small", "medium"], [2, 2]) },
 
@@ -716,7 +716,7 @@
       HEADING("Shows over the cities on the bigger sizes. Empty says World clock.")
     ],
     date: [
-      st("show", "Shows", "choice", "date", "The weather needs your town, set in Home settings, Location.", "design", ALL, true,
+      st("show", "Shows", "choice", "date", "The weather needs your town, set in Home settings, Set up from your phone.", "design", ALL, true,
         { options: [["date", "The date"], ["weather", "The weather"], ["both", "The date and the weather"]] }),
       st("dfmt", "Date style", "choice", "auto", "Day and date gets shorter when the widget is narrow.", "design", ALL, true,
         { options: [["auto", "Day and date"], ["short", "Short"], ["numeric", "Numbers only"], ["weekday", "Day of the week"], ["day_month", "Day and month"], ["full", "Day and date in full"]] }),
@@ -948,13 +948,13 @@
   var WHERE = { tv: "OK here shows the steps", studio: "Set up in Couch TV Studio", phone: "Set up from the phone remote", computer: "OK here shows how to set it up", designer: "Set up in Couch TV Studio", nothing: "" };
   var SHORT = {};
   // [the line, where to go, the line for a tile (two short lines at most)]
-  SHORT[TOWN_NEED] = ["Set your town", "Home settings, Location", "Set your town"];
+  SHORT[TOWN_NEED] = ["Set your town", "Home settings, Set up from your phone", "Set your town"];
   SHORT[PHOTOS_NEED] = ["Add your photos", "Home settings, Look and scenes, Your photos", "Add photos"];
   SHORT[WATCH_NEED] = ["Needs the Couch TV app on this TV or a home computer", "OK here shows how", "Needs setting up"];
   SHORT[MUSIC_NEED] = ["Turn on Now playing from your computer", "Couch TV Setup, Live from this TV. OK here shows how", "Needs setting up"];
   SHORT[HA_NEED] = ["Needs Home Assistant", "Settings, More, Designs, Smart home", "Needs Home Assistant"];
   SHORT[C.card.needs[0]] = ["Type your words in Couch TV Studio", "Or a live number from the home computer. OK here shows how", "Type your words"];
-  SHORT[C.surf.needs[0]] = ["Set your town by the beach", "Home settings, Location", "Set your town"];
+  SHORT[C.surf.needs[0]] = ["Set your town by the beach", "Home settings, Set up from your phone", "Set your town"];
   var AT = "Settings (hold OK), Settings, More, Designs, At home";
   SHORT[NOTE_NEED] = ["Write a note", AT, "Write a note"];
   SHORT[LIST_NEED] = ["Add a list", AT, "Add a list"];

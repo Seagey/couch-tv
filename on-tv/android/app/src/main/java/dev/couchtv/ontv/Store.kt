@@ -57,7 +57,7 @@ object Store {
     fun people(): JSONArray = (str("people")?.let { runCatching { JSONArray(it) }.getOrNull() })
         ?: JSONArray().put(JSONObject().put("id", "person1").put("name", "Person 1")).put(JSONObject().put("id", "person2").put("name", "Person 2"))
 
-    /** Weather place for the home screen, set in Home settings, Location or on /setup. Null until one is
+    /** Weather place for the home screen, set from the phone page (Home settings, Set up from your phone), Couch TV Studio or /setup. Null until one is
      *  set: the home then asks for the town (never a sample place such as Sydney). */
     fun weather(): JSONObject? = str("weather")?.let { runCatching { JSONObject(it) }.getOrNull() }
         ?.takeIf { it.has("lat") && it.has("lon") }

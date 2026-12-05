@@ -198,6 +198,7 @@
     <div class="places" id="town-list" role="list"></div>
     <div class="msg" id="town-msg" role="status"></div>
     <p>Only the town name you type goes to Open-Meteo, the free weather service the TV already uses. The TV keeps the town, never a street.</p>
+    <p class="credit"><a href="https://www.geonames.org/" target="_blank" rel="noopener">Location data based on GeoNames</a><br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Place search by Open-Meteo.com</a></p>
   </section>
 
   <section class="card" id="people">
@@ -471,7 +472,9 @@
   function say(id, text) { $(id).textContent = text || ''; }
   var SETTINGS = null;
 
-  // ---------------- town: the same Open-Meteo place search the TV's Home settings, Location uses ----------------
+  // the credits shown next to every town search (GeoNames is CC BY 4.0, Open-Meteo asks for a credit)
+  var TOWN_CREDIT = '<p class="credit"><a href="https://www.geonames.org/" target="_blank" rel="noopener">Location data based on GeoNames</a><br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Place search by Open-Meteo.com</a></p>';
+  // ---------------- town: the same Open-Meteo place search the TV's town search (locationRows) uses ----------------
   function placeLabel(pl) { return pl ? [pl.name, pl.area].filter(Boolean).join(', ') : ''; }
   function placeArea(r) {
     var out = [];
@@ -868,7 +871,7 @@
       return '<p>' + esc(s.label) + ': <span class="now">' + esc(s.words) + '</span></p>' +
         '<label for="' + id + '">Search for ' + (s.coast ? 'a beach, or the town by it' : 'a town or suburb') + '</label><input id="' + id + '" type="search" autocomplete="off" enterkeyhint="search" data-wq="1"' + data + ' placeholder="Type at least 2 letters">' +
         '<div class="places" data-wl="' + esc(w.key) + '" role="list"></div>' + back +
-        '<p>Only the name you type goes to Open-Meteo, the free weather service the TV already uses. The TV keeps the place, never a street.</p>';
+        '<p>Only the name you type goes to Open-Meteo, the free weather service the TV already uses. The TV keeps the place, never a street.</p>' + TOWN_CREDIT;
     }
     // a device (an aircon room, a camera, the switches) picks from what the TV already shows from Home
     // Assistant, handed over with the setting; with nothing there yet, where to set it up
@@ -1329,7 +1332,7 @@
     if (need === 'town') {
       var pl = s.settings && s.settings.place;
       return '<div class="q">Town (all weather widgets)</div><p class="help">' + esc(pl && pl.name ? gw('Now: {town}', { town: placeLabel(pl) }) : 'Not set yet.') + '</p>' +
-        '<input id="g-town" type="search" autocomplete="off" enterkeyhint="search" placeholder="Type at least 2 letters" aria-label="Search for your town or suburb"><div class="places" id="g-places" role="list"></div>';
+        '<input id="g-town" type="search" autocomplete="off" enterkeyhint="search" placeholder="Type at least 2 letters" aria-label="Search for your town or suburb"><div class="places" id="g-places" role="list"></div>' + TOWN_CREDIT;
     }
     if (need === 'photos') {
       var n = photoList().length;

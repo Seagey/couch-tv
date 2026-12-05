@@ -484,7 +484,7 @@ the launcher itself (`http://tvos.invalid/webdata`). The relay knows only the id
 link. The website home on a Hisense (no computer) has no relay, so Headlines and Markets say they
 need a home computer there; Scores and Commute ask their services straight from the TV.
 
-The commute's places are never in a design: from the town in Home settings, Location, to the town or
+The commute's places are never in a design: from the town set from your phone (Home settings, Set up from your phone, or Couch TV Studio), to the town or
 suburb picked in Home settings, Designs, Commute (shown while a design has the widget). The
 second is kept on the TV only (`tvhome.commute`), not in the settings the bridge keeps, and Share
 this home stops if it would send it. A design's Commute widget carries only its label, the arrive by

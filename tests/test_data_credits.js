@@ -1,6 +1,6 @@
 // 0.13.12: Open-Meteo's weather and GeoNames' places are CC BY 4.0, so Couch TV credits them where they show:
 // "Weather data by Open-Meteo.com" under the forecast, air quality and surf layers (widget-detail.js), in plain
-// text in every language; "Location data based on GeoNames" under Home settings, Location (Open-Meteo's place
+// text in every language; "Location data based on GeoNames" beside the town search (the TV's locationRows page, and the phone page) (Open-Meteo's place
 // search is built on GeoNames); and both in the README's credits and docs/PRIVACY.md.
 // node tests/test_data_credits.js
 const assert = require("assert");
@@ -33,12 +33,19 @@ const langs = JSON.parse(/^    "This week": (\{.*\}),$/m.exec(lines)[1]);
 ok(Object.keys(langs).every((k) => typeof tr[k] === "string"), "every language This week has, the credit has too");
 ok(Object.values(tr).every((s) => s.includes("Open-Meteo.com")), "every language keeps the name Open-Meteo.com");
 
-// Home settings, Location: the GeoNames credit in all 17 blocks, under the place note
+// the TV's town search page (locationRows): the GeoNames credit in all 17 blocks, under the place note
 const i18n = read("tv-home/web/i18n.js");
 const notes = (i18n.match(/^    loc_note: /mg) || []).length, credits = i18n.match(/^    loc_credit: ".*GeoNames.*",$/mg) || [];
 ok(notes === 17 && credits.length === 17, "loc_credit in every language (" + credits.length + " of " + notes + ")");
 ok(i18n.includes('    loc_credit: "Location data based on GeoNames",'), "the English line");
-ok(read("tv-home/web/app.js").includes('rows.push(info("loc-credit", t("loc_credit")));'), "Home settings, Location shows it");
+ok(read("tv-home/web/app.js").includes('rows.push(info("loc-credit", t("loc_credit")));'), "the TV town search page shows it");
+
+// the town search now lives on the phone page (on-tv/web/setup.html): the same credits sit beside all three searches
+const setup = read("on-tv/web/setup.html"), pw = read("tv-home/web/phone-words.js");
+ok((setup.match(/href="https:\/\/www\.geonames\.org\/"[^>]*>Location data based on GeoNames</g) || []).length === 2 && setup.includes("TOWN_CREDIT"), "the phone page links GeoNames beside the town card and the drawn town searches");
+ok((setup.match(/Place search by Open-Meteo\.com/g) || []).length === 2, "the phone page credits Open-Meteo's place search");
+ok((setup.match(/\+ TOWN_CREDIT/g) || []).length === 2, "the widget place search and the guided town search both add the credits");
+ok(pw.includes('"Location data based on GeoNames": {') && pw.includes('"Place search by Open-Meteo.com": {'), "the phone page's credits are translated");
 
 // README and PRIVACY
 const readme = read("README.md"), privacy = read("docs/PRIVACY.md");

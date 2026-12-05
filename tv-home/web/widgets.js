@@ -1393,7 +1393,7 @@
     if (d.wxOff) return empty(root, b, "partly-cloudy", "Weather is off on this TV", "Turn it on in Home settings, Weather");
     // a place picked for this widget: its own forecast is on its way, never the home's under its name
     if (p) return empty(root, b, "partly-cloudy", b.w < 300 ? "Getting the weather" : (p.name ? tl("Getting the weather for {place}", { place: p.name }) : "Getting the weather for this place"), "It shows here in a moment");
-    return empty(root, b, "partly-cloudy", "Set your town for the weather", "Settings (hold OK), Home settings, Location");
+    return empty(root, b, "partly-cloudy", "Set your town for the weather", "Settings (hold OK), Home settings, Set up from your phone");
   }
   R.weather = function (root, o, b, env, sh) {
     var w = weather(env, o);
@@ -1497,7 +1497,7 @@
   };
   R.sun = function (root, o, b, env) {
     var s = sunToday(env, o);
-    if (!s) return empty(root, b, "sun", "Set your town for the sun", "Settings (hold OK), Home settings, Location");
+    if (!s) return empty(root, b, "sun", "Set your town for the sun", "Settings (hold OK), Home settings, Set up from your phone");
     var at = arc(s.frac);
     add(root, [lab("sun", o.kind === "sun" ? wxHead(o, env, "Sun", b) : op(o).label || "Sun"), s.tvClock ? E("div", "cw-t23 cw-ell", "color:var(--ink)", ["By this TV's clock"]) : null, svg("0 0 300 120", "100%", "100%", [S("path", { d: "M10 110 Q150 -40 290 110", fill: "none", stroke: "rgba(255,255,255,.3)", "stroke-width": 4, "stroke-dasharray": "2 10", "stroke-linecap": "round" }),
       s.frac > 0 && s.frac < 1 ? S("circle", { cx: at.x, cy: at.y, r: 14, fill: "#ffd60a" }) : null], "flex:1;min-height:0;margin:6px 0"),
@@ -3169,7 +3169,7 @@
     if (toTv && !(cb && cb[o.id]) && !env.demo) c = { from: c.from, to: toTv, key: window.CouchWidgetWeb && c.from ? window.CouchWidgetWeb.routeKey(c.from, toTv) : null };
     if (env.demo) { v = { minutes: 16, km: 12.4 }; c = { to: { name: "work" } }; }
     else {
-      if (!c.from) { webEmpty(root, b, "location", "Set your town for the commute", "Settings (hold OK), Home settings, Location", "Set your town"); root.setAttribute("data-setup", "commute"); return null; }
+      if (!c.from) { webEmpty(root, b, "location", "Set your town for the commute", "Settings (hold OK), Home settings, Set up from your phone", "Set your town"); root.setAttribute("data-setup", "commute"); return null; }
       if (!c.to) { webEmpty(root, b, "location", "Set where you drive to", "Set where you drive to in this widget's settings: hold OK on the widget.", "Set where to"); root.setAttribute("data-setup", "commute"); return null; }
       var rec = webOf(env, "commute", c.key);
       if (rec && !rec.ok && rec.err === "empty") { webEmpty(root, b, "location", "No road route between these places", "Check where you drive to in this widget's settings: hold OK on the widget.", "No route"); return null; }

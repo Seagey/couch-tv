@@ -73,7 +73,7 @@
     else if (k === "kwretry" && window.kwArtRetry) window.kwArtRetry(n);   // a Keep watching picture is asked for again (#274)
     else if (k === "kwgone" && window.kwArtGone) window.kwArtGone(n);   // its app's banner did not come either: the title (g03)
   }, true);
-  // No place set yet (no config.json weather, nothing picked in Home settings, Location): no weather and
+  // No place set yet (no config.json weather, nothing set from the phone page or Couch TV Studio): no weather and
   // no made up town. The weather tiles ask for a town instead (widgets.js noWx), never a sample place.
   var WX_NONE = { lat: null, lon: null, place: "", timezone: "auto" };
   var WXCFG = WX_NONE;
@@ -577,7 +577,7 @@
   // HOME-DETAILS-PAYLOAD.md). What the last pack left is kept on this TV (tvhome.home.account, page
   // storage and the launcher's own store); the people go into the same list Home settings, People keeps
   // (tvhome.people.list, handed to the bridge or the on-TV app like any change made here) and the town
-  // into Home settings, Location (ST.place). Photos stay only in tvhome.home.account: never sent to a
+  // into the TV's town (ST.place, set from the phone page). Photos stay only in tvhome.home.account: never sent to a
   // bridge, never in a design, never in Share this home.
   // The record (with the photos) goes in the launcher's private store when there is one (TVOS.keepPrivate,
   // left out of Android's backups, as the things typed at home are), else this page's own storage.
@@ -1482,7 +1482,7 @@
 
   // The town as the home draws it: only the place's own name, the part before the first comma
   // ("Ballarat", never "Ballarat, City of Ballarat, Victoria, Australia": a searched name that long ran to the right edge on
-  // a TCL, 23 Nov 2026). Home settings, Location keeps the full name, so two towns of one name can be told apart.
+  // a TCL, 23 Nov 2026). The town search keeps the full name, so two towns of one name can be told apart.
   function weatherPlace() {
     return String((WXCFG && WXCFG.place) || "").split(",")[0].trim();
   }
@@ -1555,7 +1555,7 @@
         (place ? '<span class="wx-place">' + (DATE_BARS ? town(place) + bar : DOT + town(place) + DOT) + "</span>" : "") + wxIcon(w) + esc(tempText(w.temp)) +
         '<span class="ww">' + (DATE_BARS ? " " : DOT) + esc(wxText(w)) + "</span></span>" : "") +
         // no town yet (never a made up one): say once, in the weather's place, where to pick it
-        (!w && NIGHT && WX_SHOW && !CD && !wxPlaceSet() ? '<span class="wx wx-ask">' + bar + (DATE_BARS ? "" : DOT) + esc(t("wx_ask", { home: t("gear_home"), loc: t("sec_location") })) + "</span>" : "") + "</span>";
+        (!w && NIGHT && WX_SHOW && !CD && !wxPlaceSet() ? '<span class="wx wx-ask">' + bar + (DATE_BARS ? "" : DOT) + esc(t("wx_ask", { home: t("gear_home"), loc: t("sec_phone") })) + "</span>" : "") + "</span>";
     }
     var ic = $("idle-clock"), idate = $("idle-date"), iwx = $("idle-wx");
     if (ic) ic.innerHTML = clockText;

@@ -98,7 +98,7 @@ assert((english.date.innerHTML.match(/\u00a0· /g) || []).length >= 3, 'each dot
 assert(english.date.innerHTML.includes('<svg class="icon"></svg>'), 'other locales retain the existing weather icon');
 assert(!english.classes.has('weather-lines'), 'the Romanian stacked layout is not applied to other locales');
 
-// a TCL, 23 Nov 2026: a town picked by search (Home settings, Location) is kept as name and area joined,
+// a TCL, 23 Nov 2026: a town picked by search (the town search) is kept as name and area joined,
 // "Ballarat, City of Ballarat, Victoria, Australia", and ran to the right edge. The line names the town alone,
 // in a .wx-town span that ends in "..." when even that is too long (app.css)
 const ball = render('en', 'Ballarat, City of Ballarat, Victoria, Australia');
@@ -108,13 +108,13 @@ const one = render('en', 'Riverside');
 assert(one.date.innerHTML.includes('<span class="wx-town">Riverside</span>'), 'a one part name stays as it is');
 const css = fs.readFileSync(path.join(web, 'app.css'), 'utf8');
 assert(/\.wx-town \{[^}]*max-width:[^}]*text-overflow: ellipsis[^}]*white-space: nowrap/.test(css), 'a long town name ends in an ellipsis (app.css .wx-town)');
-// widgets.js and design.js draw the town alone too; Home settings, Location keeps the full name
+// widgets.js and design.js draw the town alone too; the town search page keeps the full name
 const widgets = fs.readFileSync(path.join(web, 'widgets.js'), 'utf8'), design = fs.readFileSync(path.join(web, 'design.js'), 'utf8');
 assert(/place: townOnly\(src\.place && src\.place\.name\)/.test(widgets) && /townOnly\(p\.name\)/.test(widgets), 'widgets.js: the weather and a picked town are drawn as the town alone');
 const ctx = {}; vm.runInNewContext(widgets.match(/function townOnly\(n\) \{[^\n]*\}/)[0] + "; this.t = townOnly;", ctx);
 assert.strictEqual(ctx.t('Ballarat, City of Ballarat, Victoria, Australia'), 'Ballarat');
 assert.strictEqual(ctx.t(''), '');
 assert((design.match(/h\("span", "wx-town", null, \[b\.place\]\)/g) || []).length === 3, 'design.js: the three weather styles draw the town in .wx-town');
-assert(/info\("loc-now", t\("loc_now"\), WXCFG\.place/.test(app), 'Home settings, Location: the full name');
+assert(/info\("loc-now", t\("loc_now"\), WXCFG\.place/.test(app), 'the town search page: the full name');
 
 console.log('Weather header tests passed.');

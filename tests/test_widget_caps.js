@@ -59,7 +59,7 @@ CAPS.kinds().forEach((k) => {
 // the rest; each step is one short thing to do; the words a person reads have no jargon; and every
 // menu a step names is a real one on the TV (i18n.js and app.js)
 const i18n = fs.readFileSync(path.join(web, "i18n.js"), "utf8"), appSrc = fs.readFileSync(path.join(web, "app.js"), "utf8");
-const MENUS = ["Home settings", "Location", "Search for a town or city", "Look and scenes", "Your photos", "Add photos from a USB drive or this TV",
+const MENUS = ["Home settings", "Set up from your phone", "Location", "Search for a town or city", "Look and scenes", "Your photos", "Add photos from a USB drive or this TV",
   "Add a photo from a web address", "People", "Add a person", "Apps", "Quick buttons", "Now playing card", "Clock", "More apps", "App Store", "Get a design",
   // Couch TV Studio, At home (things typed at home)
   "At home", "Write a note", "From", "Add a list", "Add an item", "Network name", "Password", "Add to the guide", "Add a calendar link", "Allow screen time", "Daily goal"];
