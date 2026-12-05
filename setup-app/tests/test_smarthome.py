@@ -363,9 +363,36 @@ class MatterTest(unittest.TestCase):
 
 
 class TofuTlsTests(unittest.TestCase):
+    @staticmethod
+    def _make_cert(cert_path, key_path, cn="127.0.0.1"):
+        import datetime
+        import ipaddress
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.x509.oid import NameOID
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+        now = datetime.datetime.now(datetime.timezone.utc)
+        cert = (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(name)
+            .public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(days=1))
+            .not_valid_after(now + datetime.timedelta(days=30))
+            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), critical=False)
+            .sign(key, hashes.SHA256())
+        )
+        with open(key_path, "wb") as f:
+            f.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
+        with open(cert_path, "wb") as f:
+            f.write(cert.public_bytes(serialization.Encoding.PEM))
+
     def test_tofu_pins_first_cert_and_rejects_mismatch(self):
         import ssl
-        import urllib.error
         with tempfile.TemporaryDirectory() as d:
             pin_file = os.path.join(d, "ha-tls-pins.json")
             from pathlib import Path
@@ -375,6 +402,105 @@ class TofuTlsTests(unittest.TestCase):
                 self.assertEqual(sh.verify_tofu_pin("homeassistant.local:8123", b"cert-v1"), fp1)
                 with self.assertRaises(ssl.SSLCertVerificationError):
                     sh.verify_tofu_pin("homeassistant.local:8123", b"cert-v2")
+
+    def test_real_tls_handshake_mismatch_proxy_bypass_ha_back_and_trust_new(self):
+        import ssl
+        from pathlib import Path
+
+        seen_requests = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                seen_requests.append((self.path, self.headers.get("Authorization")))
+                raw = b'{"message":"API running."}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                self.rfile.read(n)
+                seen_requests.append((self.path, self.headers.get("Authorization")))
+                raw = b'{"access_token":"' + ACCESS.encode() + b'"}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        with tempfile.TemporaryDirectory() as d:
+            c1, k1 = os.path.join(d, "c1.pem"), os.path.join(d, "k1.pem")
+            c2, k2 = os.path.join(d, "c2.pem"), os.path.join(d, "k2.pem")
+            self._make_cert(c1, k1)
+            self._make_cert(c2, k2)
+            pin_file = Path(os.path.join(d, "ha-tls-pins.json"))
+
+            ctx1 = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx1.load_cert_chain(c1, k1)
+            ctx2 = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx2.load_cert_chain(c2, k2)
+
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+            active_ctx = [ctx1]
+
+            class SwappingTLS:
+                pass
+
+            srv.socket = active_ctx[0].wrap_socket(srv.socket, server_side=True)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            base = f"https://127.0.0.1:{port}"
+            try:
+                with mock.patch.object(sh, "_tofu_path", return_value=pin_file), \
+                        mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9"}):
+                    # 1. First connection pins cert 1 and bypasses HTTPS_PROXY
+                    st, body = sh.http("GET", base + "/api/", headers={"Authorization": "Bearer secret-tok"})
+                    self.assertEqual(st, 200)
+                    self.assertEqual(body["message"], "API running.")
+                    self.assertEqual(len(seen_requests), 1)
+
+                    # 2. Swap server to cert 2: real TLS handshake must reject before sending Authorization header
+                    srv2 = ThreadingHTTPServer(("127.0.0.1", 0), H)
+                    srv2.socket = ctx2.wrap_socket(srv2.socket, server_side=True)
+                    t2 = threading.Thread(target=srv2.serve_forever, daemon=True)
+                    t2.start()
+                    try:
+                        # Copy pin from port 1 to port 2 to simulate same host:port with rotated cert
+                        pins = json.loads(pin_file.read_text(encoding="utf-8"))
+                        pins[f"127.0.0.1:{srv2.server_address[1]}"] = pins[f"127.0.0.1:{port}"]
+                        pin_file.write_text(json.dumps(pins), encoding="utf-8")
+                        base2 = f"https://127.0.0.1:{srv2.server_address[1]}"
+
+                        before = len(seen_requests)
+                        with self.assertRaises(TvError) as ctx:
+                            sh.http("GET", base2 + "/api/", headers={"Authorization": "Bearer secret-tok"})
+                        self.assertEqual(ctx.exception.code, "tls_pin_mismatch")
+                        self.assertEqual(len(seen_requests), before, "token must never be sent on pin mismatch")
+
+                        # 3. ha_back returns (False, message) on mismatch instead of raising TvError
+                        with sh.SM.lock:
+                            sh.SM.oauth = {"state": "st123", "base": base2, "client": "http://127.0.0.1:1/", "redirect": "http://127.0.0.1:1/ha/back", "at": 9999999999.0}
+                        ok, msg = sh.ha_back("state=st123&code=abcdefghij")
+                        self.assertFalse(ok)
+                        self.assertIn("certificate", msg.lower())
+
+                        # 4. Trust the new certificate clears the pin and allows connecting
+                        self.assertTrue(sh.forget_tls_pin(base2))
+                        st2, body2 = sh.http("GET", base2 + "/api/", headers={"Authorization": "Bearer secret-tok"})
+                        self.assertEqual(st2, 200)
+                        self.assertEqual(body2["message"], "API running.")
+                    finally:
+                        srv2.shutdown()
+                        srv2.server_close()
+            finally:
+                srv.shutdown()
+                srv.server_close()
 
     def test_http_surfaces_pin_mismatch_as_tverror(self):
         import ssl

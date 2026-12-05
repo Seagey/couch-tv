@@ -112,8 +112,7 @@ It checks for a newer version of itself (the new version must carry Couch TV's s
 ## What stays on your computer
 
 Its own folder: `~/Library/Application Support/couch-tv Setup/` on a Mac, `%APPDATA%\couch-tv Setup\`
-on Windows, `~/.local/share/couch-tv-setup/` on Linux: the key the TV allowed (`adbkey`, `adbkey.pub` and a certificate made from it), and
-`changed.json` (what it changed on which TV), and, once a TV was linked to an account, `linked-tvs.json` (which row of My
+on Windows, `~/.local/share/couch-tv-setup/` on Linux: the key the TV allowed (`adbkey`, `adbkey.pub` and a certificate made from it), `changed.json` (what it changed on which TV), `ha-tls-pins.json` (SHA-256 certificate fingerprints remembered for self-signed Home Assistant servers on your network), and, once a TV was linked to an account, `linked-tvs.json` (which row of My
 TVs it is, under a hash of the TV and the account). The downloaded apps are cached in
 `~/Library/Caches/couch-tv Setup/`, `%LOCALAPPDATA%\couch-tv Setup\Cache\` or `~/.cache/couch-tv-setup/`. Delete the folders to
 forget everything. The TV lists the key as **couch-tv-setup** under Wireless debugging, Paired

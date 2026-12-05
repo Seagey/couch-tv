@@ -214,6 +214,24 @@ def verify_tofu_pin(host_key, der_bytes):
         return fp
 
 
+def forget_tls_pin(base):
+    """Clears the stored TOFU certificate pin for a Home Assistant URL so a new certificate can be trusted."""
+    b = clean_base(base)
+    if not b:
+        return False
+    u = urllib.parse.urlsplit(b)
+    if u.scheme != "https" or not u.hostname:
+        return False
+    host_key = f"{u.hostname}:{u.port or 443}"
+    with _PIN_LOCK:
+        pins = _load_pins()
+        if host_key not in pins:
+            return False
+        pins.pop(host_key, None)
+        _save_pins(pins)
+    return True
+
+
 def _verified_ctx():
     try:
         import certifi
@@ -238,12 +256,16 @@ def _wrap_tls(host, port, timeout=10):
     except ssl.SSLCertVerificationError:
         raw.close()
         raw2 = socket.create_connection((host, port), timeout=timeout)
+        tls = None
         try:
             tls = _unverified_ctx().wrap_socket(raw2, server_hostname=host)
             verify_tofu_pin(f"{host}:{port}", tls.getpeercert(binary_form=True))
             return tls
         except Exception:
-            raw2.close()
+            if tls is not None:
+                tls.close()
+            else:
+                raw2.close()
             raise
     except Exception:
         raw.close()
@@ -275,7 +297,7 @@ def http(method, url, body=None, headers=None, form=False, timeout=8, limit=12 *
             data = json.dumps(body).encode()
             h["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, method=method, headers=h)
-    opener = urllib.request.build_opener(_NoRedirect, _TofuHTTPSHandler())
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect, _TofuHTTPSHandler())
     try:
         with opener.open(req, timeout=timeout) as r:
             raw = r.read(limit)
@@ -302,7 +324,12 @@ class WS:
         u = urllib.parse.urlsplit(base)
         port = u.port or (443 if u.scheme == "https" else 80)
         if u.scheme == "https":
-            self.s = _wrap_tls(u.hostname, port, timeout=timeout)
+            try:
+                self.s = _wrap_tls(u.hostname, port, timeout=timeout)
+            except ssl.SSLCertVerificationError as e:
+                if "pin mismatch" in str(e):
+                    raise TvError("The certificate for this Home Assistant changed. Check your network before connecting again.", "tls_pin_mismatch") from e
+                raise
         else:
             self.s = socket.create_connection((u.hostname, port), timeout=timeout)
         key = base64.b64encode(secrets.token_bytes(16)).decode()
@@ -518,17 +545,26 @@ def ha_back(query):
         SM.oauth = None
     if not code or not re.fullmatch(r"[A-Za-z0-9._-]{8,512}", code):
         return False, "Home Assistant did not sign you in. Go back to Setup and press Connect again."
-    st, t = http("POST", o["base"] + "/auth/token", {"grant_type": "authorization_code", "code": code, "client_id": o["client"]}, form=True)
+    try:
+        st, t = http("POST", o["base"] + "/auth/token", {"grant_type": "authorization_code", "code": code, "client_id": o["client"]}, form=True)
+    except TvError as e:
+        return False, str(e)
     if st != 200 or not isinstance(t, dict) or not TOKEN.fullmatch(str(t.get("access_token") or "")):
         return False, "Home Assistant did not finish the sign in. Go back to Setup and try again."
     try:
         token = make_long_lived(o["base"], t["access_token"])
     finally:
         if t.get("refresh_token"):   # the short sign in is not kept anywhere: let Home Assistant forget it
-            http("POST", o["base"] + "/auth/revoke", {"token": t["refresh_token"]}, form=True)
+            try:
+                http("POST", o["base"] + "/auth/revoke", {"token": t["refresh_token"]}, form=True)
+            except TvError:
+                pass
     if not token:
         return False, "Home Assistant signed you in, but did not make a key for Couch TV. Use a long-lived token in Setup instead."
-    ha_use(o["base"], token)
+    try:
+        ha_use(o["base"], token)
+    except TvError as e:
+        return False, str(e)
     return True, "Home Assistant is connected. Go back to Couch TV Setup."
 
 

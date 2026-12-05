@@ -1193,6 +1193,8 @@ def smart_api(name, body):
     if name == "ha-token":
         base, token = body.get("base"), body.get("token")
         return run_job("smart-ha", lambda p: smarthome.ha_use(base, token))
+    if name == "ha-trust-new":
+        return {"ok": smarthome.forget_tls_pin(body.get("base"))}
     if name == "hue":
         addr = body.get("address")
         return run_job("smart-hue", lambda p: smarthome.hue_pair(addr))

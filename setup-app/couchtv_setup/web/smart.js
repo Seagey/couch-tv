@@ -9,7 +9,7 @@
 
   function api(path, body) {
     return fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Setup-Key": KEY }, body: JSON.stringify(body || {}) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "That did not work. Try again."); return j; }); });
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var err = new Error(j.error || "That did not work. Try again."); err.code = j.code; throw err; } return j; }); });
   }
   function job(path, body) {
     return api(path, body).then(function () {
@@ -17,7 +17,7 @@
         (function tick() {
           api("/api/job").then(function (j) {
             if (j.running) return setTimeout(tick, 700);
-            if (j.error) return reject(new Error(j.error));
+            if (j.error) { var err = new Error(j.error); err.code = j.code; return reject(err); }
             resolve(j.result);
           }, reject);
         })();
@@ -26,6 +26,20 @@
   }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function say(id, t) { $(id).textContent = t || ""; }
+  function sayWithTrust(id, e, base, retry) {
+    var box = $(id);
+    box.textContent = e && e.message ? e.message : "";
+    if (e && e.code === "tls_pin_mismatch" && base) {
+      box.appendChild(document.createTextNode(" "));
+      var b = el("button", "link", "Trust the new certificate");
+      b.type = "button";
+      b.addEventListener("click", function () {
+        b.disabled = true;
+        api("/api/smart/ha-trust-new", { base: base }).then(retry, function (err) { say(id, err.message); });
+      });
+      box.appendChild(b);
+    }
+  }
   function show(step) { document.querySelectorAll("section").forEach(function (s) { s.hidden = s.dataset.step !== step; }); window.scrollTo(0, 0); var h = document.querySelector('section[data-step="' + step + '"] h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
 
   function state() { return api("/api/smart/state").then(function (s) { S = s; return s; }); }
@@ -97,11 +111,11 @@
   }
   function haToken() {
     say("sh-ha-status", "Checking...");
-    var tok = $("sh-ha-token");
-    job("/api/smart/ha-token", { base: $("sh-ha-base").value.trim(), token: tok.value.trim() }).then(function () {
+    var base = $("sh-ha-base").value.trim(), tok = $("sh-ha-token");
+    job("/api/smart/ha-token", { base: base, token: tok.value.trim() }).then(function () {
       tok.value = "";
       return state();
-    }).then(function () { show("smart"); paintFound(); say("sh-status", "Home Assistant is connected."); }, function (e) { say("sh-ha-status", e.message); });
+    }).then(function () { show("smart"); paintFound(); say("sh-status", "Home Assistant is connected."); }, function (e) { sayWithTrust("sh-ha-status", e, base, haToken); });
   }
 
   // ---- Hue, AirTouch, Matter ----
@@ -226,11 +240,13 @@
   $("sh-matter-go").addEventListener("click", matterAdd);
   $("sh-save").addEventListener("click", save);
   $("sh-done0").addEventListener("click", finish);
-  $("sh-ha-tok2-go").addEventListener("click", function () {
+  function haTok2() {
     say("sh-status", "Checking...");
-    job("/api/smart/ha-token", { base: $("sh-ha-addr").value.trim(), token: $("sh-ha-tok2").value.trim() }).then(function () { $("sh-ha-tok2").value = ""; return state(); })
-      .then(function () { paintFound(); say("sh-status", "Home Assistant is connected."); }, function (e) { say("sh-status", e.message); });
-  });
+    var base = $("sh-ha-addr").value.trim();
+    job("/api/smart/ha-token", { base: base, token: $("sh-ha-tok2").value.trim() }).then(function () { $("sh-ha-tok2").value = ""; return state(); })
+      .then(function () { paintFound(); say("sh-status", "Home Assistant is connected."); }, function (e) { sayWithTrust("sh-status", e, base, haTok2); });
+  }
+  $("sh-ha-tok2-go").addEventListener("click", haTok2);
   $("sh-done").addEventListener("click", leave);
   var go = $("smart-go"); if (go) go.addEventListener("click", function () { open("connect"); });
   window.CouchSmart = { open: open, finish: finish };
