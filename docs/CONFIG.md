@@ -433,7 +433,9 @@ OK on the card opens the whole record. It never shows pretend data. The air qual
 ask Open-Meteo's free air quality and marine services, only while one is on the home.
 A widget object with `on_home: true` sits on the usual home instead: the clock, Keep watching and the
 dock stay, the design is not a widget design, and the widget is only to look at (the remote keeps to
-the home, OK does not open it). A big one (most of the screen) goes behind the home's own parts.
+the home, OK does not open it). It counts towards what a design may cover, like a card: past about
+30% of the screen it goes behind the home's own parts, and past about 60% (with cards and words) it
+is left out. In a design that also has widgets without the flag, the remote reaches it like the others.
 
 **Things typed at home (Home settings, Designs, At home).** The Family note, List, Guest
 Wi-Fi, House guide, Agenda and Screen time widgets show what is typed on the TV itself, with the remote
