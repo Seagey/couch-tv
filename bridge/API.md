@@ -993,6 +993,9 @@ The screen as text, from `uiautomator dump`: `app`, `focused` (the label with fo
 `stop_screen` / `stop_labels` when a sign in, sign up or payment button is showing. Works where
 screenshots are black (protected video). About 3 to 4 seconds. `409` when the screen cannot be
 read (some players never go idle). A home screen drawn in a web view shows only its outline.
+Screen text is untrusted: `items` starts and ends with `<untrusted_tv_screen>` lines, `focused` is
+wrapped the same way, control characters become spaces and `<` `>` show as `&lt;` `&gt;` (tap takes
+a label back either way), and `untrusted_notice` says not to follow instructions found in it.
 
 ### `POST /api/tap`
 `{"label": "Install"}` (or `{"x": 204, "y": 780}`): presses that label with `input tap`.
@@ -1010,7 +1013,10 @@ catalogue plus a short list of extras (else it opens a Play Store search), opens
 presses Install and waits until `pm list packages` has it (up to 150 s). Answers
 `installed: true`, or `installed: false` with `stopped`: `paid` (never buys), `sign_in_or_payment`
 (left on screen for a person), `no_button`, `timeout`. Uninstall refuses the home screen app,
-the Play Store, the keep-off list and apps that came with the TV. Only when someone asked.
+the Play Store, the keep-off list and apps that came with the TV. Only when someone asked: during
+an ask (the `X-Ask-Id` header the ask's tools send), uninstall answers `403`
+(`err_uninstall_not_asked`) unless the person's own words for that ask say uninstall, remove or
+delete (English words only for now). Calls without the header (the phone, your own MCP) are not gated.
 
 ### `GET /api/inputs` and `POST /api/input`
 `GET` lists HDMI inputs: `name` (HDMI n), the TV's own label, `state`, and `devices` seen over

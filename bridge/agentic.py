@@ -155,7 +155,9 @@ async def h_ui(request):
 
 async def h_tap(request):
     data = await S.body(request)
-    label = (data.get("label") or "").strip()
+    # ui() shows < and > in screen text as &lt; and &gt; (ui_summary), so a label copied from it
+    # ("Next &gt;") is read back as the screen has it before matching.
+    label = (data.get("label") or "").strip().replace("&lt;", "<").replace("&gt;", ">")
     items = await ui_items()
     target = None
     if label:
@@ -363,7 +365,7 @@ def _ask_allows_uninstall(request):
     if not ask_id:
         return True
     cl = getattr(S, "claude", None)
-    prompts = getattr(cl, "ask_prompts", None) if cl else None
+    prompts = getattr(cl, "prompts_by_ask", None) if cl else None
     if not isinstance(prompts, dict):
         return False
     prompt = prompts.get(ask_id)

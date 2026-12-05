@@ -32,7 +32,7 @@ class AskPromptInjectionTests(unittest.TestCase):
 
     def test_uninstall_blocked_during_ask_unless_user_asked(self):
         req = make_mocked_request("POST", "/api/uninstall", headers={"X-Ask-Id": "ask1", "Content-Type": "application/json"})
-        with patch.dict(claude.ask_prompts, {"ask1": "what is on screen right now"}, clear=True):
+        with patch.dict(claude.prompts_by_ask, {"ask1": "what is on screen right now"}, clear=True):
             with self.assertRaises(server.ApiError) as ctx:
                 asyncio.run(agentic.h_uninstall(req))
         self.assertEqual(ctx.exception.status, 403)
@@ -46,13 +46,43 @@ class AskPromptInjectionTests(unittest.TestCase):
         async def fake_packages():
             return set()
 
-        with patch.dict(claude.ask_prompts, {"ask2": "uninstall Netflix please"}, clear=True), \
+        with patch.dict(claude.prompts_by_ask, {"ask2": "uninstall Netflix please"}, clear=True), \
                 patch.object(server, "body", fake_body), \
                 patch.object(agentic, "_packages", fake_packages):
             with self.assertRaises(server.ApiError) as ctx:
                 asyncio.run(agentic.h_uninstall(req))
             # Passes the 403 Ask-intent gate and reaches 404 unknown app
             self.assertEqual(ctx.exception.status, 404)
+
+    def test_tap_takes_a_label_as_ui_shows_it(self):
+        # ui() shows "Next >" as "Next &gt;"; tap with that label still presses "Next >".
+        screen = [{"label": "Next >", "focused": False, "clickable": True, "x": 10, "y": 20},
+                  {"label": "< Back", "focused": False, "clickable": True, "x": 30, "y": 40}]
+        shown = [agentic._clean_screen_text(i["label"]) for i in screen]
+        self.assertEqual(shown, ["Next &gt;", "&lt; Back"])
+        for label, want in zip(shown, screen):
+            taps = []
+
+            async def adb(*args, **kw):
+                taps.append(args)
+                return ""
+
+            async def body(_r, label=label):
+                return {"label": label}
+
+            async def items():
+                return screen
+
+            async def no_wait(*_):
+                pass
+
+            s = SimpleNamespace(body=body, tv=SimpleNamespace(adb=adb), ApiError=server.ApiError,
+                                ok=lambda **kw: {"ok": True, **kw}, record_action=lambda *a, **k: None)
+            with patch.object(agentic, "S", s), patch.object(agentic, "ui_items", items), \
+                    patch.object(agentic.asyncio, "sleep", no_wait):
+                got = asyncio.run(agentic.h_tap(None))
+            self.assertEqual(got["tapped"], want["label"])
+            self.assertEqual((got["x"], got["y"], len(taps)), (want["x"], want["y"], 1))
 
     def test_claude_system_prompt_marks_ui_untrusted(self):
         self.assertIn("<untrusted_tv_screen>", claude.ASK_SYSTEM)
