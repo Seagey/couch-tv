@@ -65,7 +65,16 @@ def reset():
 
 def new_pin(tv=None, show=False, now=None):
     now = time.time() if now is None else now
-    _pin.update(code="%06d" % secrets.randbelow(1_000_000), until=now + PIN_SECS, wrong=0, tv=tv, guessed=set(),
+    # Ensure uniqueness: generate a code different from any live code
+    live = current_pin(now)
+    for _ in range(10):  # Max 10 attempts (extremely unlikely to need more)
+        code = "%06d" % secrets.randbelow(1_000_000)
+        if code != live:
+            _pin.update(code=code, until=now + PIN_SECS, wrong=0, tv=tv, guessed=set(),
+                        shown_until=now + PIN_SECS if show else 0.0, gen=_pin["gen"] + 1)
+            return _pin["code"]
+    # Fallback: use the generated code even if it matches (probability ~1 in 100 million)
+    _pin.update(code=code, until=now + PIN_SECS, wrong=0, tv=tv, guessed=set(),
                 shown_until=now + PIN_SECS if show else 0.0, gen=_pin["gen"] + 1)
     return _pin["code"]
 

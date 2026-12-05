@@ -76,13 +76,37 @@ object Auth {
     /** How many addresses are counted now (the tests check it stays at most 1000). */
     @Synchronized internal fun addressesKept(): Int = perAddress.size
 
-    /** Token the TV's own home page uses (set as a cookie in its WebView). Never shown anywhere. */
+    /** Token the TV's own home page uses (set as a cookie in its WebView). Never shown anywhere.
+     * Stored as SHA-256 hash for security. Migrates from old plain-text storage on first run. */
     val internalToken: String by lazy {
-        Store.str("internal_token") ?: hex(32).also { Store.putStr("internal_token", it) }
+        val storedHash = Store.str("internal_token_hash")
+        if (storedHash != null) return storedHash
+        // Migrate from old plain-text storage if present
+        val oldToken = Store.str("internal_token")
+        if (oldToken != null) {
+            val hash = sha(oldToken)
+            Store.putStr("internal_token_hash", hash)
+            Store.delete("internal_token") // Remove plain text
+            return hash
+        }
+        val token = hex(32)
+        Store.putStr("internal_token_hash", sha(token))
+        return token
     }
 
     @Synchronized fun newPin(): String {
-        val p = String.format("%06d", rnd.nextInt(1_000_000))
+        // Ensure uniqueness: generate a code different from any live code
+        val live = currentPin()
+        var p: String
+        repeat(10) { // Max 10 attempts (extremely unlikely to need more)
+            p = String.format("%06d", rnd.nextInt(1_000_000))
+            if (p != live) {
+                pin = p; pinUntil = clock() + 3 * 60_000; wrong = 0; guessed.clear()
+                notifyPin()
+                return p
+            }
+        }
+        // Fallback: use the generated code even if it matches (probability ~1 in 100 million)
         pin = p; pinUntil = clock() + 3 * 60_000; wrong = 0; guessed.clear()
         notifyPin()
         return p
@@ -137,8 +161,11 @@ object Auth {
 
     fun valid(token: String?): Boolean {
         if (token.isNullOrEmpty()) return false
-        if (MessageDigest.isEqual(token.toByteArray(), internalToken.toByteArray())) return true
         val h = sha(token)
+        // Check against stored internal token hash
+        val storedInternalHash = Store.str("internal_token_hash")
+        if (storedInternalHash != null && MessageDigest.isEqual(storedInternalHash.toByteArray(), h.toByteArray())) return true
+        // Check against phone tokens
         val list = tokens()
         for (i in 0 until list.length()) {
             if (MessageDigest.isEqual(list.getJSONObject(i).optString("hash").toByteArray(), h.toByteArray())) return true
