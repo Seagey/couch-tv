@@ -1121,8 +1121,11 @@
       // right edge: widen it by the same amount, so it still runs to the usual right margin
       if (key === "keep_watching" && !e.compact && (m.s !== 1 || m.x !== 0)) {
         var kwW = function (inset) { return "{right:auto;width:calc((100vw - " + inset + " - " + vw(m.x) + ") / " + m.s + ")}"; };
-        out.push(H + ".theme-night " + PARTS[key].sel + kwW("2 * var(--safe-x)"));
-        out.push(H + ":not(.theme-night) " + PARTS[key].sel + kwW("var(--safe-x)"));
+        // only where the row keeps the standard left and right: the music card layouts, the loop look and
+        // right to left languages place it themselves (app.css), and this width would push it off the screen
+        var std = ":not(.spotify-row):not(.spotify-align-center):not(.spotify-align-dock-center):not(.theme-loop):not([dir=rtl])";
+        out.push(H + ".theme-night" + std + " " + PARTS[key].sel + kwW("2 * var(--safe-x)"));
+        out.push(H + ":not(.theme-night)" + std + " " + PARTS[key].sel + kwW("var(--safe-x)"));
       }
       out.push(common(sel, e));
     });

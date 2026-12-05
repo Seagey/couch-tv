@@ -214,8 +214,9 @@ assert.strictEqual(typeof sandbox.window.CouchDesign.css, "function");
 {
   // a smaller Keep watching still runs to the usual right margin: the row is widened by the scale
   const kw = cssOf({ elements: { keep_watching: { scale: 0.82 } } });
-  assert.ok(kw.includes("html.cd.theme-night #shelf-section{right:auto;width:calc((100vw - 2 * var(--safe-x) - 0vw) / 0.82)}"), "night: widened by the scale");
-  assert.ok(kw.includes("html.cd:not(.theme-night) #shelf-section{right:auto;width:calc((100vw - var(--safe-x) - 0vw) / 0.82)}"), "other looks: their own right edge");
+  const std = ":not(.spotify-row):not(.spotify-align-center):not(.spotify-align-dock-center):not(.theme-loop):not([dir=rtl])";
+  assert.ok(kw.includes("html.cd.theme-night" + std + " #shelf-section{right:auto;width:calc((100vw - 2 * var(--safe-x) - 0vw) / 0.82)}"), "night: widened by the scale, standard layouts only");
+  assert.ok(kw.includes("html.cd:not(.theme-night)" + std + " #shelf-section{right:auto;width:calc((100vw - var(--safe-x) - 0vw) / 0.82)}"), "other looks: their own right edge");
   assert.ok(/width:calc\(\(100vw - 2 \* var\(--safe-x\) - 5\.2083vw\) \/ 1\)/.test(cssOf({ elements: { keep_watching: { x: 100 } } })), "moved right: narrower by the move");
   assert.ok(!/#shelf-section\{right:auto/.test(cssOf({ elements: { keep_watching: { y: 12 } } })), "only moved up or down: width as it was");
   assert.ok(!/#shelf-section\{right:auto/.test(cssOf({ elements: { keep_watching: { scale: 0.82, compact: "one" } } })), "compact keeps its own width");
