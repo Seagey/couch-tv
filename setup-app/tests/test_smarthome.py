@@ -362,6 +362,30 @@ class MatterTest(unittest.TestCase):
         self.assertEqual(e.exception.code, "matter_node")
 
 
+class TofuTlsTests(unittest.TestCase):
+    def test_tofu_pins_first_cert_and_rejects_mismatch(self):
+        import ssl
+        import urllib.error
+        with tempfile.TemporaryDirectory() as d:
+            pin_file = os.path.join(d, "ha-tls-pins.json")
+            from pathlib import Path
+            with mock.patch.object(sh, "_tofu_path", return_value=Path(pin_file)):
+                fp1 = sh.verify_tofu_pin("homeassistant.local:8123", b"cert-v1")
+                self.assertEqual(fp1, hashlib.sha256(b"cert-v1").hexdigest())
+                self.assertEqual(sh.verify_tofu_pin("homeassistant.local:8123", b"cert-v1"), fp1)
+                with self.assertRaises(ssl.SSLCertVerificationError):
+                    sh.verify_tofu_pin("homeassistant.local:8123", b"cert-v2")
+
+    def test_http_surfaces_pin_mismatch_as_tverror(self):
+        import ssl
+        import urllib.error
+        err = urllib.error.URLError(ssl.SSLCertVerificationError("TLS certificate pin mismatch for homeassistant.local:8123"))
+        with mock.patch("urllib.request.OpenerDirector.open", side_effect=err):
+            with self.assertRaises(TvError) as ctx:
+                sh.http("GET", "https://homeassistant.local:8123/api/")
+        self.assertEqual(ctx.exception.code, "tls_pin_mismatch")
+
+
 sh._real_http = sh.http
 
 if __name__ == "__main__":
