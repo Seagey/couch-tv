@@ -73,7 +73,9 @@ and changes its `town`. The Couch TV home has to be open on the TV; if it is not
 
 ## Plain HTTP (any program)
 
-Every call carries `Authorization: Bearer <pairing key>` when the TV app or bridge has one.
+Every call carries `Authorization: Bearer <pairing key>` when the TV app or bridge has one. On the TV app,
+every POST also carries `Content-Type: application/json` (else it answers 415), and the address is the TV's
+IP address or a home network name ending in `.local`, `.lan` or `.home.arpa` (any other name answers 403).
 
 ```
 POST /api/say/message   {"text": "Dinner is ready", "from": "Claude", "seconds": 30}

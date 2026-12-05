@@ -600,4 +600,25 @@ class PhoneServerTest {
         assertFalse(PhoneServer.PORT + 1 in HaServer.PORTS)
         assertEquals(8, HaServer.PORTS.count())
     }
+
+    @Test fun spoofedRemoteAddrHeaderCannotBypassPairingRateLimit() {
+        val pin = srv.auth.newPin()
+        for (i in 1..5) {
+            val c = URL("http://127.0.0.1:$port/api/pair").openConnection() as HttpURLConnection
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Remote-Addr", "203.0.113.$i")
+            val wrong = "%06d".format((pin.toInt() + i) % 1_000_000)
+            c.outputStream.use { it.write("""{"pin":"$wrong"}""".toByteArray()) }
+            assertEquals(401, c.responseCode)
+        }
+        val c6 = URL("http://127.0.0.1:$port/api/pair").openConnection() as HttpURLConnection
+        c6.requestMethod = "POST"
+        c6.doOutput = true
+        c6.setRequestProperty("Content-Type", "application/json")
+        c6.setRequestProperty("Remote-Addr", "203.0.113.99")
+        c6.outputStream.use { it.write("""{"pin":"000000"}""".toByteArray()) }
+        assertEquals(429, c6.responseCode)
+    }
 }

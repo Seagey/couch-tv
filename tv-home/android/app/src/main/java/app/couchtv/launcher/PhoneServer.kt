@@ -57,6 +57,20 @@ class PhoneServer(private val host: Host, val auth: PhoneAuth, port: Int) : Nano
     class Refused(val status: Int, message: String) : Exception(message)
 
     @Volatile private var lastPinStart = 0L
+    private val peerIp = ThreadLocal<String?>()
+
+    override fun createClientHandler(finalAccept: java.net.Socket, inputStream: InputStream): ClientHandler {
+        // written the way NanoHTTPD writes it (any loopback is "127.0.0.1")
+        val addr = finalAccept.inetAddress?.let { if (it.isLoopbackAddress || it.isAnyLocalAddress) "127.0.0.1" else it.hostAddress }
+        return object : ClientHandler(inputStream, finalAccept) {
+            override fun run() {
+                peerIp.set(addr)
+                try { super.run() } finally { peerIp.remove() }
+            }
+        }
+    }
+
+    private fun realPeerIp(s: IHTTPSession): String? = peerIp.get() ?: s.remoteIpAddress
 
     override fun serve(s: IHTTPSession): Response = try {
         val uri = s.uri
@@ -115,7 +129,7 @@ class PhoneServer(private val host: Host, val auth: PhoneAuth, port: Int) : Nano
                 ownHost(s)
                 val b = readJson(s, 4 * 1024)
                 checkLock()
-                val addr = s.headers["remote-addr"]
+                val addr = realPeerIp(s)
                 if (auth.addressLimited(addr)) throw Refused(429, "Too many wrong codes from this phone. Wait 10 min, then try again.")
                 Thread.sleep(400)   // slows guessing a little more
                 val before = auth.currentPin()
