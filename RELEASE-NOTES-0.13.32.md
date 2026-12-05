@@ -11,7 +11,6 @@
 
 ### Couch TV Setup and the Helper
 - **A wake is not lost.** If the link to the TV drops again before Couch TV opens, the Helper still counts it as a wake the next time it reaches the TV, and after a restart it still takes the longer look.
-
 - **Windows: a refused key says so.** When the TV refuses the computer's key, Couch TV Setup on Windows now says to pair again, instead of saying the TV may be asleep.
 
 ### The bridge (option B)

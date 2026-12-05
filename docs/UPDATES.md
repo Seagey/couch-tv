@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.32**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.33**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 6 December 2026: release 0.13.33, the town hint points to your phone, and safer links at home
+
+With no town set, the date line now says to pick it in Home settings, Set up from your phone (the Location page left the TV in 0.13.16), and the weather, sun and commute widgets and their steps say the same, in every language. Adding photos skips Android TV's empty file picker. A widget marked to sit on the usual home keeps the clock, Keep watching and the dock. The TV app's web servers check where each request comes from, the computer's ADB key can only be read by your own user, Couch TV Setup remembers a self-signed Home Assistant certificate and warns if it changes, and the phone page's town search credits Open-Meteo and GeoNames. [Release notes](../RELEASE-NOTES-0.13.33.md).
 
 ### 5 December 2026: release 0.13.32, rain and snow all the time, and a QR code for Couch TV Setup
 
