@@ -643,7 +643,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         }
         // The phone's Home settings page changes only the keys it names (null takes one out), so a
         // town picked on the phone never undoes a look picked on the TV. Same keys and shapes as the
-        // home's own Home settings (app.js ST); "place" is the home's Location, {name, area, lat, lon, timezone}.
+        // home's own Home settings (app.js ST); "place" is the home's town (set from the phone page, Studio or the account page), {name, area, lat, lon, timezone}.
         b.optJSONObject("settings_patch")?.let { p ->
             val keys = p.keys().asSequence().toList()
             keys.forEach { k -> if (k !in PATCH_KEYS) throw ApiError(400, "$k is not changed from the phone") }

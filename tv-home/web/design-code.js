@@ -128,7 +128,7 @@
   // kids flag, a colour, a small photo), the town and the guest Wi-Fi. It is untrusted like the rest of the answer: read
   // here into a plain, checked copy or dropped. It is never part of the design, so no export or share of
   // the design can carry it. The store hands it over once (the first fetch of the code), so the TV keeps
-  // it: held here (HOME_KEY) until app.js applies it to Home settings, People and Location.
+  // it: held here (HOME_KEY) until app.js applies it to Home settings, People and the home's town.
   var HOME_KEY = "couchtv.home.pack", PHOTO_MAX = 56000;   // 40 KB of JPEG as base64, plus a little
   function num(v, lo, hi) { return typeof v === "number" && isFinite(v) && v >= lo && v <= hi; }
   function round2(v) { return Math.round(v * 100) / 100; }
@@ -542,7 +542,7 @@
   // does (app.js newPersonId), so a person who lost the mark on the way through a bridge is still known.
   function fromAccount(p) { return !!p && (p.src === "account" || (typeof p.id === "string" && p.id.indexOf("p_") === 0)); }
   // What the TV keeps after a pack, worked out without touching anything (app.js stores the answer).
-  // now: { people: the TV's list [{id, name, kid?, colour?, guest?, src?}], place: Home settings' Location
+  // now: { people: the TV's list [{id, name, kid?, colour?, guest?, src?}], place: the home's town
   // (or null), account: what the last pack left ({ rev, people: [{id, name, kids, colour, photo}], town })
   // or null }. Answers null when the pack is older than the one already applied, else { people, place,
   // account }: the account's people first, in its order, then the ones added on this TV; the account wins

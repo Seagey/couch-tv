@@ -2495,7 +2495,7 @@ def _write_settings(settings):
 
 def settings_patch(p):
     """The phone's change to Home settings: only the keys it names (null takes one out), so a town picked
-    on the phone never undoes a look picked on the TV. "place" is the home's Location, as the TV saves it."""
+    on the phone never undoes a look picked on the TV. "place" is the home's town, as the TV saves it (set from the phone, Studio or the account page)."""
     if not isinstance(p, dict) or not p:
         raise ApiError(400, "settings_patch must be an object", key="err_body_must_be_json_object")
     for k in p:
@@ -2996,7 +2996,7 @@ _weather_by_town = {}   # a TV whose town was picked in Home settings (the TV or
 
 
 def tv_town():
-    """This TV's town from its Home settings (the TV's Location, or the phone's Home settings page), else None:
+    """This TV's town from its Home settings (the town set from the phone page, Couch TV Studio or the account page), else None:
     Roku and Apple TV read the weather from here, so a town picked on the phone reaches them too."""
     pl = home_settings()["settings"].get("place")
     if isinstance(pl, dict) and _num(pl.get("lat"), -90, 90) and _num(pl.get("lon"), -180, 180):

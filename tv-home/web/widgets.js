@@ -3157,7 +3157,7 @@
     webBody(root, a, [webHead(null, V.name, a), V.stale ? line("Not updated lately", 24, "color:var(--sub)", a, 3) : V.none ? line(V.none, 24, "color:var(--sub)", a, 3) : null, E("div", "", "height:12px;flex:none")].concat(V.quotes.slice(0, n).map(function (x, i) { return quoteRow(x, a, V.price, i === 0); })));
   };
 
-  // Commute: the usual drive between the two places kept on this TV (Home settings: Location, and
+  // Commute: the usual drive between the two places kept on this TV (the home's town, set from the phone, Studio or the account page, and
   // the widget's own settings, Where to), by road from OpenStreetMap through OSRM (widget-web.js); no live
   // traffic. The design only says when to arrive (opts.arrive_h, arrive_m), the minutes to spare and
   // its label: never a place.

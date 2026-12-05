@@ -828,7 +828,7 @@
     (p.add || []).forEach(function (a) { fetchAccountPhoto(a.pid, a.url, a.taken); });
     return changed;
   }
-  // what mergeHome worked out, kept: the record (with the photos), the town in Location, the guest Wi-Fi in At home, and (pack v2) the
+  // what mergeHome worked out, kept: the record (with the photos), the home's town (from the phone, Studio or the account page), the guest Wi-Fi in At home, and (pack v2) the
   // details in At home, the account's photos and the keys. The people are the caller's (the list on screen changes differently at start and later).
   function keepHome(r) {
     var prevDetails = ACCOUNT && ACCOUNT.details || null;
@@ -11007,7 +11007,7 @@
   }
   function webChanged() { clearTimeout(webTimer); webTimer = setTimeout(function () { if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("web"); }, 150); }
   // The commute's two places, never in a design or on couch-tv servers (a widget's own ride Home settings to the bridge or the TV app; the 0.13.8 one stays on the TV): from
-  // the town set in Location (or config.json's weather place), to the place picked in Home settings,
+  // the home's town (set from the phone, Studio or the account page, or config.json's weather place), to the place picked in Home settings,
   // Couch TV Studio, Commute. Both are towns or suburbs from the place search, about a kilometre wide.
   // w: one Commute widget (the web loader asks for each: widget-web.js places(w)); none: the first one
   function commutePlaces(w) {
@@ -11480,7 +11480,7 @@
     rows.push(info("w-kept", "Kept in this TV's Home settings (and the home computer, if this TV has one). Never in a design, never sent to Couch TV."));
     return rows;
   }
-  // a place setting: the town search (the same one as Location), kept in Home settings (the TV, and the computer at home or the TV app), never in a design or on couch-tv servers
+  // a place setting: the town search (the same Open-Meteo search the phone page uses), kept in Home settings (the TV, and the computer at home or the TV app), never in a design or on couch-tv servers
   var WPLACE = { key: "", q: "", list: null, busy: false, err: false }, wgeoTimer = null, wgeoTicket = 0;
   function placeRows(w, s, rows) {
     var own = cleanPlace(wsOf(w.key)[s.key]) || (w.kind === "commute" && s.key === "to" ? cleanPlace(kept("tvhome.commute")) : null), pk = w.key + ":" + s.key, g = WPLACE.key === pk ? WPLACE : { key: pk, q: "", list: null, busy: false, err: false };
@@ -11501,6 +11501,7 @@
         WPLACE.list = null; WPLACE.q = "";
       } });
     });
+    rows.push(info("loc-credit", t("loc_credit")));
     if (own) rows.push({ kind: "action", key: "wp-town:" + s.key, label: s.key === "to" ? "Forget where you drive to" : "Use your home's town instead", act: function () { wsSet(w.key, s.key, null); if (w.kind === "commute" && s.key === "to") { keep("tvhome.commute", null); webChanged(); } SET.msg = s.key === "to" ? "Forgotten." : w.name + " uses your home's town again."; } });
   }
   function findWidgetPlace(key, q, go) {

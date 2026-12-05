@@ -426,11 +426,18 @@ Team roles:
   requests, and Seagey reviews each one before it is merged.
 - Approvers: [Seagey](https://github.com/Seagey) approves each signing request by hand.
 
-Privacy: what Couch TV and Couch TV Setup send, and to where, is in [docs/PRIVACY.md](docs/PRIVACY.md) and on
-[couchtv.joshuaseage.com/privacy](https://couchtv.joshuaseage.com/privacy/). Couch TV Setup talks to your TV on your own
-Wi-Fi and to GitHub to get Couch TV. It talks to anything else only when you ask it to: Couch TV Studio when you sign in to
-your account, Open-Meteo when you search for your town, nodejs.org when you set up Matter, and the AI service whose key you
-type in, if you add one.
+Privacy: Couch TV's privacy policy is on [couchtv.joshuaseage.com/privacy](https://couchtv.joshuaseage.com/privacy/), and
+[docs/PRIVACY.md](docs/PRIVACY.md) lists what the TV home and the home computer part fetch, and from where. Couch TV Setup
+talks to your TV on your own Wi-Fi and to GitHub to get Couch TV. The rest happens only after you choose it:
+
+- **Your Couch TV account**, when you sign in. After that, Setup also tells your account the names of the AirPlay speakers
+  it finds on your Wi-Fi, and an AI key you type in is kept in your account, not sent to the AI service by Setup.
+- **Other devices on your Wi-Fi** (Home Assistant, Hue, Sonos, Chromecast), when you press Connect everything or set up
+  Smart home.
+- **Open-Meteo**, when you search for your town, and **nodejs.org**, when you set up Matter.
+- **Couch TV Helper**, when you keep it on. It runs Couch TV's home computer part, which fetches what your widgets show
+  (weather, shows, news and the rest) from the services listed in [docs/PRIVACY.md](docs/PRIVACY.md). Switch the Helper
+  off in Setup to stop it.
 
 ## Credits
 

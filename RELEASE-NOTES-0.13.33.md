@@ -3,7 +3,7 @@
 ### On the TV
 - **Pick your town on your phone.** With no town set, the date line said "Weather: pick your town in Home settings, Location". That page left the TV in 0.13.16. It now says "Home settings, Set up from your phone", in every language. The empty weather, sun and commute widgets and their setup steps say the same.
 - **Adding photos on Android TV.** Some TVs answered with "You don't have an app that can do this". Couch TV now skips that empty picker and opens the one that works.
-- **Designs:** a widget marked to sit on the usual home keeps the clock, Keep watching and the dock, and a scaled Keep watching row still reaches the right edge.
+- **Designs:** a widget marked to sit on the usual home keeps the clock, Keep watching and the dock, and a scaled Keep watching row keeps its right margin.
 - A TV id with a number in it (tv2) is read in full.
 
 ### Safety

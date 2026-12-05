@@ -193,8 +193,18 @@ each language: [Languages](#languages).
 
 ### Location
 
-Type a town or city with the TV's on-screen keyboard (or the phone remote's Type), and pick it from
-the places found. It sets the weather's place and time zone.
+The TV's Home settings have no Location page. You set your town on your phone, in Couch TV Studio or
+on your account page, and it reaches the TV:
+
+- **From your phone:** in Home settings, open **Set up from your phone**, scan the code and pick your
+  town on the page that opens.
+- **In Couch TV Studio:** tap a weather widget, open **Your details**, pick your town, then choose
+  **Send to my TV**.
+- **On your account page:** sign in at couchtv.joshuaseage.com/account, open **Your home** and pick
+  your town.
+
+A widget's own Place, Beach or Where to setting on the TV still lets you search for a town with the
+on-screen keyboard. Your town sets the weather's place and time zone.
 
 The place search is Open-Meteo's, free and with no key. Each place shows what it belongs to (its
 municipality, province or county, and region), so towns with the same name can be told apart; in
@@ -210,8 +220,8 @@ Open-Meteo is the only weather provider for now. Since 0.13: **Ambient weather
 effects** (light rain, snow and fog over the scenes), off to start.
 
 **Shabbat times** (off to start): a card at the start of the Keep watching row with this week's candle
-lighting, then havdalah and the parsha (or the Yom Tov, in a week without one). It uses the town set
-under Location, so there is nothing else to set up, and the TV asks
+lighting, then havdalah and the parsha (or the Yom Tov, in a week without one). It uses the town you set
+for your home (on your phone, in Studio or on your account page), so there is nothing else to set up, and the TV asks
 [Hebcal](https://www.hebcal.com/shabbat) itself once an hour (18 minutes before
 sunset; no computer needed). The times are the town's own, whatever zone the TV is in, and follow the
 12 or 24 hour clock. Or `home.shabbat: true` in `config.json`. Shabbat times by Hebcal.com (CC BY 4.0).

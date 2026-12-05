@@ -38,13 +38,21 @@ const i18n = read("tv-home/web/i18n.js");
 const notes = (i18n.match(/^    loc_note: /mg) || []).length, credits = i18n.match(/^    loc_credit: ".*GeoNames.*",$/mg) || [];
 ok(notes === 17 && credits.length === 17, "loc_credit in every language (" + credits.length + " of " + notes + ")");
 ok(i18n.includes('    loc_credit: "Location data based on GeoNames",'), "the English line");
-ok(read("tv-home/web/app.js").includes('rows.push(info("loc-credit", t("loc_credit")));'), "the TV town search page shows it");
+const appJs = read("tv-home/web/app.js"), pr0 = appJs.indexOf("function placeRows("), pr1 = appJs.indexOf("function findWidgetPlace(");
+ok(pr0 > 0 && pr1 > pr0 && appJs.slice(pr0, pr1).includes('rows.push(info("loc-credit", t("loc_credit")));'), "the TV's town search (a widget's Place, Beach or Where to, placeRows) shows it");
 
 // the town search now lives on the phone page (on-tv/web/setup.html): the same credits sit beside all three searches
 const setup = read("on-tv/web/setup.html"), pw = read("tv-home/web/phone-words.js");
 ok((setup.match(/href="https:\/\/www\.geonames\.org\/"[^>]*>Location data based on GeoNames</g) || []).length === 2 && setup.includes("TOWN_CREDIT"), "the phone page links GeoNames beside the town card and the drawn town searches");
 ok((setup.match(/Place search by Open-Meteo\.com/g) || []).length === 2, "the phone page credits Open-Meteo's place search");
-ok((setup.match(/\+ TOWN_CREDIT/g) || []).length === 2, "the widget place search and the guided town search both add the credits");
+{
+  // every town search on the page (each fetch of the geocoding API) must have its credits: the card has them as plain
+  // markup, every other search adds TOWN_CREDIT (the widget place search, the guided town search, the guided place setting)
+  const searches = (setup.match(/fetch\('https:\/\/geocoding-api\.open-meteo\.com/g) || []).length;
+  const cardCredits = (setup.match(/^\s*<p class="credit">/mg) || []).length, added = (setup.match(/\+ TOWN_CREDIT/g) || []).length;
+  ok(searches >= 4 && cardCredits + added === searches, "every town search has the credits (" + searches + " searches, " + cardCredits + " in the card, " + added + " added)");
+  ok(/\.credit\s*\{[^}]*color:\s*var\(--dim\)/.test(setup) && /\.credit\s*\{[^}]*font-size:\s*1[0-3]px/.test(setup),"the credit line has a quiet small style");
+}
 ok(pw.includes('"Location data based on GeoNames": {') && pw.includes('"Place search by Open-Meteo.com": {'), "the phone page's credits are translated");
 
 // README and PRIVACY

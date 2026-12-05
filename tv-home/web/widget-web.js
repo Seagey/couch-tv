@@ -299,7 +299,7 @@
 
   // ---------------- the commute: OSRM's public route server (free, no key, open to web pages) ----------------
   // The usual drive by road, from OpenStreetMap: no live traffic (traffic needs a paid map service).
-  // The two places are kept on the TV only (Home settings: the town in Location, and Commute, where to),
+  // The two places are kept on the TV only (Home settings: the home's town, set from the phone, Studio or the account page, and Commute, where to),
   // never in a design; both are sent rounded to about a kilometre, the suburb, never the house. The
   // demo server asks for light use and credit to OpenStreetMap: one request when the places change,
   // then every 6 hours.

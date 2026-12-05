@@ -108,9 +108,15 @@
   function inStudio(what) { return ["Open your design in Couch TV Studio on your phone.", "Tap the widget, then " + what + ".", SEND]; }
   var TOWN = [OPEN, "Pick Set up from your phone and press OK.", "Scan the code with your phone, then search for your town and pick it.", "The weather shows within a minute. Or in Couch TV Studio: tap the widget, then Your details."];
   // a weather widget can also have a place of its own (its Place setting, Hold OK on the widget)
-  var TOWN_OWN = TOWN.concat(["Or for this widget only: hold OK on it, pick Edit on the TV, then Place."]);
+  // a Samsung, LG or VIDAA TV with no home computer shows no code under Set up from your phone (phoneLinkFn is null there),
+  // so its steps lead with Couch TV Studio or the account page and only mention the code if the TV shows one
+  var CODE_IF = "If your TV shows a code under Home settings, Set up from your phone, you can scan it with your phone instead.";
+  var TOWN_WEB = ["In Couch TV Studio on your phone, tap the widget, then Your details, and pick your town.", SEND, "Or sign in at couchtv.joshuaseage.com/account, open Your home and pick your town.", CODE_IF];
+  function both(android, web, extra) { extra = extra || []; return { android: android.concat(extra), web: web.concat(extra), vidaa: web.concat(extra) }; }
+  var TOWN_OWN = both(TOWN, TOWN_WEB, ["Or for this widget only: hold OK on it, pick Edit on the TV, then Place."]);
   var BEACH = [OPEN, "Pick Set up from your phone and press OK.", "Scan the code with your phone, then search for the beach town nearest you and pick it.", "The swell shows within a minute (inland towns have no swell). Or in Couch TV Studio: tap the widget, then Your details."];
-  var BEACH_OWN = BEACH.concat(["Or for this widget only: hold OK on it, pick Edit on the TV, then Beach."]);
+  var BEACH_WEB = ["In Couch TV Studio on your phone, tap the widget, then Your details, and pick the beach town nearest you (inland towns have no swell).", SEND, "Or sign in at couchtv.joshuaseage.com/account, open Your home and pick the beach town nearest you.", CODE_IF];
+  var BEACH_OWN = both(BEACH, BEACH_WEB, ["Or for this widget only: hold OK on it, pick Edit on the TV, then Beach."]);
   var PHOTOS_ANDROID = [OPEN, "Go down to Look and scenes, then down to Your photos.", "Pick Add photos from a USB drive or this TV, and choose up to 50 photos.", "Or put one photo in the widget itself, in Couch TV Studio."];
   var PHOTOS_LINK = [OPEN, "Go down to Look and scenes, then down to Your photos.", "Pick Add a photo from a web address, type the photo's address, then press OK.", "Or put one photo in the widget itself, in Couch TV Studio."];
   var NOTHING = ["Nothing to set up."];
@@ -193,7 +199,7 @@
       setup: setup("nothing", CLOCK_STEPS), until: "Always shows the time", build: "",
       ok: "Opens Timers", platforms: EVERY(), sizes: sz(["wtile", "small", "medium", "large"], [4, 2]) },
     solar: { name: "Sun clock", status: "works", what: "The sun's path today, with sunrise and sunset", needs: [TOWN_NEED],
-      setup: setup("tv", TOWN.concat(["Or a place for this widget alone: hold OK on it, then Edit on the TV, Place."])), until: "\"Set your town for the sun\", and where", build: "",
+      setup: setup("tv", both(TOWN, TOWN_WEB, ["Or a place for this widget alone: hold OK on it, then Edit on the TV, Place."])), until: "\"Set your town for the sun\", and where", build: "",
       ok: "Opens the forecast: sunrise and sunset for the week", platforms: plat("setup", "computer", "setup"), sizes: sz(["wtile", "small", "medium"], [4, 2]) },
     worldclock: { name: "World clocks", status: "works", what: "The time in two to four cities", needs: ["Nothing: it uses the TV's own clock. Pick the cities on the TV or in Couch TV Studio"],
       setup: setup("nothing", ["Nothing to set up: with no cities picked it shows this TV's own town, London, New York and Tokyo.", "To pick the cities: hold OK on the widget, then pick Edit on the TV. Or pick them in Couch TV Studio."]), until: "Always shows the times", build: "",
@@ -224,7 +230,7 @@
       setup: setup("tv", TOWN_OWN), until: "\"Set your town\"", build: "",
       ok: "Opens the forecast: 24 hours with the chance of rain", platforms: plat("setup", "computer", "setup"), sizes: sz(["wtile", "small", "medium", "wide"], [4, 2]) },
     week: { name: "This week", status: "works", what: "The next 7 days, with each day's high and low", needs: [TOWN_NEED],
-      setup: setup("tv", TOWN.concat(["Or a place for this widget only: hold OK on it, pick Edit on the TV, then Place."])), until: "\"Set your town\"", build: "",
+      setup: setup("tv", both(TOWN, TOWN_WEB, ["Or a place for this widget only: hold OK on it, pick Edit on the TV, then Place."])), until: "\"Set your town\"", build: "",
       ok: "Opens the forecast: the 7 days in full", platforms: plat("setup", "computer", "setup"), sizes: sz(["wtile", "small", "tall", "medium", "large"], [4, 2]) },
     rain: { name: "Rain soon", status: "works", what: "Rain in the next three hours, as bars", needs: [TOWN_NEED],
       setup: setup("tv", TOWN_OWN), until: "\"Set your town\"", build: "",
@@ -441,7 +447,7 @@
       until: "\"Getting the prices\" for a moment. If they are not reachable, it says so and tries again in a few minutes", build: "",
       ok: "Opens the watchlist: each price, today's move and today's line", platforms: plat("works", "computer", "computer", { android: "Couch TV on the TV reads the prices: no computer needed.", vidaa: "Needs a home computer that stays on to read share prices." }), sizes: sz(["tile", "wtile", "small", "tall"], [2, 2]) },
     // OSRM's free route server with OpenStreetMap roads, asked by the TV itself: the usual drive, no live
-    // traffic (that needs a paid map service). Both places stay on the TV (Location, and Commute in
+    // traffic (that needs a paid map service). Both places stay on the TV (the home's town, set from the phone, Studio or the account page, and Commute in
     // Couch TV Studio's section of Home settings), never in a design
     commute: { name: "Commute", status: "setup", what: "The usual drive to work or school by road, and when to leave to arrive on time. No live traffic",
       needs: ["Your town, and where you drive to, set on the TV (never in the design)"],
