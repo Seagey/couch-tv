@@ -137,40 +137,31 @@ class FetchTests(unittest.TestCase):
                 await conn.close()
         run(go())
 
-    def test_fetch_resolves_once_per_hop(self):
-        calls = []
-        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        srv.bind(("127.0.0.1", 0))
-        srv.listen(1)
-        srv.settimeout(0.2)
-        port = srv.getsockname()[1]
-        accepted = []
+    def test_fetch_connects_only_to_the_checked_address(self):
+        # The check sees a public address; the computer's own lookup, asked again by aiohttp, would now
+        # say loopback (DNS rebinding). The connect is caught before any packet leaves, and it must be
+        # to the checked address, never the second answer.
+        from unittest import mock
+        import aiohappyeyeballs
+        tried, calls = [], []
 
-        def public_then_loopback(host, port_arg, proto=0):
+        def checked(host, port, proto=0):
             calls.append(host)
-            ip = "93.184.216.34" if len(calls) == 1 else "127.0.0.1"
-            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port_arg))]
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
 
-        try:
+        def rebound(host, port, *a, **kw):
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
+
+        async def caught(addr_infos, *a, **kw):
+            tried.extend(ai[4][0] for ai in addr_infos)
+            raise OSError("caught before connecting")
+
+        with mock.patch.object(socket, "getaddrinfo", rebound), \
+                mock.patch.object(aiohappyeyeballs, "start_connection", caught):
             with self.assertRaises(agenda.CalendarError):
-                async def go():
-                    orig_timeout = agenda.TIMEOUT
-                    agenda.TIMEOUT = 0.3
-                    try:
-                        return await agenda.fetch(f"https://rebind.example.com:{port}/cal.ics", resolve=public_then_loopback)
-                    finally:
-                        agenda.TIMEOUT = orig_timeout
-                run(go())
-            try:
-                conn_sock, _ = srv.accept()
-                conn_sock.close()
-                accepted.append(True)
-            except TimeoutError:
-                pass
-        finally:
-            srv.close()
-        self.assertEqual(len(calls), 1, "DNS must be resolved only once per hop")
-        self.assertEqual(accepted, [], "second-lookup loopback IP must never be connected to")
+                run(agenda.fetch("https://rebind.example.com/cal.ics", resolve=checked))
+        self.assertEqual(calls, ["rebind.example.com"])
+        self.assertEqual(tried, ["93.184.216.34"])
 
 
 class ServerTests(unittest.TestCase):
