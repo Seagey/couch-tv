@@ -431,6 +431,9 @@ each widget needs, where that is set up, which TVs can run it and the sizes it c
 `tv-home/web/widget-caps.js`; a TV with nothing real for a widget shows that record's setup card, and
 OK on the card opens the whole record. It never shows pretend data. The air quality and surf widgets
 ask Open-Meteo's free air quality and marine services, only while one is on the home.
+A widget object with `on_home: true` sits on the usual home instead: the clock, Keep watching and the
+dock stay, the design is not a widget design, and the widget is only to look at (the remote keeps to
+the home, OK does not open it). A big one (most of the screen) goes behind the home's own parts.
 
 **Things typed at home (Home settings, Designs, At home).** The Family note, List, Guest
 Wi-Fi, House guide, Agenda and Screen time widgets show what is typed on the TV itself, with the remote
