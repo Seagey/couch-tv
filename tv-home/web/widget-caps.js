@@ -1001,6 +1001,9 @@
     // the steps up to the first one on the TV's own menus (a Studio send becomes this TV's own), then
     // one line for the rest; a leading "Nothing to set up" stays
     var web = c.setup.steps.web || c.setup.steps.android, out = [], onTv = false;
+    // the town steps for a web TV with no phone code (TOWN_WEB, BEACH_WEB) are not a Roku's or an Apple TV's: there the
+    // town is set on the computer at home, so they keep the Android list's short form
+    if (web.indexOf(CODE_IF) >= 0 && c.setup.steps.android) web = c.setup.steps.android;
     web.forEach(function (s) {
       if (onTv) return;
       if (s === SEND) { out.push(NATIVE_SEND[p]); return; }

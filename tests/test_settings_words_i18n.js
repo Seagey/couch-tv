@@ -41,7 +41,7 @@ assert(/t\("set_more_hint"\)/.test(app), 'the More hint is translated');
     const own = S[l.id].set_phone2_sub_nocode != null ? S[l.id].set_phone2_sub_nocode : (l.base && S[l.base].set_phone2_sub_nocode);
     assert(own, l.id + ' has set_phone2_sub_nocode');
     assert(/couchtv\.[a-z.]+\/account/.test(own), l.id + ' nocode names the account page');
-    assert(!/Scan|扫描/i.test(S.en.set_phone2_sub_nocode), 'nocode text never says scan');
+    assert(!/Scan|扫描/i.test(own), l.id + ' nocode text never says scan');
   });
 })();
 I18N.set('de');
