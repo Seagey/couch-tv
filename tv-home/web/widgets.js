@@ -2854,8 +2854,12 @@
   }
   R.word = function (root, o, b, env) {
     var x = wordOf(o, env || {}), w = x.w;
-    add(root, E("div", "cw-col", "height:100%;justify-content:center", [E("div", "cw-lab", "white-space:normal;overflow:visible;text-overflow:clip", [E("span", "", "white-space:normal;margin-right:0;flex:0 1 auto;min-width:0", [x.head])]), E("div", "cw-t48", "margin-top:10px;font-size:" + px(clamp(b.w / 7, 40, 64)), [w[0]]),
+    // the word on one line: sized by its length too, so a long one (Onomatopoeia on a small tile) is never cut off
+    var big = E("div", "cw-t48", "margin-top:10px;white-space:nowrap;font-size:" + px(clamp(Math.min(b.w / 7, (b.w - 48) / (w[0].length * 0.6)), 30, 64)), [w[0]]);
+    big.setAttribute("data-fitw", "24");
+    add(root, E("div", "cw-col", "height:100%;justify-content:center", [E("div", "cw-lab", "white-space:normal;overflow:visible;text-overflow:clip", [E("span", "", "white-space:normal;margin-right:0;flex:0 1 auto;min-width:0", [x.head])]), big,
       E("div", "cw-t25", "font-style:italic;margin-top:4px", [w[1]]), b.h >= 300 && x.meaning ? E("div", "cw-t25", "color:var(--ink);margin-top:14px", [w[2]]) : null]));
+    fitLater(root);
   };
   // ---------------- the web widgets: news, scores, markets, the commute (widget-web.js) ----------------
   // app.js hands in what widget-web.js got (data.web[source][id]); before that, or when it failed, the
@@ -2901,6 +2905,15 @@
   function fitNow(root) {
     if (!root.parentNode || !document.documentElement.contains(root) || !root.clientWidth || !window.getComputedStyle) return false;
     var fit = [].slice.call(root.querySelectorAll("[data-fit]"));
+    // one line that must stay whole (the Word widget's word): smaller until it fits across, never under its floor
+    [].slice.call(root.querySelectorAll("[data-fitw]")).forEach(function (e) {
+      var min = +e.getAttribute("data-fitw") || 23;
+      for (var j = 0; j < 20 && e.scrollWidth > e.clientWidth + 1; j++) {
+        var fs = parseFloat(window.getComputedStyle(e).fontSize);
+        if (!(fs > min + 0.5)) break;
+        e.style.fontSize = Math.max(min, Math.floor(fs * 0.92)) + "px";
+      }
+    });
     // too many items for the box: the least needed go first, so the rest keep their size
     var extra = [].slice.call(root.querySelectorAll("[data-drop]")).filter(function (e) { return +e.getAttribute("data-drop") >= 2; });
     while (extra.length && spills(root, true)) { var x = extra.pop(); if (x.parentNode) x.parentNode.removeChild(x); }
@@ -3514,7 +3527,9 @@
     // Show what it means: the meaning under the word (another language: how to say it, then the meaning),
     // wrapping and sized to fit; off, only what kind of word it is or how to say it
     var sub = x.meaning ? (x.lang === "en" ? w[2] : w[1] + ". " + w[2]) : w[1];
-    add(root, E("div", "cw-col", "height:100%;min-height:0;justify-content:center", [E("div", "cw-t48 cw-ell", "flex:none;font-size:" + px(clamp((b.w - 48) / (w[0].length * 0.6), 30, x.meaning ? 44 : 56)), [w[0]]),
+    var big = E("div", "cw-t48 cw-ell", "flex:none;font-size:" + px(clamp((b.w - 48) / (w[0].length * 0.6), 30, x.meaning ? 44 : 56)), [w[0]]);
+    big.setAttribute("data-fitw", "24");   // a long word (Onomatopoeia on a small tile) gets smaller instead of cut off
+    add(root, E("div", "cw-col", "height:100%;min-height:0;justify-content:center", [big,
       fitT(E("div", "", WRAP + "font-size:25px;line-height:1.22;flex:none;margin-top:4px;" + (x.meaning ? "color:var(--ink)" : "font-style:italic"), [sub]))]));
     fitLater(root);
   };
