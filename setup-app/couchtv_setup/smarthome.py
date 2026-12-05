@@ -19,6 +19,8 @@ The Home Assistant token and the Hue key live in memory here until saved, are ne
 Every call goes only to the address found or typed on the home network, with no redirect followed.
 """
 import base64
+import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -170,13 +172,114 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _ctx():
-    # a Home Assistant at home with https almost always has its own certificate: the address is one the person
-    # chose on their own network, so the name is checked but an unknown issuer is allowed only for a home address
+_PIN_LOCK = threading.Lock()
+
+
+def _tofu_path():
+    return paths.data() / "ha-tls-pins.json"
+
+
+def _load_pins():
+    try:
+        data = json.loads(_tofu_path().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_pins(pins):
+    p = _tofu_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(pins, f)
+    os.replace(tmp, p)
+
+
+def verify_tofu_pin(host_key, der_bytes):
+    """Trust-On-First-Use SHA-256 pinning for self-signed home-network certificates."""
+    if not der_bytes:
+        raise ssl.SSLCertVerificationError("missing peer certificate")
+    fp = hashlib.sha256(der_bytes).hexdigest()
+    with _PIN_LOCK:
+        pins = _load_pins()
+        existing = pins.get(host_key)
+        if existing is None:
+            pins[host_key] = fp
+            _save_pins(pins)
+            return fp
+        if existing != fp:
+            raise ssl.SSLCertVerificationError(f"TLS certificate pin mismatch for {host_key}")
+        return fp
+
+
+def forget_tls_pin(base):
+    """Clears the stored TOFU certificate pin for a Home Assistant URL so a new certificate can be trusted."""
+    b = clean_base(base)
+    if not b:
+        return False
+    u = urllib.parse.urlsplit(b)
+    if u.scheme != "https" or not u.hostname:
+        return False
+    host_key = f"{u.hostname}:{u.port or 443}"
+    with _PIN_LOCK:
+        pins = _load_pins()
+        if host_key not in pins:
+            return False
+        pins.pop(host_key, None)
+        _save_pins(pins)
+    return True
+
+
+def _verified_ctx():
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def _unverified_ctx():
+    # Used only after CA verification fails on a home-network address, to read the peer certificate for TOFU pinning.
     c = ssl.create_default_context()
     c.check_hostname = False
     c.verify_mode = ssl.CERT_NONE
     return c
+
+
+def _wrap_tls(host, port, timeout=10):
+    """Connect over TLS with CA+hostname verification first, falling back to TOFU fingerprint pinning on home addresses."""
+    raw = socket.create_connection((host, port), timeout=timeout)
+    try:
+        return _verified_ctx().wrap_socket(raw, server_hostname=host)
+    except ssl.SSLCertVerificationError:
+        raw.close()
+        raw2 = socket.create_connection((host, port), timeout=timeout)
+        tls = None
+        try:
+            tls = _unverified_ctx().wrap_socket(raw2, server_hostname=host)
+            verify_tofu_pin(f"{host}:{port}", tls.getpeercert(binary_form=True))
+            return tls
+        except Exception:
+            if tls is not None:
+                tls.close()
+            else:
+                raw2.close()
+            raise
+    except Exception:
+        raw.close()
+        raise
+
+
+class _TofuHTTPSConnection(http.client.HTTPSConnection):
+    def connect(self):
+        self.sock = _wrap_tls(self.host, self.port or 443, self.timeout)
+
+
+class _TofuHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_TofuHTTPSConnection, req)
 
 
 def http(method, url, body=None, headers=None, form=False, timeout=8, limit=12 * 1024 * 1024):
@@ -194,13 +297,17 @@ def http(method, url, body=None, headers=None, form=False, timeout=8, limit=12 *
             data = json.dumps(body).encode()
             h["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, method=method, headers=h)
-    opener = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=_ctx()))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect, _TofuHTTPSHandler())
     try:
         with opener.open(req, timeout=timeout) as r:
             raw = r.read(limit)
             code = r.status
     except urllib.error.HTTPError as e:
         raw, code = e.read(65536), e.code
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, ssl.SSLCertVerificationError) and "pin mismatch" in str(e.reason):
+            raise TvError("The certificate for this Home Assistant changed. Check your network before connecting again.", "tls_pin_mismatch") from e
+        return -1, None
     except (OSError, ValueError):
         return -1, None
     try:
@@ -216,8 +323,15 @@ class WS:
     def __init__(self, base, timeout=10):
         u = urllib.parse.urlsplit(base)
         port = u.port or (443 if u.scheme == "https" else 80)
-        raw = socket.create_connection((u.hostname, port), timeout=timeout)
-        self.s = _ctx().wrap_socket(raw, server_hostname=u.hostname) if u.scheme == "https" else raw
+        if u.scheme == "https":
+            try:
+                self.s = _wrap_tls(u.hostname, port, timeout=timeout)
+            except ssl.SSLCertVerificationError as e:
+                if "pin mismatch" in str(e):
+                    raise TvError("The certificate for this Home Assistant changed. Check your network before connecting again.", "tls_pin_mismatch") from e
+                raise
+        else:
+            self.s = socket.create_connection((u.hostname, port), timeout=timeout)
         key = base64.b64encode(secrets.token_bytes(16)).decode()
         req = ("GET /api/websocket HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n") % (u.hostname, port, key)
@@ -431,17 +545,26 @@ def ha_back(query):
         SM.oauth = None
     if not code or not re.fullmatch(r"[A-Za-z0-9._-]{8,512}", code):
         return False, "Home Assistant did not sign you in. Go back to Setup and press Connect again."
-    st, t = http("POST", o["base"] + "/auth/token", {"grant_type": "authorization_code", "code": code, "client_id": o["client"]}, form=True)
+    try:
+        st, t = http("POST", o["base"] + "/auth/token", {"grant_type": "authorization_code", "code": code, "client_id": o["client"]}, form=True)
+    except TvError as e:
+        return False, str(e)
     if st != 200 or not isinstance(t, dict) or not TOKEN.fullmatch(str(t.get("access_token") or "")):
         return False, "Home Assistant did not finish the sign in. Go back to Setup and try again."
     try:
         token = make_long_lived(o["base"], t["access_token"])
     finally:
         if t.get("refresh_token"):   # the short sign in is not kept anywhere: let Home Assistant forget it
-            http("POST", o["base"] + "/auth/revoke", {"token": t["refresh_token"]}, form=True)
+            try:
+                http("POST", o["base"] + "/auth/revoke", {"token": t["refresh_token"]}, form=True)
+            except TvError:
+                pass
     if not token:
         return False, "Home Assistant signed you in, but did not make a key for Couch TV. Use a long-lived token in Setup instead."
-    ha_use(o["base"], token)
+    try:
+        ha_use(o["base"], token)
+    except TvError as e:
+        return False, str(e)
     return True, "Home Assistant is connected. Go back to Couch TV Setup."
 
 
