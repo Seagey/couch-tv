@@ -205,6 +205,10 @@ def adb_facts(ip):
         from adb_shell.auth.keygen import keygen
         os.makedirs(os.path.dirname(key), exist_ok=True)
         keygen(key)
+        try:
+            os.chmod(key, 0o600)  # the private key is for this user only
+        except OSError:
+            pass
     dev = AdbDeviceTcp(ip, ADB_PORT, default_transport_timeout_s=20)
     try:
         dev.connect(rsa_keys=[PythonRSASigner(open(key + ".pub").read(), open(key).read())], auth_timeout_s=30)
