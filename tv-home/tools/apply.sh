@@ -72,6 +72,28 @@ if [ ! -f "$APK" ] && [ "$DRY" != 1 ]; then
   echo "or build it with: sh scripts/build-apk.sh"
   exit 1
 fi
+
+# Verify APK signature before installation (skip in dry run)
+if [ "$DRY" != 1 ]; then
+  echo "Verifying APK signature..."
+  if command -v apksigner >/dev/null 2>&1; then
+    if ! apksigner verify --print-certs "$APK" >/dev/null 2>&1; then
+      echo "ERROR: APK signature verification failed. The APK may be tampered with or unsigned."
+      exit 1
+    fi
+    echo "APK signature verified successfully."
+  elif command -v jarsigner >/dev/null 2>&1; then
+    if ! jarsigner -verify -verbose -certs "$APK" >/dev/null 2>&1; then
+      echo "ERROR: APK signature verification failed. The APK may be tampered with or unsigned."
+      exit 1
+    fi
+    echo "APK signature verified successfully."
+  else
+    echo "WARNING: apksigner or jarsigner not found. Skipping APK signature verification."
+    echo "Install Android SDK build-tools to enable verification."
+  fi
+fi
+
 "$PY" "$T" ping > /dev/null
 mkdir -p "$HERE/../tvs"
 LIST="$HERE/../tvs/$TV_NAME.disabled"
