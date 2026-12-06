@@ -446,6 +446,14 @@ object Adb {
         val out = s.openOutputStream()
         // drain the shell's output so it never blocks
         io.execute { runCatching { s.openInputStream().use { val b = ByteArray(4096); while (it.read(b) >= 0) { } } }; if (keyShell?.first === s) keyShell = null }
+        // Start KeyPump once in this shell: it reads the same "input keyevent ..." lines and injects them
+        // without starting a new `input` process per press (over a second each on a 1 GB TV). If it cannot
+        // start or stops, the lines fall through to this shell and run as before.
+        runCatching {
+            val apk = ctx.applicationInfo.sourceDir.replace("'", "")
+            out.write("CLASSPATH='$apk' app_process /system/bin dev.couchtv.ontv.KeyPump\n".toByteArray())
+            out.flush()
+        }
         return (s to out).also { keyShell = it }
     }
 
