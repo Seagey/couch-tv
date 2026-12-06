@@ -263,7 +263,9 @@ adb shell pm grant dev.couchtv.ontv android.permission.READ_TV_LISTINGS
 Only apps that keep Watch Next rows show (Nuvio does, on a Fire TV Stick 4K 2nd gen); the rows are
 the same for everyone at the TV (never on a kids profile). `skip_watch_next` and `watch_next_per_app` (POST /api/settings,
 the same names and limits as docs/CONFIG.md) hide an app or cap its cards. A TV whose app has ever
-connected its own ADB keeps Keep watching exactly as before.
+connected its own ADB keeps Keep watching exactly as before, unless `watch_next_with_adb` is true
+(POST /api/settings, off by default, [issue #392](https://github.com/Seagey/couch-tv/issues/392)): then the
+rows are listed too and merged with couch-tv's own history, newer wins, one card per show.
 Reported in [issue #12](https://github.com/Seagey/couch-tv/issues/12) (Fire TV Stick, Fire OS 7.7.1.7)
 and [issue #50](https://github.com/Seagey/couch-tv/issues/50) (an Insignia Fire TV Edition on Fire OS 6.7.1.1,
 where Option C works as a home screen with the usage access grant).

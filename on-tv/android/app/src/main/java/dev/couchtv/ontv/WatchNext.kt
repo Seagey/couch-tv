@@ -54,8 +54,10 @@ object WatchNext {
 
     /** Lists the rows as cards only where Keep watching has no other way to fill: the permission is
      *  there and the app's own ADB has never connected. A TV whose ADB works keeps Keep watching
-     *  exactly as before. */
-    fun listed(): Boolean = granted() && !Adb.everAllowed
+     *  exactly as before, unless watch_next_with_adb is on (#392): then the rows are merged with
+     *  couch-tv's own history too (KeepMerge.merge, newer wins), for apps whose rows open at the
+     *  right episode and minute. Off by default. */
+    fun listed(): Boolean = granted() && (!Adb.everAllowed || Store.bool("watch_next_with_adb"))
 
     /** Pictures the page may ask for through tvos.invalid/art (content:// ones it cannot load itself). */
     private val artSeen = java.util.Collections.synchronizedSet(HashSet<String>())

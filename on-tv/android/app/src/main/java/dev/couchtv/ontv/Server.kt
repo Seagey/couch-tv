@@ -580,6 +580,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         .put("phones", Auth.phoneCount()).put("port", Store.port).put("adb", JSONObject(Adb.status()))
         .put("skip_watch_next", JSONArray(Store.skipWatchNext().sorted())).put("watch_next_per_app", Store.watchNextPerApp())
         .put("watch_next", JSONObject().put("granted", WatchNext.granted()).put("listed", WatchNext.listed()))
+        .put("watch_next_with_adb", Store.bool("watch_next_with_adb"))
         // Xiaomi only: Couch TV in PatchWall's place (FireHome); the setup page shows the switch when xiaomi is true
         .put("xiaomi", FireHome.isXiaomi).put("patchwall_replace", Store.bool("patchwall_replace")).put("watch", WatchService.connected)
         .put("watch_apk", BuildConfig.BUILD_TYPE == "watch" || Variant.play)   // only couch-tv-ontv-watch.apk has the Home button watch
@@ -708,6 +709,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             (0 until minOf(arr.length(), 100)).map { arr.optString(it).trim() }.filter { Store.PACKAGE.matches(it) }.distinct().forEach { clean.put(it) }
             Store.putStr("skip_watch_next", clean.toString())
         }
+        // #392: list the rows as cards on a TV whose own ADB works too, merged with the history (off by default)
+        if (b.has("watch_next_with_adb")) Store.putBool("watch_next_with_adb", b.optBoolean("watch_next_with_adb"))
         if (b.has("watch_next_per_app")) Store.putStr("watch_next_per_app", b.optInt("watch_next_per_app", 5).coerceIn(1, 20).toString())
     }
 
