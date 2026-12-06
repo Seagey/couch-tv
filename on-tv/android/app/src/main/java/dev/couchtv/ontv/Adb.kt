@@ -420,13 +420,15 @@ object Adb {
 
     // A long-lived shell for key presses, so a press does not wait for a new stream and its output.
     @Volatile private var keyShell: Pair<AdbStream, OutputStream>? = null
+    // Two presses at once must not open two key shells: each one starts its own KeyPump, which then lives until ADB drops.
+    private val keyShellLock = Any()
 
     /** Fire and forget: writes a command into the persistent shell. */
     fun quick(cmd: String) {
         if (!connected && (!(everAllowed || paired) || !ensure())) throw IllegalStateException("ADB is not connected")
         for (attempt in 0..1) {
             try {
-                val ks = keyShell ?: openKeyShell()
+                val ks = keyShell ?: synchronized(keyShellLock) { keyShell ?: openKeyShell() }
                 ks.second.write((cmd + "\n").toByteArray())
                 ks.second.flush()
                 return
@@ -446,6 +448,14 @@ object Adb {
         val out = s.openOutputStream()
         // drain the shell's output so it never blocks
         io.execute { runCatching { s.openInputStream().use { val b = ByteArray(4096); while (it.read(b) >= 0) { } } }; if (keyShell?.first === s) keyShell = null }
+        // Start KeyPump once in this shell: it reads the same "input keyevent ..." lines and injects them
+        // without starting a new `input` process per press (over a second each on a 1 GB TV). If it cannot
+        // start or stops, the lines fall through to this shell and run as before.
+        runCatching {
+            val apk = ctx.applicationInfo.sourceDir.replace("'", "")
+            out.write("CLASSPATH='$apk' app_process /system/bin dev.couchtv.ontv.KeyPump\n".toByteArray())
+            out.flush()
+        }
         return (s to out).also { keyShell = it }
     }
 
