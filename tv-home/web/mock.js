@@ -29,6 +29,7 @@
 //   unit=f              home.wx_unit: temperatures in Fahrenheit
 //   wxfx=1              home.ambient_weather: rain, snow and fog over the scenes (off unless set); wxfx=snow or wxfx=rain shows that effect all the time
 //   sungrade=1          home.ambient_sun_grade: the sun's colour over the scenes (off unless set)
+//   xmas=1              home.christmas_look: seasonal Christmas theme (off unless set)
 //                       (also ?test_wx=<WMO code, 63 rain, 73 snow, 45 fog, 95 storm> and ?test_alt=<sun height, degrees>)
 //   idle=<seconds|off>   home.idle_photo_seconds: hide the rows after 5, 10, 15, 30 or 60 seconds
 //   smartidle=1          home.smart_idle.enabled: enable Smart Idle (smartidle_sec=5 sets test timeout in seconds)
@@ -82,7 +83,7 @@
   // the Home settings keys the bridge keeps (bridge/server.py clean_settings); keep the two lists alike
   var BRIDGE_KEYS = ["lang", "place", "wx_show", "wx_unit", "wx_every", "look", "idle_photo_seconds", "keep_photo", "keep_photo_pick", "glass", "glass_icons",
     "moving_tiles", "dock", "lighter", "glass_amount", "clock_style", "digits", "now_playing", "keep_watching", "keep_watching_style", "spotify", "ambient_music", "sun_sync", "ambient_weather",
-    "ambient_sun_grade", "nav_sound", "start_focus", "glass_focus", "video", "video_url", "scene_order", "scenes_off", "scene_seconds", "clock", "photos",
+    "ambient_sun_grade", "christmas_look", "nav_sound", "start_focus", "glass_focus", "video", "video_url", "scene_order", "scenes_off", "scene_seconds", "clock", "photos",
     "hidden_apps", "quick", "soundscape", "smart_idle", "input_tile", "shelf_follows_app", "widgets", "widgets_design", "widgets_base", "show_clock", "hi_res", "icon_set"];
   if (arg("reset")) {
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("mock:") === 0) localStorage.removeItem(k); }); } catch (e) {}
@@ -159,6 +160,7 @@
   if (arg("digits")) cfg.home.digits = arg("digits");
   if (arg("wxfx")) cfg.home.ambient_weather = arg("wxfx") === "snow" || arg("wxfx") === "rain" ? arg("wxfx") : arg("wxfx") !== "off";
   if (arg("sungrade")) cfg.home.ambient_sun_grade = arg("sungrade") !== "off";
+  if (arg("xmas") || arg("christmas")) cfg.home.christmas_look = (arg("xmas") || arg("christmas")) !== "off";
   if (arg("unit")) cfg.home.wx_unit = arg("unit");   // home.wx_unit: c or f (#56)
   if (arg("video")) cfg.home.video_url = arg("video");
   // ---------- kids mode, for ?kids= (bridge/kids.py makes the same shape; the PIN here is 1234) ----------

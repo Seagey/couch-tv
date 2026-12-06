@@ -30,11 +30,22 @@ class LookSwitchesBridge(unittest.TestCase):
         for v in (True, False, "sometimes", 2, None):
             self.assertNotIn("hi_res", server.clean_settings({"hi_res": v}))
 
+    def test_christmas_look_is_kept(self):
+        for v in (True, False):
+            self.assertIs(server.clean_settings({"christmas_look": v})["christmas_look"], v)
+            self.assertIs(config._home({"christmas_look": v})["christmas_look"], v)
+
+    def test_christmas_look_anything_else_is_dropped(self):
+        for v in ("yes", 0, 1, None, "true"):
+            self.assertNotIn("christmas_look", server.clean_settings({"christmas_look": v}))
+            self.assertNotIn("christmas_look", config._home({"christmas_look": v}))
+
     def test_mock_keeps_the_same_keys(self):
         js = open(os.path.join(ROOT, "tv-home", "web", "mock.js"), encoding="utf8").read()
         keys = re.search(r"var BRIDGE_KEYS = \[([^\]]*)\]", js).group(1)
         self.assertIn('"show_clock"', keys)
         self.assertIn('"hi_res"', keys)
+        self.assertIn('"christmas_look"', keys)
 
 
 if __name__ == "__main__":

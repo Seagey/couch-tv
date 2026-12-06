@@ -12,15 +12,19 @@
   var rafId = null;
   var isPaused = false;
   var enabled = false;      // off until the home says so (Home settings, Weather)
+  var christmasEnabled = false; // gentle seasonal snow when home.christmas_look is on
+  var christmasSnow = false;    // true when snow is driven by Christmas theme (no blue tint)
   var sunGradeEnabled = false;
   var lighterMode = false;
 
   var forced = null;        // "rain" or "snow": shown all the time, whatever the weather says
+  var weatherType = "clear"; // latest real-weather type from setWeather
   var currentType = "clear"; // "rain", "snow", "fog", "storm", "clear"
   var particles = [];
   var fogNodes = [];
   var MAX_RAIN = 65;
   var MAX_SNOW = 40;
+  var MAX_CHRISTMAS_SNOW = 26;
   var MAX_FOG = 4;
 
   var W = 1920;
@@ -103,16 +107,20 @@
     stopLoop();
     if (ctx) ctx.clearRect(0, 0, W, H);
     if (lightingEl) lightingEl.classList.remove("has-weather-tint", "wx-rain-tint", "wx-snow-tint", "wx-fog-tint", "wx-storm-tint");
-    if (!canvas || !ctx || currentType === "clear" || !enabled || lighterMode) return;
+    var wantType = enabled ? (forced || weatherType) : (christmasEnabled ? "snow" : "clear");
+    if (enabled && !forced && weatherType === "clear" && christmasEnabled) wantType = "snow";
+    currentType = wantType;
+    christmasSnow = (currentType === "snow" && christmasEnabled && (!enabled || (!forced && weatherType === "clear")));
+    if (!canvas || !ctx || currentType === "clear" || (!enabled && !christmasEnabled) || lighterMode) return;
 
     // Re-initialize particles for the type
-    var count = currentType === "snow" ? MAX_SNOW : MAX_RAIN;
+    var count = currentType === "snow" ? (christmasSnow ? MAX_CHRISTMAS_SNOW : MAX_SNOW) : MAX_RAIN;
     for (var i = 0; i < count; i++) {
       if (currentType === "snow") resetSnowParticle(particles[i], true);
       else resetRainParticle(particles[i], true);
     }
 
-    if (lightingEl) lightingEl.classList.add("has-weather-tint", "wx-" + currentType + "-tint");
+    if (lightingEl && !christmasSnow) lightingEl.classList.add("has-weather-tint", "wx-" + currentType + "-tint");
 
     if (currentType === "storm") {
       nextFlashTime = Date.now() + randomRange(8000, 18000);
@@ -123,13 +131,12 @@
   }
 
   function setWeatherType(type) {
-    if (currentType === type) return;
-    currentType = type;
+    weatherType = type;
     applyType();
   }
 
   function startLoop() {
-    if (running || isPaused || currentType === "clear" || !enabled || lighterMode) return;
+    if (running || isPaused || currentType === "clear" || (!enabled && !christmasEnabled) || lighterMode) return;
     running = true;
     lastTime = Date.now();
     rafId = root.requestAnimationFrame(renderLoop);
@@ -211,7 +218,7 @@
         }
       }
     } else if (currentType === "snow") {
-      var snowCount = MAX_SNOW;
+      var snowCount = christmasSnow ? MAX_CHRISTMAS_SNOW : MAX_SNOW;
       for (var s = 0; s < snowCount; s++) {
         var sp = particles[s];
         sp.wobble += sp.wobbleSpeed * k;
@@ -224,7 +231,7 @@
 
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, sp.radius, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(245, 250, 255, " + sp.alpha.toFixed(3) + ")";
+        ctx.fillStyle = "rgba(245, 250, 255, " + (christmasSnow ? sp.alpha * 0.85 : sp.alpha).toFixed(3) + ")";
         ctx.fill();
       }
     } else if (currentType === "fog") {
@@ -317,7 +324,7 @@
     setWeather: function (weatherData, sunPos) {
       if (sunPos) applySolarColorGrading(sunPos);
 
-      if (forced) { setWeatherType(forced); return; }
+      if (forced) { applyType(); return; }
 
       var testWx = getQueryParam("test_wx");
       var code = (testWx !== null && isFinite(Number(testWx))) ? Number(testWx) : (weatherData ? weatherData.code : null);
@@ -351,7 +358,7 @@
 
     resume: function () {
       isPaused = false;
-      if (currentType !== "clear" && enabled && !lighterMode) {
+      if (currentType !== "clear" && (enabled || christmasEnabled) && !lighterMode) {
         startLoop();
       }
     },
@@ -361,13 +368,20 @@
       if (want === forced) return;
       forced = want;
       if (!forced) setWeatherType("clear");   // the next reading (setWeather) puts the real weather back
-      else setWeatherType(forced);
+      else applyType();
     },
 
     setEnabled: function (val) {
       val = !!val;
       if (val === enabled) return;
       enabled = val;
+      applyType();
+    },
+
+    setChristmas: function (val) {
+      val = !!val;
+      if (val === christmasEnabled) return;
+      christmasEnabled = val;
       applyType();
     },
 

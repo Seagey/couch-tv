@@ -3028,3 +3028,75 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
 .show .badge.vl .alogo, .lcard .vl .alogo { display: block; flex: none; color: #fff; }
 .lcard .lbadge.vl { display: flex; align-items: center; justify-content: center; background: rgba(18, 18, 24, 0.86); object-fit: initial; }
 .lcard .picon.vl { display: flex; align-items: center; justify-content: center; width: auto; height: auto; border-radius: 0; }
+
+/* ---------------- Christmas theme (home.christmas_look, Home settings, Look): off by default ----------------
+   Warm evergreen & hearth vignette, subtle top-edge fairy-light garland, "Merry Christmas" greeting,
+   and evergreen-tinted glass with champagne-gold accents. Nothing applies unless html.theme-christmas
+   is set, and OLED Cinema, Loop, Lighter home, old WebViews and reduced-motion stay clean. */
+.christmas-glow, .christmas-garland, .christmas-greet { display: none; }
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .christmas-glow {
+  display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 108%, rgba(180, 42, 34, 0.34), rgba(135, 32, 24, 0.14) 50%, transparent 78%),
+    radial-gradient(ellipse 65% 40% at 15% 10%, rgba(16, 72, 46, 0.28), transparent 70%),
+    radial-gradient(ellipse 65% 40% at 85% 10%, rgba(16, 72, 46, 0.28), transparent 70%),
+    linear-gradient(180deg, rgba(8, 28, 22, 0.28) 0%, rgba(18, 12, 16, 0.10) 45%, rgba(28, 10, 12, 0.42) 100%);
+}
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .christmas-garland {
+  display: block; position: fixed; top: 0; left: 0; right: 0; height: 4.5rem; z-index: 2; pointer-events: none; overflow: visible;
+}
+html.theme-christmas .christmas-garland svg { width: 100%; height: 100%; display: block; }
+html.theme-christmas .christmas-garland .xg-bulb { filter: drop-shadow(0 0 6px currentColor); animation: xg-twinkle 4.2s ease-in-out infinite; }
+html.theme-christmas .christmas-garland .xg-bulb:nth-of-type(3n) { animation-delay: -1.4s; animation-duration: 5.1s; }
+html.theme-christmas .christmas-garland .xg-bulb:nth-of-type(3n+1) { animation-delay: -2.7s; animation-duration: 3.8s; }
+@keyframes xg-twinkle { 0%, 100% { opacity: 0.96; } 50% { opacity: 0.62; } }
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .christmas-greet {
+  display: inline-flex; align-items: center; gap: 0.65rem; margin-top: 0.75rem;
+  font-size: 1.75rem; line-height: 2.125rem; font-weight: 560; letter-spacing: 0.01em;
+  color: #ffe8b8; text-shadow: 0 0 1.25rem rgba(255, 185, 80, 0.45), 0 1px 3px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+html.theme-christmas .christmas-greet .xg-star { display: inline-flex; width: 1.65rem; height: 1.65rem; flex: none; }
+html.theme-christmas .christmas-greet .xg-star svg { width: 100%; height: 100%; display: block; }
+html.theme-night.theme-christmas .christmas-greet {
+  position: fixed; left: 0; right: 0; top: 2.35rem; margin: 0; justify-content: center; z-index: 2;
+}
+html.shabbat-mode .christmas-greet,
+html.setting .christmas-garland, html.setting .christmas-greet,
+html.expanded .christmas-garland, html.expanded .christmas-greet,
+html.ambient-active:not(.ambient-minimized) .christmas-garland,
+html.ambient-active:not(.ambient-minimized) .christmas-greet { display: none !important; }
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .date { color: #fff4df; }
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .date .wx { color: rgba(255, 240, 210, 0.82); }
+html.theme-night.theme-christmas .gclock .rim { -webkit-text-stroke-color: rgba(255, 226, 175, 0.62); }
+html.theme-night.theme-christmas .ncard,
+html.theme-night.theme-christmas .people,
+html.theme-night.theme-christmas .qbtn,
+html.theme-night.theme-christmas .grid {
+  background: rgba(22, 34, 28, 0.44);
+  box-shadow: inset 0 0 0 0.0625rem rgba(255, 215, 150, 0.24), inset 0 0.0625rem 0 rgba(255, 232, 185, 0.18), 0 1.5rem 3.75rem rgba(0, 0, 0, 0.34);
+}
+html.theme-night.theme-christmas .ncard.focus,
+html.theme-night.theme-christmas .app.focus .face,
+html.theme-night.theme-christmas .person.focus,
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .tile.focus .face,
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .app.focus .face {
+  box-shadow: 0 0 0 0.1875rem #ffe5b4, 0 0 1.5rem rgba(255, 200, 110, 0.42), 0 1.25rem 2.5rem rgba(0, 0, 0, 0.48);
+}
+/* Lighter home, old WebViews and reduced motion: no animations, drop-shadows or live blur */
+html.lighter.theme-christmas .christmas-garland .xg-bulb,
+html.old-engine.theme-christmas .christmas-garland .xg-bulb { animation: none; filter: none; }
+html.lighter.theme-christmas .ncard,
+html.lighter.theme-christmas .people,
+html.lighter.theme-christmas .qbtn,
+html.lighter.theme-christmas .grid,
+html.old-engine.theme-christmas .ncard,
+html.old-engine.theme-christmas .people,
+html.old-engine.theme-christmas .qbtn,
+html.old-engine.theme-christmas .grid {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 0 0 0 0.0625rem rgba(255, 215, 150, 0.22);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-christmas .christmas-garland .xg-bulb { animation: none; }
+}

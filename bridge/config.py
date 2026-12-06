@@ -548,6 +548,9 @@ def _home(h):
         out["shabbat"] = h["shabbat"]
     if isinstance(h.get("shabbat_look"), bool):
         out["shabbat_look"] = h["shabbat_look"]
+    # seasonal Christmas theme (Home settings, Look): off unless switched on
+    if isinstance(h.get("christmas_look"), bool):
+        out["christmas_look"] = h["christmas_look"]
     if h.get("nav_sound") in ("system", "soft", "off"):
         out["nav_sound"] = h["nav_sound"]
     # where the remote starts on Home: people (default, as before), keep_watching or apps (#211)
