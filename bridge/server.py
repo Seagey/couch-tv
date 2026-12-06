@@ -3258,6 +3258,8 @@ def clean_settings(s):
         out["shabbat"] = s["shabbat"]
     if isinstance(s.get("shabbat_look"), bool):
         out["shabbat_look"] = s["shabbat_look"]
+    if isinstance(s.get("christmas_look"), bool):
+        out["christmas_look"] = s["christmas_look"]
     if s.get("nav_sound") in ("system", "soft", "off"):
         out["nav_sound"] = s["nav_sound"]
     if s.get("start_focus") in ("people", "apps", "keep_watching"):

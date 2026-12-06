@@ -83,7 +83,7 @@
   var ON_TV = false;   // served by the on-TV app (config "mode"), which can open the TV's own settings screens
   // The look: ?theme= for a preview, then Home settings (or the Look button) on this TV, then home.look.
   // LOOP: the Loop look, laid out like Night (NIGHT stays true in it), see setLook()
-  var THEME = "night", NIGHT = true, OLED = false, LOOP = false, CLOCK24 = false;
+  var THEME = "night", NIGHT = true, OLED = false, LOOP = false, CHRISTMAS = false, CLOCK24 = false;
   var CLOCK_SECONDS = false, clockSecondsTimer = null;
   var DIGITS = false;   // Arabic-Indic digits for the clock, date and widget numbers (home.digits "arab")
   // OLED burn-in protection: micro-shift (±2px) every 60 seconds in the OLED look. The Smart Idle
@@ -1032,6 +1032,7 @@
     WX_SUN_GRADE = typeof ST.ambient_sun_grade === "boolean" ? ST.ambient_sun_grade : HOME.ambient_sun_grade === true;
     SHAB_ON = typeof ST.shabbat === "boolean" ? ST.shabbat : HOME.shabbat === true;   // Shabbat times: off unless chosen
     SHAB_LOOK = typeof ST.shabbat_look === "boolean" ? ST.shabbat_look : HOME.shabbat_look !== false;   // with the times, unless switched off
+    CHRISTMAS = typeof ST.christmas_look === "boolean" ? ST.christmas_look : HOME.christmas_look === true;   // seasonal Christmas theme: off unless chosen
     var mine = TV_ID || CFG.default_tv;
     TVCFG = (CFG.tvs || []).filter(function (t) { return t.id === mine; })[0] || (CFG.tvs || [])[0] || {};
     // no "quick" from an older bridge: the sleep timer, and the picture switch where the TV has one
@@ -1043,6 +1044,7 @@
     // the Loop look (start()), so the preview takes the Night look the designs are laid out for
     if (THEME === "loop" && GATE.preview) THEME = "night";
     setLook(THEME);
+    applyChristmasLook();
     GLASS = glassSetting();
     // not in the Loop look: its material is its own (app.css, the Loop section), and the Night glass rules
     // on html.glass outrank it (a slab behind the dock, a pill behind the date line, the glass tint on the
@@ -1176,6 +1178,33 @@
     root.classList.toggle("theme-oled", OLED);
     root.classList.toggle("theme-loop", LOOP);
     if (document.body) document.body.classList.toggle("theme-loop", LOOP);
+  }
+  function christmasDesignBg() { return !!(CFG && CFG.design && CFG.design.background); }
+  function renderChristmasDecor() {
+    var gar = $("christmas-garland");
+    if (gar && !gar.firstChild) {
+      var bulbs = [], colors = ["#ff6b5b", "#ffd479", "#5fd68d", "#ffe9b8", "#ff6b5b", "#ffd479", "#5fd68d"], count = 26;
+      for (var i = 1; i < count; i++) {
+        var frac = i / count, x = Math.round(40 + frac * 1840), y = Math.round(8 + Math.abs(Math.sin(frac * 6 * Math.PI)) * 14), c = colors[i % colors.length];
+        bulbs.push('<line x1="' + x + '" y1="' + y + '" x2="' + x + '" y2="' + (y + 5) + '" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>');
+        bulbs.push('<circle cx="' + x + '" cy="' + (y + 9) + '" r="10" fill="' + c + '" opacity="0.22"/>');
+        bulbs.push('<circle class="xg-bulb" cx="' + x + '" cy="' + (y + 9) + '" r="4.2" fill="' + c + '" color="' + c + '"/>');
+      }
+      gar.innerHTML = '<svg viewBox="0 0 1920 68" preserveAspectRatio="none" aria-hidden="true">' +
+        '<path d="M0,4 Q160,28 320,8 T640,8 T960,8 T1280,8 T1600,8 T1920,4" fill="none" stroke="rgba(220,235,220,0.22)" stroke-width="2"/>' +
+        bulbs.join("") + "</svg>";
+    }
+    var g = $("christmas-greet");
+    if (g) {
+      var star = g.querySelector(".xg-star"), words = g.querySelector(".xg-words");
+      if (star && !star.firstChild) star.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L14.4 8.6L21.5 9.2L16 13.7L17.8 20.6L12 16.8L6.2 20.6L8 13.7L2.5 9.2L9.6 8.6L12 2Z" fill="#ffd984" opacity="0.95"/></svg>';
+      if (words) words.textContent = t("christmas_greet");
+    }
+  }
+  function applyChristmasLook() {
+    var active = !!(CHRISTMAS && !OLED && !LOOP && !christmasDesignBg());
+    document.documentElement.classList.toggle("theme-christmas", active);
+    if (active) renderChristmasDecor();
   }
   function glassAmount() {
     var n = parseInt(ST.glass_amount != null ? ST.glass_amount : HOME.glass_amount, 10);
@@ -2827,6 +2856,7 @@
   // on an old engine (the slow boxes Lighter home is for), and not while an app or Settings is up.
   // Rain and snow stop where the home goes dark or black: the ambient clock (Smart Idle), Screen off and the OLED look, and in the Loop look.
   function ambientBlocked() { return LOOP || OLED || idleAmbientActive || screenOffActive; }
+  function reducedMotion() { try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } }
   function ambientSync() {
     var a = window.AmbientWeather;
     if (!a) return;
@@ -2834,11 +2864,13 @@
     a.setForce(wxFixed() ? WX_AMBIENT : null);
     var wxOn = !!WX_AMBIENT && (WX_SHOW || wxFixed()) && !ambientBlocked();
     a.setEnabled(wxOn);
+    var xmasSnow = !!(CHRISTMAS && !OLED && !LOOP && !christmasDesignBg() && !ambientBlocked() && !ambientOpen && !reducedMotion());
+    if (a.setChristmas) a.setChristmas(xmasSnow);
     a.setSunGradeEnabled(WX_SUN_GRADE && !LIGHTER && !OLD_ENGINE && !LOOP);
     // g01: the two full screen layers (the weather canvas and the lighting tint) only while one of them is in
     // use. Left in the page empty, they sat over the scenes and made the browser give the panels and tiles
     // above them layers of their own: 5.8 ms of main thread commit per arrow press at 6x CPU throttle, 0.8 without
-    document.documentElement.classList.toggle("amb-fx", ((wxOn) || WX_SUN_GRADE) && !LIGHTER && !OLD_ENGINE && !LOOP);
+    document.documentElement.classList.toggle("amb-fx", (((wxOn) || WX_SUN_GRADE) || xmasSnow) && !LIGHTER && !OLD_ENGINE && !LOOP);
     updateAmbientWeather();
   }
 
@@ -3279,11 +3311,14 @@
   }
 
   function renderAmbientMusic() {
+    var wasActive = document.documentElement.classList.contains("ambient-active");
     var on = npVisible() && AMBIENT_MUSIC && ambientOpen;
     document.documentElement.classList.toggle("ambient-active", on);
     document.documentElement.classList.toggle("ambient-minimized", !ambientOpen);
+    if (CHRISTMAS && wasActive !== on) ambientSync();
     if (!npVisible() || !AMBIENT_MUSIC) {
       document.documentElement.classList.remove("ambient-active", "ambient-playing", "ambient-minimized");
+      if (CHRISTMAS && wasActive) ambientSync();
       return;
     }
     var playing = music.state === "playing";
@@ -6921,7 +6956,7 @@
     return secsNow().map(function (sc) { return sc[0]; }).indexOf(id);
   }
   // the row keys each rule hides (a heading goes when nothing under it is left)
-  var ROW_RULE = { "keep-photo": "scenes", "keep-photo-pick": "scenes", "photos-count-look": "scenes", "sun-sync": "scenes", "scene-secs": "scenes",
+  var ROW_RULE = { "christmas-look": "lookPick", "keep-photo": "scenes", "keep-photo-pick": "scenes", "photos-count-look": "scenes", "sun-sync": "scenes", "scene-secs": "scenes",
     clock: "clock", "clock-seconds": "clock", "clock-style": "clockStyle", glass: "glass", "glass-amount": "glass", "glass-note": "glass",
     "moving-tiles": "dockLook", "dock-mac": "dockLook", "glass-icons": "dockLook", "glass-focus": "dockLook",
     "keep-watching": "keepWatching", "shelf-follows-app": "shelfFollow", "start-focus": "startFocus", "idle-photo-seconds": "startFocus", "input-tile": "inputTile",
@@ -7656,7 +7691,7 @@
     return {
       scenes: SCENES.map(function (x) { return x.id; }), builtIn: BUILT_IN.map(function (x) { return x.id; }),
       scene_seconds: SCENE_MS / 1000, clock24: CLOCK24, clock_style: CLOCK_LIQUID ? "liquid" : undefined, digits: DIGITS ? "arab" : undefined,
-      glass: GLASS, glass_icons: GLASS_ICONS, glass_amount: GLASS_AMT, ambient_weather: WX_AMBIENT, ambient_sun_grade: WX_SUN_GRADE,
+      glass: GLASS, glass_icons: GLASS_ICONS, glass_amount: GLASS_AMT, ambient_weather: WX_AMBIENT, ambient_sun_grade: WX_SUN_GRADE, christmas_look: CHRISTMAS,
       lighter: LIGHTER, keep_watching: KW_ON, input_tile: INPUT_TILE, now_playing: NP_ON, dock_size: DOCK_APPS, dock_style: DOCK_MAC ? "mac" : "classic", moving_tiles: MOVING,
       dock: arr.items.slice(0, arr.line).filter(function (it) { return !it.kind || it.kind === "app"; }).map(function (it) { return it.package; }),
       design: CFG.design && typeof CouchDesign !== "undefined" && CouchDesign.on() ? CFG.design : null
@@ -7734,6 +7769,10 @@
         ST.keep_photo_pick = photoKey(cl[photo]); saveSettings(); showPhoto();
       } });
     }
+    rows.push({ kind: "toggle", key: "christmas-look", label: t("christmas_look"), sub: t("christmas_look_sub"), value: CHRISTMAS ? t("on") : t("off"), act: function () {
+      CHRISTMAS = !CHRISTMAS; ST.christmas_look = CHRISTMAS; saveSettings();
+      applyChristmasLook(); ambientSync();
+    } });
     rows.push(head(t("scenes_head")));
     rows.push(info("photos-count-look", photoCountText()));
     st.order.forEach(function (id) {
