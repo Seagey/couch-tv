@@ -16,7 +16,8 @@ class AppStopRulesTest {
 
     @Test fun theTvsOwnHomeAndCouchTvStay() {
         for (p in listOf("com.android.vending", "dev.couchtv.ontv", "app.couchtv.launcher",
-            "com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.android.tv.launcher")) {
+            "com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.android.tv.launcher",
+            "com.android.systemui", "com.google.android.tungsten.setupwraith", "com.amazon.tv.launcher")) {
             assertEquals(p, AppStopRules.Verdict.PROTECTED, AppStopRules.check(p))
             assertNull(p, AppStopRules.forceStopCommand(p))
         }

@@ -18,6 +18,10 @@ object AppStopRules {
         "com.google.android.tvlauncher",
         // not in the bridge's list, added here because the on-TV app counts it as a home screen too (Apps.HOME_PACKAGES)
         "com.android.tv.launcher",
+        // the TV's own system screens and setup wizard: stopping them can leave the TV with no picture or no setup
+        "com.android.systemui",
+        "com.google.android.tungsten.setupwraith",
+        "com.amazon.tv.launcher",
     )
 
     // letters, digits, underscores and dots only (the bridge's PACKAGE_RE); never anything a shell would read
