@@ -223,6 +223,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                 json(200, ok().put("apps", arr))
             }
             "POST /api/launch" -> launch(body(s).optString("app"))
+            "POST /api/quit-app" -> quitApp(body(s))
+            "POST /api/restart-app" -> restartApp(body(s))
             "GET /api/find" -> {
                 val title = q("title")?.trim().orEmpty().ifEmpty { throw ApiError(400, "title is required") }
                 val (best, others) = Finder.find(title, q("type"))
@@ -481,6 +483,45 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             "POST /api/ha/forget" -> { HomeAssistant.disconnect(ctx); HaPhone.stop(); json(200, ok().put("result", JSONObject().put("ok", true))) }
             else -> json(404, err("no such endpoint: $m $path"))
         }
+    }
+
+    // Quit app / Restart app (#308): force stop over the app's own ADB link. Same shapes and refusals as the
+    // bridge (AppStopRules). Returns the package and the name to show; throws before anything is touched.
+    private fun stopTarget(b: JSONObject): Pair<String, String> {
+        val raw = b.optString("package").ifEmpty { b.optString("app") }.ifEmpty { b.optString("name") }.trim()
+        if (raw.isEmpty()) throw ApiError(400, "package is required")
+        val app = Apps.BY_ID[raw] ?: Apps.BY_PACKAGE[raw]
+        val pkg = if (AppStopRules.validName(raw)) raw else app?.pkg ?: throw ApiError(400, "that is not an app name Couch TV trusts")
+        val name = app?.name ?: pkg
+        when (AppStopRules.check(pkg)) {
+            AppStopRules.Verdict.INVALID -> throw ApiError(400, "that is not an app name Couch TV trusts")
+            AppStopRules.Verdict.PROTECTED -> throw ApiError(403, "$name is part of how the TV works, so it stays")
+            AppStopRules.Verdict.OK -> {}
+        }
+        if (!Adb.connected) throw ApiError(503, "Couch TV's link to the TV is not connected, so it cannot close apps.")
+        return pkg to name
+    }
+
+    private fun forceStop(pkg: String) {
+        val cmd = AppStopRules.forceStopCommand(pkg) ?: throw ApiError(400, "that is not an app name Couch TV trusts")
+        try { Adb.shell(cmd, 15_000) } catch (e: Exception) { Log.w(TAG, "force-stop", e); throw ApiError(502, "The TV did not answer, so the app was not closed.") }
+    }
+
+    private fun quitApp(b: JSONObject): Response {
+        val (pkg, name) = stopTarget(b)
+        forceStop(pkg)
+        Now.push()
+        return json(200, ok().put("quit", name).put("package", pkg).put("note", "Closed $name."))
+    }
+
+    private fun restartApp(b: JSONObject): Response {
+        val (pkg, name) = stopTarget(b)
+        if (!Tv.hasPackage(pkg)) throw ApiError(404, "$name is not installed on the TV")
+        forceStop(pkg)
+        Thread.sleep(1500)
+        Tv.launchPackage(pkg)
+        Now.push()
+        return json(200, ok().put("restarted", name).put("resumed", JSONObject.NULL).put("started", JSONObject.NULL).put("note", "Restarted $name."))
     }
 
     private fun launch(target: String): Response {

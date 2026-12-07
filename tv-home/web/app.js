@@ -81,6 +81,7 @@
   // The most personal photos this TV keeps (also MAX_PHOTOS in bridge/server.py and MainActivity.kt).
   var MAX_PHOTOS = 50;
   var ON_TV = false;   // served by the on-TV app (config "mode"), which can open the TV's own settings screens
+  var ON_TV_ADB = false;   // on the on-TV app: its own ADB link to the TV is connected (GET /api/adb), so Quit app and Restart app work (#308)
   // The look: ?theme= for a preview, then Home settings (or the Look button) on this TV, then home.look.
   // LOOP: the Loop look, laid out like Night (NIGHT stays true in it), see setLook()
   var THEME = "night", NIGHT = true, OLED = false, LOOP = false, CHRISTMAS = false, CLOCK24 = false;
@@ -5421,8 +5422,9 @@
   // Quit app / Restart app: the bridge force stops the app (restart also opens it again on what was playing).
   // Restart says what it is doing at once, since it takes a few seconds; Quit says so when it is done.
   function bridgeCanStop(a) {
-    // the on-TV app has no /api/quit-app or /api/restart-app, so it must not offer them (#308)
-    return !OFFLINE && !PREVIEW && !ON_TV && a.package && a.package !== "app.couchtv.launcher" && data.bridge !== false;
+    // the on-TV app force stops over its own ADB link (#308), so it offers them only while that link is connected
+    if (ON_TV) return !OFFLINE && !PREVIEW && ON_TV_ADB && !!a.package && a.package !== "app.couchtv.launcher";
+    return !OFFLINE && !PREVIEW && a.package && a.package !== "app.couchtv.launcher" && data.bridge !== false;
   }
   function stopApp(a, path, body, doneKey, failKey, early) {
     if (early) flash(t(doneKey, { name: a.name }));
@@ -10101,7 +10103,9 @@
       // kids mode: the shelves as the phone left them (kids.js)
       window.KidsMode ? window.KidsMode.refresh() : Promise.resolve(),
       // the guest's name, if the phone remote changed it
-      guestSync()
+      guestSync(),
+      // the on-TV app's own ADB link: Quit app and Restart app need it
+      ON_TV && !OFFLINE ? api("GET", "/api/adb", null, 6000).then(function (j) { ON_TV_ADB = !!(j && j.connected); }, function () { ON_TV_ADB = false; }) : Promise.resolve()
     ];
     return Promise.all(jobs.map(function (p) { return p.then(function () { return true; }, function () { return false; }); }))
       .then(function (ok) {

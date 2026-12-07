@@ -24,6 +24,7 @@ home button unless you switch that on.
 | Play a show by name | yes | yes | Same JustWatch lookup and deep-link table as the bridge, no key needed. |
 | Keep watching | yes | partial, with ADB | Built on this TV: shows started from the phone, and shows an app says it is playing for a minute or more. No imported history, no progress bar. See "Keep watching and people". |
 | Sleep timer | yes | yes, with ADB | Pause, then off. |
+| Quit app and Restart app (hold OK on an app) | yes | yes, with ADB | Shown only while the app's own link to the TV is connected: `POST /api/quit-app` and `POST /api/restart-app` force stop the app over it. Couch TV, the TV's own home and the store are never closed ([#308](https://github.com/Seagey/couch-tv/issues/308)). |
 | Screenshot (`/api/screenshot`) | yes | yes, with ADB | |
 | Picks and taste profile | yes | no | Needs "ask". |
 | Ask (AI assistant) | yes (computer's Claude Code) | **off by default** | Optional: your own API key on the setup page, for Claude, OpenAI, Gemini and others, or a model at home. See below. |

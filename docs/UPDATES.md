@@ -6,6 +6,10 @@ The newest release is **0.13.36**. The TV apps come from [the Releases page](htt
 
 ## December 2026
 
+### 8 December 2026: Quit app and Restart app on the on-TV app (on main, in the next release)
+
+Hold OK on an app on the home and the on-TV app can now close it or close it and open it again, using its own link to the TV. The two items show only while that link is connected, and the app never closes Couch TV, the TV's own home screen, its system screens, the setup wizard or the store. Thanks Henry-Amanortey, who asked for it on a Xiaomi MiTV ([#308](https://github.com/Seagey/couch-tv/issues/308)). It has not been tried on a real TV yet.
+
 ### 8 December 2026: release 0.13.36, the Home button on a NetTV box, a steadier switch on, and a compatibility report in Setup
 
 The Home button comes back to Couch TV on a NetTV box, Google TV's home stays covered when it starts twice at switch on, the on-TV app's Home watch looks again after it brings Couch TV back, the Input button works on more CVTE TVs, and Couch TV Setup can save a compatibility report that changes nothing and uploads nothing. [Release notes](../RELEASE-NOTES-0.13.36.md).
