@@ -61,6 +61,7 @@ class WakeRulesTest {
         assertEquals(Front.STOCK_HOME, WakeRules.classify("com.google.android.apps.tv.launcherx", me))
         assertEquals(Front.STOCK_HOME, WakeRules.classify("com.google.android.tvlauncher", me))
         assertEquals(Front.STOCK_HOME, WakeRules.classify("com.amazon.tv.launcher", me))
+        assertEquals(Front.STOCK_HOME, WakeRules.classify("np.com.geniussystems.android.atv.launcher", me))  // NetTV (#397)
         assertEquals(Front.INPUT, WakeRules.classify("com.android.tv", me))
         assertEquals(Front.INPUT, WakeRules.classify("com.mediatek.tvinput.hdmi", me))
         assertEquals(Front.OTHER, WakeRules.classify("com.netflix.ninja", me))

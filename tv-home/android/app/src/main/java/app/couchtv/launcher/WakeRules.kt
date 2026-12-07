@@ -20,7 +20,9 @@ object WakeRules {
     const val GOOGLE_TV_HOME = "com.google.android.apps.tv.launcherx"
     const val ANDROID_TV_HOME = "com.google.android.tvlauncher"
     const val PATCHWALL = "com.mitv.tvhome.atv"
-    val STOCK_HOMES = setOf(AMAZON_HOME, GOOGLE_TV_HOME, ANDROID_TV_HOME, PATCHWALL, "com.google.android.leanbacklauncher")
+    /** NetTV's launcher (Genius Systems, SEI Robotics NETTV box), a privileged system home (#397). */
+    const val NETTV_HOME = "np.com.geniussystems.android.atv.launcher"
+    val STOCK_HOMES = setOf(AMAZON_HOME, GOOGLE_TV_HOME, ANDROID_TV_HOME, PATCHWALL, NETTV_HOME, "com.google.android.leanbacklauncher")
 
     /** Windows that are not a screen the person is looking at. */
     val NOT_SCREENS = setOf("android", "com.android.systemui", "com.google.android.inputmethod.latin")

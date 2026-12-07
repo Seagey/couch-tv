@@ -358,6 +358,9 @@ class FireWatch : AccessibilityService() {
         /** Bell's Fibe TV app (Bell Streamer, Canada): its MainTvActivity is the box's HOME, and also its live TV. */
         const val BELL_FIBE_HOME = "com.quickplay.android.bellmediaplayer"
         private const val BELL_FIBE_ACTIVITY = "ca.bell.fiberemote.tv.MainTvActivity"
+        /** NetTV's launcher (Genius Systems, SEI Robotics NETTV box, Android 14): a privileged system HOME (#397). */
+        const val NETTV_HOME = "np.com.geniussystems.android.atv.launcher"
+        private const val NETTV_ACTIVITY = "np.com.geniussystems.android.stb.launcher.MainActivity"
         /** Fire OS's own Settings screen, opened by name (see [amazonSettings]). */
         const val AMAZON_SETTINGS = "$AMAZON_HOME.ui.MainSettingsActivity"
         /** Fire OS's Settings app package (the plain Settings action goes through it too). */
@@ -385,7 +388,7 @@ class FireWatch : AccessibilityService() {
          */
         fun fibeOpenedNow() { fibeSince = SystemClock.elapsedRealtime(); fibeOpenedOnPurpose = true }
         private fun fibeInGrace(): Boolean = SystemClock.elapsedRealtime() - fibeSince < FIBE_GRACE_MS
-        private val STOCK_HOMES = listOf(AMAZON_HOME, GOOGLE_TV_HOME, ANDROID_TV_HOME, BELL_FIBE_HOME)
+        private val STOCK_HOMES = listOf(AMAZON_HOME, GOOGLE_TV_HOME, ANDROID_TV_HOME, BELL_FIBE_HOME, NETTV_HOME)
 
         /** Stock activities that the TV itself lists as a HOME screen (read when the service binds). */
         @Volatile var homeClasses: Set<String> = emptySet()
@@ -413,6 +416,7 @@ class FireWatch : AccessibilityService() {
             ANDROID_TV_HOME -> cls == "$ANDROID_TV_HOME.MainActivity" || (cls != null && cls in homes)
             // Fibe's other screens (players, settings) are not its home: only the HOME activity is replaced.
             BELL_FIBE_HOME -> cls == BELL_FIBE_ACTIVITY || (cls != null && cls in homes)
+            NETTV_HOME -> cls == NETTV_ACTIVITY || (cls != null && cls in homes)
             else -> false
         }
 

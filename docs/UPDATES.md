@@ -6,6 +6,10 @@ The newest release is **0.13.35**. The TV apps come from [the Releases page](htt
 
 ## December 2026
 
+### 8 December 2026: the Home button comes back to Couch TV on a NetTV box (on main, in the next release)
+
+On a SEI Robotics NETTV (Android 14), NetTV's own launcher (`np.com.geniussystems.android.atv.launcher`) is a privileged system home, so the Home button opened it even with Couch TV set as the home. The Home button watch now knows NetTV's home screen and puts Couch TV back on top, the on-TV app's watch counts it as the TV's own home too, and `apply.sh` switches the watch on when the NetTV launcher is there. The NetTV launcher is never switched off or removed. Thanks birajdotdev, who found the package names and tested the change on their box: Home pressed over ADB came back to Couch TV 3 times out of 3. The remote's own Home button and switching the TV off and on are not reported yet ([#397](https://github.com/Seagey/couch-tv/issues/397)).
+
 ### 7 December 2026: release 0.13.35, couch TV Setup gets its downloads even when GitHub is busy or a VPN is in the way, and the Mac app is notarised by Apple
 
 Couch TV Setup no longer says "Is this computer online?" when GitHub is busy or a VPN blocks it. When GitHub's list of releases says no (it allows only 60 looks an hour for one address, and a VPN shares one address between many people), Setup and the Helper download straight from the release instead, with every checksum still checked. A rate limit now says GitHub is busy, a certificate error says a VPN, antivirus or work network is in the way, and only a real lack of internet says offline. The Mac app is signed and notarised by Apple, so it opens with no Open Anyway. [Release notes](../RELEASE-NOTES-0.13.35.md).

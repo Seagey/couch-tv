@@ -35,6 +35,15 @@ class FireWatchTest {
     @Test fun neverSawTheHomeLeavesItAlone() {
         assertFalse(again(false, 0, 0, 5_000))
     }
+
+    // NetTV (SEI Robotics NETTV, #397): its launcher is a privileged system home; only its HOME activity counts.
+    @Test fun netTvLauncherIsAStockHome() {
+        val pkg = "np.com.geniussystems.android.atv.launcher"
+        assertTrue(FireWatch.isStockHome(pkg, "np.com.geniussystems.android.stb.launcher.MainActivity", emptySet()))
+        assertTrue(FireWatch.isStockHome(pkg, "$pkg.OtherHome", setOf("$pkg.OtherHome")))
+        assertFalse(FireWatch.isStockHome(pkg, "$pkg.SettingsActivity", emptySet()))
+        assertFalse(FireWatch.isStockHome(pkg, null, emptySet()))
+    }
 }
 
 /** What the Helper's `watch_back` message is answered with (rows 3 and 24 of the 4 Dec review). */
