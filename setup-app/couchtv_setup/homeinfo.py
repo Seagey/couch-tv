@@ -7,8 +7,9 @@ When the version of the TV or of the newest release is not known, the card says 
 import re
 import time
 
-_CACHE = {"at": 0.0, "tag": None}
+_CACHE = {"at": 0.0, "tag": None, "failed_at": -1e9}
 CACHE_S = 600
+FAILED_S = 300     # after a failed look, no new look for five minutes (the home screen asks often; GitHub limits it)
 
 
 def parse(v):
@@ -37,12 +38,15 @@ def latest_tag(get=None, now=time.time):
     """The newest release's tag, kept for ten minutes. None when it cannot be read (offline): no button then."""
     if _CACHE["tag"] and now() - _CACHE["at"] < CACHE_S:
         return _CACHE["tag"]
+    if now() - _CACHE["failed_at"] < FAILED_S:
+        return _CACHE["tag"]
     try:
         if get is None:
             from . import release
             get = release.latest
         tag = (get() or {}).get("tag_name")
     except Exception:
+        _CACHE["failed_at"] = now()
         return None
     if tag:
         _CACHE.update(at=now(), tag=str(tag))
@@ -50,4 +54,4 @@ def latest_tag(get=None, now=time.time):
 
 
 def reset():
-    _CACHE.update(at=0.0, tag=None)
+    _CACHE.update(at=0.0, tag=None, failed_at=-1e9)

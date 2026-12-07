@@ -76,8 +76,11 @@ def _asset_bytes(rel, name, limit=65536):
     asset = next((a for a in rel.get("assets", []) if a.get("name") == name), None)
     if not asset:
         raise TvError("The release has no %s, so it was not used." % name, "no_asset")
-    with release._open(asset["browser_download_url"]) as r:
-        return r.read(limit)
+    try:
+        with release._open(asset["browser_download_url"]) as r:
+            return r.read(limit)
+    except (OSError, http.client.HTTPException) as e:
+        raise release.network_error(e, "The update's checksum list could not be downloaded.") from e
 
 
 def check(current=__version__, latest=release.latest):
@@ -87,6 +90,8 @@ def check(current=__version__, latest=release.latest):
     except TvError:
         return {"state": "error"}
     tag = str(rel.get("tag_name") or "")
+    if version_tuple(tag) is None:   # the direct route could not tell which release is newest: not "up to date", unknown
+        return {"state": "error"}
     return {"state": "available" if newer(tag, current) else "up_to_date", "tag": tag, "release": rel}
 
 
@@ -120,7 +125,7 @@ def stage(rel, progress=lambda f, m=None: None, system=None, machine=None, stagi
                     progress(min(1.0, got / total), "Downloading the update")
     except (OSError, http.client.HTTPException) as e:
         part.unlink(missing_ok=True)
-        raise TvError("The update download stopped part way.", "offline") from e
+        raise release.network_error(e, "The update download stopped part way.") from e
     if (asset.get("size") and part.stat().st_size != asset["size"]) or not release.verify(part, sha):
         part.unlink()
         raise TvError("The update did not match its checksum, so it was deleted.", "checksum")

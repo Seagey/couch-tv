@@ -57,14 +57,12 @@ checksum, if you want to check your download.
 
 ### The first time you open it
 
-The app is free and not signed with a paid Apple or Microsoft developer account, so your computer
-asks once whether you trust it.
+The Mac app is signed with our Apple Developer ID and checked by Apple (notarised), so it opens like any other Mac app. The Windows
+app is not signed with a paid Microsoft account, so Windows asks once whether you trust it.
 
 **Mac:**
-1. Double-click **Couch TV Setup**. macOS says it cannot check it for malicious software. Press **Done** (or OK).
-2. Open **System Settings, Privacy and Security**. Scroll down to the message about Couch TV Setup and press **Open Anyway**. Type your Mac password if it asks.
-3. Double-click the app again and press **Open**.
-4. When it asks to **find devices on your local network**, press **Allow**. That is how it reaches the TV. If you missed it, the app says "Your Mac blocked this app from finding the TV": open **System Settings, Privacy and Security, Local Network**, switch on **Couch TV Setup**, then press **Look again**.
+1. Double-click **Couch TV Setup**. macOS says it was downloaded from the internet and asks if you want to open it. Press **Open**.
+2. When it asks to **find devices on your local network**, press **Allow**. That is how it reaches the TV. If you missed it, the app says "Your Mac blocked this app from finding the TV": open **System Settings, Privacy and Security, Local Network**, switch on **Couch TV Setup**, then press **Look again**.
 
 **Windows:**
 1. Double-click **Couch TV Setup.exe**. If "Windows protected your PC" (SmartScreen) shows, press **More info**, then **Run anyway**.
