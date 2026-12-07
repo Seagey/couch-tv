@@ -593,11 +593,12 @@
       S.stops = [];
       while (main.firstChild) main.removeChild(main.firstChild);
       while (side.firstChild) side.removeChild(side.firstChild);
-      var r = rooms[sel], on = kit().roomOn(r), col = on ? kit().MODE_COL[r.state] || "#64d2ff" : "rgba(255,255,255,.3)";
+      var tint = kit().acTint ? kit().acTint(o, env) : null, mcol = function (z) { return tint || kit().MODE_COL[z.state] || "#64d2ff"; };
+      var r = rooms[sel], on = kit().roomOn(r), col = on ? mcol(r) : "rgba(255,255,255,.3)";
       var nOn = rooms.filter(kit().roomOn).length;
       S.subEl.textContent = nOn + " of " + rooms.length + (rooms.length === 1 ? " room on" : " rooms on");
       var canSet = r.ok !== false && r.target != null;
-      var dialBox = kit().dial(400, canSet ? r.target : (kit().roomUnit(r) === "f" ? 72 : 22), r.current != null ? Math.round(r.current * 10) / 10 : null, r, env);
+      var dialBox = kit().dial(400, canSet ? r.target : (kit().roomUnit(r) === "f" ? 72 : 22), r.current != null ? Math.round(r.current * 10) / 10 : null, r, env, tint);
       if (!on) dialBox.style.opacity = "0.5";
       main.appendChild(E("div", "cwd-row", "", [E("div", "cwd-col cwd-grow", "min-width:0", [E("div", "cwd-big cwd-ell", "", [r.name]), E("div", "cwd-mid", "color:" + (on ? col : "rgba(255,255,255,.6)"), [r.ok === false ? "Not answering" : on ? kit().roomMode(r) + (r.action === "cooling" ? ", cooling" : r.action === "heating" ? ", heating" : "") : "Off"])]),
         F(btn("power", on ? "On" : "Off", on ? "cwd-on" : ""), function () {
@@ -620,7 +621,7 @@
       side.appendChild(E("div", "cwd-grid", "", rooms.slice(0, 9).map(function (z, i) {
         var zo = kit().roomOn(z);
         return F(E("div", "cwd-room" + (i === sel ? " sel" : "") + (zo ? " on" : ""), "width:" + rw + "px;height:" + (big ? 116 : 136) + "px", [E("div", "cwd-row", "justify-content:space-between", [E("span", "cwd-mid cwd-ell", "min-width:0", [z.name]), E("span", "cwd-big", "font-size:" + (big ? 40 : 48) + "px;margin-left:10px", [kit().tdeg(z.current, z, env)])]),
-          E("div", "cwd-small cwd-ell", "color:" + (zo ? kit().MODE_COL[z.state] || "#64d2ff" : "rgba(255,255,255,.6)"), [z.ok === false ? "Not answering" : zo ? tl("{mode} to {temp}", { mode: wl(kit().roomMode(z)), temp: kit().tdeg(z.target, z, env) }) : "Off"])]), function () { sel = i; draw(); }, "Room " + z.name);
+          E("div", "cwd-small cwd-ell", "color:" + (zo ? mcol(z) : "rgba(255,255,255,.6)"), [z.ok === false ? "Not answering" : zo ? tl("{mode} to {temp}", { mode: wl(kit().roomMode(z)), temp: kit().tdeg(z.target, z, env) }) : "Off"])]), function () { sel = i; draw(); }, "Room " + z.name);
       })));
       var modes = (r.modes || []).filter(function (x) { return x !== "off"; });
       if (modes.length) {

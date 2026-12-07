@@ -422,7 +422,7 @@
         return pkgOk(p) && KEEP.indexOf(p) < 0 ? A.idOf(p) || undefined : undefined;
       });
     },
-    cols: function (v) { return SAN.n(v, 1, 6, true); }, names: SAN.b, more: SAN.b,
+    cols: function (v) { return SAN.n(v, 1, 6, true); }, names: SAN.b, more: SAN.b, add: SAN.b,
     image: function (v) { return imgOk(v) || undefined; }, fit: function (v) { return SAN.pick(v, ["cover", "contain"]); },
     seconds_each: function (v) { return SAN.n(v, 5, 600, true); }, count: function (v) { return v === "auto" ? "auto" : SAN.n(v, 1, 8, true); },
     mat: SAN.c, weekday: function (v) { return SAN.n(v, 0, 6, true); }, alt: SAN.b, anchor: function (v) { return SAN.n(v, 0, 100000, true); },
@@ -463,9 +463,9 @@
     weather: "place hilo night degrees", bigtemp: "place degrees", hourly: "place hours degrees", week: "place", rain: "label", uv: "label", sun: "label", moon: "hemi", air: "label scale", surf: "label units wind",
     photo: "image fit caption sub", slideshow: "seconds_each caption sub shuffle", mosaic: "count", artframe: "image mat caption sub", memory: "align range ago",
     keep: "", keeprow: "label shows", upnext: "apps sport", picks: "label align",
-    app: "apps", folder: "label apps cols names", dock: "apps more", appgrid: "apps cols names", games: "label apps",
+    app: "apps", folder: "label apps cols names add", dock: "apps more", appgrid: "apps cols names", games: "label apps",
     nowplaying: "", soundscape: "sound volume", speakers: "",
-    aircon: "entity others", scenes: "label", controls: "label controls cols", camera: "label", doorbell: "", energy: "", sensor: "label", battery: "low",
+    aircon: "entity others tint", scenes: "label", controls: "label controls cols", camera: "label", doorbell: "", energy: "", sensor: "label", battery: "low",
     bins: "label weekday alt anchor lid_a lid_b bin_a bin_b", people: "names", agenda: "label align days", note: "align byline", list: "label icon align done",
     card: "label text icon", quote: "text sub mood", word: "lang meaning", news: "feed label align count", sports: "label league team align games", stocks: "label tickers align price", commute: "label arrive_h arrive_m buffer weekdays align",
     welcome: "kicker text sub align source times", quick: "quick align", wifi: "align hidepass", guide: "align", screentime: "align appcount", ask: "label align keep", agent: "label align keep who", stack: "",
@@ -496,6 +496,8 @@
   // the smart home widgets' own settings Studio can set (widget-caps.js, store "design"): the aircon's
   // other rooms, the doorbell's picture, the energy's power now (on or off), and the batteries' red line
   OPT.others = SAN.b; OPT.picture = SAN.b; OPT.now = SAN.b;
+  // the aircon's colour: by mode (blue cooling, orange heating: the default) or the widget's accent, for warm designs
+  OPT.tint = function (v) { return SAN.pick(v, ["mode", "accent"]); };
   OPT.low = function (v) { return SAN.n(v, 5, 50, true); };
   OPT.times = SAN.b;
   // the family and photo widgets' own choices (widget-caps.js settings, store "design"): who the note is

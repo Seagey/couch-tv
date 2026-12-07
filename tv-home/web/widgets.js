@@ -688,6 +688,8 @@
       root.style.setProperty("--tile", bgv);
       tile = rgb;
       ink = autoInk(rgb);
+      // the red "x min ago" on a news box has no contrast on a bright colour: dark words there
+      if (ink && ink[0] < 128) root.style.setProperty("--ago", "rgba(29, 27, 24, 0.8)");
     } else if (panel === "paper") { tile = rgbOf(look.paper) || [246, 242, 234]; ink = INK_DARK; }
     else if (panel === "solid") { tile = rgbOf(look.solid) || [22, 22, 27]; }
     if (st.ink === "white") ink = WHITE; else if (st.ink === "ink") ink = INK_DARK; else if (st.ink === "accent") ink = rgbOf(st.accent || look.accent) || [255, 214, 10];
@@ -1869,7 +1871,7 @@
   function colsOf(o, env) { var c = +setting(o, env, "cols"); return isFinite(c) && c >= 1 && c <= 8 ? Math.round(c) : 0; }
   R.folder = function (root, o, b, env) {
     var q = op(o), list = appsFor(o, env, 12);
-    if (canAdd(env) && list.length < 12 && !(b.w < 300 && b.h < 300)) list.push("add:");
+    if (canAdd(env) && q.add !== false && list.length < 12 && !(b.w < 300 && b.h < 300)) list.push("add:");
     if (!list.length) return noApps(root, b, (q.apps || []).length);
     var label = q.label ? E("div", "cw-lab", "margin-bottom:12px", [q.label]) : null;
     if (b.w < 300 && b.h < 300) {
@@ -2170,10 +2172,11 @@
     list = (list || []).concat(apSpeakers(ap, o));
     if (!list.length) return haWait(root, b, o, "speakers", title, "No speaker is answering");
     alignRoot(root, al);
-    var bar = function (s) { return E("div", "cw-bar", "width:100%;margin-top:10px;height:12px;border-radius:6px", [E("b", "", "width:" + (s.ok === false || s.state === "off" ? 0 : clamp(s.volume || 0, 0, 100)) + "%")]); };
+    var tight = false;   // rows squeezed to fit more speakers (a tall tile with the group box): a smaller bar
+    var bar = function (s) { return E("div", "cw-bar", "width:100%;margin-top:" + (tight ? 6 : 10) + "px;height:" + (tight ? 10 : 12) + "px;border-radius:" + (tight ? 5 : 6) + "px", [E("b", "", "width:" + (s.ok === false || s.state === "off" ? 0 : clamp(s.volume || 0, 0, 100)) + "%")]); };
     var head = function (s, big) {
-      var word = spkWord(s), wpx = fitPxText(word, W, big ? 29 : 25, 1, 650, famOf(root)) || 23, ww = word.length * wpx * 0.62 + 12;
-      var name = fitWords(root, s.name || "", W - ww, big ? 29 : 25, 1, 650) || fitWords(root, s.name || "", W - ww, 23, 2, 650);
+      var fs = big ? (tight ? 26 : 29) : 25, word = spkWord(s), wpx = fitPxText(word, W, fs, 1, 650, famOf(root)) || 23, ww = word.length * wpx * 0.62 + 12;
+      var name = fitWords(root, s.name || "", W - ww, fs, 1, 650) || fitWords(root, s.name || "", W - ww, 23, 2, 650);
       var pct = fitWords(root, word, ww, wpx, 1, 650, "margin-left:10px");
       if (name || !s.name) return E("div", "cw-row", "flex:none;width:100%;justify-content:space-between;align-items:flex-start", [name || E("div"), pct]);
       // a long name: on its own lines above, the volume under it
@@ -2185,18 +2188,24 @@
       add(root, [head(p, false), E("div", "cw-grow"), song ? fitWords(root, song, W, 24, 1, 560, "color:var(--sub)") : null, bar(p)]);
     } else {
       // the AirPlay group first (its speakers together, in sync), in a box of its own when there is room for it
-      var grpH = ap && b.h >= 420 ? 112 : 0, grp = null;
+      var grpH = ap && b.h >= 420 ? (b.h >= 520 ? 124 : 112) : 0, grp = null;
       if (grpH) {
         var gw = ap.active ? (ap.playing ? "Playing" : "On") : "Ready", gpx = fitPxText(gw, W, 25, 1, 650, famOf(root)) || 23, gww = gw.length * gpx * 0.62 + 12;
-        var gname = fitWords(root, ap.name || "Whole House", W - 44 - 46 - gww, 29, 1, 680, "color:inherit");
+        var gtxt = ap.name || "Whole House";
+        var gname = fitWords(root, gtxt, W - 44 - 46 - gww, 29, 1, 680, "color:inherit") || fitWords(root, gtxt, W - 44 - 46 - gww, 23, 1, 680, "color:inherit");
         grp = E("div", "cw-mod" + (ap.active ? " on" : ""), "flex:none;width:100%;margin:18px 0 0;height:" + px(grpH) + ";padding:16px 22px;border-radius:26px;align-items:flex-start;justify-content:center", [
           E("div", "cw-row", "width:100%;justify-content:space-between", [E("div", "cw-row", "min-width:0", [ic("airplay", 34, ap.active ? "#18171c" : "#fff"), gname ? E("div", "", "margin-left:12px;min-width:0", [gname]) : null]), fitWords(root, gw, gww, gpx, 1, 650)]),
-          fitWords(root, apGroupLine(ap), W - 44, 24, 1, 560, "color:var(--sub);margin-top:4px")]);
+          // the names of the speakers playing together: one line, else two (four names do not fit one line of a narrow tile)
+          fitWords(root, apGroupLine(ap), W - 44, 24, 1, 560, "color:var(--sub);margin-top:4px") || fitWords(root, apGroupLine(ap), W - 44, 23, 2, 560, "color:var(--sub);margin-top:4px")]);
       }
-      var rowH = b.h >= 520 ? 120 : 100, n = Math.max(grpH ? 0 : 1, Math.min(list.length, Math.floor((b.h - 90 - (grpH ? grpH + 18 : 0)) / rowH)));
+      var rowH = b.h >= 520 ? 120 : 100, room = b.h - 90 - (grpH ? grpH + 18 : 0);
+      // every speaker listed when the rows do not fit at full height: the rows shrink (not below 80, up to four) and so do their words and bars
+      if (grpH && list.length > Math.floor(room / rowH) && list.length > 1) { var fit = Math.min(list.length, 4); rowH = Math.max(80, Math.min(rowH, Math.floor(room / fit))); tight = rowH < 100; }
+      var n = Math.max(grpH ? 0 : 1, Math.min(list.length, Math.floor(room / rowH)));
+      var gap = tight ? Math.max(8, rowH - 56) : 22;
       add(root, [fitLab(root, "speakers", title, W), grp, E("div", "cw-col cw-grow", "width:100%;justify-content:" + (grpH ? "flex-start" : "space-between") + ";margin-top:18px;min-height:0", list.slice(0, n).map(function (s, i) {
         var song = rowH >= 120 && !s.airplay ? spkSong(s) : "";
-        return E("div", "", "flex:none;width:100%" + (grpH && i ? ";margin-top:22px" : ""), [head(s, true), song ? fitWords(root, song, W, 24, 1, 560, "color:var(--sub)") : null, bar(s)]);
+        return E("div", "", "flex:none;width:100%" + (grpH && i ? ";margin-top:" + gap + "px" : ""), [head(s, true), song ? fitWords(root, song, W, 24, 1, 560, "color:var(--sub)") : null, bar(s)]);
       }))]);
     }
     stop(root, "detail", "speakers", title);
@@ -2204,13 +2213,13 @@
 
   // smart home
   function noHa(root, b, iconName, kind) { return soon(root, b, iconName || "home", kind || "aircon"); }
-  function dial(s, set, cur, r, env) {
+  function dial(s, set, cur, r, env, tint) {
     // the arc goes by Celsius (16 to 30); the numbers are drawn in the home's unit
     var setC = r && (roomUnit(r) === "f" || (!roomUnit(r) && set > 50)) ? (set - 32) * 5 / 9 : set, frac = clamp((setC - 16) / 14, 0, 1);
     if (r) { var inF = roomUnit(r) && unitF(env || {}); set = tconv(set, r, env); if (cur !== null && cur !== undefined) cur = inF ? Math.round(tconv(cur, r, env)) : Math.round(tconv(cur, r, env) * 10) / 10; }
     return E("div", "", "position:relative;width:" + px(s) + ";height:" + px(s) + ";flex:none", [svg("0 0 100 100", s, s, [
       S("circle", { cx: 50, cy: 50, r: 42, fill: "none", stroke: "rgba(255,255,255,.16)", "stroke-width": 8, "stroke-dasharray": "198 66", "stroke-linecap": "round", transform: "rotate(135 50 50)" }),
-      S("circle", { cx: 50, cy: 50, r: 42, fill: "none", stroke: "#64d2ff", "stroke-width": 8, "stroke-dasharray": Math.round(198 * frac) + " 300", "stroke-linecap": "round", transform: "rotate(135 50 50)" })]),
+      S("circle", { cx: 50, cy: 50, r: 42, fill: "none", stroke: tint || "#64d2ff", "stroke-width": 8, "stroke-dasharray": Math.round(198 * frac) + " 300", "stroke-linecap": "round", transform: "rotate(135 50 50)" })]),
       E("div", "", "position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;text-align:center", [E("div", "", "", [E("div", "cw-big", "font-size:" + px(s * 0.3), [Math.round(set) + "°"]), cur !== null && cur !== undefined ? E("div", "cw-t23", "", ["Now " + cur + "°"]) : null])])]);
   }
   // the rooms in Home Assistant's shape (HomeAssistant.kt room()): the demo uses the same shape
@@ -2243,12 +2252,19 @@
     var x = tconv(v, r, env), f = r && roomUnit(r) && unitF(env || {});
     return (f ? Math.round(x) : Math.round(x * 10) / 10) + "°";
   }
+  // the aircon's own colour (setting tint): "accent" takes the widget's accent (else the design's, else a warm amber) for the
+  // dial, the mode and the rooms that are on, so a warm design is not cut by blue; "mode" (the default) colours by mode
+  function acTint(o, env) {
+    if (setting(o, env, "tint") !== "accent") return null;
+    return (o && o.style && o.style.accent) || (env && env.look && env.look.accent) || "#f0a257";
+  }
+  function acCol(z, tint) { return tint || MODE_COL[z.state] || "#64d2ff"; }
   R.aircon = function (root, o, b, env) {
-    var rooms = roomsOf(env, o);
+    var rooms = roomsOf(env, o), tint = acTint(o, env);
     if (!rooms.length) return noHa(root, b, "aircon", "aircon");
     // the room picked for this widget on this TV (or in its design), else the first
     var ent = setting(o, env, "entity"), r = rooms.filter(function (x) { return ent && x.entity === ent; })[0] || rooms[0];
-    var on = roomOn(r), col = on ? MODE_COL[r.state] || "#64d2ff" : "rgba(255,255,255,.35)";
+    var on = roomOn(r), col = on ? acCol(r, tint) : "rgba(255,255,255,.35)";
     var dot = E("i", "", "display:block;width:18px;height:18px;border-radius:9px;flex:none;background:" + col + ";box-shadow:0 0 0 4px rgba(255,255,255,.12)");
     if (b.w < 300 && b.h < 300) {
       // a tile: the room, its temperature now, and whether it is on
@@ -2267,10 +2283,10 @@
       // a large square widget: the other rooms in a row under the dial (a wide one has them beside it)
       var under = !wideA && b.h >= 700 && b.w >= 700 && others.length && setting(o, env, "others") !== false;
       var s = Math.min(b.h - 130 - (under ? 90 : 0), wideA ? b.w * 0.5 : b.w - 48);
-      var chip = function (z, css) { var zo = roomOn(z); return E("div", "cw-chip" + (zo ? " on" : ""), css + (zo ? "background:" + (MODE_COL[z.state] || "#64d2ff") : ""), [zo ? z.name + " " + tdeg(z.target, z, env) : tl("{room} off", { room: z.name })]); };
+      var chip = function (z, css) { var zo = roomOn(z); return E("div", "cw-chip" + (zo ? " on" : ""), css + (zo ? "background:" + acCol(z, tint) : ""), [zo ? z.name + " " + tdeg(z.target, z, env) : tl("{room} off", { room: z.name })]); };
       root.style.justifyContent = "center";   // any size: the name and the dial together in the middle
       add(root, [E("div", "cw-row cw-sp", "", [lab("aircon", r.name || "Aircon"), E("div", "cw-chip on", "height:44px;font-size:23px;background:" + col + ";color:#1a1406", [on ? roomMode(r) : "Off"])]),
-        E("div", (wideA && b.h < 500 ? "cw-grow " : "") + "cw-row cw-center", wideA && b.h < 500 ? "" : "margin-top:20px", [dial(s, r.target != null ? r.target : (roomUnit(r) === "f" ? 72 : 22), r.current != null ? Math.round(r.current * 10) / 10 : null, r, env), wideA && b.w >= 700 && others.length && setting(o, env, "others") !== false ? E("div", "cw-col", "margin-left:30px", others.map(function (z) {
+        E("div", (wideA && b.h < 500 ? "cw-grow " : "") + "cw-row cw-center", wideA && b.h < 500 ? "" : "margin-top:20px", [dial(s, r.target != null ? r.target : (roomUnit(r) === "f" ? 72 : 22), r.current != null ? Math.round(r.current * 10) / 10 : null, r, env, tint), wideA && b.w >= 700 && others.length && setting(o, env, "others") !== false ? E("div", "cw-col", "margin-left:30px", others.map(function (z) {
           return chip(z, "margin:7px 0;");
         })) : null]), under ? E("div", "cw-row cw-center", "margin-top:24px;flex-wrap:wrap", others.map(function (z) { return chip(z, "margin:0 7px;"); })) : null]);
     }
@@ -3030,7 +3046,7 @@
   // keep: a headline the person asked for (How many headlines): it is never left out, its words get
   // smaller instead, and its time goes first
   function headline(x, a, first, size, keep) {
-    var ago = x.at ? E("div", "cw-t23", "color:#ff453a;font-weight:700;text-align:" + a, [agoOf(x.at)]) : null;
+    var ago = x.at ? E("div", "cw-t23", "color:var(--ago,#ff453a);font-weight:700;text-align:" + a, [agoOf(x.at)]) : null;
     if (ago && keep) dropT(ago, 4);
     var el = E("div", "cw-hl", "min-width:0;flex:none;" + (first ? "" : "margin-top:16px"), [ago,
       fitT(E("div", "", WRAP + "font-size:" + (size || 29) + "px;line-height:1.22;font-weight:640;margin-top:4px;text-align:" + a, [x.title]))]);
@@ -3553,7 +3569,7 @@
     var room = Math.floor((b.w - 48) / 12) * 2, x = N.items.slice(0, 5).filter(function (h) { return h.title.length <= room; })[0] || N.items.slice(0, 5).sort(function (p, q) { return p.title.length - q.title.length; })[0];
     // one row tall has room for one whole headline only, whatever number is asked for (widget-caps.js says so)
     var hl = line(x.title, 29, "font-weight:640;margin-top:4px", a); hl.className = "cw-hl";
-    webBody(root, a, [line([N.name, agoOf(x.at)].filter(Boolean).join(" · "), 24, "color:#ff453a;font-weight:700", a, 2), hl]);
+    webBody(root, a, [line([N.name, agoOf(x.at)].filter(Boolean).join(" · "), 24, "color:var(--ago,#ff453a);font-weight:700", a, 2), hl]);
   };
   CR.sports = function (root, o, b, env) {
     var V = scoresOf(root, o, b, env), a = alignOf(o);
@@ -4033,7 +4049,7 @@
       weather: weather, wxIcon: wxIcon, wxWords: wxWords, shows: shows, showsFor: showsFor, music: music, photos: photos, people: people,
       appNode: appNode, appsFor: appsFor, appName: appName, appIcon: appIcon, demoImg: demoImg, bgImg: bgImg,
       sunToday: sunToday, sunTimes: sunTimes, moon: moon, tzTime: tzTime, CITY: CITY, DAYS: DAYS, MONTHS: MONTHS, longDate: longDate, clockParts: clockParts,
-      roomsOf: roomsOf, roomOn: roomOn, roomMode: roomMode, MODE_WORD: MODE_WORD, MODE_COL: MODE_COL, tdeg: tdeg, scenesOf: scenesOf,
+      roomsOf: roomsOf, roomOn: roomOn, roomMode: roomMode, MODE_WORD: MODE_WORD, MODE_COL: MODE_COL, acTint: acTint, acCol: acCol, tdeg: tdeg, scenesOf: scenesOf,
       airOf: airOf, aqiBand: aqiBand, airIn: airIn, surfOf: surfOf, surfUnits: surfUnits, waveIn: waveIn, windIn: windIn, moonSouth: moonSouth, wxHead: wxHead, uvLine: uvLine, surfPlace: surfPlace, pickedPlace: pickedPlace, compass: compass,
       // this widget's own settings and honest headings (WIDGET-SETTINGS-CONTRACT.md)
       setting: setting, tvSet: tvSet, devName: devName, webName: webName, feedFor: feedFor, unitF: unitF, roomUnit: roomUnit, tconv: tconv, sensorConv: sensorConv, Timer: Timer, mmss: mmss, ring: ring, dial: dial, dayIndex: dayIndex, fmt12: fmt12,
