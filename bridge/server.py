@@ -3577,10 +3577,24 @@ def tv_id_of(request):
     return _tv_by_addr["map"].get(ip)
 
 
+def fixed_room(tv_id):
+    """A room set on the TV itself in config.json ("room" on that TV, the bridge/rooms.py shape), or None. It always wins
+    over the room the TV's page hands over, so a guest room TV whose account has no room is still capped (7 Dec 2026)."""
+    for c in config.TVS if tv_id else []:
+        if c.get("id") == tv_id and isinstance(c.get("room"), dict):
+            return rooms.clean(c["room"])
+    return None
+
+
 def room_of(request):
-    """The room the account gave the TV asking (bridge/rooms.py), or None: no cap."""
+    """The room the TV asking is capped to: config.json's (fixed_room), else the one its account gave it (bridge/rooms.py),
+    or None: no cap."""
     try:
-        return HA.direct.room(tv_id_of(request)) if HA.direct else None
+        tv = tv_id_of(request)
+        fr = fixed_room(tv)
+        if fr:
+            return fr
+        return HA.direct.room(tv) if HA.direct else None
     except Exception:
         return None
 
@@ -3678,6 +3692,10 @@ async def h_ha_room(request):
             tv = want
     if not tv or not HA.direct:
         return ok(result={"ok": False, "error": "refused"})
+    fr = fixed_room(tv)
+    if fr:
+        # config.json sets this TV's room: what the page hands over (often null) never lifts it
+        return ok(result={"ok": True, "room": fr, "fixed": True})
     return ok(result={"ok": True, "room": HA.direct.set_room(tv, data.get("room"))})
 
 
