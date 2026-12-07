@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.33**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.34**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 7 December 2026: release 0.13.34, link your Samsung, LG, Roku and other TVs to your account from the TV itself
+
+A Samsung, an LG or a Roku now links itself to a Couch TV account with no computer: Home settings (Settings on a Roku), Link this TV to your account, a code on the TV and Yes, link it on the phone. Send to my TV then goes straight to that TV. Checked on a real Samsung; LG not yet on a real LG, Roku in the simulator only. On Android TV and Google TV, Keep debugging on puts USB and Wireless debugging back when the TV switches them off. A TV that sends its account's people keeps each person's watch history, marks and app profiles. A tall Speakers widget fits every speaker, listing AirPlay speakers no longer opens Music, a room set on a TV in config.json always applies, the aircon can take the design's accent, and the bridge keeps keys working after the TV's address changes. [Release notes](../RELEASE-NOTES-0.13.34.md).
 
 ### 6 December 2026: release 0.13.33, the town hint points to your phone, and safer links at home
 
