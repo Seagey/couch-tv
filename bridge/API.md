@@ -803,10 +803,12 @@ code for a computer), and Hold OK on a widget offers Edit on your phone. Code: `
   default): the live code when it has more than 90 seconds left (the one in the TV's QR), else a new one,
   shown as a line on that TV's home ("Show a code on the TV"); the answer never holds it. Both refuse
   `Origin: null` and `file:` with `403`.
-- `POST /api/settings` `{"settings_patch": {"place": {...} or null}}`: the phone changes only the town
-  (`name`, `area`, `lat`, `lon`, `timezone`; other keys answer `400`). When the TV home then sends its whole
-  copy with an older `"seen"` (the `updated` it last read), the phone's `place` and `photos` stay as they
-  are here and the answer names them in `"kept"`, so the TV home takes them. `GET` also answers `"mode":
+- `POST /api/settings` `{"settings_patch": {"place": {...} or null, "app_looks": {...} or null}}`: the phone
+  changes only the town (`name`, `area`, `lat`, `lon`, `timezone`) and Arrange apps' names and icons
+  (`app_looks`: `{"<package>": {"name": "PS5", "icon": "ps5"}}`, checked like `home.app_looks` in
+  docs/CONFIG.md but with no `image`; #320). Other keys answer `400`. When the TV home then sends its whole
+  copy with an older `"seen"` (the `updated` it last read), the phone's `place`, `photos` and `app_looks`
+  stay as they are here and the answer names them in `"kept"`, so the TV home takes them. `GET` also answers `"mode":
   "bridge"`, `people`, `weather` and `tv_name` for the page.
 - `POST /api/photos` (the picture itself as the body, a JPEG, PNG or WebP, up to 25 MB, the key checked
   before it is read): turned the right way up, made no bigger than the screen (1920 by 1080; a portrait photo

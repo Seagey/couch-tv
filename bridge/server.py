@@ -2449,8 +2449,8 @@ async def h_recs(request):
 # code from the TV's Home settings QR (or "Show a code on the TV") is swapped for the pairing key, the
 # key the phone remote pairs with. At home and a design's widget settings stay in the TV home's own
 # store: they are handed to it through phonepage.py (the TV home asks GET /api/phone/inbox).
-PHONE_KEYS = ("place", "photos")          # Home settings keys the phone's page changes (SettingsMerge.PHONE_KEYS)
-PHONE_PATCH_KEYS = {"place"}              # what settings_patch may change (Server.kt PATCH_KEYS)
+PHONE_KEYS = ("place", "photos", "app_looks")   # Home settings keys the phone changes (SettingsMerge.PHONE_KEYS)
+PHONE_PATCH_KEYS = {"place", "app_looks"}       # what settings_patch may change (Server.kt PATCH_KEYS)
 ATHOME_EDIT_KEYS = {"note", "lists", "wifi", "guide", "cal_url", "stay_url", "checkin", "checkout", "widget_set", "design_apps"}
 _TV_ID_SAFE = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _pair_start_at = [0.0]
@@ -3335,6 +3335,10 @@ def clean_settings(s):
             elif isinstance(ph.get("url"), str) and re.match(r"https?://", ph["url"]) and len(ph["url"]) <= 2000:
                 photos.append({"id": ph["id"], "url": ph["url"]})
         out["photos"] = photos
+    if isinstance(s.get("app_looks"), dict):   # your own name and icon on an app tile (#320); no pictures from here
+        looks = config.app_looks(s["app_looks"], with_image=False)
+        if looks:
+            out["app_looks"] = looks
     if isinstance(s.get("hidden_apps"), list):
         out["hidden_apps"] = [x for x in dict.fromkeys(s["hidden_apps"]) if isinstance(x, str) and _PACKAGE.fullmatch(x)][:200]
     if isinstance(s.get("quick"), list):

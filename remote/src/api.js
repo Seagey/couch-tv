@@ -127,6 +127,7 @@ export const api = {
   people: () => call('GET', '/api/people'),
   savePeople: (people) => call('POST', '/api/people', { people }),
   settings: () => call('GET', '/api/settings'),   // the TV home's Home settings (its language)
+  settingsPatch: (patch) => call('POST', '/api/settings', { settings_patch: patch }),   // only the keys named (null takes one out)
   health: () => call('GET', '/api/health'),
   athome: () => call('GET', '/api/athome', null, 15000),   // the TV home's At home view: the design's widgets with settings
   pair: (key) => call('POST', '/api/pair', { key }),

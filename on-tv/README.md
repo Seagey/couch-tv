@@ -450,10 +450,12 @@ out every computer, so reconnect yours afterwards).
   Saves the home page makes itself are left alone.
 - Home settings on the phone (all paired, like the rest):
   - `POST /api/settings {"settings_patch": {"place": {name, area, lat, lon, timezone} | null}}`
-    changes only the town (the home's own place shape); any other key is a 400.
+    changes only the town (the home's own place shape), and `{"settings_patch": {"app_looks": {...} | null}}`
+    the phone's Arrange apps names and icons (`AppLooks.kt`: a name of up to 30 characters and only the input
+    tile icons, `ps5`, `xbox`, `switch`, `hdmi`, `cable`, `pc`; #320); any other key is a 400.
   - `POST /api/settings {"settings": {...}, "seen": "<updated>"}` is the home's whole copy. `seen` is
     the `updated` the home last read (`"none"` if there was no copy then). When it is not the server's
-    current `updated`, the home's copy is older, so `place` and `photos` stay as the server has them
+    current `updated`, the home's copy is older, so `place`, `photos` and `app_looks` stay as the server has them
     (present or not). The answer carries the copy kept, which the home takes.
   - `POST /api/photos` with the picture itself as the body (JPEG, PNG and the like, up to 25 MB and
     100 megapixels): turned upright, made no bigger than 1920 by 1080, kept on the TV, added to the

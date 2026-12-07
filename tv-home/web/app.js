@@ -129,7 +129,7 @@
   }
   // Home settings made on this TV with the gear tile (see "home settings" below). They win over
   // config.js. ST is the saved object; the rest are read from it in readConfig().
-  var ST = {}, WX_SHOW = true, WX_F = false, WX_EVERY = 30, HIDDEN_TV = [];
+  var ST = {}, WX_SHOW = true, WX_F = false, WX_EVERY = 30, HIDDEN_TV = [], LOOKS = {};
   var IDLE_PHOTO_STEPS = [0, 5, 10, 15, 30, 60];
   var IDLE_PHOTO_SECONDS = 0, idlePhotoTimer = null, idlePhotoActive = false;
   var WX_AMBIENT = true, WX_SUN_GRADE = true;
@@ -468,6 +468,8 @@
     xbox: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7.5 7.5c2.5 2.5 6.5 2.5 9 0M7.5 16.5c2.5-2.5 6.5-2.5 9 0M7 8c2 3.5 2 4.5 0 8M17 8c-2 3.5-2 4.5 0 8"/></svg>',
     switch: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="6" height="16" rx="3"/><rect x="13" y="4" width="6" height="16" rx="3"/><circle cx="8" cy="8" r="1" class="fill"/><circle cx="16" cy="14" r="1" class="fill"/></svg>',
     hdmi: '<svg viewBox="0 0 24 24"><path d="M4 8h16v5l-3 4H7l-3-4z"/><path d="M8 8v3M11 8v3M13 8v3M16 8v3"/></svg>',
+    cable: '<svg viewBox="0 0 24 24"><rect x="2.5" y="9" width="19" height="8" rx="1.5"/><path d="M6 13h3M17 13h1M8.5 9L6 5M15.5 9L18 5"/></svg>',
+    pc: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12" rx="1.5"/><path d="M8 20.5h8M12 16v4.5"/></svg>',
     screensaver: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="14" rx="2.5"/><path d="M15.2 7.3a3.4 3.4 0 1 0 2.1 5 3.9 3.9 0 0 1-2.1-5z"/></svg>',
     reminder: '<svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
     headphones: '<svg viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>',
@@ -1148,6 +1150,7 @@
       if (i >= 0) HIDDEN.splice(i, 1);
     });
     HIDDEN_TV = (Array.isArray(ST.hidden_apps) ? ST.hidden_apps : []).filter(function (p) { return typeof p === "string"; });
+    LOOKS = appLooks(HOME.app_looks, ST.app_looks);   // your own name and icon on an app tile (#320)
     SCENE_LIB = BUILT_IN.concat(myScenes(HOME.my_scenes));
     if (HOME.bing_daily_background === true && TV && TV.dailyBingPhoto) SCENE_LIB.push(BING_SCENE);
     var st = sceneState();
@@ -5180,6 +5183,55 @@
     return TUCKED.indexOf(a.package) >= 0 || TUCKED_NAMES.test(a.name || "");
   }
   function isNew(pkg) { return newApps.indexOf(pkg) >= 0; }
+
+  // ---------------- your own name and icon on an app tile (#320) ----------------
+  // home.app_looks in config.json, then Home settings' app_looks (set with the TV remote, hold OK on an app,
+  // Name and icon; or the phone's Arrange apps), whose entry for an app replaces config.json's whole:
+  // { "<package>": { "name": "PS5", "icon": "ps5" } }. Only the input tiles' icons, and a picture ("image")
+  // only from config.json and only as a file inside the app, never a web address (the same rule as
+  // home.inputs). Checked again here whatever the bridge or the on-TV app let through.
+  var LOOK_ICONS = ["ps5", "xbox", "switch", "hdmi", "cable", "pc"], LOOK_MAX = 60;
+  var LOOK_KEY = /^[A-Za-z0-9_][\w.-]{0,199}$/;
+  function lookImage(v) {
+    return typeof v === "string" && /^\w[\w./-]*\.(svg|png|jpe?g|webp)$/i.test(v) && v.indexOf("..") < 0 && v.indexOf("//") < 0 ? v : null;
+  }
+  function cleanLook(v, withImage) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+    var o = {}, n = typeof v.name === "string" ? v.name.replace(/\s+/g, " ").trim().slice(0, 30) : "";
+    if (n) o.name = n;
+    if (typeof v.icon === "string" && LOOK_ICONS.indexOf(v.icon) >= 0) o.icon = v.icon;
+    if (withImage && lookImage(v.image)) o.image = v.image;
+    return o;
+  }
+  function appLooks(cfg, mine) {
+    var out = {}, n = 0;
+    [[cfg, true], [mine, false]].forEach(function (src) {
+      var m = src[0];
+      if (!m || typeof m !== "object" || Array.isArray(m)) return;
+      Object.keys(m).forEach(function (p) {
+        if (!LOOK_KEY.test(p)) return;
+        var o = cleanLook(m[p], src[1]);
+        if (!o) return;
+        if (!out[p]) { if (n >= LOOK_MAX) return; n++; }
+        out[p] = o;
+      });
+    });
+    return out;
+  }
+  // The app's look on its tile: the name everywhere the home names it (its own kept as ownName), and
+  // .look when it has an icon or a picture of its own (drawn like an input tile, inputFace).
+  function applyLooks(list) {
+    list.forEach(function (a) {
+      if (!a || (a.kind && a.kind !== "app") || !a.package) return;
+      if (a.ownName === undefined) a.ownName = a.name;
+      var lk = LOOKS[a.package];
+      a.name = lk && lk.name || a.ownName;
+      a.look = lk && (lk.icon || lk.image) ? lk : null;
+    });
+    return list;
+  }
+  function lookFace(it) { return inputFace({ icon: it.look.icon || "hdmi", image: it.look.image || null }); }
+  function lookCls(it) { return it.look ? " input-ic ic-" + esc(it.look.icon || "hdmi") : ""; }
   // The TV's apps less the ones hidden in Home settings (they come back from the Apps list there).
   function shownApps() { return data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) < 0; }); }
   // The gear tile: always there, whatever the TV calls its own settings app. OK opens a small menu,
@@ -5330,7 +5382,7 @@
     data.order = null;   // the default order, not the arranged one
     var arr = arrangeItems();
     data.order = saved;
-    var payload = { apps: arr.items.map(function (it) { return { package: it.package, name: it.name }; }), line: arr.line };
+    var payload = { apps: arr.items.map(function (it) { return { package: it.package, name: it.ownName || it.name }; }), line: arr.line };   // the app's own name: the phone puts the looks on itself
     var key = JSON.stringify(payload);
     if (key === reported) return;
     api("POST", "/api/home-apps", payload).then(function () { reported = key; }, function () {});
@@ -5388,6 +5440,7 @@
   function openAppMenu(a) {
     amApp = a; amI = 0;
     amItems = [{ act: "move", label: t("ctx_move") }, { act: "hide", label: t("ctx_hide") }];
+    if (canLook(a)) amItems.push({ act: "look", label: t("ctx_look") });   // your own name and icon (#320)
     // Restart and Quit sit above Uninstall. They need the computer's bridge: it force stops the app over ADB.
     // The TV's own call for it only asks Android, which ignores it for most apps (tried on an Android 11
     // projector), so with no bridge the items are left out rather than offered and doing nothing.
@@ -5444,6 +5497,7 @@
     closeAppMenu();
     if (!it || !a) { paintFocus(); return; }
     if (it.act === "move") { startMove(); return; }
+    if (it.act === "look") { openLookPage(a.package); return; }
     if (it.act === "hide") {
       materialise();
       var o = data.order, i = o.packages.indexOf(a.package);
@@ -5689,11 +5743,12 @@
     else if (it.kind === "gear") face = toolFace("gear");
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
+    else if (it.look) face = lookFace(it);
     else if (builtinFace(it.package)) face = builtinFace(it.package);
     else if (DOCK_BANNERS && it.banner) face = '<div class="face banner"><img src="' + esc(it.banner) + '" alt="" decoding="async" data-err="word" data-name="' + esc(it.name) + '"></div>';
     else if (iconUrl(it.package)) face = '<div class="face"><img src="' + esc(iconUrl(it.package)) + '" alt="" decoding="async" data-err="word" data-name="' + esc(it.name) + '"></div>';
     else face = '<div class="face word">' + esc(it.name) + "</div>";
-    var cls = "tile app dock-ic" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "") + (lift && it.package === lift.pkg ? " lifted" : "");
+    var cls = "tile app dock-ic" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : lookCls(it)) + (lift && it.package === lift.pkg ? " lifted" : "");
     // the name sits in a span: with the Mac-style dock it is a small bubble above the icon (app.css)
     return '<div class="' + cls + '" data-pkg="' + esc(it.package || it.kind || "") + '">' + face + dotHTML(it) + '<div class="label"><span>' + esc(it.name) + "</span></div></div>";
   }
@@ -5742,11 +5797,12 @@
     else if (it.kind === "gear") face = toolFace("gear");
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
+    else if (it.look) face = lookFace(it);
     else if (builtinFace(it.package)) face = builtinFace(it.package);
     else if (it.banner) face = '<div class="face"><img src="' + esc(it.banner) + '" alt="" decoding="async"></div>';
     else if (iconUrl(it.package)) face = '<div class="face icon" style="background:' + esc(it.colour || "#2a2a30") + '"><img src="' + esc(iconUrl(it.package)) + '" alt=""></div>';
     else face = '<div class="face word" style="background:' + esc(it.colour || "#2a2a30") + '">' + esc(it.name) + "</div>";
-    var cls = "tile app" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "");
+    var cls = "tile app" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : lookCls(it));
     return '<div class="' + cls + '">' + face + dotHTML(it) + '<div class="label">' + esc(it.name) + "</div></div>";
   }
   // The small blue dot: an app not opened yet, or (on the gear tile) a new couch-tv release.
@@ -8500,11 +8556,81 @@
       rows.push(head(t("apps_hidden")));
       hidden.forEach(function (a) { rows.push(row(a, "app_hidden")); });
     }
+    if (data.apps.some(canLook)) rows.push({ kind: "nav", key: "app-looks", label: t("look_list"), sub: t("look_list_sub"), act: openLookList });
     rows.push(info("apps-note", t("apps_note")));
     if (!NIGHT) rows.push(info("apps-classic", t("apps_classic")));
     return rows;
   }
   function setHidden(list) { HIDDEN_TV = list; ST.hidden_apps = list.slice(); saveSettings(); }
+
+  // ---- Name and icon of an app (#320): hold OK on an app, or Home settings, Apps, Names and icons ----
+  function canLook(a) { return !!(a && (!a.kind || a.kind === "app") && a.package && LOOK_KEY.test(a.package)); }
+  function lookApp(pkg) { return data.apps.filter(function (a) { return a.package === pkg; })[0] || null; }
+  function lookOwnName(pkg) { var a = lookApp(pkg); return a ? a.ownName || a.name : pkg; }
+  // Home settings straight at the app's page, from its tile
+  function openLookPage(pkg) {
+    openSettings();
+    var i = secIndex("remote");
+    if (i >= 0) SET.sec = i;
+    openLook(pkg);
+    renderSettings();
+  }
+  function openLookList() {
+    var up = SET.sub;
+    SET.sub = { up: up, back: "app-looks", crumb: t("apps"), title: function () { return t("look_list"); },
+      rows: function () {
+        var rows = arrangeItems().items.concat(data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) >= 0; })).filter(canLook).map(function (it) {
+          return { kind: "nav", key: "look:" + it.package, label: it.name, sub: it.name !== (it.ownName || it.name) ? it.ownName : "", icon: it.package,
+            act: function () { openLook(it.package); } };
+        });
+        return rows.length ? rows : [info("apps-none", t("apps_none"))];
+      } };
+    SET.col = "rows"; SET.keyFocus = null; SET.ri = 0;
+  }
+  function openLook(pkg) {
+    var up = SET.sub;
+    // Back lands on the app in the list, or (opened from its tile) on Names and icons in Apps
+    SET.sub = { up: up, back: up ? "look:" + pkg : "app-looks", crumb: t("look_list"), title: function () { var a = lookApp(pkg); return a ? a.name : lookOwnName(pkg); },
+      rows: function () { return lookRowsFor(pkg); } };
+    SET.col = "rows"; SET.keyFocus = "lk-name"; SET.ri = 0;
+  }
+  function lookRowsFor(pkg) {
+    var lk = LOOKS[pkg] || {}, own = lookOwnName(pkg), rows = [];
+    rows.push({ kind: "input", key: "lk-name", label: t("look_name"), value: lk.name || own, act: function () {
+      startTyping({ label: t("look_name_type"), value: lk.name || own, submit: function (v) { setAppLook(pkg, { name: v }); } });
+    } });
+    if (lk.name) rows.push(info("lk-real", t("look_real", { name: own })));
+    rows.push(head(t("look_icon")));
+    rows.push({ kind: "choice", key: "lk-icon:", label: t("look_icon_own"), checked: !lk.icon && !lk.image, act: function () { setAppLook(pkg, { icon: null }); } });
+    LOOK_ICONS.forEach(function (ic) {
+      rows.push({ kind: "choice", key: "lk-icon:" + ic, label: t("look_icon_" + ic), checked: lk.icon === ic, act: function () { setAppLook(pkg, { icon: ic }); } });
+    });
+    if (ST.app_looks && ST.app_looks[pkg]) rows.push({ kind: "action", key: "lk-reset", label: t("look_reset"), act: function () { setAppLook(pkg, null); } });
+    rows.push(info("lk-note", t("look_note")));
+    return rows;
+  }
+  // Kept in Home settings (app_looks), so the phone and every copy of the home agree. A picture comes
+  // only from config.json: a change here makes the app's own entry, without it. null: back to config.json's
+  // look, or the app's own.
+  function setAppLook(pkg, change) {
+    var mine = Object.assign({}, ST.app_looks && typeof ST.app_looks === "object" && !Array.isArray(ST.app_looks) ? ST.app_looks : {});
+    if (change === null) delete mine[pkg];
+    else {
+      var cur = cleanLook(LOOKS[pkg] || {}, false), own = lookOwnName(pkg);
+      if ("name" in change) {
+        var n = String(change.name || "").replace(/\s+/g, " ").trim().slice(0, 30);
+        if (n && n !== own) cur.name = n; else delete cur.name;
+      }
+      if ("icon" in change) { if (change.icon) cur.icon = change.icon; else delete cur.icon; }
+      mine[pkg] = cleanLook(cur, false);
+      if (!mine[pkg].name && !mine[pkg].icon && !(HOME.app_looks && HOME.app_looks[pkg])) delete mine[pkg];
+    }
+    if (Object.keys(mine).length) ST.app_looks = mine; else delete ST.app_looks;
+    LOOKS = appLooks(HOME.app_looks, ST.app_looks);
+    applyLooks(data.apps);
+    saveSettings();
+    SET.msg = "";
+  }
   // OK on an app: home, then More apps, then hidden, then back on home (a screen skips hidden).
   function cycleApp(pkg) {
     var h = HIDDEN_TV.indexOf(pkg);
@@ -9964,7 +10090,7 @@
       i = APP_LAST.indexOf(p);
       return i >= 0 ? 2000 + i : 1000;
     };
-    return list.filter(function (a) { return HIDDEN.indexOf(a.package) < 0; })
+    return applyLooks(list.filter(function (a) { return HIDDEN.indexOf(a.package) < 0; }))
       .sort(function (a, b) { return rank(a.package) - rank(b.package) || a.name.localeCompare(b.name); });
   }
 

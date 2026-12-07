@@ -593,13 +593,56 @@ def _home(h):
     out["smart_idle"] = _smart_idle(h.get("smart_idle"))
     if "inputs" in h:
         out["inputs"] = _inputs(h.get("inputs"))
+    if "app_looks" in h:
+        out["app_looks"] = app_looks(h.get("app_looks"))
+    return out
+
+
+# The input tiles' drawn icons (home.inputs), also an app tile's own icon (home.app_looks, #320).
+INPUT_ICONS = ("ps5", "xbox", "switch", "hdmi", "cable", "pc")
+APP_LOOK_KEY = re.compile(r"[A-Za-z0-9_][\w.-]{0,199}", re.A)
+APP_LOOK_IMAGE = re.compile(r"\w[\w./-]*\.(svg|png|jpe?g|webp)", re.I | re.A)
+APP_LOOKS_MAX = 60
+
+
+def app_look(item, with_image=True):
+    """One app's own look on its tile: name (up to 30 characters), icon (one of INPUT_ICONS) and, from
+    config.json only, image (a file inside the TV app, never a web address). None when it is not an object."""
+    if not isinstance(item, dict):
+        return None
+    out = {}
+    name = " ".join(str(item.get("name") or "").split())[:30] if isinstance(item.get("name"), str) else ""
+    if name:
+        out["name"] = name
+    if item.get("icon") in INPUT_ICONS:
+        out["icon"] = item["icon"]
+    img = item.get("image")
+    if with_image and isinstance(img, str) and APP_LOOK_IMAGE.fullmatch(img) and ".." not in img and "//" not in img:
+        out["image"] = img
+    return out
+
+
+def app_looks(raw, with_image=True):
+    """home.app_looks (and Home settings' app_looks, without pictures): {"<package>": {"name", "icon", "image"}}.
+    Anything else is dropped: an unknown icon, a web address, a key that is not an app id."""
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for pkg, item in raw.items():
+        if len(out) >= APP_LOOKS_MAX:
+            break
+        if not isinstance(pkg, str) or not APP_LOOK_KEY.fullmatch(pkg):
+            continue
+        look = app_look(item, with_image)
+        if look is not None:
+            out[pkg] = look
     return out
 
 
 def _inputs(raw_list):
     if not isinstance(raw_list, list):
         return []
-    valid_icons = {"ps5", "xbox", "switch", "hdmi", "cable", "pc"}
+    valid_icons = set(INPUT_ICONS)
     out = []
     for item in raw_list:
         if not isinstance(item, dict):

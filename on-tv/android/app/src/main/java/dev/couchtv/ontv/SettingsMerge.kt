@@ -8,8 +8,8 @@ import org.json.JSONObject
  * not. So a town or photo the phone added stays, and one the phone took away does not come back.
  */
 object SettingsMerge {
-    /** Home settings keys the phone's page changes (the town; photos through /api/photos). */
-    val PHONE_KEYS = listOf("place", "photos")
+    /** Home settings keys the phone changes (the town; photos through /api/photos; Arrange apps' names and icons, #320). */
+    val PHONE_KEYS = listOf("place", "photos", "app_looks")
 
     fun keepServer(incoming: JSONObject, server: JSONObject?): JSONObject {
         if (server == null) return incoming

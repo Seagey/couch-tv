@@ -20,9 +20,9 @@ function setup({ OFFLINE = false, PREVIEW = false, ON_TV = false, bridge = true,
     api: (...args) => { calls.api.push(JSON.stringify(args.slice(0, 3))); return api(...args); }
   };
   vm.createContext(context);
-  vm.runInContext('var amI = 0, amItems = [], amApp = null, openingT = null;', context);
+  vm.runInContext('var amI = 0, amItems = [], amApp = null, openingT = null, LOOK_KEY = /^[A-Za-z0-9_][\\w.-]{0,199}$/;', context);
   // tvLaunch: opening an app goes through it (it lets go of a design's video first, 0.13.10)
-  for (const name of ['openAppMenu', 'bridgeCanStop', 'stopApp', 'doAppMenu', 'designVideo', 'videoOpening', 'tvLaunch']) vm.runInContext(pull(name), context);
+  for (const name of ['openAppMenu', 'canLook', 'bridgeCanStop', 'stopApp', 'doAppMenu', 'designVideo', 'videoOpening', 'tvLaunch']) vm.runInContext(pull(name), context);
   return { context, calls };
 }
 
@@ -35,17 +35,17 @@ const choose = (context, act) => { context.amI = acts(context).indexOf(act); con
   // With the bridge, Restart and Quit sit above Uninstall
   let s = setup();
   s.context.openAppMenu(app);
-  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'restart', 'quit', 'uninstall', 'info']);
+  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'look', 'restart', 'quit', 'uninstall', 'info']);
 
   // ... and are left out where nothing could really stop the app
   for (const opts of [{ OFFLINE: true }, { bridge: false }, { PREVIEW: true }, { ON_TV: true }]) {
     s = setup(opts);
     s.context.openAppMenu(app);
-    assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'uninstall', 'info'], JSON.stringify(opts));
+    assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'look', 'uninstall', 'info'], JSON.stringify(opts));
   }
   s = setup();
   s.context.openAppMenu({ kind: 'app', package: 'app.couchtv.launcher', name: 'couch-tv' });
-  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'uninstall', 'info']);
+  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'look', 'uninstall', 'info']);
 
   // Quit: the bridge is asked, and the TV says so when it is done
   s = setup();

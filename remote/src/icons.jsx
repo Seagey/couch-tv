@@ -36,6 +36,18 @@ export const Screen = (p) => <I {...p}><rect x="2.5" y="4" width="19" height="13
 export const Gear = (p) => <I {...p}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></I>;
 export const Close = (p) => <I d="M6 6l12 12M18 6 6 18" {...p} />;
 export const Grip = (p) => <I d="M5 9h14M5 15h14" {...p} />;
+export const Pencil = (p) => <I d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" {...p} />;
+// An app tile's own icon (#320): the TV home's input tile icons (tv-home/web/app.js ICONS), same paths
+export const LOOK_ICONS = ['ps5', 'xbox', 'switch', 'hdmi', 'cable', 'pc'];
+const LOOK_PATHS = {
+  ps5: <><path d="M7 6v12M17 6v12M7 10h10M7 14h10" /><circle cx="12" cy="12" r="8.5" /></>,
+  xbox: <><circle cx="12" cy="12" r="8.5" /><path d="M7.5 7.5c2.5 2.5 6.5 2.5 9 0M7.5 16.5c2.5-2.5 6.5-2.5 9 0M7 8c2 3.5 2 4.5 0 8M17 8c-2 3.5-2 4.5 0 8" /></>,
+  switch: <><rect x="5" y="4" width="6" height="16" rx="3" /><rect x="13" y="4" width="6" height="16" rx="3" /></>,
+  hdmi: <><path d="M4 8h16v5l-3 4H7l-3-4z" /><path d="M8 8v3M11 8v3M13 8v3M16 8v3" /></>,
+  cable: <><rect x="2.5" y="9" width="19" height="8" rx="1.5" /><path d="M6 13h3M17 13h1M8.5 9L6 5M15.5 9L18 5" /></>,
+  pc: <><rect x="2.5" y="4" width="19" height="12" rx="1.5" /><path d="M8 20.5h8M12 16v4.5" /></>,
+};
+export const LookIcon = ({ name, ...p }) => <I strokeWidth="1.8" {...p}>{LOOK_PATHS[name] || LOOK_PATHS.hdmi}</I>;
 export const Send = (p) => <I d="M12 19V5M6 11l6-6 6 6" {...p} />;
 export const Wifi = (p) => <I {...p}><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12.2a10 10 0 0 1 13 0M9 15.8a5 5 0 0 1 6 0" /><circle cx="12" cy="19" r="1" fill="currentColor" /></I>;
 export const Sparkle = (p) => <I d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" {...p} />;

@@ -414,6 +414,18 @@ main.single { display: flex; flex-direction: column; padding-left: var(--sa-l); 
 .arrange-row b { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .arrange-row.below { opacity: 0.6; }
 .sheet .arrange-row.lifted { opacity: 1; background: rgba(255, 255, 255, 0.24); transform: scale(1.03); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); }
+/* Name and icon of an app (#320): a pencil on each row opens the editor above the list */
+.look-btn { width: 44px; height: 52px; display: grid; place-items: center; color: var(--ink-2); background: none; border: 0; flex: none; }
+.arrange-blank.look-ic { background: rgba(30, 28, 38, 0.85); color: var(--ink); }
+.look-edit { display: flex; flex-direction: column; gap: 10px; padding: 14px; margin: 0 0 12px; border-radius: 18px; }
+.look-edit b { font-size: 17px; }
+.look-name { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.look-name input { font: inherit; font-size: 17px; color: var(--ink); background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 12px; padding: 10px 12px; }
+.look-icons { display: flex; flex-wrap: wrap; gap: 8px; }
+.look-icons button, .look-buttons button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 20px; border: 0; font: inherit; font-size: 14px; color: var(--ink); background: rgba(255, 255, 255, 0.12); }
+.look-icons button.on { background: var(--ink); color: #111; }
+.look-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.look-buttons .look-save { background: var(--ink); color: #111; font-weight: 600; }
 .grip { width: 52px; height: 52px; display: grid; place-items: center; color: var(--ink-2); touch-action: none; background: none; border: 0; cursor: grab; }
 .arrange-line { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 4px 0 10px; color: var(--ink-2); font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .arrange-line span { flex: none; }

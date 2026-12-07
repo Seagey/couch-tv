@@ -629,6 +629,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         Ask.save(b)   // first: a wrong Ask setting answers 400 before anything else in the request is saved
         b.optJSONObject("settings")?.let {
             if (it.toString().length > 32_000) throw ApiError(413, "settings are too big")
+            // your own name and icon on an app tile (#320): only names and the input icons
+            if (it.has("app_looks")) (it.opt("app_looks") as? JSONObject)?.let { l -> it.put("app_looks", AppLooks.clean(l)) } ?: it.remove("app_looks")
             // The home sends its whole copy with "seen", the "updated" it last read. If the copy here has
             // changed since (the phone's Home settings page: the town, a photo), the home's copy is older:
             // the keys the phone changes stay as they are here. One lock with the phone's own writes.
@@ -654,6 +656,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                 if (lat.isNaN() || lon.isNaN() || lat !in -90.0..90.0 || lon !in -180.0..180.0 || pl.optString("name").isBlank())
                     throw ApiError(400, "place needs a name, and lat and lon as numbers")
             }
+            if (p.has("app_looks") && !p.isNull("app_looks"))
+                p.put("app_looks", AppLooks.clean(p.opt("app_looks") as? JSONObject ?: throw ApiError(400, "app_looks must be an object or null")))
             Store.editHomeSettings { hs -> keys.forEach { k -> if (p.isNull(k)) hs.remove(k) else hs.put(k, p.get(k)) } }
             // the weather the phone remote and /api/weather use follows the same town
             if (p.has("place")) {
@@ -923,8 +927,9 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
     companion object {
         private const val TAG = "couchtv.server"
         /** The dock tile pictures the home has for an input (docs/CONFIG.md, home.inputs). */
-        private val INPUT_ICONS = setOf("hdmi", "cable", "pc", "ps5", "xbox", "switch")
-        /** Home settings keys the phone's Home settings page may change (settings_patch). Photos have their own calls. */
-        private val PATCH_KEYS = setOf("place")
+        private val INPUT_ICONS = AppLooks.ICONS
+        /** Home settings keys the phone may change (settings_patch): the town, and Arrange apps' names and icons
+         *  (#320). Photos have their own calls. */
+        private val PATCH_KEYS = setOf("place", "app_looks")
     }
 }

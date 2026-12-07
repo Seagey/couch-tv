@@ -222,6 +222,22 @@ export const AskSheet = forwardRef(function AskSheet({ open, onClose, recs, onAs
 
 const SLEEP = [0, 15, 30, 45, 60, 90];
 
+// Home settings' app_looks as the phone shows them: a name of up to 30 characters and only the input tile
+// icons (the bridge and the on-TV app check the same; pictures are config.json's alone).
+const LOOK_KEY = /^[A-Za-z0-9_][\w.-]{0,199}$/;
+export function cleanLooks(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  Object.entries(raw).forEach(([p, v]) => {
+    if (!LOOK_KEY.test(p) || !v || typeof v !== 'object' || Array.isArray(v)) return;
+    const o = {};
+    if (typeof v.name === 'string' && v.name.trim()) o.name = v.name.replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (Ic.LOOK_ICONS.includes(v.icon)) o.icon = v.icon;
+    out[p] = o;
+  });
+  return out;
+}
+
 // Arrange apps: drag an app by its handle; the "More apps" line splits what the TV's dock
 // shows from what sits behind More apps. Saves on letting go. The TV picks it up on its next Home.
 const LINE = '__line__';
@@ -231,12 +247,15 @@ export function ArrangeSheet({ open, onClose, tvName, hidden }) {
   const [max, setMax] = useState(10);
   const [msg, setMsg] = useState('');
   const [drag, setDrag] = useState(null);   // the package being dragged
+  const [looks, setLooks] = useState({});   // Home settings' app_looks: your own name and icon on a tile (#320)
+  const [edit, setEdit] = useState(null);   // { pkg, name, icon } while one app's name and icon are open
   const list = useRef(null);
   const sheet = useRef(null);
 
   useEffect(() => {
     if (!open) return;
-    setRows(null); setMsg('');
+    setRows(null); setMsg(''); setEdit(null);
+    api.settings().then((d) => setLooks(cleanLooks(d.settings?.app_looks))).catch(() => {});
     api.appOrder().then((d) => {
       const pk = (d.apps || []).map((a) => a.package).filter((p) => !(hidden || []).includes(p));
       setNames(Object.fromEntries((d.apps || []).map((a) => [a.package, a.name])));
@@ -278,11 +297,53 @@ export function ArrangeSheet({ open, onClose, tvName, hidden }) {
   };
   const end = () => { if (drag) { setDrag(null); save(rows); } };
 
+  // Name and icon: kept in the TV home's Home settings (app_looks), which the TV and the phone share. The
+  // whole list goes back, read fresh first so a change made on the TV a moment ago is kept.
+  const openLook = (p) => { tick(); const l = looks[p] || {}; setEdit({ pkg: p, name: l.name || names[p] || '', icon: l.icon || '' }); sheet.current?.scrollTo?.({ top: 0, behavior: 'smooth' }); };
+  const saveLook = (reset) => {
+    const { pkg, name, icon } = edit;
+    tick(); setEdit(null);
+    api.settings().then((d) => {
+      const all = cleanLooks(d.settings?.app_looks);
+      const n = name.replace(/\s+/g, ' ').trim().slice(0, 30);
+      if (reset) delete all[pkg];
+      else all[pkg] = { ...(n && n !== names[pkg] ? { name: n } : {}), ...(icon ? { icon } : {}) };
+      if (!reset && !all[pkg].name && !all[pkg].icon) delete all[pkg];
+      return api.settingsPatch({ app_looks: Object.keys(all).length ? all : null }).then((r) => {
+        setLooks(cleanLooks(r.settings?.app_looks)); setMsg(t('saved_home'));
+      });
+    }).catch((e) => setMsg(tBridge(e.key, e.vars, e.message)));
+  };
+  const shown = (p) => looks[p]?.name || names[p] || p;
+
   return (
     <Sheet ref={sheet} open={open} onClose={onClose} title={t('arrange_apps')} className="arrange-sheet">
       <p className="note arrange-lede">{tvName ? `${tvName}. ` : ''}{t('arrange_lede', { max })}</p>
       {rows === null && <p className="note">{t('loading_apps')}</p>}
       {rows && rows.length === 0 && !msg && <p className="note">{t('no_apps_yet')}</p>}
+      {edit && (
+        <div className="look-edit glass" role="group" aria-label={t('look_edit')}>
+          <b>{t('look_edit')}</b>
+          <small className="note">{t('look_real', { name: names[edit.pkg] || edit.pkg })}</small>
+          <label className="look-name">{t('look_name')}
+            <input value={edit.name} maxLength={30} enterKeyHint="done" onChange={(e) => setEdit({ ...edit, name: e.target.value })}
+              onKeyDown={(e) => { if (e.key === 'Enter') saveLook(false); }} />
+          </label>
+          <div className="look-icons" role="radiogroup" aria-label={t('look_icon')}>
+            <button role="radio" aria-checked={!edit.icon} className={!edit.icon ? 'on' : ''} onClick={() => setEdit({ ...edit, icon: '' })}>{t('look_icon_own')}</button>
+            {Ic.LOOK_ICONS.map((ic) => (
+              <button key={ic} role="radio" aria-checked={edit.icon === ic} className={edit.icon === ic ? 'on' : ''} onClick={() => setEdit({ ...edit, icon: ic })}>
+                <Ic.LookIcon name={ic} size={20} /><span>{t('look_icon_' + ic)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="look-buttons">
+            <button className="look-save" onClick={() => saveLook(false)}>{t('look_save')}</button>
+            {looks[edit.pkg] && <button onClick={() => saveLook(true)}>{t('look_reset')}</button>}
+            <button onClick={() => setEdit(null)}>{t('look_cancel')}</button>
+          </div>
+        </div>
+      )}
       <ol className="arrange" ref={list} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
         {(rows || []).map((p, i) => p === LINE ? (
           <li key={LINE} className={`arrange-line ${drag === LINE ? 'lifted' : ''}`}>
@@ -291,9 +352,13 @@ export function ArrangeSheet({ open, onClose, tvName, hidden }) {
           </li>
         ) : (
           <li key={p} className={`arrange-row glass ${drag === p ? 'lifted' : ''} ${i > rows.indexOf(LINE) ? 'below' : ''}`}>
-            {logoFor({ package: p }) ? <img src={logoFor({ package: p })} alt="" /> : <span className="arrange-blank">{(names[p] || '?').slice(0, 1)}</span>}
-            <b>{names[p] || p}</b>
-            <button className="grip" aria-label={`Move ${names[p] || p}`} onPointerDown={(e) => start(e, p)}><Ic.Grip size={20} /></button>
+            {looks[p]?.icon ? <span className="arrange-blank look-ic"><Ic.LookIcon name={looks[p].icon} size={24} /></span>
+              : logoFor({ package: p }) ? <img src={logoFor({ package: p })} alt="" /> : <span className="arrange-blank">{shown(p).slice(0, 1)}</span>}
+            <b>{shown(p)}</b>
+            {!/^(screen|input):/.test(p) && (
+              <button className="look-btn" aria-label={`${t('look_edit')}: ${shown(p)}`} onClick={() => openLook(p)}><Ic.Pencil size={18} /></button>
+            )}
+            <button className="grip" aria-label={`Move ${shown(p)}`} onPointerDown={(e) => start(e, p)}><Ic.Grip size={20} /></button>
           </li>
         ))}
       </ol>

@@ -262,6 +262,14 @@ Look also holds **Now playing**, **Show Keep watching** and **Sound**: see [Now 
 Every app on the TV. OK moves it between home, More apps and hidden; hold OK to change the order. The
 same order as holding OK on the dock and the phone's Arrange apps.
 
+**Names and icons** gives any app tile your own name and icon (#320), for an app whose own name means
+nothing at home: a "TifLauncher" tile that is really the way to HDMI 3 can say **PS5** with the PlayStation
+icon. Pick the app, then type a name and pick an icon: the app's own, or one of the input tiles' icons
+(PlayStation, Xbox, Nintendo Switch, HDMI, Cable or set-top box, Computer). **Back to the app's own name and
+icon** undoes it. Holding OK on an app and choosing **Name and icon** opens the same page, and the phone's
+Arrange apps has it too (the pencil beside an app). `home.app_looks` in config.json can set them as well,
+with a picture of your own if you like (docs/CONFIG.md).
+
 ### People
 
 Who is watching is no longer changed in Home settings on the TV (since 0.13.16). Change the names:

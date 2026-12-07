@@ -440,6 +440,22 @@ class PhonePageApp(AioHTTPTestCase):
         self.assertEqual(st, 200)
         self.assertNotIn("place", j["settings"])
 
+    async def test_settings_patch_app_looks(self):
+        # the phone's Arrange apps: your own name and icon on an app tile (#320), checked like config.json
+        # but never a picture (those come only from config.json, as files inside the TV app)
+        st, j = await self.j("POST", "/api/settings", {"settings_patch": {"app_looks": {
+            "com.cvte.tv.tiflauncher": {"name": "  PS5  ", "icon": "ps5", "image": "backgrounds/mine/ps5.png"},
+            "com.example.bad": {"icon": "https://example.com/x.svg"},
+            "../etc": {"name": "x"}}}})
+        self.assertEqual(st, 200)
+        self.assertEqual(j["settings"]["app_looks"], {"com.cvte.tv.tiflauncher": {"name": "PS5", "icon": "ps5"}, "com.example.bad": {}})
+        # a TV push made before it keeps the phone's looks
+        st, b = await self.j("POST", "/api/settings", {"settings": {"clock": "24h"}, "seen": "an older one"})
+        self.assertEqual(b["settings"]["app_looks"]["com.cvte.tv.tiflauncher"]["icon"], "ps5")
+        self.assertIn("app_looks", b["kept"])
+        st, j = await self.j("POST", "/api/settings", {"settings_patch": {"app_looks": None}})
+        self.assertNotIn("app_looks", j["settings"])
+
     async def test_tv_push_keeps_the_phone_town(self):
         st, a = await self.j("POST", "/api/settings", {"settings": {"clock": "12h"}})
         seen = a["updated"]
@@ -449,7 +465,7 @@ class PhonePageApp(AioHTTPTestCase):
         st, b = await self.j("POST", "/api/settings", {"settings": {"clock": "24h"}, "seen": seen})
         self.assertEqual(b["settings"]["place"]["name"], "Geelong")
         self.assertEqual(b["settings"]["clock"], "24h")
-        self.assertEqual(sorted(b["kept"]), ["photos", "place"])
+        self.assertEqual(sorted(b["kept"]), ["app_looks", "photos", "place"])
         # an up to date copy is taken whole
         st, c = await self.j("POST", "/api/settings", {"settings": {"clock": "24h"}, "seen": b["updated"]})
         self.assertNotIn("place", c["settings"])
