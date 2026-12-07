@@ -225,6 +225,10 @@ class TV:
         # gives this computer's own address, not the TV's.
         self.host = (cfg.get("host") or "").strip() or None
         self.fallback_ip = cfg.get("ip")
+        # "mdns_name": the name the TV advertises its remote service under (the TV's own name). A TV can
+        # come back with a new IP AND a new .local host name, so neither saved value finds it. That name
+        # stays the same, so it is the last way in (_mdns_lookup).
+        self.mdns_name = (cfg.get("mdns_name") or "").strip() or None
         self.adb_port = config.adb_port(cfg)
         self.mac = cfg.get("mac")
         self.paired = bool(cfg.get("paired"))
@@ -334,15 +338,54 @@ class TV:
     async def _resolve(self):
         loop = asyncio.get_running_loop()
         if not self.host:
-            self.ip = self.ip or self.fallback_ip
+            self.ip = (await self._mdns_lookup()) or self.ip or self.fallback_ip
             return self.ip
         try:
             infos = await asyncio.wait_for(
                 loop.getaddrinfo(self.host, 6466, family=socket.AF_INET), timeout=5)
             self.ip = infos[0][4][0]
         except Exception:
-            self.ip = self.ip or self.fallback_ip
+            self.ip = (await self._mdns_lookup()) or self.ip or self.fallback_ip
         return self.ip
+
+    async def _mdns_lookup(self):
+        """Find the TV by its advertised remote service name, which survives a new IP and a new
+        .local host name. Uses macOS dns-sd (it asks mDNSResponder). Returns None anywhere else."""
+        if not self.mdns_name or not os.path.exists("/usr/bin/dns-sd"):
+            return None
+
+        async def run(*args, want):
+            p = await asyncio.create_subprocess_exec("/usr/bin/dns-sd", *args, stdout=asyncio.subprocess.PIPE,
+                                                     stderr=asyncio.subprocess.DEVNULL)
+            try:
+                while True:
+                    line = (await asyncio.wait_for(p.stdout.readline(), 4)).decode("utf8", "replace")
+                    if not line:
+                        return None
+                    m = re.search(want, line)
+                    if m:
+                        return m.group(1)
+            except asyncio.TimeoutError:
+                return None
+            finally:
+                try:
+                    p.kill()
+                except ProcessLookupError:
+                    pass
+        try:
+            host = await run("-L", self.mdns_name, "_androidtvremote2._tcp", "local.",
+                             want=r"can be reached at (\S+?)\.?:6466")
+            if not host:
+                return None
+            ip = await run("-G", "v4", host, want=r"\s(\d+\.\d+\.\d+\.\d+)\s")
+            if ip:
+                if host != self.host:
+                    self.log.warning("TV found by name %r at %s (%s); saved host was %s", self.mdns_name, ip, host, self.host)
+                self.host = host
+            return ip
+        except Exception:
+            self.log.exception("mDNS lookup failed")
+            return None
 
     async def start(self):
         if not self.paired:
@@ -417,23 +460,55 @@ class TV:
             if ticks % 20 == 0:
                 old = self.ip
                 new = await self._resolve()
-                if new and new != old:
+                if new and new != old and not await self._answers(new):
+                    # A stale name record (two addresses swapping) must not pull the bridge off
+                    # an address that works. Keep the old one.
+                    self.log.info("name lookup gave %s but it does not answer, keeping %s", new, old)
+                    self.ip = old
+                elif new and new != old:
                     self.log.warning("TV moved from %s to %s, reconnecting", old, new)
                     await self.reconnect_now()
 
     async def _connect_once(self, ip, timeout=10):
         """One connect attempt to a known address. Raises on failure."""
         remote = AndroidTVRemote(CLIENT_NAME, CERT, KEY, ip, enable_ime=self.phone_keyboard)
-        remote.add_is_on_updated_callback(self._changed)
-        remote.add_is_on_updated_callback(lambda on: self.log.info("TV reports %s", "on" if on else "standby"))
-        remote.add_current_app_updated_callback(self._changed)
-        remote.add_volume_info_updated_callback(self._changed)
-        remote.add_is_available_updated_callback(self._on_available)
+
+        # An old link left running (after an IP change, or a reconnect that failed) kept
+        # its own reconnect loop. When it came back it set self.connected = True while self.remote
+        # was a different, closed link, so every key failed with "send_key_command after disconnect".
+        # Now only the current link may change the state. An old link that comes back is used if the
+        # current one is down, and closed otherwise.
+        def current(fn):
+            return lambda *a: fn(*a) if self.remote is remote else None
+
+        def on_available(available):
+            if self.remote is not remote:
+                if available and not self.connected:
+                    self.log.info("an older link to the TV came back, using it")
+                    self.remote = remote
+                    self.ip = ip
+                    self._on_available(True)
+                elif available:
+                    remote.disconnect()
+                return
+            self._on_available(available)
+
+        remote.add_is_on_updated_callback(current(self._changed))
+        remote.add_is_on_updated_callback(current(lambda on: self.log.info("TV reports %s", "on" if on else "standby")))
+        remote.add_current_app_updated_callback(current(self._changed))
+        remote.add_volume_info_updated_callback(current(self._changed))
+        remote.add_is_available_updated_callback(on_available)
         try:
             await asyncio.wait_for(remote.async_connect(), timeout)
         except asyncio.TimeoutError:
             remote.disconnect()
             raise CannotConnect(f"timed out connecting to {ip}")
+        old = self.remote
+        if old is not None and old is not remote:
+            try:
+                old.disconnect()
+            except Exception:
+                pass
         self.remote = remote
         self.connected = True
         self.log.info("remote connected to %s", ip)
@@ -646,12 +721,22 @@ class TV:
             await self.adb(*args, timeout=8)
             return code
         self.require()
-        if hold:
-            self.remote.send_key_command(code, "START_LONG")
-            await asyncio.sleep(0.8)
-            self.remote.send_key_command(code, "END_LONG")
-        else:
-            self.remote.send_key_command(code)
+        for attempt in (1, 2):
+            try:
+                if hold:
+                    self.remote.send_key_command(code, "START_LONG")
+                    await asyncio.sleep(0.8)
+                    self.remote.send_key_command(code, "END_LONG")
+                else:
+                    self.remote.send_key_command(code)
+                return code
+            except ConnectionClosed:
+                # The link closed under us: connect again once, then press the key again.
+                self.log.info("key %s: link was closed, reconnecting", code)
+                self.connected = False
+                self._changed()
+                if attempt == 2 or not await self.reconnect_now():
+                    raise TVUnavailable("TV not connected", key="err_tv_not_connected")
         return code
 
     async def text(self, text):
@@ -847,6 +932,15 @@ class TV:
                 return "adb"
         await self.open_link(intent_to_link(uri))
         return "remote"
+
+    async def _answers(self, ip, timeout=1.5):
+        """True when the remote port on this address answers."""
+        try:
+            _, w = await asyncio.wait_for(asyncio.open_connection(ip, 6466), timeout)
+            w.close()
+            return True
+        except Exception:
+            return False
 
     async def port_open(self, port=None, timeout=1.0):
         if not self.paired:
