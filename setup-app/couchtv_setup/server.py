@@ -851,13 +851,15 @@ def api(method, path, body):
             lock = direct.lock_for(S.ip)
             if not lock.acquire(blocking=False):
                 raise TvError("Setup is busy with that TV for a moment. Try again.", "busy")
-            try:
-                report = compatibility.collect(tv, S.facts)
+            facts = S.facts
+        try:
+            report = compatibility.collect(tv, facts)
+            with S.lock:
                 if S.tv is not tv:
                     raise TvError("The connected TV changed. Read the report again.", "tv_changed")
                 return {"report": report}
-            finally:
-                lock.release()
+        finally:
+            lock.release()
     if path == "/api/health/preview":
         # what a health report would hold, shown in full before the person says yes
         tv = need_tv()

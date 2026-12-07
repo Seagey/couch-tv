@@ -1,4 +1,4 @@
-"""Local compatibility evidence, separate from Studio profiles and health reports."""
+"""Local compatibility evidence, including build labels, never firmware contents."""
 import datetime
 import re
 

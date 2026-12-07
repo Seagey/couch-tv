@@ -1,6 +1,7 @@
 """Strict suite outcomes: a successful process is not necessarily executed coverage."""
 import importlib.util
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -14,6 +15,15 @@ spec.loader.exec_module(lab)
 
 
 class Runner(unittest.TestCase):
+    def test_workflow_is_manual_and_all_actions_are_immutable(self):
+        workflow = (ROOT / ".github" / "workflows" / "test-lab.yml").read_text(encoding="utf-8")
+        self.assertRegex(workflow, r"(?m)^on:\n  workflow_dispatch:")
+        self.assertNotRegex(workflow, r"(?m)^  (?:push|pull_request):")
+        actions = re.findall(r"(?m)^\s+- uses: (\S+)", workflow)
+        self.assertTrue(actions)
+        for action in actions:
+            self.assertRegex(action, r"^[^@]+@[0-9a-f]{40}$")
+
     def test_missing_revision_blocks_readiness_even_when_the_suite_passes(self):
         suite = {"name": "example", "command": ["unused"], "kind": "node", "evidence": "fixture"}
         with tempfile.TemporaryDirectory() as tmp, \

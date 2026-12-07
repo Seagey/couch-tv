@@ -164,6 +164,7 @@ anything** on the plan screen, or **More, Compatibility report** after setup.
 Read the explanation, press **Read the TV details**, check the full preview and
 press **Save report**. Nothing is uploaded or changed on the TV. The file leaves
 out network addresses, serials, accounts, your app list, history, logs and pictures.
+It includes the TV's reported firmware build label, not a copy of its firmware.
 Attach it yourself only if you want to share it.
 
 This first collector is for already connected Android TV, Google TV and Fire OS.

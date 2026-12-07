@@ -22,12 +22,13 @@ anything**, or after setup choose **More, Compatibility report**.
 This first collector uses an already connected Android TV, Google TV, or Fire OS
 TV. It does not collect native Samsung, LG, Roku, or Apple TV reports yet.
 
-It reads named model/system/browser/version and display/memory facts. Each field
+It reads named model/system/browser/version and display/memory facts, including
+the reported firmware build label (not the firmware contents). Each field
 says whether it was observed, inferred, unknown, unavailable, or failed. A home
 role command being available does not prove that the Home button works.
 
 The export leaves out IP/MAC addresses, serials, Wi-Fi names, accounts, your app
-list, viewing history, settings files, logs, screenshots, pairing keys and firmware.
+list, viewing history, settings files, logs, screenshots, pairing keys and firmware images.
 It does not press keys, change settings, benchmark, install, upload, or contact
 Couch TV Studio. Existing account profiles and health reports are separate and
 unchanged. Even a model/version report can identify an unusual setup in context:
@@ -186,8 +187,13 @@ changed scope and the full repository inventory:
 
 The local lane does not build APKs, package the desktop app, compile Roku or tvOS,
 or run physical-device checks. Existing build/packaging workflows remain required.
-Required FAIL/BLOCKED gates withhold the PR. The lab workflow's Android job is
-manual because SDK licenses and image availability require operator review.
+The existing Build and Setup app workflows remain the automatic PR checks. The
+new compatibility lab workflow is manual-only while its full-suite baseline is
+not green; it does not turn unrelated pull requests red. Its FAIL/BLOCKED results
+remain visible when an operator runs it and must not be presented as coverage
+that passed. Android jobs also need operator review of SDK terms and image
+availability. Manual lab runs do not establish that the full suite is green
+unless every required lane actually passes.
 
 For interruption recovery record: step number, branch/base SHA, command, output
 directory, completed suite count, first unresolved failure, and missing resources.

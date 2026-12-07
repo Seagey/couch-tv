@@ -76,6 +76,29 @@ class Server(unittest.TestCase):
             self.assertEqual((code, json.loads(raw)["code"]), (400, "busy"))
             server.S.job = {"running": False}
 
+    def test_compatibility_reads_hold_only_the_selected_tv_lock(self):
+        from unittest import mock
+        from test_compatibility import ReportTv
+
+        tv = ReportTv()
+        ask = tv.ask
+        device_lock = server.direct.lock_for("192.0.2.10")
+
+        def read(command, timeout_s=5):
+            self.assertTrue(device_lock.locked(), "the selected TV must stay serialized")
+            available = server.S.lock.acquire(blocking=False)
+            self.assertTrue(available, "slow TV reads must not hold Setup's global lock")
+            if available:
+                server.S.lock.release()
+            return ask(command, timeout_s)
+
+        with mock.patch.object(server.S, "tv", tv), \
+                mock.patch.object(server.S, "ip", "192.0.2.10"), \
+                mock.patch.object(tv, "ask", side_effect=read):
+            code, raw, _ = self.call("/api/compatibility/preview", {"X-Setup-Key": server.SECRET})
+            self.assertEqual(code, 200, raw)
+        self.assertFalse(device_lock.locked(), "collection must release the TV lock")
+
     def test_dns_rebinding_host_is_refused(self):
         self.assertEqual(self.call("/", {"Host": f"evil.example:{server.S.port}"}, method="GET")[0], 403)
         self.assertEqual(self.call("/api/info", {"Host": f"evil.example:{server.S.port}", "X-Setup-Key": server.SECRET})[0], 403)
