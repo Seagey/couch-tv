@@ -688,6 +688,28 @@ def _design(d):
 DESIGN = _design(CONFIG.get("design"))
 
 
+def _tv_designs(v):
+    """A design for one TV only: "tv_designs": {"<tv id>": <design object> or "<path to a design json>"}. Without one a TV
+    gets the top level `design` (or none), so the other TVs of a house are not touched by it."""
+    out = {}
+    for tid, d in (v.items() if isinstance(v, dict) else []):
+        if isinstance(d, str):
+            try:
+                with open(os.path.expanduser(d)) as f:
+                    d = json.load(f)
+                d = d.get("design") if isinstance(d.get("design"), dict) else d
+            except (OSError, ValueError, AttributeError):
+                print("config: tv_designs: %s could not be read, left out" % tid)
+                continue
+        c = _design(d)
+        if c:
+            out[str(tid)] = c
+    return out
+
+
+TV_DESIGNS = _tv_designs(CONFIG.get("tv_designs"))
+
+
 def _design_store(u):
     """couch-tv Studio's design store (docs/CONFIG.md, "Design"): the one server the TV may ask for a
     design by code. https only (plain http only to this computer, for development); no path."""
@@ -861,7 +883,7 @@ def save_tvs():
         f.write("\n")
 
 
-def public():
+def public(tv_id=None):
     """The parts the TV home and the phone remote are allowed to see."""
     import kids   # kids mode: the shelf and the PIN's hash (never the PIN) on each kids profile
     # home.loop is read afresh: make-loop.sh may have run since the bridge started
@@ -875,5 +897,5 @@ def public():
             "default_tv": DEFAULT_TV, "ask": {"enabled": ASK_ENABLED}, "phone_remote": PHONE_REMOTE,
             "spotify": SPOTIFY,
             # only when config.json has one: without it the home is exactly as before
-            **({"design": DESIGN} if DESIGN else {}),
+            **({"design": TV_DESIGNS.get(tv_id) or DESIGN} if (TV_DESIGNS.get(tv_id) or DESIGN) else {}),
             **({"design_store": DESIGN_STORE} if DESIGN_STORE is not None else {})}

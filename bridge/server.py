@@ -2879,20 +2879,30 @@ async def h_tv_manifest(request):
     return web.json_response({"ok": True, "version": h.hexdigest()[:16], "files": files},
                              headers={"Cache-Control": "no-cache"})
 
-def _config_js():
-    return "window.COUCH_CONFIG = " + json.dumps(config.public()) + ";\n"
+def _config_js(tv_id=None):
+    return "window.COUCH_CONFIG = " + json.dumps(config.public(tv_id)) + ";\n"
+
+
+def _tv_of_page(request):
+    """Which TV asked for config.js: ?tv= on it, else the ?tv= of the page that loaded it (the launcher adds it on
+    any TV that is not the default). None: the default TV."""
+    for src in (request.query_string, request.headers.get("Referer", "").partition("?")[2]):
+        m = re.search(r"(?:^|[?&])tv=([a-z0-9-]+)", src)
+        if m and m.group(1) in TVS:
+            return m.group(1)
+    return None
 
 
 async def h_tv_config_js(request):
     """The home page reads its people and weather place from here (and saves a copy offline)."""
-    resp = web.Response(text=_config_js(), content_type="application/javascript",
+    resp = web.Response(text=_config_js(_tv_of_page(request)), content_type="application/javascript",
                         headers={"Cache-Control": "no-cache", "Vary": "Accept-Encoding"})
     resp.enable_compression()
     return resp
 
 
 async def h_config(request):
-    return ok(**config.public())
+    return ok(**config.public(_current.get()))
 
 
 async def h_tv_redirect(request):

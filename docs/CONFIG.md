@@ -388,6 +388,13 @@ over is brought within it, and `CouchDesign.check` says what changed. `backgroun
 colour, `#000000` for a black screen) can stand in for `background.image`; a widget object may carry
 `w` and `h`, the box its card fills (couch-tv Studio's grid sets them).
 
+**One TV only, and your own design.** `"tv_designs": {"<tv id>": <design> or "<path to a design .json>"}`, top
+level, gives a TV its own design; the TVs not named get the top level `design` (or none), so the other TVs of the
+house are not touched. `"owner_config": true` inside a design in this file marks it as your own choice: that TV shows
+it without asking "Use this design?", it counts as on even where the TV kept Your design off (or Back was held), it
+wins over a design left on the TV from an old code, and the TV takes the Night look for it. Only whoever edits this
+file can set it; a design that comes by code or from Couch TV Studio never carries it.
+
 ```json
 "design": {
   "v": 1,

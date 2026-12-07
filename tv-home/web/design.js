@@ -2330,6 +2330,8 @@
   var FROM_CODE = false;
   var IN_CARD = false;
   function needsConfirm(d) {
+    // the owner's own design in this TV's config.json (the owner put it there): no "Use this design?" question
+    if (d && d.owner_config === true && !FROM_CODE) return false;
     if (FROM_CODE) return store("couchtv.design.ok") !== hashOf(d);
     if (DESIGNER) return false;
     if (/[?&]design=local\b/.test(Q) && !/[?&]confirm=1\b/.test(Q)) return false;

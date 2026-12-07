@@ -1002,6 +1002,13 @@
       cfgDesign: CFG.design, got: GOT, preview: /[?&]designer=1\b/.test(Q) || (MOCK && /[?&]design=local\b/.test(Q)) }) :
       { on: false, design: null, fromCode: false };
     DESIGN_FROM_CODE = !!GATE.fromCode;
+    // the owner's own design (designer-gate.js, owner_config): it is on, so a kept "off", a design switched off
+    // with Back held and the Loop look (no design runs in Loop) do not hold it back
+    if (GATE.owner) {
+      if (typeof CouchDesigner !== "undefined" && kept(CouchDesigner.KEY) !== "on") keep(CouchDesigner.KEY, "on");
+      try { localStorage.removeItem("couchtv.design.off"); } catch (e) {}
+      if ((kept("tvhome.look") || "") === "loop") keep("tvhome.look", "night");
+    }
     CFG = Object.assign({}, CFG, { design: GATE.design || undefined });
     if (!GATE.design) delete CFG.design;
     HOME = CFG.home || {};
@@ -1038,11 +1045,13 @@
     // no "quick" from an older bridge: the sleep timer, and the picture switch where the TV has one
     QUICK = (Array.isArray(ST.quick) ? ST.quick : TVCFG.quick || ["sleep", "picture"])
       .filter(function (q, i, a) { return QUICK_ALL.indexOf(q) >= 0 && a.indexOf(q) === i; });
+    if (GATE.owner && ST.look === "loop") ST.look = "night";
     THEME = (Q.match(/[?&]theme=([a-z]+)/) || [])[1] || lookSetting();
     if (THEME !== "classic" && THEME !== "oled" && THEME !== "loop") THEME = "night";
     // Couch TV Studio's own preview (?designer=1) is there to show a design, and no design runs in
     // the Loop look (start()), so the preview takes the Night look the designs are laid out for
     if (THEME === "loop" && GATE.preview) THEME = "night";
+    if (THEME === "loop" && GATE.owner) THEME = "night";   // the owner's own design runs in Night too
     setLook(THEME);
     applyChristmasLook();
     GLASS = glassSetting();

@@ -51,6 +51,21 @@ ok(!d.on && d.design === cfgDesign && d.offered, "config.json's design is only o
 // 6. the designer's own preview is always on
 d = G.decide({ choice: "off", cfgDesign, preview: true });
 ok(d.on && d.design === cfgDesign, "Couch TV Studio's own preview is not switched off by a TV's choice");
+// 6b. the owner's own design (owner_config) is on whatever was kept; others unchanged
+const own = Object.assign({ owner_config: true }, cfgDesign);
+for (const choice of [null, "off", "on"]) {
+  d = G.decide({ choice, cfgDesign: own });
+  ok(d.on && d.design === own && d.owner === true, "owner_config design is on with kept choice " + choice);
+}
+d = G.decide({ choice: "off", cfgDesign: Object.assign({ owner_config: "true" }, cfgDesign) });
+ok(!d.on && d.design === null, "owner_config must be exactly true");
+d = G.decide({ choice: "off", cfgDesign: cfgDesign, got });
+ok(!d.on && d.design === null, "a design got by code does not bypass an off choice (not the owner's)");
+d = G.decide({ choice: "on", cfgDesign: own, got });
+ok(d.on && d.design === own && !d.fromCode && d.owner, "the owner's design wins over one left on the TV from an old code");
+d = G.decide({ choice: null, cfgDesign, got });
+ok(d.on && d.design === got && d.fromCode && !d.owner, "without owner_config a design got by code still wins and is asked about");
+
 // rubbish is never a design or a choice
 d = G.decide({ choice: "maybe", cfgDesign: [1, 2], got: "x" });
 ok(!d.on && d.design === null, "an array or a string is not a design");
