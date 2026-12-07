@@ -20,6 +20,12 @@ import android.view.WindowManager.LayoutParams as Window
 
 internal const val WAKE_SETTLE_MS = 1_500L
 internal const val WAKE_TIMEOUT_MS = 6_000L
+/**
+ * How long the same app must stay in front before the mask lifts (#370). A TCL Google TV opened its
+ * own home twice after a standby wake, 0.16 s after couch-tv came forward the second time, so a mask
+ * lifted as soon as couch-tv drew let that second Google home show for about 2 s.
+ */
+internal const val WAKE_STABLE_MS = 1_000L
 
 internal enum class WakePhase { IDLE, ARMED, AWAKE, FADING }
 internal enum class WakeEvent { SCREEN_OFF, SCREEN_ON, CHECK, DOORBELL, FADE_ENDED }
@@ -35,7 +41,8 @@ internal fun decideWakeMask(
     phase: WakePhase,
     event: WakeEvent,
     sinceWake: Long = 0L,
-    ready: Boolean = false
+    ready: Boolean = false,
+    frontFor: Long = Long.MAX_VALUE
 ): WakePhase = when (event) {
     WakeEvent.SCREEN_OFF -> WakePhase.ARMED
     WakeEvent.SCREEN_ON -> if (phase == WakePhase.ARMED) WakePhase.AWAKE else phase
@@ -44,7 +51,7 @@ internal fun decideWakeMask(
     WakeEvent.CHECK -> when {
         phase != WakePhase.AWAKE && phase != WakePhase.FADING -> phase
         sinceWake >= WAKE_TIMEOUT_MS -> WakePhase.IDLE
-        phase == WakePhase.AWAKE && sinceWake >= WAKE_SETTLE_MS && ready -> WakePhase.FADING
+        phase == WakePhase.AWAKE && sinceWake >= WAKE_SETTLE_MS && ready && frontFor >= WAKE_STABLE_MS -> WakePhase.FADING
         else -> phase
     }
 }
@@ -62,10 +69,13 @@ internal class WakeMask private constructor(
     private var wokeAt = 0L
     private var token: Any? = null
     private var latestPackage: String? = null
+    private var frontPackage: String? = null   // the app in front since frontAt, the system UI left out
+    private var frontAt = 0L
     private var lastFront: String? = null
     private var ownDialog = false
     private val check = Runnable { checkContent() }
     private val settle = Runnable { checkContent() }
+    private val stable = Runnable { checkContent() }
     private val timeout = Runnable { transition(WakeEvent.CHECK, sinceWake = WAKE_TIMEOUT_MS) }
 
     private val screenChanged = object : BroadcastReceiver() {
@@ -114,6 +124,13 @@ internal class WakeMask private constructor(
         if (phase == WakePhase.ARMED && interactive()) screenOn()
         if (phase != WakePhase.ARMED && phase != WakePhase.AWAKE) return
         latestPackage = pkg
+        if (pkg != null && pkg != "com.android.systemui" && pkg != frontPackage) {
+            // Another app came forward (the Google TV home again, say): it has to stay a while too.
+            frontPackage = pkg
+            frontAt = SystemClock.uptimeMillis()
+            handler.removeCallbacks(stable)
+            handler.postDelayed(stable, WAKE_STABLE_MS)
+        }
         // An app-owned native dialog has its own window while MainActivity stays resumed.
         ownDialog = pkg == service.packageName && cls?.endsWith("Dialog") == true
         queueCheck()
@@ -130,11 +147,12 @@ internal class WakeMask private constructor(
         val cycle = token ?: return
         val ready = isOtherWakeApp(latestPackage, service.packageName) ||
             MainActivity.wakeContentReady(cycle, ownDialog)
-        transition(WakeEvent.CHECK, SystemClock.uptimeMillis() - wokeAt, ready)
+        val now = SystemClock.uptimeMillis()
+        transition(WakeEvent.CHECK, now - wokeAt, ready, now - frontAt)
     }
 
-    private fun transition(event: WakeEvent, sinceWake: Long = 0L, ready: Boolean = false) {
-        val next = decideWakeMask(phase, event, sinceWake, ready)
+    private fun transition(event: WakeEvent, sinceWake: Long = 0L, ready: Boolean = false, frontFor: Long = Long.MAX_VALUE) {
+        val next = decideWakeMask(phase, event, sinceWake, ready, frontFor)
         if (next == phase) return
         phase = next
         when (next) {
@@ -142,6 +160,7 @@ internal class WakeMask private constructor(
             WakePhase.ARMED -> {
                 cancelWake()
                 latestPackage = null
+                frontPackage = null
                 ownDialog = false
                 show()
                 view?.let {
@@ -151,6 +170,8 @@ internal class WakeMask private constructor(
             }
             WakePhase.AWAKE -> {
                 wokeAt = SystemClock.uptimeMillis()
+                // What is in front at the wake counts from the wake; frontAt moves when another app comes forward.
+                frontAt = wokeAt
                 token = Any()
                 handler.postDelayed(timeout, WAKE_TIMEOUT_MS)
                 handler.postDelayed(settle, WAKE_SETTLE_MS)
@@ -182,6 +203,7 @@ internal class WakeMask private constructor(
     private fun cancelWake() {
         handler.removeCallbacks(check)
         handler.removeCallbacks(settle)
+        handler.removeCallbacks(stable)
         handler.removeCallbacks(timeout)
         token = null
     }
