@@ -46,14 +46,16 @@ jobs:
       - name: Start it like Home Assistant does (a key in the options)
         run: |
           mkdir -p "$RUNNER_TEMP/config" "$RUNNER_TEMP/data"
-          echo '{"pairing_key":"ci-test-key-123456","ask_engine":"off","ask_agent_id":"","allow_power_off":false,"allow_settings":false}' > "$RUNNER_TEMP/data/options.json"
+          TESTKEY=ci-test-key-123456   # a throwaway value for this test only, gitleaks:allow
+          echo '{"pairing_key":"'$TESTKEY'","ask_engine":"off","ask_agent_id":"","allow_power_off":false,"allow_settings":false}' > "$RUNNER_TEMP/data/options.json"
           docker run -d --name app --network host \
             -v "$RUNNER_TEMP/config:/config" -v "$RUNNER_TEMP/data:/data" couch-tv-app:ci
 
       - name: The bridge answers with its pairing key and serves the remote
         run: |
+          TESTKEY=ci-test-key-123456   # the same throwaway value, gitleaks:allow
           for i in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ci-test-key-123456" http://127.0.0.1:5400/api/tvs || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TESTKEY" http://127.0.0.1:5400/api/tvs || true)
             [ "$code" = 200 ] && break
             sleep 1
           done

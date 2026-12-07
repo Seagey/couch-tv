@@ -153,7 +153,7 @@ class HttpMode(unittest.TestCase):
         self.assertEqual(len(SEEN), 2)
 
     def test_settings_are_refused_unless_allowed(self):
-        for app in ("settings", "bluetooth", "network", "com.android.tv.settings", "com.amazon.tv.settings.v2",
+        for app in ("settings", "bluetooth", "network", "com.android.settings", "com.google.android.tvsettings", "com.android.tv.settings", "com.amazon.tv.settings.v2",
                     "com.palm.app.settings", " settings "):
             r = self.run_tools(lambda s: s.call_tool("tv_launch", {"app": app}))
             self.assertIn("settings from here is switched off", r.content[0].text)

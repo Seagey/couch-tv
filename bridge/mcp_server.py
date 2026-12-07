@@ -51,7 +51,8 @@ def _settings_targets():
     import apps
     pkgs = {apps.BY_ID["settings"]["package"], *apps.BY_ID["settings"].get("packages", [])}
     own = {k for t in (apps.TIZEN_TO_PACKAGE, apps.WEBOS_TO_PACKAGE, apps.ROKU_TO_PACKAGE) for k, v in t.items() if v in pkgs}
-    return {"settings", "bluetooth", "network"} | pkgs | own
+    # plus the stock Settings packages other builds ship that apps.py does not list
+    return {"settings", "bluetooth", "network", "com.android.settings", "com.google.android.tvsettings"} | pkgs | own
 
 
 SETTINGS_TARGETS = _settings_targets()
