@@ -6147,6 +6147,22 @@ async def h_move(request):
     return ok(**result)
 
 
+# ---------- your own extras (optional) ----------
+# If bridge/private_routes.py exists, it is loaded here and its register(app, bridge) is called with
+# the web app and this module, before the catch-all routes, so it can add its own pages and API
+# routes (and middlewares) for things only your home has. It is in .gitignore and never part of
+# couch-tv. With no such file nothing changes. If it fails, the bridge still starts without it.
+def load_private_routes(app):
+    if not os.path.isfile(os.path.join(HERE, "private_routes.py")):
+        return
+    try:
+        import private_routes
+        private_routes.register(app, _sys.modules[__name__])
+        log.info("loaded bridge/private_routes.py")
+    except Exception:
+        log.exception("bridge/private_routes.py failed to load; starting without it")
+
+
 # ---------- app ----------
 def make_app():
     app = web.Application(middlewares=[middleware])
@@ -6279,6 +6295,7 @@ def make_app():
     r.add_post("/api/volume", h_volume)
     r.add_get("/api/screenshot", h_screenshot)
     agentic.routes(r)
+    load_private_routes(app)
     r.add_route("OPTIONS", "/api/{tail:.*}", h_options)
     r.add_route("*", "/api/{tail:.*}", h_api_missing)
     r.add_get("/vidaa/icon.png", h_vidaa_icon)
