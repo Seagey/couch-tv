@@ -15,10 +15,10 @@ const TV_ID = "1e33edbc-1af1-40cc-ba75-7e5ff83666ad";
 const j = (o) => JSON.parse(JSON.stringify(o));
 const CODE = "CTV1-" + "Ab3_-".repeat(8) + "xyz";
 
-function load({ answers = [], tvos = null, mem = {}, search = "", logs = [] } = {}) {
+function load({ answers = [], tvos = null, mem = {}, search = "", logs = [], protocol = "file:" } = {}) {
   const sent = [];
   const sandbox = {
-    location: { search },
+    location: { search, protocol },
     localStorage: { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } },
     navigator: { userAgent: "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/6.0 TV Safari/537.36" },
     screen: { width: 1920, height: 1080 }, devicePixelRatio: 1,
@@ -159,6 +159,16 @@ const REG = { status: 200, body: { tv_id: TV_ID, name: "Samsung Frame", link: LI
     assert.strictEqual(load({ search: "?mock&linkstore=http%3A%2F%2F127.0.0.1%3A5491" }).L._studio(), "http://127.0.0.1:5491");
     assert.strictEqual(load({ search: "?linkstore=http%3A%2F%2F127.0.0.1%3A5491" }).L._studio(), "https://couchtv.joshuaseage.com");
     assert.strictEqual(load({ search: "?mock&linkstore=https%3A%2F%2Fevil.example" }).L._studio(), "https://couchtv.joshuaseage.com");
+  }
+
+  // ---- 6b. only a packaged TV app links: a page the bridge serves over http shows no row (Studio would refuse its origin) ----
+  {
+    assert.strictEqual(load({ tvos: tizenTvos(), protocol: "file:" }).L.can(), true, "file:// (LG, Samsung): links");
+    assert.strictEqual(load({ tvos: tizenTvos(), protocol: "app:" }).L.can(), true, "an app scheme: links");
+    assert.strictEqual(load({ tvos: tizenTvos(), protocol: "http:" }).L.can(), false, "served by the bridge over http: no link");
+    assert.strictEqual(load({ tvos: tizenTvos(), protocol: "https:" }).L.can(), false, "a website: no link");
+    assert.strictEqual(load({ tvos: tizenTvos(), protocol: "http:" }).C.linked(), false);
+    assert.strictEqual(load({ tvos: tizenTvos(), protocol: "http:", search: "?mock&linkstore=http%3A%2F%2F127.0.0.1%3A5491" }).L.can(), true, "the ?mock preview with a local site");
   }
 
   // ---- 7. get(code, homeOnly): the home pack is held, the design on the TV is not replaced ----

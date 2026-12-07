@@ -362,7 +362,7 @@ Samsung the page is a file on the TV and the bridge another computer on plain ht
 ### Link this TV to your account
 
 A Samsung links itself to a Couch TV account from the TV, with no computer, no ADB and no Couch TV
-Setup (the same works on LG and any other TV that runs the web home). In couch-tv: the gear tile
+Setup (the same works on an LG; a TV whose home the computer serves over http, such as VIDAA, Philips, Panasonic or VIZIO, does not show it yet). In couch-tv: the gear tile
 (Home settings), **couch-tv Studio**, **Link this TV to your account**. The TV shows a short code
 big and a QR code. Scan it with your phone, sign in to Couch TV Studio, check the phone shows the
 same code, and press **Yes, link it**. The TV says **Linked** a few seconds later. Then:

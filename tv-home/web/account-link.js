@@ -32,7 +32,12 @@
   }
   // the launcher keeps the link itself (Android): this file does nothing
   function native() { var T = window.TVOS; return !!(T && typeof T.accountLinked === "function"); }
-  function can() { return !native() && typeof fetch === "function"; }
+  // Only a packaged TV app (file://, a widget or app scheme) may link: Couch TV Studio allows only those origins (and none).
+  // A page the bridge serves over http (VIDAA, Philips, Panasonic, VIZIO, TiVo, Fire Vega) would be refused, so it shows
+  // no Link row. A ?mock preview with a local site (?linkstore=) is the one http page that may.
+  var PROTO = typeof location !== "undefined" ? String(location.protocol || "").toLowerCase() : "";
+  function appPage() { return !/^https?:$/.test(PROTO) || (/[?&]mock\b/.test(Q) && /[?&]linkstore=/.test(Q)); }
+  function can() { return !native() && typeof fetch === "function" && appPage(); }
   function store(k, v) {
     try {
       if (v === undefined) return localStorage.getItem(k);
