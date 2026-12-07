@@ -842,6 +842,22 @@ def api(method, path, body):
     if path == "/api/profile":
         need_tv()
         return {"profile": S.profile}
+    if path == "/api/compatibility/preview":
+        from . import compatibility
+        with S.lock:
+            if S.job.get("running"):
+                raise TvError("Still busy with the last step. Try saving the report when it finishes.", "busy")
+            tv = need_tv()
+            lock = direct.lock_for(S.ip)
+            if not lock.acquire(blocking=False):
+                raise TvError("Setup is busy with that TV for a moment. Try again.", "busy")
+            try:
+                report = compatibility.collect(tv, S.facts)
+                if S.tv is not tv:
+                    raise TvError("The connected TV changed. Read the report again.", "tv_changed")
+                return {"report": report}
+            finally:
+                lock.release()
     if path == "/api/health/preview":
         # what a health report would hold, shown in full before the person says yes
         tv = need_tv()

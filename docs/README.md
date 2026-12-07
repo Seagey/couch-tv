@@ -64,6 +64,7 @@ Every couch-tv guide in one place, grouped by what you want to do.
 
 | Guide | What it is for |
 |---|---|
+| [TEST-LAB.md](TEST-LAB.md) | Repeatable software/emulator checks, local compatibility reports, and what still needs a real TV |
 | [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | How the parts fit together, privacy and safety, and the limits |
 | [bridge/API.md](../bridge/API.md) | The TV bridge API: the contract for the phone remote and the TV home |
 | [bridge/DEEPLINKS.md](../bridge/DEEPLINKS.md) | How the bridge opens a show on a Google TV, and what was tested on one TV |

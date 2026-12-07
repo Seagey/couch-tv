@@ -57,6 +57,25 @@ class Server(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertFalse(json.loads(raw)["connected"])
 
+    def test_compatibility_preview_is_local_requires_connection_and_no_account(self):
+        from unittest import mock
+        from test_compatibility import ReportTv
+        from couchtv_setup import compatibility
+
+        h = {"X-Setup-Key": server.SECRET}
+        self.assertEqual(self.call("/api/compatibility/preview")[0], 403)
+        code, raw, _ = self.call("/api/compatibility/preview", h)
+        self.assertEqual((code, json.loads(raw)["code"]), (400, "no_tv"))
+        with mock.patch.object(server.S, "tv", ReportTv()), \
+                mock.patch.object(server.studio, "call", side_effect=AssertionError("not a local export")):
+            code, raw, _ = self.call("/api/compatibility/preview", h)
+            self.assertEqual(code, 200)
+            compatibility.validate_report(json.loads(raw)["report"])
+            server.S.job = {"running": True}
+            code, raw, _ = self.call("/api/compatibility/preview", h)
+            self.assertEqual((code, json.loads(raw)["code"]), (400, "busy"))
+            server.S.job = {"running": False}
+
     def test_dns_rebinding_host_is_refused(self):
         self.assertEqual(self.call("/", {"Host": f"evil.example:{server.S.port}"}, method="GET")[0], 403)
         self.assertEqual(self.call("/api/info", {"Host": f"evil.example:{server.S.port}", "X-Setup-Key": server.SECRET})[0], 403)

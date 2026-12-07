@@ -157,6 +157,20 @@ and does not ask for AirTouch. Skip and Done close Setup when it was opened this
 
 ## Finding the TV
 
+### Save compatibility details without an account
+
+Once the TV is connected, choose **Save a compatibility report without installing
+anything** on the plan screen, or **More, Compatibility report** after setup.
+Read the explanation, press **Read the TV details**, check the full preview and
+press **Save report**. Nothing is uploaded or changed on the TV. The file leaves
+out network addresses, serials, accounts, your app list, history, logs and pictures.
+Attach it yourself only if you want to share it.
+
+This first collector is for already connected Android TV, Google TV and Fire OS.
+It does not start pairing, install anything, or require Couch TV to be installed.
+The existing health report and account sharing are unchanged. See
+[the test lab guide](../docs/TEST-LAB.md) for what the report proves and its limits.
+
 Setup looks on the Wi-Fi by itself and keeps looking while the list is open: the TVs' own
 announcements (Android TV Remote, Cast, Wireless debugging and its pairing screen, plain ADB), a knock on
 ports 5555 and 6466 across this computer's network, confirmed by the first ADB message (CONNECT, which

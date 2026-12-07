@@ -255,4 +255,38 @@ function updater(version, mem, xhr) {
   assert.deepStrictEqual(shown, ["HDMI 3"], "nothing else opens a window");
 }
 
+// A minimized #327 observation plus a synthetic successful-visibility control.
+{
+  const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/compatibility/adapter-cases.json"), "utf8")).samsung;
+  for (const test of fixture.cases) {
+    const calls = [], timers = [];
+    const s = {
+      location: { search: "?api=http%3A%2F%2F127.0.0.1%3A5400&tv=example" },
+      COUCH_TIZEN: {}, COUCH_TIZEN_APPS: { "com.example.video": { name: "Example", ids: ["ABCDEFGHIJ.Player"] } },
+      localStorage: storage({}), JSON,
+      setTimeout(fn, ms) { timers.push({ fn, ms }); return timers.length; }, clearTimeout() {},
+      tizen: { application: { getAppsInfo() {}, launch(id, ok) { ok(); } }, tvinputdevice: { registerKey() {} } },
+      document: { hidden: test.hidden, addEventListener() {} }, addEventListener() {},
+      XMLHttpRequest: function () {
+        this.open = (method, url) => { this.url = url; };
+        this.setRequestHeader = () => {};
+        this.send = (body) => {
+          if (this.url.endsWith("/api/launch")) calls.push({ url: this.url, body: JSON.parse(body) });
+        };
+      }
+    };
+    s.window = s;
+    run("tizen.js", s);
+    assert.strictEqual(s.TVOS.launch("com.example.video"), true);
+    assert.strictEqual(calls.length, 0, "native success is given time to take the screen");
+    const checks = timers.filter((t) => t.ms === 3500);
+    assert.strictEqual(checks.length, 1);
+    checks[0].fn();
+    assert.strictEqual(calls.length, test.bridge_launches, fixture.condition);
+    if (calls.length) assert.deepStrictEqual(calls[0], {
+      url: "http://127.0.0.1:5400/api/launch", body: { app: "com.example.video", tv: "example" }
+    });
+  }
+}
+
 console.log("Samsung app tests passed.");

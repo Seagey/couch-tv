@@ -1,0 +1,10 @@
+# Source-based regression checks and shell scripts require the same bytes on every host.
+*.js text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.py text eol=lf
+*.kt text eol=lf
+*.kts text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf

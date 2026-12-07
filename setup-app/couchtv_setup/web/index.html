@@ -385,6 +385,7 @@
     </div>
     <label class="lab" for="tv-room">What do you call this TV?</label>
     <input id="tv-room" autocomplete="off" maxlength="30" placeholder="for example Living room TV">
+    <p class="small"><button class="link" id="compatibility-plan" type="button">Save a compatibility report without installing anything</button></p>
     <details class="what" id="plan-details">
       <summary><svg viewBox="0 0 12 12" aria-hidden="true"><use href="#chev"/></svg>What will change</summary>
       <ul class="checks">
@@ -443,6 +444,7 @@
             <div class="tools">
               <button class="tool" id="remote-go" type="button"><span><small>Use your phone as the remote</small><b>Phone remote</b></span></button>
               <button class="tool" id="health-look" type="button"><span><small>Something not right?</small><b>Health report</b></span></button>
+              <button class="tool" id="compatibility-go" type="button"><span><small>Save TV details on this computer</small><b>Compatibility report</b></span></button>
               <button class="tool" id="perms-go" type="button"><span><small>Doorbell card, Screen time, Batteries</small><b>Widget permissions</b></span></button>
               <button class="tool" id="finish-go" type="button"><span><small>Ask questions on the TV or your computer</small><b id="finish-text">Ask AI</b></span></button>
               <button class="tool" id="debug-off" type="button"><span><small>Done with the computer?</small><b>Switch debugging off</b></span></button>
@@ -661,6 +663,19 @@
       <p class="small" id="remote-adb-google">To let the phone press keys and type, open <b id="remote-setup"></b> on the phone and follow the steps there.</p>
       <p class="small" id="remote-adb-fire">On an up to date Fire TV, Amazon blocks the phone remote from pressing keys and typing. Opening apps and finding shows still work.</p>
     </div>
+  </section>
+
+  <section data-step="compatibility" class="sheet">
+    <h1>Save a compatibility report</h1>
+    <p class="lead">Help check how Couch TV works on this kind of TV.</p>
+    <p>Reads the connected TV's model, system and browser versions, screen size, memory and Couch TV versions. It changes no settings and presses no buttons.</p>
+    <p>Nothing is sent. No account is needed. The report leaves out addresses, serial numbers, Wi-Fi names, accounts, your app list, history, logs and pictures.</p>
+    <p class="small">A report helps reproduce selected conditions. It is not a copy of the TV's operating system, and it does not prove that every feature works.</p>
+    <div class="actions"><button id="compatibility-read" type="button">Read the TV details</button></div>
+    <p class="hint" id="compatibility-status" role="status"></p>
+    <details><summary>Everything that will be saved</summary><pre class="report" id="compatibility-text"></pre></details>
+    <p class="small">Check the details first. Save the file, then attach it yourself if you want to share it. Unknown or unavailable details stay marked in the file.</p>
+    <div class="actions"><button class="primary" id="compatibility-save" type="button" disabled>Save report</button></div>
   </section>
 
   <section data-step="health" class="sheet">
