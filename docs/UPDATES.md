@@ -2,11 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.35**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.36**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
 
-### 8 December 2026: the Home button comes back to Couch TV on a NetTV box (on main, in the next release)
+### 8 December 2026: release 0.13.36, the Home button on a NetTV box, a steadier switch on, and a compatibility report in Setup
+
+The Home button comes back to Couch TV on a NetTV box, Google TV's home stays covered when it starts twice at switch on, the on-TV app's Home watch looks again after it brings Couch TV back, the Input button works on more CVTE TVs, and Couch TV Setup can save a compatibility report that changes nothing and uploads nothing. [Release notes](../RELEASE-NOTES-0.13.36.md).
 
 On a SEI Robotics NETTV (Android 14), NetTV's own launcher (`np.com.geniussystems.android.atv.launcher`) is a privileged system home, so the Home button opened it even with Couch TV set as the home. The Home button watch now knows NetTV's home screen and puts Couch TV back on top, the on-TV app's watch counts it as the TV's own home too, and `apply.sh` switches the watch on when the NetTV launcher is there. The NetTV launcher is never switched off or removed. Thanks birajdotdev, who found the package names and tested the change on their box: Home pressed over ADB came back to Couch TV 3 times out of 3. The remote's own Home button and switching the TV off and on are not reported yet ([#397](https://github.com/Seagey/couch-tv/issues/397)).
 
