@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.34**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.35**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 7 December 2026: release 0.13.35, couch TV Setup gets its downloads even when GitHub is busy or a VPN is in the way, and the Mac app is notarised by Apple
+
+Couch TV Setup no longer says "Is this computer online?" when GitHub is busy or a VPN blocks it. When GitHub's list of releases says no (it allows only 60 looks an hour for one address, and a VPN shares one address between many people), Setup and the Helper download straight from the release instead, with every checksum still checked. A rate limit now says GitHub is busy, a certificate error says a VPN, antivirus or work network is in the way, and only a real lack of internet says offline. The Mac app is signed and notarised by Apple, so it opens with no Open Anyway. [Release notes](../RELEASE-NOTES-0.13.35.md).
 
 ### 7 December 2026: release 0.13.34, link your Samsung, LG, Roku and other TVs to your account from the TV itself
 
