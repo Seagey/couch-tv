@@ -9260,6 +9260,12 @@
     rows.push({ kind: "toggle", key: "wake-on", label: "Open Couch TV when the TV comes on", value: on ? t("on") : t("off"), act: function () {
       try { TV.setWakeOn(!on); } catch (e) {}
     } });
+    // Keep debugging on (KeepDebugging.kt): only where a computer granted the app the switch; English words from the app.
+    var dk = "";
+    try { if (TV.debugKeep) dk = String(TV.debugKeep()); } catch (e) {}
+    if (dk) rows.push({ kind: "toggle", key: "debug-keep", label: "Keep debugging on", value: dk === "on" ? t("on") : t("off"), act: function () {
+      try { TV.setDebugKeep(dk !== "on"); } catch (e) {}
+    } });
     return rows;
   }
   function hkRows() {

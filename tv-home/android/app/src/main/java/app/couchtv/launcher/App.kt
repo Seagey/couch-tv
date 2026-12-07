@@ -15,5 +15,6 @@ class App : Application() {
         WakeReturn.publishSwitchOn(this)   // the computer reads whether to open Couch TV at switch on
         WakeReturn.ensureReceiver(this)   // a wake is known even with the Home button watch off
         WatchRepair.schedule(this)   // puts the Home button watch back if the TV kills the app
+        KeepDebugging.start(this)   // Home settings, Keep debugging on: every 60 s while the app runs
     }
 }

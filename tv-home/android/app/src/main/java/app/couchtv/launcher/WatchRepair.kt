@@ -32,6 +32,7 @@ class WatchRepair : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
             runCatching { repair(applicationContext) }.onFailure { Log.w(TAG, "repair failed: ${it.message}") }
+            runCatching { KeepDebugging.check(applicationContext) }   // Keep debugging on, when the app is not running
             jobFinished(params, false)
         }.start()
         return true

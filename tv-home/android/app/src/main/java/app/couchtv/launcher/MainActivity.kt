@@ -982,6 +982,15 @@ class MainActivity : Activity() {
             return on
         }
 
+        /** Home settings, Keep debugging on (KeepDebugging): null-safe "on", "off", or "" where a computer never granted it. */
+        @JavascriptInterface
+        fun debugKeep(): String = runCatching {
+            if (!KeepDebugging.granted(this@MainActivity)) "" else if (KeepDebugging.wanted(this@MainActivity)) "on" else "off"
+        }.getOrDefault("")
+
+        @JavascriptInterface
+        fun setDebugKeep(on: Boolean): Boolean { KeepDebugging.setWanted(this@MainActivity, on); return on }
+
         /** Asks Android to make couch-tv the home (its own chooser). False when this TV has none. */
         @JavascriptInterface
         fun requestHome(): Boolean {
