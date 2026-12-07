@@ -1989,6 +1989,45 @@ async def h_people_get(request):
     return ok(people=config.PEOPLE)
 
 
+PEOPLE_KEEP = ("kid", "guest", "app_profiles")
+
+
+def keep_people_marks(new, old):
+    """What only this computer knows about each person stays when a list comes in: their id (watch history and
+    "who is watching" are kept under it), their kid and guest marks and their profile names inside the apps
+    (app_profiles). The phone only edits names and order. A TV that took its account's people (design-code.js
+    mergeHome) sends them with the account's ids: a person is matched by id, else by name (case and spaces do not
+    matter), and then keeps the id they had here. A key the list does carry (app_profiles: [] to clear) wins.
+    app_profile_fallback is the house's own (config.json) and is never touched here."""
+    def key(n):
+        return " ".join(str(n or "").split()).lower()
+    old = [p for p in old if isinstance(p, dict) and p.get("id")]
+    by_id = {p["id"]: p for p in old}
+    sent_ids = {i.get("id") for i in new if isinstance(i, dict)}
+    by_name = {}
+    for p in old:
+        by_name.setdefault(key(p.get("name")), p)
+    out, used = [], set()
+    for i in new:
+        if not isinstance(i, dict):
+            out.append(i)
+            continue
+        o = by_id.get(i.get("id"))
+        if o is not None and o["id"] in used:
+            o = None
+        if o is None:
+            cand = by_name.get(key(i.get("name")))
+            # a name match only takes over a person this list does not name by id itself
+            if cand is not None and cand["id"] not in used and cand["id"] not in sent_ids:
+                o = cand
+        if o is None:
+            out.append(i)
+            continue
+        used.add(o["id"])
+        out.append({**{k: o[k] for k in PEOPLE_KEEP if k in o}, **i, "id": o["id"]})
+    return out
+
+
 async def h_people_set(request):
     """{"people": [...]} replaces the list (order, names, adds and removes).
     {"order": [ids]} only reorders; ids left out keep their place at the end."""
@@ -2015,10 +2054,7 @@ async def h_people_set(request):
     for item in people:
         if isinstance(item, dict) and not " ".join(str(item.get("name") or "").split()):
             raise ApiError(400, "every person needs a name", key="err_person_needs_name")
-    # The phone only edits names and order: keep each person's kid and guest marks from config.
-    old = {p["id"]: p for p in config.PEOPLE}
-    people = [{**{k: old[i["id"]][k] for k in ("kid", "guest") if k in old.get(i.get("id"), {})}, **i}
-              if isinstance(i, dict) and i.get("id") in old else i for i in people]
+    people = keep_people_marks(people, config.PEOPLE)
     config.set_people(people)
     for tv_id in TVS:   # the person on the couch at a TV was removed
         if store.current_who(tv_id) not in (None, "both", *config.PEOPLE_IDS):
