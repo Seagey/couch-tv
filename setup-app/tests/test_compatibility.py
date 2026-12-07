@@ -86,7 +86,7 @@ class Reports(unittest.TestCase):
         tv.answers["wm size"] = OSError("private-token at 192.0.2.10")
         report = compatibility.collect(tv, {
             "ip": "192.0.2.10", "serial": "private-serial", "apps": ["com.private.app"],
-            "log": "private-log", "token": "private-token", "account": "private@example.test",
+            "log": "private-log", "token": "private-token", "account": "private@example.com",
         })
         text = json.dumps(report)
         for value in ("192.0.2.10", "private-", "com.private.app"):
