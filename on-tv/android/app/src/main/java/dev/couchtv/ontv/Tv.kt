@@ -178,18 +178,27 @@ object Tv {
         return openInputs()
     }
 
-    /** The TV's own input list screen, where it has one. */
-    fun openInputs(): Boolean = INPUT_ACTIONS.asSequence().map { Intent(it) }
+    /** The TV's own input list screen, where it has one; on CVTE TVs, their input player (#320). */
+    fun openInputs(): Boolean = inputsIntent()?.let { runCatching { start(it) }.isSuccess } ?: false
+
+    /**
+     * The first input screen this TV has. CVTE TVs (StarSat and other Droidlogic builds) have no
+     * passthrough handler and no input list, only their own player, which opens on the last used
+     * input: its action first, then the TifLauncher app (it has no TV launcher entry).
+     */
+    private fun inputsIntent(): Intent? = INPUT_ACTIONS.asSequence().map { Intent(it) }
         .firstOrNull { ctx.packageManager.resolveActivity(it, 0) != null }
-        ?.let { runCatching { start(it) }.isSuccess } ?: false
+        ?: runCatching { ctx.packageManager.getLaunchIntentForPackage(CVTE_TIF_LAUNCHER) }.getOrNull()
 
     /** Where a TV keeps its input list screen (the same list as the TV home app's). */
     private val INPUT_ACTIONS = listOf(
         "android.settings.TV_INPUT_SETTINGS",           // some Android TV builds
         "com.android.tv.action.VIEW_INPUTS",            // the Live Channels input picker
         "com.google.android.tv.action.VIEW_INPUTS",
-        "android.media.tv.action.SETUP_INPUTS"          // the system list of TV inputs
+        "android.media.tv.action.SETUP_INPUTS",         // the system list of TV inputs
+        "com.cvte.intent.ACTION_TIF_PLAYER"             // CVTE's input player, on the last input (#320)
     )
+    private const val CVTE_TIF_LAUNCHER = "com.cvte.tiflauncher"
 
     /**
      * The TV's own settings. On Fire OS the plain Settings action goes through Amazon's home on its

@@ -1611,10 +1611,13 @@ class MainActivity : Activity() {
     /**
      * An input list screen, if this TV has one. Makers name it differently, so each guess is checked
      * with resolveActivity: a wrong guess is skipped and, with none left, the Input button is hidden.
+     * CVTE TVs (StarSat and other Droidlogic builds) have no list, only their own player on the last
+     * used input: its action, then the TifLauncher app, which has no TV launcher entry (#320).
      */
     private fun inputsIntent(): Intent? = INPUT_ACTIONS.asSequence()
         .map { Intent(it) }
         .firstOrNull { packageManager.resolveActivity(it, 0) != null }
+        ?: try { packageManager.getLaunchIntentForPackage(CVTE_TIF_LAUNCHER) } catch (e: Exception) { null }
 
     /** HDMI and the other passthrough inputs Android lists, minus any the TV's owner hid. */
     private fun passthroughInputs(): List<TvInputInfo> = try {
@@ -2425,8 +2428,10 @@ class MainActivity : Activity() {
             "android.settings.TV_INPUT_SETTINGS",           // some Android TV builds
             "com.android.tv.action.VIEW_INPUTS",            // the Live Channels input picker
             "com.google.android.tv.action.VIEW_INPUTS",
-            "android.media.tv.action.SETUP_INPUTS"          // the system list of TV inputs
+            "android.media.tv.action.SETUP_INPUTS",         // the system list of TV inputs
+            "com.cvte.intent.ACTION_TIF_PLAYER"             // CVTE's input player, on the last input (#320)
         )
+        private const val CVTE_TIF_LAUNCHER = "com.cvte.tiflauncher"
         private const val MAX_PHOTOS = 50   // same as MAX_PHOTOS in tv-home/web/app.js and bridge/server.py
         private const val RETRY_MS = 15_000L
         private const val OFFLINE_RETRY_MS = 60_000L   // looking for the bridge while the saved copy shows

@@ -62,6 +62,14 @@
         <intent><action android:name="android.settings.USAGE_ACCESS_SETTINGS" /></intent>
         <intent><action android:name="android.settings.ACCESSIBILITY_SETTINGS" /></intent>
         <intent><action android:name="android.settings.SETTINGS" /></intent>
+        <!-- The TV's input list for the Input button (Tv.openInputs); Android 11+ hides it otherwise.
+             CVTE TVs: their input player, on the last used input (#320). -->
+        <intent><action android:name="android.settings.TV_INPUT_SETTINGS" /></intent>
+        <intent><action android:name="com.android.tv.action.VIEW_INPUTS" /></intent>
+        <intent><action android:name="com.google.android.tv.action.VIEW_INPUTS" /></intent>
+        <intent><action android:name="android.media.tv.action.SETUP_INPUTS" /></intent>
+        <intent><action android:name="com.cvte.intent.ACTION_TIF_PLAYER" /></intent>
+        <package android:name="com.cvte.tiflauncher" />
     </queries>
 
     <application
