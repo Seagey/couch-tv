@@ -255,6 +255,7 @@ ares tools) does anything, and Wake-on-LAN.
 | Turning the TV on from the phone | From Quick Start+ standby, yes. From fully off, only if the TV allows Wake-on-LAN (see "Turning it on") |
 | What is playing, a progress bar, screenshots, the Claude ask's "look at the screen" | No. LG gives none of these to the network remote |
 | Keep watching | From couch-tv's own history only (what you started through couch-tv) |
+| Link to your Couch TV account (Send to my TV with no code, your people and town) | Yes, from the TV: Home settings, couch-tv Studio, Link this TV to your account. The same as on a Samsung ([SAMSUNG.md](SAMSUNG.md#link-this-tv-to-your-account)). Built for LG from the same page; checked on a real Samsung, not yet on a real LG |
 | Picture mode switch, ADB tools, re-disabling the stock home | No (Android only) |
 
 ## Before you start

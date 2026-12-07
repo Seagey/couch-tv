@@ -738,7 +738,9 @@
     return JSON.stringify(body);
   }
 
-  function get(typed) {
+  // homeOnly: a TV that just linked itself (account-link.js) takes the home pack that rides with its account's design
+  // code, and keeps the design it has: linking is not asking for a new design (a design sent later comes as usual)
+  function get(typed, homeOnly) {
     var code = readCode(typed), b = base();
     if (!code) return Promise.reject(fail("nocode"));
     if (!b || typeof fetch !== "function") return Promise.reject(fail("offline"));
@@ -759,7 +761,7 @@
     }, function () { clearTimeout(timer); throw netFail(fail, 0, timedOut); }).then(function (text) {
       var d = accept(text);
       if (!d) throw fail("bad");
-      arrived(d);
+      if (!homeOnly) arrived(d);
       // Your home comes only with a design that was good and kept: a bad design leaves no half a home
       var j = parse(text);
       holdHome(j ? readHome(j.home) : null);
@@ -790,9 +792,19 @@
       throw e;
     });
   }
-  // whether this TV holds a link to a Couch TV Studio account (the link itself never reaches the page)
-  function linked() { var T = window.TVOS; try { return !!(T && T.accountLinked && T.accountLinked()); } catch (e) { return false; } }
-  function unlink() { var T = window.TVOS; try { return !!(T && T.unlinkAccount && T.unlinkAccount()); } catch (e) { return false; } }
+  // whether this TV holds a link to a Couch TV Studio account (the link itself never reaches the page). A TV whose
+  // launcher keeps no link (Samsung, LG: no TVOS.accountLinked) links itself instead (account-link.js).
+  function webLink() { var W = window.CouchAccountLink; return W && W.can && W.can() ? W : null; }
+  function linked() {
+    var T = window.TVOS, W = webLink();
+    if (W) return W.linked();
+    try { return !!(T && T.accountLinked && T.accountLinked()); } catch (e) { return false; }
+  }
+  function unlink() {
+    var T = window.TVOS, W = webLink();
+    if (W) return W.unlink();
+    try { return !!(T && T.unlinkAccount && T.unlinkAccount()); } catch (e) { return false; }
+  }
   // ---- The account's TV inbox (DREAM-SETUP-BUILD.md, "TV inbox"): Send to Living room TV, no code ----
   // The app asks it (AccountLink.kt, the link stays in Kotlin) and hands the page only a state, one CTV1
   // code and its title. Read again here as untrusted. inboxDelay: seconds to the next look by itself (0: stop).

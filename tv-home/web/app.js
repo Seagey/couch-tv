@@ -6854,6 +6854,7 @@
   // Closing starts the page again when anything changed, so the look, scenes and words all agree.
   function closeSettings() {
     stopInbox();   // Get a design from your phone asks the store only while its screen is open
+    stopAccountLink();   // so does Link this TV to your account
     if (SET.typing) stopTyping();
     if (SET.lift) dropRow();
     $("settings").classList.remove("on");
@@ -7439,9 +7440,11 @@
     return 0;
   }
   function inboxCan() {
-    return !(MOCK || PREVIEW || /[?&]designer=1\b/.test(Q)) && TV && typeof TV.accountInbox === "function" &&
+    return !(MOCK || PREVIEW || /[?&]designer=1\b/.test(Q)) && (TV && typeof TV.accountInbox === "function" || !!webLink()) &&
       typeof CouchDesignCode !== "undefined" && CouchDesignCode.readInboxAnswer && CouchDesignCode.linked();
   }
+  // a Samsung, LG or other web TV keeps its own link (account-link.js); null where the launcher keeps it (Android)
+  function webLink() { var W = window.CouchAccountLink; return W && W.can && W.can() ? W : null; }
   // the timer for the weekly look; it stops while the home is away (tv.pause), and "next" keeps when it is due
   function inboxLater(secs) {
     clearTimeout(ACCT_INBOX.timer);
@@ -7470,8 +7473,14 @@
     // a send kept from a fetch that failed: get that first, without asking Studio again
     var held = inboxPending();
     if (held) { ACCT_INBOX.shown = ACCT_INBOX.manual; ACCT_INBOX.manual = false; takeAccountDesign(held); inboxArm(); return true; }
-    var asked = false;
-    try { asked = TV.accountInbox() !== false; } catch (e) { asked = false; }
+    var asked = false, W = TV && typeof TV.accountInbox === "function" ? null : webLink();
+    if (W) {
+      // the answer comes back in the launcher's shape, so it is taken the same way
+      asked = true;
+      W.inbox().then(function (a) { accountInbox(a); }, function () { accountInbox({ state: "error" }); });
+    } else {
+      try { asked = TV.accountInbox() !== false; } catch (e) { asked = false; }
+    }
     inboxArm();
     return asked;
   }
@@ -7589,7 +7598,13 @@
     var u = CouchDesignCode.undoHeld && CouchDesignCode.undoHeld();
     if (u) rows.push({ kind: "action", key: "dz-undo", label: "Undo the new design", sub: "Puts back what this TV had before " +
       (u.title ? "“" + u.title + "”" : "the design") + " came from your account", act: undoAccountDesign });
-    if (!CouchDesignCode.linked()) return;
+    if (!CouchDesignCode.linked()) {
+      // a Samsung, LG or other web TV links itself: a code on the TV, Allow on the phone (account-link.js)
+      // (a ?mock preview shows it only with a local site to link to: ?linkstore=http://127.0.0.1:<port>)
+      if (webLink() && !(PREVIEW || /[?&]designer=1\b/.test(Q)) && (!MOCK || /[?&]linkstore=/.test(Q))) rows.push({ kind: "nav", key: "dz-link", label: "Link this TV to your account",
+        sub: "Designs you send from Couch TV Studio come straight here, with your home details. No code to type.", act: openAccountLink });
+      return;
+    }
     if (inboxCan()) rows.push(inboxRow("dz-inbox-now"));
     var asking = UNLINK_ASK && Date.now() - UNLINK_ASK < 15000;
     rows.push({ kind: "action", key: "dz-unlink", label: asking ? "Press OK again to unlink" : "Unlink this TV from your account",
@@ -7602,6 +7617,88 @@
         inboxStop();
         SET.msg = "This TV is no longer linked to your account."; SET.keyFocus = "dz-share";
       } });
+  }
+  // ---- Link this TV to your account, from the TV (Samsung, LG and the other web TVs; account-link.js) ----
+  // The TV shows a short code big and a QR code of Couch TV Studio's Allow page. The person scans it, checks the code
+  // matches and presses Yes, link it. While this screen is open, and only then, the TV asks every few seconds whether
+  // that happened. Then it is linked: the home details that ride with the account's design code are taken (the design
+  // on this TV stays), and a design waiting in the account's inbox comes as it does on any linked TV.
+  var ALINK = null;   // { state: "opening" | "waiting" | "linking" | "done" | "gone" | "error", s, timer, misses, msg, name }
+  function alinkShown() { return zone === "settings" && !!SET.sub && SET.sub.id === "account-link"; }
+  function stopAccountLink() { if (ALINK && ALINK.timer) clearTimeout(ALINK.timer); ALINK = null; }
+  function openAccountLink() {
+    var W = webLink();
+    if (!W) return;
+    stopAccountLink();
+    SET.sub = { id: "account-link", back: "dz-link", crumb: "Designs", title: function () { return "Link this TV to your account"; }, rows: alinkRows };
+    SET.col = "rows"; SET.keyFocus = "al-new"; SET.ri = 0; SET.msg = "";
+    var mine = ALINK = { state: "opening", misses: 0 };
+    renderSettings();
+    W.start().then(function (s) {
+      if (ALINK !== mine) return;
+      mine.state = "waiting"; mine.s = s;
+      if (alinkShown()) renderSettings();
+      alinkNext(mine);
+    }, function (e) {
+      if (ALINK !== mine) return;
+      mine.state = "error";
+      mine.msg = e && e.kind === "slow" ? "Too many tries. Wait a few minutes, then try again." : e && e.kind === "offline" ?
+        "Could not reach Couch TV Studio. Check the TV is online, then try again." : "Couch TV Studio is busy. Try again in a few minutes.";
+      if (alinkShown()) renderSettings();
+    });
+  }
+  function alinkNext(mine) { clearTimeout(mine.timer); mine.timer = setTimeout(function () { alinkLook(mine); }, mine.s.every); }
+  function alinkLook(mine) {
+    if (ALINK !== mine) return;
+    if (!alinkShown()) { stopAccountLink(); return; }   // the screen was closed: stop asking
+    var W = webLink();
+    if (!W) return;
+    W.poll(mine.s).then(function (r) {
+      // linked: whatever the screen is doing now, the TV takes it
+      if (r.state === "linked") { accountLinkedHere(r); if (ALINK === mine) { mine.state = "done"; mine.name = r.name; if (alinkShown()) { SET.keyFocus = "al-close"; renderSettings(); } } return; }
+      if (ALINK !== mine) return;
+      if (r.state === "waiting" || (r.state === "offline" && ++mine.misses < 5)) { if (r.state === "waiting") mine.misses = 0; alinkNext(mine); return; }
+      mine.state = r.state === "denied" ? "gone" : "error";
+      mine.msg = r.state === "full" ? "Your account already has the most TVs it can keep. Remove one on the website, then try again." :
+        r.state === "offline" ? "Could not reach Couch TV Studio. Check the TV is online, then try again." : "That did not work. Try again.";
+      if (alinkShown()) { SET.keyFocus = "al-new"; renderSettings(); }
+    });
+  }
+  // the link is kept (account-link.js): the home details come with the account's design code, then the inbox is asked
+  function accountLinkedHere(r) {
+    ACCT_INBOX.stopped = false;
+    // a failure is said in the console (only its kind: never the code or the link), for a test with the page's console
+    var home = r.code ? CouchDesignCode.get(r.code, true).then(function () { return true; }, function (e) {
+      try { console.warn("account link: home details not taken (" + ((e && e.kind) || "error") + ")"); } catch (x) {}
+      return false;
+    }) : Promise.resolve(false);
+    if (!r.code) try { console.warn("account link: no design code came with the link"); } catch (x) {}
+    home.then(function (took) {
+      ACCT_INBOX.manual = false;
+      inboxAsk("setup");
+      // the pack is applied as the home starts (takeAccountHome): at once, or when Home settings closes
+      if (took) { if (zone === "settings") SET.dirty = true; else restart(); }
+    });
+  }
+  function alinkRows() {
+    var b = ALINK || { state: "gone" }, rows = [];
+    if (b.state === "waiting" && b.s) {
+      rows.push({ kind: "code", key: "al-code", label: b.s.code, sub: "The code your phone shows must match this one" });
+      rows.push({ kind: "qr", key: "al-qr", link: b.s.page, label: "Scan this with your phone's camera",
+        sub: "Sign in to Couch TV Studio, check the code matches, then press Yes, link it." });
+      rows.push(info("al-wait", "Press Allow on your phone", "", "Or open " + b.s.verify.replace(/^https?:\/\//, "") + " on any phone or computer and type the code. It works for 10 minutes, while this screen is open."));
+    } else if (b.state === "opening") {
+      rows.push(info("al-opening", "Making a code..."));
+    } else if (b.state === "done") {
+      rows.push(info("al-done", "Linked", "", "This TV is linked to your Couch TV Studio account" + (b.name ? " as " + b.name : "") +
+        ". Designs you send to it come straight here. The design on it now stays."));
+      rows.push({ kind: "action", key: "al-close", label: "Done", act: function () { stopAccountLink(); SET.sub = null; SET.keyFocus = "dz-unlink"; } });
+      return rows;
+    } else {
+      rows.push(info("al-gone", b.state === "error" ? (b.msg || "That did not work.") : "That code ran out, or No was pressed."));
+    }
+    rows.push({ kind: "action", key: "al-new", label: b.state === "waiting" ? "Show a new code" : "Try again", act: openAccountLink });
+    return rows;
   }
   // ---- Designs (designer-gate.js, Couch TV Studio designs): opt in, and one step back to the standard home ----
   // English only for now, like the rows above (needs i18n). The section's name is the product's.

@@ -151,6 +151,7 @@ TV on the computer:
 | Turning the TV on from the phone | Only if the TV allows it over the network (see "Turning it on") |
 | What is playing, a progress bar, screenshots, the Claude ask's "look at the screen" | No. Samsung gives none of these to the network remote |
 | Keep watching | From couch-tv's own history only (what you started through couch-tv) |
+| Link to your Couch TV account (Send to my TV with no code, your people and town) | Yes, from the TV: Home settings, couch-tv Studio, Link this TV to your account ([how](#link-this-tv-to-your-account)) |
 | Picture mode switch, ADB tools, re-disabling the stock home | No (Android only) |
 
 Frame TVs: "off" from the phone, the sleep timer and a short press of power go to **Art Mode**, as
@@ -357,6 +358,33 @@ Samsung's keyboard reports Done as key 65376, not Enter, so `tizen.js` turns Don
 Enter (the code was never sent before); and a design's page policy refused the bridge, because on a
 Samsung the page is a file on the TV and the bridge another computer on plain http, so
 `tizen-policy.js` adds this TV's own bridge (and nothing else) to it.
+
+### Link this TV to your account
+
+A Samsung links itself to a Couch TV account from the TV, with no computer, no ADB and no Couch TV
+Setup (the same works on LG and any other TV that runs the web home). In couch-tv: the gear tile
+(Home settings), **couch-tv Studio**, **Link this TV to your account**. The TV shows a short code
+big and a QR code. Scan it with your phone, sign in to Couch TV Studio, check the phone shows the
+same code, and press **Yes, link it**. The TV says **Linked** a few seconds later. Then:
+
+- **Send to my TV** in Couch TV Studio goes straight to this TV, with no code, and goes on at once
+  (Undo is in the same place for a day).
+- Your people, photos and town from your account come with the link (Your home on for this TV), and
+  the design on the TV stays as it was: linking never changes it.
+- Your account's TVs page shows the TV as linked. If the website already had a TV of this kind that
+  was only named there (never set up), the TV takes that row instead of adding a second one.
+- **Unlink this TV from your account** (the same place) stops it, at the TV and in the account.
+
+Scanned on a phone on the same Wi-Fi as the TV, Yes is all it takes, and the link is trusted (sends
+carry your home details with no tick). From another network the page asks for the code to be typed
+instead, and that link sends the design only until you press **Trust this TV** on your account's
+TVs page from your home Wi-Fi.
+
+The link is a password for this TV: it is kept only in the Couch TV app's own storage on the TV,
+sent only to Couch TV Studio over https, and never logged, shown, put in a design or a share, or
+given to the bridge. How it works: `tv-home/web/account-link.js`, and Couch TV Studio's device sign
+in (`POST /v1/setup/device`, `/device/poll`, `/tv`, `/done`, then the TV inbox), which allows only
+a TV app's own origin (`file://`, a widget scheme or `null`) besides Couch TV Setup.
 
 ## Building a release
 
