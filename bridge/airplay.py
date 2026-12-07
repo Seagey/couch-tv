@@ -52,6 +52,46 @@ def clean_name(n):
     return n if NAME.match(n) else ""
 
 
+async def _music_running():
+    """True when the Music app is already open (asking it then opens nothing)."""
+    try:
+        p = await asyncio.create_subprocess_exec("pgrep", "-x", "Music", stdout=asyncio.subprocess.DEVNULL,
+                                                 stderr=asyncio.subprocess.DEVNULL)
+        return (await p.wait()) == 0
+    except Exception:
+        return False
+
+
+async def _airplay_names(wait=2.5):
+    """AirPlay speakers announced on the home network (_raop._tcp), by name, without opening Music."""
+    try:
+        p = await asyncio.create_subprocess_exec("dns-sd", "-B", "_raop._tcp", "local", stdout=asyncio.subprocess.PIPE,
+                                                 stderr=asyncio.subprocess.DEVNULL)
+    except Exception:
+        return []
+    await asyncio.sleep(wait)
+    try:
+        p.kill()
+    except Exception:
+        pass
+    try:
+        out = await asyncio.wait_for(p.stdout.read(), 2)
+    except Exception:
+        out = b""
+    try:
+        await asyncio.wait_for(p.wait(), 2)
+    except Exception:
+        pass
+    names = []
+    for line in out.decode("utf-8", "replace").splitlines():
+        if " Add " not in line or "@" not in line:
+            continue
+        name = clean_name(line.split("@", 1)[1])
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
 def clean_groups(raw):
     """config.json airplay.groups: [{name, speakers: [AirPlay names]}], at most 6 groups of 12."""
     out = []
@@ -119,6 +159,7 @@ class AirPlay:
         fake = os.environ.get("FAKE_AIRPLAY") == "1"
         self.fake = FakeMusic() if fake and run_osascript is None else None
         self._osascript = run_osascript or self.fake or self._run_osascript
+        self._real = run_osascript is None and self.fake is None   # tests and FAKE_AIRPLAY never look at the real network
         self.mac = self.platform == "darwin" or run_osascript is not None or fake
         # off unless config.json has an "airplay" section (or FAKE_AIRPLAY=1): nothing asks Music anything otherwise
         self.enabled = (bool(ap) or fake or run_osascript is not None) and bool(ap.get("enabled", True)) and self.mac
@@ -131,6 +172,13 @@ class AirPlay:
         self.ffmpeg = ffm if os.path.exists(str(ffm)) else None
         self.connect = self.enabled and bool(ap.get("spotify", True)) and bool(self.librespot and self.ffmpeg) and not fake and run_osascript is None
         self.groups = clean_groups(ap.get("groups"))
+        # the Music volume set when speakers start (100 by default; a lower number for a gentle first play)
+        try:
+            self.play_volume = max(0, min(100, int(ap.get("play_volume", 100))))
+        except (TypeError, ValueError):
+            self.play_volume = 100
+        # "only": show just these speakers (by the names Music shows); without it every AirPlay speaker Music sees shows
+        self.only = [clean_name(x).lower() for x in (ap.get("only") or []) if clean_name(x)] if isinstance(ap.get("only"), list) else []
         self._state_file = os.path.join(data_dir, "airplay.json")
         saved = self._load()
         self.selected = [clean_name(s) for s in saved.get("selected", []) if clean_name(s)][:MAX_SPEAKERS]
@@ -189,6 +237,23 @@ class AirPlay:
                 return k
         return ""
 
+    def current_selection(self):
+        """The saved choice, minus speakers Music no longer lists (one renamed in the Home app); with any gone or none left,
+        the first configured group, so the group line and Whole House start on speakers that exist."""
+        out = []
+        for n in self.selected:
+            k = self.known(n)
+            if k and k not in out:
+                out.append(k)
+        stale = any(not self.known(n) for n in self.selected)   # a speaker in the saved choice was renamed or is gone: the choice is out of date
+        if (not out or stale) and self.seen and self.groups:
+            out = []
+            for n in self.groups[0]["speakers"]:
+                k = self.known(n)
+                if k and k not in out:
+                    out.append(k)
+        return out
+
     def speakers(self):
         return [{"name": k, "available": v["available"], "selected": v["selected"], "volume": v["volume"]}
                 for k, v in self.seen.items() if v.get("kind") != "computer"][:MAX_SPEAKERS]
@@ -198,7 +263,7 @@ class AirPlay:
         if not self.enabled:
             return {"available": False, "reason": "mac" if not self.mac else "off"}
         return {"available": True, "name": self.name, "active": self.active, "spotify": self.connect,
-                "selected": list(self.selected), "speakers": self.speakers(), "groups": self.groups,
+                "selected": self.current_selection() if self.seen else list(self.selected), "speakers": self.speakers(), "groups": self.groups,
                 "playing": self.active and (time.monotonic() - self.last_audio < 10 if self.connect else True),
                 **({"error": self.error} if self.error else {})}
 
@@ -209,6 +274,21 @@ class AirPlay:
             return {}
         if not force and time.monotonic() - self.read_at < READ_EVERY and self.seen:
             return self.seen
+        # Never open Music just to list speakers. While Music is closed, the names come from the network (AirPlay
+        # announcements) and Music only opens when someone presses Play together.
+        if not force and self._real and not await _music_running():
+            names = await _airplay_names()
+            seen = {}
+            for name in names:
+                if self.only and name.lower() not in self.only:
+                    continue
+                old = self.seen.get(name) or {}
+                seen[name] = {"kind": "airplay", "available": True, "selected": bool(old.get("selected")),
+                              "volume": old.get("volume")}
+            self.seen = seen
+            self.read_at = time.monotonic()
+            self.error = ""
+            return seen
         out = await self._osascript(
             'tell application "Music"\nset r to ""\nrepeat with d in AirPlay devices\n'
             'set r to r & (name of d) & tab & (kind of d as string) & tab & (available of d) & tab & (selected of d) & tab & (sound volume of d) & linefeed\n'
@@ -222,6 +302,8 @@ class AirPlay:
             if not name:
                 continue
             vol = parts[4].strip()
+            if self.only and name.lower() not in self.only:
+                continue
             seen[name] = {"kind": "computer" if parts[1].strip().lower() == "computer" else "airplay",
                           "available": parts[2].strip() == "true", "selected": parts[3].strip() == "true",
                           "volume": int(vol) if vol.isdigit() else None}
@@ -241,7 +323,7 @@ class AirPlay:
                 raise ValueError("group")
             names = g[0]["speakers"]
         else:
-            names = speakers if isinstance(speakers, list) else self.selected
+            names = speakers if isinstance(speakers, list) else (self.current_selection() or self.selected)
         out = []
         for n in names[:MAX_SPEAKERS]:
             k = self.known(n)
@@ -255,6 +337,9 @@ class AirPlay:
         """Play on these speakers together: the Whole House stream when librespot is here, else what Music plays."""
         if not self.enabled:
             raise RuntimeError("off")
+        if not self.active:
+            # Music was closed before this: it is closed again when the speakers are let go (release)
+            self._opened_music = self._real and not await _music_running()
         await self.read_devices(force=True)
         names = self.resolve(speakers, group)
         async with self._lock:
@@ -275,7 +360,7 @@ class AirPlay:
                 'end repeat\n'
                 'if devs is {} then error "none of the speakers answered"\n'
                 'set current AirPlay devices to devs\n'
-                'set sound volume to 100\n' % self._names_list(names) + tail + 'end tell', timeout=20)
+                'set sound volume to %d\n' % (self._names_list(names), self.play_volume) + tail + 'end tell', timeout=20)
             if not self.active:
                 log.info("airplay: playing on %s", ", ".join(names))
                 self.active_since = time.monotonic()
@@ -301,6 +386,13 @@ class AirPlay:
                 log.warning("airplay: could not stop Music: %s", e)
             await self._stop_encoder()
             self.active = False
+            # Music was opened only for this: close it again once the speakers are let go
+            if getattr(self, "_opened_music", False):
+                self._opened_music = False
+                try:
+                    await self._osascript('tell application "Music" to quit')
+                except Exception:
+                    pass
             log.info("airplay: speakers let go")
         self.on_change()
 

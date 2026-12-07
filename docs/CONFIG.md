@@ -787,6 +787,12 @@ way as home-hub's Whole House). Off unless `config.json` has an `airplay` sectio
 - `name`: the Spotify Connect speaker the Mac shows when `librespot` and `ffmpeg` are installed (`brew install librespot ffmpeg`).
   Pick it in the Spotify app and the chosen speakers play Spotify together. Without them, the group plays whatever Music plays.
 - `"enabled": false` switches it off; `"spotify": false` keeps librespot off.
+- `only`: a list of speaker names; when it is there, just those speakers show (the others the Mac sees are left out).
+- `play_volume` [100]: the Music volume set when the speakers start, 0 to 100 (lower for a gentler first play).
+
+While Music is closed, the speakers' names come from the AirPlay announcements on the network (`dns-sd`), so listing them
+never opens Music. Music opens when someone picks Play together, and if it was closed before, it is closed again when the
+speakers are let go. A saved choice whose speakers were renamed or are gone falls back to the first group.
 
 The first time, macOS asks on the Mac's screen whether the bridge may control Music: say OK. The TV gets the speakers' names and
 volumes only; only the TV (or a paired phone) can start, stop or change them. Nothing is sent to the speakers until someone picks
