@@ -211,7 +211,7 @@ class HomeKeepsEveryFeature(unittest.TestCase):
         html = open(os.path.join(WEB, "index.html"), encoding="utf-8").read()
         menu = re.search(r'<details class="moremenu".*?</details>', html, re.S).group(0)
         ids = re.findall(r'<button class="tool(?: rm)?" id="([\w-]+)"', menu)
-        self.assertEqual(ids, ["remote-go", "health-look", "perms-go", "finish-go", "debug-off", "tidy-go", "helper-toggle", "whatdone-go", "undo-home"])
+        self.assertEqual(ids, ["remote-go", "health-look", "compatibility-go", "perms-go", "finish-go", "debug-off", "tidy-go", "helper-toggle", "whatdone-go", "undo-home"])
         self.assertIn("Take Couch TV off a TV", menu)
 
     def test_four_tiles(self):

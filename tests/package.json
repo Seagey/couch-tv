@@ -1,0 +1,9 @@
+{
+  "name": "couch-tv-tests",
+  "private": true,
+  "description": "Local browser test dependencies, not shipped with Couch TV",
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "playwright": "1.57.0"
+  }
+}

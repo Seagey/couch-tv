@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "evidence": "synthetic",
+  "samsung": {
+    "source": "https://github.com/Seagey/couch-tv/issues/327",
+    "condition": "Platform launch success does not establish that the home lost visibility.",
+    "cases": [
+      { "hidden": false, "bridge_launches": 1 },
+      { "hidden": true, "bridge_launches": 0 }
+    ]
+  },
+  "lg": {
+    "source": "https://github.com/Seagey/couch-tv/issues/8",
+    "condition": "An unavailable launch-point list must not invent installed apps. A known app may use the bridge.",
+    "cached_apps": [],
+    "expected_apps": [],
+    "bridge_launches": 1
+  }
+}

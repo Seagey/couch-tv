@@ -89,6 +89,60 @@ class Page(unittest.TestCase):
         pg.click("#tidy-skip")
         uh.reach_done(pg, timeout=30000)
 
+    def test_compatibility_preview_download_needs_no_install_or_account(self):
+        import json
+        from pathlib import Path
+        from couchtv_setup import compatibility
+
+        h = uh.Harness()
+        pg = self.open(h)
+        self.to_plan(pg)
+        self.assertEqual(pg.locator("#compatibility-plan").count(), 1)
+        before = list(h.tvs[-1].log)
+        pg.click("#compatibility-plan")
+        self.assertIn("Nothing is sent", pg.inner_text("section[data-step=compatibility]"))
+        self.assertTrue(pg.is_disabled("#compatibility-save"))
+        pg.click("#compatibility-read")
+        pg.wait_for_selector("#compatibility-save:enabled")
+        pg.click('section[data-step="compatibility"] details > summary')
+        preview = json.loads(pg.inner_text("#compatibility-text"))
+        compatibility.validate_report(preview)
+        with pg.expect_download() as downloaded:
+            pg.click("#compatibility-save")
+        download = downloaded.value
+        self.assertEqual(download.suggested_filename, "couch-tv-compatibility.json")
+        self.assertEqual(json.loads(Path(download.path()).read_text(encoding="utf-8")), preview)
+        added = h.tvs[-1].log[len(before):]
+        self.assertEqual(set(added), set(compatibility.READS.values()))
+        self.assertNotIn("/api/setup", h.log)
+        self.assertNotIn("/api/health/send", h.log)
+        self.assertFalse(any("install" in c.lower() for c in added))
+        self.assertFalse(any(not u.startswith(h.url) for u in self.requests))
+
+    def test_compatibility_back_discards_an_in_flight_report(self):
+        from couchtv_setup import compatibility
+        from test_compatibility import ReportTv
+
+        pg = self.open(uh.Harness())
+        self.to_plan(pg)
+        self.assertEqual(pg.locator("#compatibility-plan").count(), 1)
+        pg.click("#compatibility-plan")
+        pending = []
+        pg.route("**/api/compatibility/preview", lambda route: pending.append(route))
+        with pg.expect_request("**/api/compatibility/preview"):
+            pg.click("#compatibility-read")
+        pg.click("#back")
+        self.assertEqual(len(pending), 1)
+        with pg.expect_request_finished(lambda request: request.url.endswith("/api/compatibility/preview")):
+            pending[0].fulfill(json={"report": compatibility.collect(ReportTv(), {})})
+        pg.wait_for_selector('section[data-step="plan"]:not([hidden])')
+        self.assertEqual(step(pg), "plan")
+        self.assertEqual(pg.text_content("#compatibility-text"), "")
+        self.assertTrue(pg.locator("#compatibility-save").is_disabled())
+        pg.click("#compatibility-plan")
+        self.assertEqual(pg.inner_text("#compatibility-text"), "")
+        self.assertTrue(pg.is_disabled("#compatibility-save"))
+
     def test_power_on_is_its_own_screen_after_tidy_and_the_sleep_test_is_asked_first(self):
         pg = self.open(uh.Harness(power_manual=True))
         self.to_plan(pg)

@@ -130,6 +130,7 @@
 
   function goBack() {
     if ($("back").disabled) return;
+    clearCompatibility();
     var cur = nav.pop();
     while (nav.length && TRANSIENT[nav[nav.length - 1]]) nav.pop();
     var prev = nav[nav.length - 1];
@@ -783,6 +784,7 @@
   enter("tv-room", "setup-go");
 
   function connected(r) {
+    clearCompatibility();
     state.facts = r.facts; state.route = r.route;
     var f = r.facts;
     if (!f.supported) {
@@ -1303,6 +1305,7 @@
   // ---- set up another TV: a real reset of what belongs to the TV just done ----
 
   function resetTv() {
+    clearCompatibility();
     flow += 1;
     askThen = null;                  // a question still open signs Setup in; it never links the next TV by itself
     clearInterval(countdown); clearInterval(portTimer); clearInterval(linkTimer); clearInterval(lkTimer);
@@ -1322,7 +1325,7 @@
     text("health-text", ""); text("health-status", ""); text("undo-details", "");
     ["done-line", "done-account", "link-status", "link-fix", "fl-panel", "guide", "ontv-row", "ha-row", "tcl-note", "plan-account", "fl-device-code"].forEach(function (id) { $(id).hidden = true; });
     $("health-send").hidden = false;
-    ["remote-go", "health-look", "debug-off"].forEach(function (id) { $(id).hidden = false; });
+    ["remote-go", "health-look", "compatibility-go", "debug-off"].forEach(function (id) { $(id).hidden = false; });
     $("link-cta").disabled = false;
     text("debug-status", ""); text("remote-status", "");
   }
@@ -1361,11 +1364,59 @@
 
   $("debug-off").addEventListener("click", function () { text("debug-status", ""); show("debug"); });
   $("debug-go").addEventListener("click", function () {
+    clearCompatibility();
     api("/api/debug-off").then(function () {
-      ["debug-off", "remote-go", "health-look", "tidy-go", "perms-go"].forEach(function (id) { if ($(id)) $(id).hidden = true; });
+      ["debug-off", "remote-go", "health-look", "compatibility-go", "tidy-go", "perms-go"].forEach(function (id) { if ($(id)) $(id).hidden = true; });
       show("done");
       text("done-line", "Debugging is off. Couch TV keeps working."); $("done-line").hidden = false;
     }, fail);
+  });
+
+  // ---- local compatibility report: never sent to the account ----
+
+  var compatibilityText = "", compatibilityRead = 0, compatibilityUrl = null;
+  function clearCompatibility() {
+    compatibilityRead += 1;
+    compatibilityText = "";
+    if (compatibilityUrl) URL.revokeObjectURL(compatibilityUrl);
+    compatibilityUrl = null;
+    text("compatibility-text", ""); text("compatibility-status", "");
+    $("compatibility-save").disabled = true;
+    $("compatibility-read").disabled = false;
+  }
+  ["compatibility-plan", "compatibility-go"].forEach(function (id) {
+    $(id).addEventListener("click", function () {
+      clearCompatibility();
+      show("compatibility");
+    });
+  });
+  $("compatibility-read").addEventListener("click", function () {
+    clearCompatibility();
+    var mine = compatibilityRead, started = flow, ip = state.ip;
+    $("compatibility-read").disabled = true;
+    text("compatibility-status", "Reading the TV details. Nothing is sent.");
+    function stillHere() { return mine === compatibilityRead && started === flow && ip === state.ip && current === "compatibility"; }
+    api("/api/compatibility/preview").then(function (r) {
+      if (!stillHere()) return;
+      compatibilityText = JSON.stringify(r.report, null, 2) + "\n";
+      text("compatibility-text", compatibilityText);
+      text("compatibility-status", r.report.complete ? "Ready to check and save." : "Ready to check and save. Some details are unknown or unavailable.");
+      $("compatibility-save").disabled = false;
+      $("compatibility-read").disabled = false;
+    }, function (e) {
+      if (!stillHere()) return;
+      text("compatibility-status", e.message);
+      $("compatibility-read").disabled = false;
+    });
+  });
+  $("compatibility-save").addEventListener("click", function () {
+    if (!compatibilityText) return;
+    if (compatibilityUrl) URL.revokeObjectURL(compatibilityUrl);
+    var url = compatibilityUrl = URL.createObjectURL(new Blob([compatibilityText], { type: "application/json" }));
+    var a = document.createElement("a");
+    a.href = url; a.download = "couch-tv-compatibility.json"; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); if (compatibilityUrl === url) compatibilityUrl = null; }, 1000);
   });
 
   // ---- health report: shown in full, sent only after Send ----
