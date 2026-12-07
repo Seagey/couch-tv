@@ -6,6 +6,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Now playing (#31): the song any app is playing, for the home's card, the same as the computer
@@ -16,20 +17,32 @@ import java.util.concurrent.Executors
 object Music {
     private const val PAUSE_KEEP_MS = 10 * 60_000L
     private val OWN = setOf("app.couchtv.launcher", "dev.couchtv.ontv")
-    private var readAt = 0L
-    private var item: JSONObject? = null
-    private var last: Pair<String, Long>? = null          // package, when it was last seen playing
+    @Volatile private var readAt = 0L
+    @Volatile private var item: JSONObject? = null
+    @Volatile private var last: Pair<String, Long>? = null          // package, when it was last seen playing
+    private val reading = AtomicBoolean(false)
     private val art = ConcurrentHashMap<String, String>()  // "artist\ntitle" -> picture url, or "" for none
     private val pending = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
     private val pool = Executors.newSingleThreadExecutor()
 
-    @Synchronized
+    /**
+     * Never waits on another caller (#320): reading the sessions over ADB can take seconds, and the
+     * phone remote's web threads all ask here, so one caller reads while the rest get the last card.
+     */
     fun now(): JSONObject? {
         if (System.currentTimeMillis() - readAt < 3000) return item
-        readAt = System.currentTimeMillis()
+        if (!reading.compareAndSet(false, true)) return item
+        try {
+            readAt = System.currentTimeMillis()
+            return read()
+        } finally {
+            reading.set(false)
+        }
+    }
+
+    private fun read(): JSONObject? {
         val (uptime, all) = Tv.sessions()
         if (uptime == null) return item   // ADB busy or away for a moment: keep the card as it was
-        item = null
         val found = all.filter { it.pkg !in OWN && !it.title.isNullOrEmpty() }
         val playing = found.filter { it.state == "PLAYING" }.sortedBy { !it.active }
         var pick = playing.firstOrNull()
@@ -40,20 +53,21 @@ object Music {
         // too; genericTitle alone would drop it as a placeholder (seen with Damso's "911" on Spotify).
         val t = pick?.title?.trim().orEmpty()
         val numericSong = pick != null && !pick.subtitle.isNullOrBlank() && t.isNotEmpty() && t.all { it.isDigit() }
-        if (pick == null || (!numericSong && Tv.genericTitle(pick.title, pick.pkg))) return item
+        if (pick == null || (!numericSong && Tv.genericTitle(pick.title, pick.pkg))) { item = null; return null }
         if (pick.state == "PLAYING") last = pick.pkg to System.currentTimeMillis()
         val key = "${(pick.subtitle ?: "").lowercase()}\n${pick.title!!.lowercase()}"
         if (!art.containsKey(key) && pending.add(key)) {
             val artist = pick.subtitle; val title = pick.title
             pool.execute { try { art[key] = lookup(artist, title) } finally { pending.remove(key) } }
         }
-        item = JSONObject().put("title", pick.title).put("artist", pick.subtitle ?: JSONObject.NULL)
+        val next = JSONObject().put("title", pick.title).put("artist", pick.subtitle ?: JSONObject.NULL)
             .put("album", pick.album ?: JSONObject.NULL).put("state", Tv.STATES[pick.state] ?: "stopped")
             .put("app", Apps.describe(pick.pkg)?.let { JSONObject(it) } ?: JSONObject().put("name", pick.pkg).put("package", pick.pkg))
             .put("art", art[key]?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
-        if (pick.pos_s != null) item!!.put("position", pick.pos_s)
-        if (pick.dur_s != null) item!!.put("duration", pick.dur_s)
-        return item
+        if (pick.pos_s != null) next.put("position", pick.pos_s)
+        if (pick.dur_s != null) next.put("duration", pick.dur_s)
+        item = next   // published whole, so a caller that does not wait never sees it half filled
+        return next
     }
 
     /** The album picture from Apple's free iTunes search (no key), once per song. */

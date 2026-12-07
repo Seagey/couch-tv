@@ -344,7 +344,9 @@ Nothing is switched off: PatchWall stays installed and on. The same Mi key on an
   that app's row in Android's "Continue watching" (Watch Next), which Netflix and Prime keep up to
   date, usually as you leave the show, and names the play from it, for the person picked when it
   played. The app gives itself the permission to read those rows over its own ADB when it
-  connects. An app that says nothing and keeps no such row still cannot land there.
+  connects. An app that says nothing and keeps no such row still cannot land there: Hulu on a
+  TCL Google TV (Android 11) is one, playing with no title and writing no Watch Next rows (#332).
+  A show started from the phone still lands there.
 
 Each card opens exactly the show it shows. One card per show (the latest episode), newest first,
 **up to 10**: the row slides along as you move right. A show drops off after **30 days** with no
