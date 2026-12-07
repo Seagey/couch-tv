@@ -12,6 +12,14 @@ class FireHomeWindowTest {
         assertTrue(FireHomeWindow.isHome(amazon, "$amazon.FutureHome", setOf("$amazon.FutureHome")))
     }
 
+    // #332: LauncherX restarted itself just after the jump and stayed in front
+    @Test fun jumpsAgainOnlyWhileAnotherHomeIsInFront() {
+        assertTrue(FireHomeWindow.homeStillInFront(amazonHome = false, otherHome = true, ownHomeShown = false))
+        assertTrue(FireHomeWindow.homeStillInFront(amazonHome = true, otherHome = false, ownHomeShown = false))
+        assertFalse(FireHomeWindow.homeStillInFront(amazonHome = false, otherHome = true, ownHomeShown = true))
+        assertFalse(FireHomeWindow.homeStillInFront(amazonHome = false, otherHome = false, ownHomeShown = false))
+    }
+
     @Test fun searchSettingsAndWindowWidgetsStayOpen() {
         for (cls in listOf("$amazon.ui.SearchActivity", "$amazon.deeplink.activity.SearchResultsDeepLinkActivityDI",
             "$amazon.deeplink.activity.TextSearchDeepLinkActivityDI",

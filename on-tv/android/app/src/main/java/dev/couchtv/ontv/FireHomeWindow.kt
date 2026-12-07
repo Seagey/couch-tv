@@ -10,6 +10,13 @@ internal object FireHomeWindow {
     const val BOOT_WINDOW_MS = 2 * 60_000L
     fun justRestarted(sinceBootMs: Long): Boolean = sinceBootMs in 0 until BOOT_WINDOW_MS
 
+    /**
+     * After a jump, jump again only while the last screen that came forward is another home and
+     * couch-tv's own home is not showing (#332). FireHome caps the looks after one window event.
+     */
+    fun homeStillInFront(amazonHome: Boolean, otherHome: Boolean, ownHomeShown: Boolean): Boolean =
+        (amazonHome || otherHome) && !ownHomeShown
+
     fun isHome(pkg: String?, cls: String?, resolvedHomes: Set<String> = emptySet()): Boolean =
         pkg == "com.amazon.tv.launcher" && cls != null &&
             (cls == "com.amazon.tv.launcher.ui.HomeActivity_vNext" ||
