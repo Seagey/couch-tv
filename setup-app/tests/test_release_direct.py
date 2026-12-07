@@ -47,7 +47,9 @@ def offline_error():
 class Base(unittest.TestCase):
     def setUp(self):
         release._RATE["until"] = 0.0
+        release._KEPT.update(at=-1e9, rel=None)
         self.addCleanup(release._RATE.update, until=0.0)
+        self.addCleanup(release._KEPT.update, at=-1e9, rel=None)
         self.data = b"pretend apk" * 1000
         self.sha = hashlib.sha256(self.data).hexdigest()
         self.sums = f"{self.sha}  couch-tv-home.apk\n"
@@ -88,6 +90,22 @@ class ApiWorks(Base):
         self.assertEqual(self.opened, [release.LATEST])
 
 
+class OneLookPerRun(Base):
+    def test_many_downloads_and_tvs_ask_github_once(self):
+        files = {DIRECT + "couch-tv-home.apk": self.data, DIRECT + "SHA256SUMS.txt": self.sums.encode()}
+        rel = {"tag_name": TAG, "assets": [{"name": "couch-tv-home.apk", "size": len(self.data), "browser_download_url": DIRECT + "couch-tv-home.apk"},
+                                           {"name": "SHA256SUMS.txt", "size": 1, "browser_download_url": DIRECT + "SHA256SUMS.txt"}]}
+        with mock.patch.object(release, "_open", self.fake_open(rel, files)):
+            for _ in range(5):                                   # five TVs, one after the other
+                release.get("couch-tv-home.apk")
+            update.check("0.13.34")
+        self.assertEqual(self.opened.count(release.LATEST), 1)
+        release._KEPT["at"] -= release.KEEP_S + 1                # ten minutes later it looks again
+        with mock.patch.object(release, "_open", self.fake_open(rel, files)):
+            release.latest()
+        self.assertEqual(self.opened.count(release.LATEST), 2)
+
+
 class ApiRateLimited(Base):
     def test_403_with_no_looks_left_falls_back_to_the_direct_download(self):
         api = http_error(403, X_RateLimit_Remaining="0", X_RateLimit_Reset=str(int(time.time()) + 1800))
@@ -112,11 +130,14 @@ class ApiRateLimited(Base):
         with mock.patch.object(release, "_open", self.fake_open(http_error(429, Retry_After="600"))), self.tag_is():
             release.latest()
             self.opened.clear()
+            release._KEPT.update(at=-1e9, rel=None)
             release.latest()
+            release._KEPT.update(at=-1e9, rel=None)
             release.latest()
         self.assertNotIn(release.LATEST, self.opened)           # backed off: no more looks at the API
         self.assertGreater(release._RATE["until"], time.time() + 500)
         release._RATE["until"] = time.time() - 1                # the limit is over: the API is asked again
+        release._KEPT.update(at=-1e9, rel=None)
         with mock.patch.object(release, "_open", self.fake_open({"tag_name": "v1", "assets": []})):
             self.assertEqual(release.latest()["tag_name"], "v1")
 
@@ -271,6 +292,7 @@ class Helper(Base):
         with mock.patch.object(release, "_open", self.fake_open(http_error(429))), self.tag_is():
             first = update.check("0.13.34")
             self.opened.clear()
+            release._KEPT.update(at=-1e9, rel=None)
             second = update.check("0.13.34")
         self.assertEqual((first["state"], first["tag"]), ("available", TAG))
         self.assertEqual(second["state"], "available")

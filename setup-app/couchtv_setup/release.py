@@ -52,7 +52,9 @@ BUSY_FAILED = ("GitHub is busy right now and the direct download did not work ei
 BLOCKED = ("A VPN, antivirus or work network is blocking GitHub's secure connection. "
            "Switch the VPN off or try another network.")
 OFFLINE = "Could not reach GitHub to get couch-tv. Is this computer online?"
-_RATE = {"until": 0.0}     # while this is in the future the API is not asked again (it said it is busy)
+_RATE = {"until": 0.0}
+_KEPT = {"at": -1e9, "rel": None}   # the newest release as last found, kept ten minutes: one run asks GitHub once, however many TVs and files
+KEEP_S = 600     # while this is in the future the API is not asked again (it said it is busy)
 
 
 def _context():
@@ -150,6 +152,14 @@ def latest(say=None):
     """The newest release: the API's own answer, or, when the API is busy (60 looks an hour for one address), blocked
     or fails, the same thing built from the direct links. `say` is told in plain words when it changes route.
     Raises a TvError that names the real cause (busy, a VPN or antivirus in the way, or no internet)."""
+    if _KEPT["rel"] is not None and time.time() - _KEPT["at"] < KEEP_S:
+        return _KEPT["rel"]
+    rel = _look(say)
+    _KEPT.update(at=time.time(), rel=rel)
+    return rel
+
+
+def _look(say):
     api_error = None
     if time.time() >= _RATE["until"]:
         try:
