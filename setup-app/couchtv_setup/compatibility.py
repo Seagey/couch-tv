@@ -26,7 +26,11 @@ SOURCES = {k: k for k in ("maker", "model", "android", "sdk", "firmware", "fire_
 SOURCES.update(physical_size="size", render_size="size", memory_mb="memory",
                home_role_api="role", platform="platform_evidence")
 STATUSES = {"observed", "inferred", "unknown", "unavailable", "error"}
-REASONS = {"not_reported", "invalid_value", "permission_denied", "unsupported", "read_failed"}
+REASONS = {
+    "unknown": {"not_reported", "invalid_value"},
+    "unavailable": {"permission_denied", "unsupported"},
+    "error": {"read_failed"},
+}
 TEXT = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._()+/-]{0,95}")
 VERSION = re.compile(r"[0-9][A-Za-z0-9._+-]{0,39}")
 
@@ -89,7 +93,7 @@ def validate_report(value):
         if known:
             if not _valid_value(key, item["value"]):
                 raise ValueError(f"{key}: invalid value.")
-        elif item["value"] is not None or not isinstance(item["reason"], str) or item["reason"] not in REASONS:
+        elif item["value"] is not None or not isinstance(item["reason"], str) or item["reason"] not in REASONS[status]:
             raise ValueError(f"{key}: unavailable values need a safe reason.")
     complete = all(f["status"] in ("observed", "inferred") for f in fields.values())
     if type(value["complete"]) is not bool or value["complete"] != complete:

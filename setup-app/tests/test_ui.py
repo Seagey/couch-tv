@@ -129,13 +129,16 @@ class Page(unittest.TestCase):
         pg.click("#compatibility-plan")
         pending = []
         pg.route("**/api/compatibility/preview", lambda route: pending.append(route))
-        pg.click("#compatibility-read")
-        pg.wait_for_timeout(100)
-        self.assertEqual(len(pending), 1)
+        with pg.expect_request("**/api/compatibility/preview"):
+            pg.click("#compatibility-read")
         pg.click("#back")
-        pending[0].fulfill(json={"report": compatibility.collect(ReportTv(), {})})
-        pg.wait_for_timeout(100)
+        self.assertEqual(len(pending), 1)
+        with pg.expect_request_finished(lambda request: request.url.endswith("/api/compatibility/preview")):
+            pending[0].fulfill(json={"report": compatibility.collect(ReportTv(), {})})
+        pg.wait_for_selector('section[data-step="plan"]:not([hidden])')
         self.assertEqual(step(pg), "plan")
+        self.assertEqual(pg.text_content("#compatibility-text"), "")
+        self.assertTrue(pg.locator("#compatibility-save").is_disabled())
         pg.click("#compatibility-plan")
         self.assertEqual(pg.inner_text("#compatibility-text"), "")
         self.assertTrue(pg.is_disabled("#compatibility-save"))

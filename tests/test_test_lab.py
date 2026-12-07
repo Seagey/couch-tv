@@ -1,5 +1,6 @@
 """Strict suite outcomes: a successful process is not necessarily executed coverage."""
 import importlib.util
+import json
 import os
 import re
 from pathlib import Path
@@ -15,6 +16,19 @@ spec.loader.exec_module(lab)
 
 
 class Runner(unittest.TestCase):
+    def test_checkpoint_replacement_failure_is_blocked_and_recoverable(self):
+        suite = {"name": "example", "command": ["unused"], "kind": "node", "evidence": "fixture"}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(lab, "local_inventory", return_value=[suite]), \
+                mock.patch.object(lab.subprocess, "check_output", side_effect=["a" * 40, b""]), \
+                mock.patch.object(lab, "run_suite", return_value={"name": "example", "status": "PASS", "reason": "completed"}), \
+                mock.patch.object(Path, "replace", side_effect=PermissionError("checkpoint is locked")):
+            self.assertEqual(lab.main(["run", "--output", tmp]), 2)
+            report = json.loads((Path(tmp) / "results.json.part").read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "BLOCKED")
+            self.assertTrue(any(row["reason"] == "checkpoint_write_failed" for row in report["suites"]))
+            self.assertTrue(any(row["name"] == "example" for row in report["suites"]))
+
     def test_workflow_is_manual_and_all_actions_are_immutable(self):
         workflow = (ROOT / ".github" / "workflows" / "test-lab.yml").read_text(encoding="utf-8")
         self.assertRegex(workflow, r"(?m)^on:\n  workflow_dispatch:")

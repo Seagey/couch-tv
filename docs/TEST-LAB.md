@@ -91,6 +91,11 @@ scripts do not provide a uniform assertion count: that number remains unknown,
 not invented. Raw stdout/stderr is saved separately and **is not safe to publish**.
 It can contain local paths or details produced by existing tests.
 
+If a locked file or disk error prevents updating `results.json`, the run remains
+blocked and prints an explicit error. When writable, `results.json.part` retains
+the latest blocked checkpoint; do not mistake an older `results.json` for the
+latest outcome.
+
 | Outcome | Meaning |
 |---|---|
 | PASS | That suite completed without a reported required skip or missing dependency |

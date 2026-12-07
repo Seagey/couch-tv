@@ -99,6 +99,42 @@ class Server(unittest.TestCase):
             self.assertEqual(code, 200, raw)
         self.assertFalse(device_lock.locked(), "collection must release the TV lock")
 
+    def test_compatibility_rejects_a_tv_switch_during_collection(self):
+        from unittest import mock
+        from test_compatibility import ReportTv
+
+        tv = ReportTv()
+        ask = tv.ask
+        reading, resume = threading.Event(), threading.Event()
+        device_lock = server.direct.lock_for("192.0.2.11")
+        responses = []
+
+        def read(command, timeout_s=5):
+            reading.set()
+            if not resume.wait(3):
+                raise TimeoutError("test did not release the read")
+            return ask(command, timeout_s)
+
+        with mock.patch.object(server.S, "tv", tv), \
+                mock.patch.object(server.S, "ip", "192.0.2.11"), \
+                mock.patch.object(tv, "ask", side_effect=read):
+            worker = threading.Thread(target=lambda: responses.append(
+                self.call("/api/compatibility/preview", {"X-Setup-Key": server.SECRET})))
+            worker.start()
+            try:
+                self.assertTrue(reading.wait(3), "collection must reach the controlled TV read")
+                server.S.tv = ReportTv()
+            finally:
+                resume.set()
+                worker.join(5)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(len(responses), 1)
+            code, raw, _ = responses[0]
+            body = json.loads(raw)
+            self.assertEqual((code, body["code"]), (400, "tv_changed"))
+            self.assertNotIn("report", body)
+        self.assertFalse(device_lock.locked(), "a stale collection must release its original TV lock")
+
     def test_dns_rebinding_host_is_refused(self):
         self.assertEqual(self.call("/", {"Host": f"evil.example:{server.S.port}"}, method="GET")[0], 403)
         self.assertEqual(self.call("/api/info", {"Host": f"evil.example:{server.S.port}", "X-Setup-Key": server.SECRET})[0], 403)

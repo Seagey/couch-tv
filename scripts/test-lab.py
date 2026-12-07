@@ -232,8 +232,20 @@ def main(argv=None):
     def save():
         results["status"] = rollup(results["suites"], results["discovered_suites"])
         pending = output / "results.json.part"
-        pending.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-        pending.replace(output / "results.json")
+        try:
+            pending.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+            pending.replace(output / "results.json")
+        except OSError:
+            if not any(row["name"] == "checkpoint" for row in results["suites"]):
+                results["suites"].append({"name": "checkpoint", "status": "BLOCKED",
+                                          "reason": "checkpoint_write_failed", "executed_suites": 0, "tests": None})
+            results["status"] = rollup(results["suites"], results["discovered_suites"])
+            try:
+                pending.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+            except OSError:
+                print("BLOCKED: Cannot write results.json or its recovery checkpoint.", file=sys.stderr)
+            else:
+                print("BLOCKED: Cannot update results.json; the latest checkpoint is results.json.part.", file=sys.stderr)
     suites = local_inventory() if args.lane == "local" else android_suites(args, output)
     results["discovered_suites"] = len(suites) if isinstance(suites, list) else 2
     if metadata_error:

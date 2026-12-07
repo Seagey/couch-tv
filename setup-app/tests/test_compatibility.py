@@ -40,6 +40,30 @@ class ReportTv:
 
 
 class Reports(unittest.TestCase):
+    def test_memory_read_failures_retain_their_source_reason(self):
+        for answer, status, reason in (
+            ("Permission denied", "unavailable", "permission_denied"),
+            (OSError("read failed"), "error", "read_failed"),
+        ):
+            with self.subTest(status=status):
+                tv = ReportTv()
+                tv.answers["cat /proc/meminfo"] = answer
+                field = compatibility.collect(tv, {})["fields"]["memory_mb"]
+                self.assertEqual((field["value"], field["status"], field["reason"]),
+                                 (None, status, reason))
+                self.assertEqual(field["source"], "memory")
+
+    def test_validation_rejects_contradictory_status_reason_pairs(self):
+        for status, reason in (
+            ("error", "unsupported"), ("unknown", "permission_denied"),
+            ("unavailable", "not_reported"),
+        ):
+            with self.subTest(status=status, reason=reason):
+                report = compatibility.collect(ReportTv(), {})
+                report["fields"]["sdk"].update(value=None, status=status, reason=reason)
+                with self.assertRaises(ValueError):
+                    compatibility.validate_report(report)
+
     def test_selected_reads_with_explicit_provenance(self):
         tv = ReportTv()
         report = compatibility.collect(tv, {})
