@@ -7,6 +7,8 @@
     <script type="text/brightscript" uri="pkg:/components/HomeScene.brs" />
     <script type="text/brightscript" uri="pkg:/components/DesignLib.brs" />
     <script type="text/brightscript" uri="pkg:/components/DesignDraw.brs" />
+    <script type="text/brightscript" uri="pkg:/components/AccountLib.brs" />
+    <script type="text/brightscript" uri="pkg:/components/AccountLink.brs" />
     <children>
         <Rectangle id="base" width="1920" height="1080" color="0x0B0D12FF" />
         <Group id="dBg" />
@@ -23,6 +25,7 @@
         <Group id="dFront" />
         <Poster id="focus" uri="pkg:/images/ui/focus.9.png" visible="false" />
         <Label id="status" wrap="false" horizAlign="center" translation="[0, 846]" width="1920" height="36" />
+        <Group id="alink" visible="false" />
         <Animation id="fade" duration="1.6" easeFunction="inOutCubic">
             <FloatFieldInterpolator id="fadeBg" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="bgB.opacity" />
             <FloatFieldInterpolator id="fadeFg" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="fgB.opacity" />
@@ -33,5 +36,6 @@
         <Timer id="swap" repeat="false" duration="0.8" />
         <Timer id="refresh" repeat="true" duration="60" />
         <Timer id="msg" repeat="false" duration="4" />
+        <Timer id="alTick" repeat="false" duration="5" />
     </children>
 </component>

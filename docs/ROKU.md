@@ -110,6 +110,7 @@ model, Roku OS version, what worked and what did not), even if everything worked
 | Volume level | No: the Roku reports none, so the phone has up, down and mute only |
 | Languages | English only on the Roku channel (the Android, Samsung and LG homes have six) |
 | couch-tv Studio designs | Yes: from `design` in `config.json`, or by a code typed on the Roku. See [couch-tv Studio designs](#couch-tv-studio-designs) |
+| Link to your Couch TV account (Send to my TV with no code, your people) | Yes, from the Roku: Settings, **Link this TV to your account**. No computer, no bridge. See [Link this TV to your account](#link-this-tv-to-your-account). Simulator-tested only |
 | The quick buttons (sleep timer, look switch) on the home | No. The phone remote's sleep timer works |
 | Picture mode switch, ADB tools, switching the stock home off | No (Android only) |
 
@@ -301,6 +302,47 @@ What shows on a Roku:
 - **Objects:** words, shapes (glass, solid, outline and line; rounded corners are drawn at one set roundness), clocks (12 or 24 hour, with the date) and the weather as a line, a card or a big number.
 - **Widgets drawn in full:** clock, tall clock, glass clock, flip clock, analogue clock, word clock, date, month, countdown, weather, big temperature, moon, photo, art frame, Keep watching, Keep watching row, people, card, quote, welcome, note, and the app widgets (app, dock, app grid, folder, games), whose tiles the remote reaches with the arrows and opens with OK. A smart stack shows its first widget.
 - **Every other widget,** and smart home objects and sections, show as a tidy card in the design's place and colours with the widget's name on it (for example "Air conditioning" or "News"), because a Roku has no way to reach Home Assistant, the news feeds or the timers.
+
+## Link this TV to your account
+
+A Roku links itself to a Couch TV account from the TV, with no computer, no bridge and no Couch TV Setup (the same
+sign in the Samsung, LG and Android TV paths use). In the channel press **\*** (or OK on **Settings** at the end of the
+apps) and choose **Link this TV to your account**:
+
+1. The TV shows a short code, big, and the page to open: `couchtv.joshuaseage.com/link-setup`. (A Roku channel cannot
+   draw a QR code, so there is none: type the address on your phone, or open it from any computer.)
+2. On the phone, sign in to Couch TV Studio, type the code, check the page names this TV, and press **Yes, link it**.
+3. The TV says **Linked** a few seconds later. Press OK.
+
+What you get:
+
+- **Send to my TV** in Couch TV Studio goes straight to this Roku, with no code. The channel looks for a send when it
+  opens and every half hour after, or when you choose **Get a design from your account** in the same Settings. A design
+  that arrives always asks first: with no design on the Roku it asks **Use this design?**, and with one it asks to
+  replace it. **Keep mine** leaves the design on the Roku as it was.
+- **Your people** from the account show on the people switch when there is no bridge (with a bridge the bridge's people win).
+  Your town, the guest Wi-Fi and your room names are kept on the Roku too, but this channel has nothing that draws
+  them: the Wi-Fi and Rooms widgets still show as cards, and the weather still comes from the bridge.
+- Your account's TVs page shows the Roku as linked, as a Roku. If the website already had a Roku that was only named
+  there (never set up), the Roku takes that row instead of adding a second one.
+- **Unlink this TV from your account** (same Settings, after a question) stops it at the Roku and in the account, and
+  the people and town go from the Roku. Linking again finds the same TV. The design on the Roku stays.
+
+The link is a password for this Roku. It is kept in the channel's own registry section, sent only to Couch TV Studio
+over https in an `Authorization` header, and never printed, shown, put in an address, a design or a share, or given to
+the bridge. Nothing is sent from the Roku except while this screen is open and, once linked, the send check.
+
+How it works: `roku/channel/components/AccountLib.brs` (every answer read and checked) and `AccountLink.brs` (the screen,
+the registry, the requests), Couch TV Studio's device sign in (`POST /v1/setup/device`, `/device/poll`, `/tv`, `/done`,
+`/end`, then `/inbox` and `/leave`). A channel's web request carries no `Origin` header, which Studio treats as a
+program (as Couch TV Setup is), so it needs no change on the site. The Roku says it is a "Roku OS" TV, with its maker and
+model name from `roDeviceInfo`.
+
+**Not tried on a real Roku.** It was built from Roku's documentation and run in the BrightScript simulator
+(`tests/test_roku_account.py`: every answer, the whole flow, Unlink, and that the link is never printed or put in an
+address), with the requests caught, not sent. To check on a real Roku: the screen and code size on a TV, that the
+code is accepted from a phone, `roDeviceInfo` maker and model names (a TCL Roku TV may say TCL or Roku), the registry
+across a restart, and the Back key (it should close the screen, not leave the channel).
 
 ## Limits to know
 

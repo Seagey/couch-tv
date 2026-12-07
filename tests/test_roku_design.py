@@ -582,6 +582,8 @@ def run_scene(design, answer):
             p.write_text(src.replace('"cachefs:/couchtv-design-"', '"tmp:/cachefs-couchtv-design-"'))
         draw = (ch / "components" / "DesignDraw.brs").read_text()
         (ch / "components" / "DesignDraw.brs").write_text(draw)
+        link = (ch / "components" / "AccountLink.brs").read_text()   # the account link keeps its own registry section
+        (ch / "components" / "AccountLink.brs").write_text(link.replace('CreateObject("roRegistrySection", "couchtv-account")', "testRegistry()"))
         home = (ch / "components" / "HomeScene.brs").read_text()
         home = home.replace("    loadAll()\nend sub", "    loadAll()\n    testHook()\nend sub", 1)
         home = home.replace('CreateObject("roFileSystem")', "testFs()")

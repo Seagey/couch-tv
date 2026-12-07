@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- One web request, run on a task (a Roku scene may not make them itself). Set url, method, body, tag and timeout (ms),
-     then control = "run"; read status and response when "done" changes. status is -1 when nothing answered. -->
+     then control = "run"; read status and response when "done" changes. auth is a Bearer token (the account link) sent
+     as an Authorization header only; retry is the Retry-After seconds the answer carried. status is -1 when nothing answered. -->
 <component name="Fetch" extends="Task">
     <interface>
         <field id="url" type="string" />
@@ -8,6 +9,8 @@
         <field id="body" type="string" />
         <field id="tag" type="string" />
         <field id="timeout" type="integer" value="8000" />
+        <field id="auth" type="string" />
+        <field id="retry" type="integer" />
         <field id="status" type="integer" />
         <field id="response" type="string" />
         <field id="done" type="boolean" />
