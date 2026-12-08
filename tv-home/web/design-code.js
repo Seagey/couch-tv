@@ -902,7 +902,9 @@
   function hostOf(u) { var m = /^(https:\/\/[a-z0-9.-]+(:\d{1,5})?)\//i.exec(String(u || "")); return m ? m[1].toLowerCase() : ""; }
   function lockImages(ownLinks, ownVideo) {
     if (!kept() || !document.head) return false;
-    var src = ["'self'", "data:", "blob:", "http://tvos.invalid", "https://images.justwatch.com", "https://i.scdn.co"];
+    // now playing art: Spotify's own (i.scdn.co), or the iTunes Search cover (isN-ssl.mzstatic.com) Music.lookup
+    // and the bridge give for other music (#402)
+    var src = ["'self'", "data:", "blob:", "http://tvos.invalid", "https://images.justwatch.com", "https://i.scdn.co", "https://*.mzstatic.com"];
     var b = base(); if (b) src.push(b);
     (ownLinks || []).forEach(function (u) { var h = hostOf(u); if (h && src.indexOf(h) < 0) src.push(h); });
     var media = mediaSources(ownVideo);

@@ -3965,7 +3965,7 @@
       }
       renderNp();
       renderAmbientMusic();
-      if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("music", music ? [music.title, music.artist, music.state] : null);
+      if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("music", music ? [music.title, music.artist, music.state, music.art || null] : null);   // art comes a few seconds after the title (#402)
       if (had !== !!music && (zone === "np" || zone === "ambient") && !music) paintFocus();
     }, function () {
       if (music && !music.isSpotify) {
