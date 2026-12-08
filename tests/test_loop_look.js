@@ -508,7 +508,7 @@ const tick = () => new Promise((r) => setImmediate(r));
   assert(/DOCK_BANNERS = NIGHT && !LOOP && /.test(source) && /if \(LOOP\) DOCK_MAC = false;/.test(source));
   assert(/function updateAmbientWeather\(\) \{\n\s*if \(LOOP\) \{ loopTick\(\); return; \}/.test(source), 'the clock tick and a new weather reading check the phase and the accent');
   assert(/if \(LOOP\) document\.querySelector\("\.top-left"\)\.appendChild\(\$\("np"\)\);[^\n]*\n\s*else if \(NIGHT\) \$\("np-slot"\)\.appendChild\(\$\("np"\)\);/.test(source), 'Now playing is a line at the top left; Night keeps its card');
-  assert(/var anyone = rowHasCards\(\);\n\s*\$\("shelf-section"\)\.classList\.toggle\("empty", !anyone && !on\);/.test(source), 'renderNp (Night look) as it was');
+  assert(/var anyone = rowHasCards\(\);\n\s*\$\("shelf-section"\)\.classList\.toggle\("empty", !anyone && !on && !CARDS\.length\);/.test(source), 'renderNp (Night look) as it was, custom cards keep the row');
   // app.css: the look's section, no filter in it, the scrim, the ring, the clock, the Lighter durations
   const secStart = css.indexOf('/* ================= The Loop look'), sec = css.slice(secStart, css.indexOf('html.shabbat-mode', secStart));   // the Shabbat rules after it are not the Loop look's
   assert(sec.length > 1000, 'app.css has the Loop section');
