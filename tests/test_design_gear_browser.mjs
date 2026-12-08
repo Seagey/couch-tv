@@ -110,6 +110,26 @@ await one("quick-none", { where: "quick" }, [clockW, dockW], (b) => { ok(b.chip,
 // 5. in: inside the named widget, bottom right, inset
 await one("in", { where: "in", in: "cd", style: "light", icon: "menu" }, FULL, (b) => {
   ok(b.chip && b.x === 80 + 420 - 12 - 60 && b.y === 120 + 240 - 12 - 60, "in: bottom right of the card, inset 12, got " + b.x + "," + b.y); });
+// focused, it grows into a pill to the left: still inside its widget, never over the next one; on the right
+// half of the screen a free button grows to the left too, so it stays on the screen
+{
+  const bigNote = W("nt", "note", 120, 140, 900, 560, { opts: { text: "Hello" } }), clockR = W("clk", "clock", 1100, 620, 700, 260);
+  const page = await tvPage(base({ where: "in", in: "nt" }, [bigNote, clockR]));
+  await page.evaluate(() => window.CouchDesign.nav.focus("__gear", -1));
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => { const b = document.querySelector(".cw-gearchip").getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width) }; });
+  ok(r.w > 100 && r.r === 120 + 900 - 12 && r.l > 120, "in, focused: the pill grows left inside the widget " + JSON.stringify(r));
+  await page.keyboard.press("ArrowRight"); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => !!document.querySelector('[data-obj="clk"] .cw-focus, [data-obj="clk"].cw-focus, [data-obj="clk"] .cw.cw-focus') || !document.querySelector(".cw-gearchip").classList.contains("cw-focus")), "in: Right from the button reaches the next widget");
+  await shot(page, "in-big-focused");
+  await page.close();
+  const p2 = await tvPage(base({ where: "free", x: 1780, y: 900 }, FULL));
+  await p2.evaluate(() => window.CouchDesign.nav.focus("__gear", -1));
+  await p2.waitForTimeout(300);
+  const f = await p2.evaluate(() => { const b = document.querySelector(".cw-gearchip").getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width) }; });
+  ok(f.r === 1840 && f.w > 100 && f.r <= 1920, "free at the right, focused: grows left and stays on the screen " + JSON.stringify(f));
+  await p2.close();
+}
 await one("in-missing", { where: "in", in: "nope" }, FULL, (b) => { ok(b.chip, "in a widget that is not there falls back to auto"); });
 // 6. icons and looks
 for (const icon of ["cog", "cog-round", "sliders", "dots", "menu", "house"]) {

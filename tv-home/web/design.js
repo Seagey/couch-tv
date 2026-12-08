@@ -2621,20 +2621,26 @@
     }
     return null;
   }
-  function gearFixed(g, x, y) {
-    g.classList.remove("cw-gear-tuck", "cw-gear-left");
-    g.style.left = Math.round(x) + "px"; g.style.top = Math.round(y) + "px"; g.style.right = "auto";
+  // x, y: the button's top left. It grows into a pill with the word Settings while it has the focus: on the
+  // right half of the screen (and always inside a widget, where it sits bottom right) it is held by its right
+  // edge so it grows to the left, staying inside the widget and on the screen, and never over the next widget
+  function gearFixed(g, x, y, box, fromRight) {
+    g.classList.remove("cw-gear-tuck", "cw-gear-left"); g.setAttribute("data-at", "set");
+    g.style.top = Math.round(y) + "px";
+    if (fromRight) { g.style.right = Math.round(innerWidth - x - box) + "px"; g.style.left = "auto"; }
+    else { g.style.left = Math.round(x) + "px"; g.style.right = "auto"; }
   }
   function placeGear(g, p) {
     var sz = GEAR_SZ[p.size], unit = innerWidth / 1920;
     GEAR_W = sz.w; GEAR_H = sz.box;
-    if (p.where === "free") { GEAR_SIG = ""; gearFixed(g, Math.max(0, Math.min(innerWidth - sz.box, p.x * unit)), Math.max(0, Math.min(innerHeight - sz.box, p.y * (innerHeight / 1080)))); return; }
+    if (p.where === "free") { GEAR_SIG = ""; var fx = Math.max(0, Math.min(innerWidth - sz.box, p.x * unit)); gearFixed(g, fx, Math.max(0, Math.min(innerHeight - sz.box, p.y * (innerHeight / 1080))), sz.box, fx + sz.box / 2 > innerWidth / 2); return; }
     if (p.where === "in") {
       var host = layers.front && layers.front.querySelector('[data-obj="' + p.id + '"]') || layers.back && layers.back.querySelector('[data-obj="' + p.id + '"]');
-      var r = host && (host.querySelector(".cw") || host).getBoundingClientRect();
+      var r = host && host.getBoundingClientRect();   // the widget's own box (its .cw grows while it has the focus)
       // inside the widget, bottom right, inset; a box with no room for it goes back to the corner
-      if (r && r.width >= sz.box * 2.2 && r.height >= sz.box * 1.6) { GEAR_SIG = ""; gearFixed(g, r.right - 12 - sz.box, r.bottom - 12 - sz.box); return; }
+      if (r && r.width >= sz.box * 2.2 && r.height >= sz.box * 1.6) { GEAR_SIG = ""; gearFixed(g, r.right - 12 - sz.box, r.bottom - 12 - sz.box, sz.box, true); return; }
     }
+    g.removeAttribute("data-at");   // auto: a free corner or edge
     if (g.classList.contains("cw-focus")) return;   // never moves under the remote
     var sig = innerWidth + "x" + innerHeight + "|" + p.size + "|" + (layers.front ? layers.front.getAttribute("data-sig") : "") + "|" + (layers.back ? layers.back.getAttribute("data-sig") : "");
     if (sig === GEAR_SIG) return;
@@ -3230,7 +3236,8 @@
       try { if (localStorage.getItem(TIP_USED)) return; } catch (e) {}
       // a gear hidden until reached (no clear spot on the design) only shows with Up or Right at the edge
       var tucked = GEAR && GEAR.classList.contains("cw-gear-tuck");
-      var inTile = !(GEAR && GEAR.parentNode) && gearTileThere();   // the button is a tile in the dock or Quick buttons
+      // the button is a tile in the dock or Quick buttons, or placed by the design (Where I put it, inside a widget): not at the edge
+      var inTile = !(GEAR && GEAR.parentNode) && gearTileThere() || !!(GEAR && GEAR.parentNode && GEAR.getAttribute("data-at") === "set");
       var t = h("div", "cw-tip cw-tip-settings", null, [inTile ?
         "Hold OK for apps and settings, or find the Settings button on the screen. The remote's own Settings button opens the TV's menu." : tucked ?
         "Hold OK for apps and settings, or go Up or Right to the edge of the screen for the Settings gear. The remote's own Settings button opens the TV's menu." :
