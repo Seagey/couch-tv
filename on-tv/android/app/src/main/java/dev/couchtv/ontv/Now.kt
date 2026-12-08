@@ -295,7 +295,10 @@ object Now {
         android.util.Log.i("couchtv.keep", "kept ${row.title} for ${u.who ?: "nobody"} (watch next)")
     }
 
-    private val NOT_KEPT = setOf("youtube", "spotify", "twitch", "moonlight", "settings", "home")
+    val NOT_KEPT = setOf("youtube", "spotify", "twitch", "moonlight", "settings", "home")
+    /** The packages of the apps history never keeps (YouTube, Spotify, ...): Watch Next rows from them stay
+     *  out too on a TV whose ADB works and watch_next_with_adb is on, the way history leaves them out (#392). */
+    fun notKeptPackages(): Set<String> = NOT_KEPT.flatMap { Apps.BY_ID[it]?.pkgs ?: emptyList() }.toSet()
     const val KEEP_MAX = 10
     const val KEEP_DAYS = 30
 
