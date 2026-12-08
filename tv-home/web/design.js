@@ -32,7 +32,7 @@
 
   // the look settings a design may carry (design.home); Home settings on the TV still win
   var HOME_KEYS = ["scenes", "scene_seconds", "glass", "glass_icons", "glass_amount", "clock_style", "digits", "ambient_weather",
-    "ambient_sun_grade", "video_url", "dock", "moving_tiles", "lighter", "keep_watching", "now_playing", "waveform", "dock_size", "clock"];
+    "ambient_sun_grade", "video_url", "dock", "moving_tiles", "lighter", "keep_watching", "now_playing", "waveform", "dock_size", "clock", "gear"];
   function dg(s) { return typeof window !== "undefined" && window.I18N && window.I18N.digits ? window.I18N.digits(s) : String(s == null ? "" : s); }
   var FONTS = {
     inter: '"Inter", sans-serif',
@@ -635,6 +635,18 @@
     return out;
   }
   var HOME_PICK = { glass: ["on", "lite", "off"], clock_style: ["frosted", "liquid"], digits: ["latin", "arab"], dock: ["classic", "mac"], clock: ["12h", "24h"] };
+  // home.gear, the Settings button (0.13.37): where it goes, how big and how it looks. Every key optional,
+  // every bad one dropped, never an error. x and y are 1920 x 1080 TV px; "in" is a widget's id.
+  var GEAR_WHERE = ["auto", "free", "apps", "quick", "in"], GEAR_SIZES = ["s", "m"], GEAR_ICONS = ["cog", "cog-round", "sliders", "dots", "menu", "house"], GEAR_STYLES = ["dark", "light", "clear"];
+  function sanGear(src) {
+    if (!src || typeof src !== "object" || Array.isArray(src)) return undefined;
+    var g = {};
+    put(g, "where", SAN.pick(src.where, GEAR_WHERE));
+    put(g, "x", SAN.n(typeof src.x === "number" ? src.x : undefined, 0, 1920, true)); put(g, "y", SAN.n(typeof src.y === "number" ? src.y : undefined, 0, 1080, true));
+    put(g, "in", typeof src["in"] === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(src["in"]) && POISON.indexOf(src["in"]) < 0 ? src["in"] : undefined);
+    put(g, "size", SAN.pick(src.size, GEAR_SIZES)); put(g, "icon", SAN.pick(src.icon, GEAR_ICONS)); put(g, "style", SAN.pick(src.style, GEAR_STYLES));
+    return Object.keys(g).length ? g : undefined;
+  }
   var HOME_BOOL = ["glass_icons", "ambient_sun_grade", "moving_tiles", "lighter", "keep_watching", "now_playing", "waveform"];
   function sanitize(raw) {
     NOTES = [];
@@ -649,6 +661,7 @@
     HOME_BOOL.forEach(function (k) { put(h, k, SAN.b(hm[k])); });
     // rain and snow: true follows the real weather, "snow" or "rain" shows that effect all the time, false is off (older designs only have true and false)
     put(h, "ambient_weather", hm.ambient_weather === "snow" || hm.ambient_weather === "rain" ? hm.ambient_weather : SAN.b(hm.ambient_weather));
+    put(h, "gear", sanGear(hm.gear));
     if (Object.keys(h).length) out.home = h;
     var el = obj(raw.elements), e = {};
     ["clock", "date", "weather", "people", "quick", "keep_watching", "dock"].forEach(function (k) {
@@ -1420,6 +1433,11 @@
 
   var ICON = {
     gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="6.8"/><path d="M12 2.5v2.7M12 18.8v2.7M2.5 12h2.7M18.8 12h2.7M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M5.3 18.7l1.9-1.9M16.8 7.2l1.9-1.9"/></svg>',
+    gear_round: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    gear_sliders: '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+    gear_dots: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/></svg>',
+    gear_menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    gear_house: '<svg viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5.5h4V20"/></svg>',
     aircon: '<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg>',
     light: '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
     speaker: '<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7.5" r="0.9"/></svg>',
@@ -1662,7 +1680,7 @@
       // each widget's own settings on this TV, by its id (app.js data().wset); none in the designer or a preview
       wset: DESIGNER || PREVIEW || FORCE_DEMO || DEMO_ON ? null : (data && data.wset) || null,
       clock24: hooks.clock24 ? hooks.clock24() : false, ha: !!(window.smartHome && window.smartHome.enabled && window.smartHome.enabled()), rooms: LIVE.rooms,
-      icon: function (name, size, set) { return icon(name, size, set); }, colour: colour, imgOk: imgOk,
+      icon: function (name, size, set) { return icon(name, size, set); }, gear: gearEnv(), colour: colour, imgOk: imgOk,
       // a widget waiting for its town, photos or calendar shows the phone page's code (widgets.js
       // setupFace): whether this home has that page, its address with the pairing code, and a way to ask
       phone: !DESIGNER && !PREVIEW && typeof hooks.phoneLink === "function" && !!window.TVQR, phoneUrl: PLINK.url, wantPhone: askPhone };
@@ -1842,7 +1860,7 @@
       layers[side].style.transform = "scale(" + innerWidth / 1920 + ")";
       var mine = objs.filter(function (o) { return (o.layer === "back" ? "back" : "front") === side && idOk(o.id); });
       // drawn again only when something it shows has changed (the clock's minute, the weather, live rooms)
-      var sig = JSON.stringify([mine, DEMO_ON, LIVE.rooms, weatherKey(), timeText({}), DATA_V, D && D.look, EDITS]);
+      var sig = JSON.stringify([mine, DEMO_ON, LIVE.rooms, weatherKey(), timeText({}), DATA_V, D && D.look, EDITS, (function (g) { return g.where + g.id + g.icon; })(gearPlan())]);   // the Settings button's tile in a dock or Quick buttons
       if (layers[side].getAttribute("data-sig") === sig) return;
       layers[side].setAttribute("data-sig", sig);
       // the design's look for its widgets: plain colours as variables on the layer
@@ -1875,6 +1893,7 @@
     // A widget marked on_home leaves the home as it is.
     var wm = objs.some(function (o) { o = obj(o); return o.type === "widget" && o.hidden !== true && o.on_home !== true; });
     if (wm !== ROOT.classList.contains("cd-wmode")) { ROOT.classList.toggle("cd-wmode", wm); if (hooks.apps) hooks.apps(); }
+    gearChip();   // the Settings button: drawn after every redraw, in Couch TV Studio too
     NAV.refresh();
     pollRooms(objs);
     guardDock();
@@ -2501,25 +2520,76 @@
   // focused box across the movement first, nearest edge, then most overlap, then top or left; else
   // the nearest by edge distance plus twice the sideways gap. Going back the opposite way returns to
   // where you came from. Nothing wraps round the screen.
-  // the Settings button on a design (html.cd-wmode only, widgets.css .cw-gearchip): top right, small,
-  // never in Couch TV Studio or a preview. OK on it opens Home settings, like the gear tile on the classic home.
+  // the Settings button on a design (html.cd-wmode only, widgets.css .cw-gearchip). Small by default (the
+  // size of a Quick buttons icon), and the design's home.gear says where it goes (0.13.37): "auto" a free
+  // corner, "free" at x, y, "apps" a tile at the end of the dock, "quick" a button at the end of Quick
+  // buttons, "in" inside a named widget. Never two on one screen, never none: a place that cannot be met
+  // (no dock, no Quick buttons, no such widget, a box too small) is "auto". OK on any of them opens Home
+  // settings, like the gear tile on the classic home. On the TV it is a remote stop; in Couch TV Studio
+  // (DESIGNER) it is drawn with data-obj="__gear" and never focusable; in a preview it is not drawn.
+  // (The classic home's own gear tile sits in #apps-section, hidden in widget mode, so auto never
+  // doubles it; a dock widget's "TV settings" tile opens the TV's own settings, a different thing.)
   var GEAR = null, GEAR_ID = "__gear", TIP_USED = "couchtv.wtip.used";
+  // the two sizes, measured from the Quick buttons widget (widgets.js R.quick: a button is 60 px at its
+  // smallest and default height, its icon 0.44 of that = 26 px); "m" is the chip of 0.13.36 and before
+  var GEAR_SZ = { s: { box: 60, icon: 26, w: 200 }, m: { box: 64, icon: 40, w: 220 } };
+  var GEAR_ICON_NAME = { "cog": "gear", "cog-round": "gear_round", "sliders": "gear_sliders", "dots": "gear_dots", "menu": "gear_menu", "house": "gear_house" };
+  function gearCfg(d) {
+    var g = obj(obj((d === undefined ? D : d) && (d === undefined ? D : d).home).gear);
+    return { where: g.where || "auto", x: g.x, y: g.y, "in": g["in"], size: g.size === "m" ? "m" : "s", icon: GEAR_ICON_NAME[g.icon] ? g.icon : "cog", style: g.style === "light" || g.style === "clear" ? g.style : "dark" };
+  }
+  // pure: where the button goes for a design, as { where, id, size, icon, style, x, y }; where is what it
+  // really is after the fallbacks ("auto" when the choice cannot be met)
+  function gearPlan(d) {
+    var c = gearCfg(d), objs = list(d === undefined ? D && D.objects : d && d.objects).map(obj).filter(function (o) { return o.type === "widget" && o.hidden !== true; });
+    var out = { where: "auto", id: "", size: c.size, icon: c.icon, style: c.style, x: 0, y: 0 };
+    function first(kind) { return objs.filter(function (o) { return o.kind === kind; })[0]; }
+    var t;
+    if (c.where === "free" && typeof c.x === "number" && typeof c.y === "number") { out.where = "free"; out.x = c.x; out.y = c.y; }
+    else if (c.where === "apps" && (t = first("dock"))) { out.where = "apps"; out.id = t.id; }
+    else if (c.where === "quick" && (t = first("quick"))) { out.where = "quick"; out.id = t.id; }
+    else if (c.where === "in" && c["in"] && (t = objs.filter(function (o) { return o.id === c["in"]; })[0])) { out.where = "in"; out.id = t.id; }
+    return out;
+  }
+  // the dock or Quick buttons tile that stands for the button (widgets.js asks): on when this is the place
+  function gearEnv() {
+    var p = gearPlan();
+    return { where: p.where, id: p.id, icon: function (size, colour) {
+      var n = icon(GEAR_ICON_NAME[p.icon] || "gear", size);
+      n.setAttribute("fill", "none"); n.setAttribute("stroke", colour || "currentColor"); n.setAttribute("stroke-width", "1.8"); n.setAttribute("stroke-linecap", "round"); n.setAttribute("stroke-linejoin", "round");
+      return n;
+    } };
+  }
+  function gearTileThere() { return !!document.querySelector('[data-gear-tile="1"]'); }
+  function gearBuild(p) {
+    var sz = GEAR_SZ[p.size], g = h("div", "cw-gearchip cw-gear-" + p.size + " cw-gear-" + p.style, null, [icon(GEAR_ICON_NAME[p.icon], sz.icon), h("span", "cw-gearchip-t", null, ["Settings"])]);
+    g.setAttribute("data-name", "Settings"); g.setAttribute("role", "button");
+    return g;
+  }
+  // the chip, made, placed and put on the page; null when the button is a dock or Quick buttons tile
+  // (or is not drawn here: a preview). Called after every redraw and by the remote.
   function gearChip() {
-    if (DESIGNER || PREVIEW || !document.body) return null;
-    if (!GEAR) {
-      GEAR = h("div", "cw-gearchip", null, [icon("gear", 40), h("span", "cw-gearchip-t", null, ["Settings"])]);
-      GEAR.setAttribute("data-act", "gear"); GEAR.setAttribute("data-name", "Settings"); GEAR.setAttribute("role", "button");
-    }
+    if (PREVIEW || !document.body || !ON || !ROOT.classList.contains("cd-wmode")) { gearAway(); return null; }
+    var p = gearPlan();
+    if ((p.where === "apps" || p.where === "quick") && gearTileThere()) { gearAway(); return null; }
+    if (p.where === "apps" || p.where === "quick") p = gearPlan({ home: {}, objects: [] });   // the tile did not draw (no room, or an empty dock): the corner
+    var key = p.size + "|" + p.icon + "|" + p.style;
+    if (GEAR && GEAR.getAttribute("data-key") !== key) { if (GEAR.parentNode) GEAR.parentNode.removeChild(GEAR); GEAR = null; GEAR_SIG = ""; }
+    if (!GEAR) { GEAR = gearBuild(p); GEAR.setAttribute("data-key", key); }
+    // OK opens Home settings; in Couch TV Studio it is only drawn (a layer to pick, never the remote's)
+    if (DESIGNER) { GEAR.removeAttribute("data-act"); GEAR.setAttribute("data-obj", GEAR_ID); }
+    else { GEAR.setAttribute("data-act", "gear"); GEAR.removeAttribute("data-obj"); }
     if (GEAR.parentNode !== document.body) document.body.appendChild(GEAR);
-    placeGear(GEAR);
+    placeGear(GEAR, p);
     return GEAR;
   }
-  // Where the Settings button goes: a spot clear of every widget, wide enough for it with the word
+  function gearAway() { if (GEAR && GEAR.parentNode) GEAR.parentNode.removeChild(GEAR); GEAR_SIG = ""; }
+  // Where the Settings button goes on auto: a spot clear of every widget, wide enough for it with the word
   // Settings (it grows when focused), so it never covers a clock or a card (a TCL beginner test, 19 Nov
   // 2026: it hid the clock on Guest Welcome and the Holidays card on Packed Bento). The corners first,
   // then along the edges of the screen. A design with no clear spot anywhere: the button hides until
   // the remote reaches it (Up or Right at the edge of the screen), so it covers nothing while you watch.
-  var GEAR_SIG = "", GEAR_W = 220, GEAR_H = 64;
+  var GEAR_SIG = "", GEAR_W = 200, GEAR_H = 60;
   function gearBoxes() {
     var out = [];
     [layers.front, layers.back].forEach(function (L) {
@@ -2551,10 +2621,23 @@
     }
     return null;
   }
-  function placeGear(g) {
+  function gearFixed(g, x, y) {
+    g.classList.remove("cw-gear-tuck", "cw-gear-left");
+    g.style.left = Math.round(x) + "px"; g.style.top = Math.round(y) + "px"; g.style.right = "auto";
+  }
+  function placeGear(g, p) {
+    var sz = GEAR_SZ[p.size], unit = innerWidth / 1920;
+    GEAR_W = sz.w; GEAR_H = sz.box;
+    if (p.where === "free") { GEAR_SIG = ""; gearFixed(g, Math.max(0, Math.min(innerWidth - sz.box, p.x * unit)), Math.max(0, Math.min(innerHeight - sz.box, p.y * (innerHeight / 1080)))); return; }
+    if (p.where === "in") {
+      var host = layers.front && layers.front.querySelector('[data-obj="' + p.id + '"]') || layers.back && layers.back.querySelector('[data-obj="' + p.id + '"]');
+      var r = host && (host.querySelector(".cw") || host).getBoundingClientRect();
+      // inside the widget, bottom right, inset; a box with no room for it goes back to the corner
+      if (r && r.width >= sz.box * 2.2 && r.height >= sz.box * 1.6) { GEAR_SIG = ""; gearFixed(g, r.right - 12 - sz.box, r.bottom - 12 - sz.box); return; }
+    }
     if (g.classList.contains("cw-focus")) return;   // never moves under the remote
-    var sig = innerWidth + "x" + innerHeight + "|" + (layers.front ? layers.front.getAttribute("data-sig") : "") + "|" + (layers.back ? layers.back.getAttribute("data-sig") : "");
-    if (sig === GEAR_SIG || !ROOT.classList.contains("cd-wmode")) return;
+    var sig = innerWidth + "x" + innerHeight + "|" + p.size + "|" + (layers.front ? layers.front.getAttribute("data-sig") : "") + "|" + (layers.back ? layers.back.getAttribute("data-sig") : "");
+    if (sig === GEAR_SIG) return;
     GEAR_SIG = sig;
     var spot = gearSpot(gearBoxes(), innerWidth, innerHeight, GEAR_W, GEAR_H);
     g.classList.toggle("cw-gear-tuck", !spot);
@@ -2604,7 +2687,7 @@
       // opens the Hold OK menu, so the remote always shows where it is and always reaches the apps
       if (!out.length) look.forEach(function (s) { if (!s.el.hasAttribute("data-act")) { s.el.setAttribute("data-act", "menu"); s.el.setAttribute("data-name", "Home menu"); } out.push(s); });
       // the Settings button in the top corner: on every design, always there and always reachable
-      var g = gearChip();
+      var g = DESIGNER ? null : gearChip();   // never a remote stop in Couch TV Studio
       if (g && g.offsetWidth > 0) out.push({ id: GEAR_ID, wrap: g, el: g, box: rectOf(g), inner: [] });
       return out;
     }
@@ -3147,7 +3230,9 @@
       try { if (localStorage.getItem(TIP_USED)) return; } catch (e) {}
       // a gear hidden until reached (no clear spot on the design) only shows with Up or Right at the edge
       var tucked = GEAR && GEAR.classList.contains("cw-gear-tuck");
-      var t = h("div", "cw-tip cw-tip-settings", null, [tucked ?
+      var inTile = !(GEAR && GEAR.parentNode) && gearTileThere();   // the button is a tile in the dock or Quick buttons
+      var t = h("div", "cw-tip cw-tip-settings", null, [inTile ?
+        "Hold OK for apps and settings, or find the Settings button on the screen. The remote's own Settings button opens the TV's menu." : tucked ?
         "Hold OK for apps and settings, or go Up or Right to the edge of the screen for the Settings gear. The remote's own Settings button opens the TV's menu." :
         "Hold OK for apps and settings, or go to the Settings gear at the edge of the screen. The remote's own Settings button opens the TV's menu."]);
       document.body.appendChild(t);
@@ -3298,6 +3383,8 @@
     zone: function () { return ZONE; },
     // widgets (widgets.js and the designer): the remote in widget mode, data the TV has changed
     nav: NAV,
+    // the Settings button (home.gear): the plan for a design, for the tests and Couch TV Studio
+    gearPlan: function (d) { return gearPlan(sanitize(d)); }, gearSanitize: sanGear, gearSpot: gearSpot, gearSizes: function () { return JSON.parse(JSON.stringify(GEAR_SZ)); },
     widgetMode: function () { return ROOT.classList.contains("cd-wmode"); },
     wkinds: function () { return WKINDS.slice(); },
     // fonts: the CSS a design font name draws with, and which store files a design would load

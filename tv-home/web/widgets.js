@@ -1892,11 +1892,14 @@
     add(root, [label, appGrid(list, inner, cols, env, top, setting(o, env, "names") === true)]);
     root.setAttribute("data-detail", "folder");
   };
+  // the design's Settings button (home.gear, design.js gearEnv) when it lives in this widget: a tile at the end of the
+  // dock, or the last Quick button. OK opens Home settings, as the corner button does.
+  function gearHere(o, env, kind) { return !!(env.gear && env.gear.where === kind && env.gear.id === o.id && env.gear.icon); }
   R.dock = function (root, o, b, env) {
-    var q = op(o), list = appsFor(o, env, 12), named = (q.apps || []).length > 0;
-    if (!list.length && !canAdd(env)) return noApps(root, b, (q.apps || []).length);
+    var q = op(o), list = appsFor(o, env, 12), named = (q.apps || []).length > 0, gearTile = gearHere(o, env, "apps");
+    if (!list.length && !canAdd(env) && !gearTile) return noApps(root, b, (q.apps || []).length);
     var a = Math.min(112, b.h - 40), gap = 30, cap = Math.max(1, Math.floor((b.w - 40 + gap) / (a + gap))), more = setting(o, env, "more") !== false;
-    var room = Math.max(1, cap - (more ? 1 : 0));
+    var room = Math.max(1, cap - (more ? 1 : 0) - (gearTile ? 1 : 0));
     // one row by design; apps past what fits are never dropped without a word: a "+3" place opens them
     // all (with the TV's own apps and All apps at the end, All apps already has them)
     var over = list.length > room && !(more && !named);
@@ -1906,6 +1909,11 @@
     var row = E("div", "cw-row cw-center", "height:100%", shown.map(function (p, i) { var n = appNode(p, a, env); if (i) n.style.marginLeft = px(gap); return n; }));
     if (over) { var plus = moreApps(list.length - shown.length, a, env); plus.style.marginLeft = px(gap); row.appendChild(plus); }
     if (more) row.appendChild(stop(E("div", "cw-app cw-more", "width:" + px(a) + ";height:" + px(a) + ";border-radius:" + px(a * 0.24) + ";margin-left:" + px(gap), [ic("more", a * 0.4, "#fff")]), "more", "", "All apps"));
+    if (gearTile) {
+      var gt = E("div", "cw-app cw-tvset", "width:" + px(a) + ";height:" + px(a) + ";border-radius:" + px(a * 0.24) + ";margin-left:" + px(gap) + ";font-size:" + px(clamp(a * 0.15, 23, 34)) + ";background:#3a3a44;flex-direction:column", [env.gear.icon(a * 0.46, "#fff"), a >= 150 ? E("span", "cw-tvset-w", "margin-top:4px", ["Settings"]) : null]);
+      gt.setAttribute("data-gear-tile", "1");
+      row.appendChild(stop(gt, "gear", "", "Settings"));
+    }
     add(root, row);
   };
   R.appgrid = function (root, o, b, env) {
@@ -3339,8 +3347,16 @@
     var can = !env.demo && !env.designer ? dataOf(env).quickCan : null;
     if (Object.prototype.toString.call(can) === "[object Array]") mine = mine.filter(function (x) { return can.indexOf(x) >= 0; });
     var ids = mine.length ? mine : (!env.demo && dataOf(env).quick && dataOf(env).quick.length ? dataOf(env).quick : ["sleep", "picture", "input"]);
-    var s = clamp(b.h, 60, 96), gap = 24, n = Math.max(1, Math.min(ids.length, Math.floor((b.w + gap) / (s + gap))));
-    add(root, E("div", "cw-row", "height:100%;justify-content:" + (q.align === "left" ? "flex-start" : q.align === "right" ? "flex-end" : "center"), ids.slice(0, n).map(function (id, i) {
+    var s = clamp(b.h, 60, 96), gap = 24, cap = Math.max(1, Math.floor((b.w + gap) / (s + gap))), gearBt = gearHere(o, env, "quick");
+    // the design's Settings button goes last (design.js home.gear "quick"); the other buttons give it room
+    var shownIds = ids.slice(0, gearBt ? Math.max(0, Math.min(ids.length, cap - 1)) : Math.min(ids.length, cap));
+    if (gearBt) shownIds.push("__gear");
+    add(root, E("div", "cw-row", "height:100%;justify-content:" + (q.align === "left" ? "flex-start" : q.align === "right" ? "flex-end" : "center"), shownIds.map(function (id, i) {
+      if (id === "__gear") {
+        var gb = E("div", "", "width:" + px(s) + ";height:" + px(s) + ";border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:var(--panel);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 0 0 1.5px var(--rim);" + (i ? "margin-left:" + gap + "px" : ""), [env.gear.icon(s * 0.44, "#fff")]);
+        gb.setAttribute("data-gear-tile", "1");
+        return stop(gb, "gear", "", "Settings");
+      }
       var nm = QNAMES[id] || ["settings", id];
       var bt = E("div", "", "width:" + px(s) + ";height:" + px(s) + ";border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:var(--panel);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 0 0 1.5px var(--rim);" + (i ? "margin-left:" + gap + "px" : ""), [ic(nm[0], s * 0.44, "#fff")]);
       return stop(bt, "quick", id, nm[1]);
