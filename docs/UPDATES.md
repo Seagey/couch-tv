@@ -6,6 +6,10 @@ The newest release is **0.13.36**. The TV apps come from [the Releases page](htt
 
 ## December 2026
 
+### 8 December 2026: Scan the QR code for a Matter device (on main, in the next release)
+
+On the phone page, Home settings, Matter, **Scan the QR code** now works on every phone, not only Chrome on Android. Tap it, take a photo of the Matter QR code (on the device or in your home app) and the code fills the box, ready for **Add to the TV**. If the picture has no Matter code, it says so and you can try again closer or type the 11 digit number. The phone page cannot use a live camera because it opens over the home network without https, so it uses your phone's camera app and reads the photo on the phone; nothing is sent anywhere. It reads the photo with [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0). It was asked for by a Toshiba Android TV user whose QR code was not recognised. Tested with a real QR code drawn by Couch TV and read back by the decoder, not yet with a real phone camera.
+
 ### 8 December 2026: the Home button on Android TV 7 (on main, in the next release)
 
 On an older Android TV such as a Sony Bravia on Android 7.0, Google's Leanback home kept the Home button. Couch TV now treats it as Google's home, so the setup screen shows the Make Home open Couch TV button and says that Google's home keeps the Home button until the watch is on. The Home settings fallback also cannot dead-end on a TV with no Home settings screen, and nothing switches off the TV's own home.

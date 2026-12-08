@@ -452,6 +452,8 @@
 </div>
 <!-- the Matter card's words in the TV's language (tv-home/web/matter-words.js) -->
 <script src="/tv/matter-words.js"></script>
+<!-- Scan the QR code: reads a photo of the Matter QR code (jsqr.js, Apache 2.0, is loaded only when a photo is read) -->
+<script src="/tv/matter-scan.js"></script>
 <script>
   var $ = function (id) { return document.getElementById(id); };
   // words shown in the page: escaped, so "Fish & chips" stays "Fish & chips"
@@ -1690,22 +1692,22 @@
         .catch(function (e) { say('matter-msg', mtErr(e)); });   // a name that would hide it: the reason opens_house
     }
   };
-  // a photo of a QR code, read on this phone where the browser can (Chrome on Android); the code is
-  // only put in the box, nothing is sent until Add
-  if ('BarcodeDetector' in window) {
-    $('matter-scan').style.display = '';
-    $('matter-photo').onchange = function () {
-      var f = this.files && this.files[0];
-      if (!f) return;
-      say('matter-msg', mw('reading'));
-      createImageBitmap(f).then(function (img) { return new window.BarcodeDetector({ formats: ['qr_code'] }).detect(img); }).then(function (found) {
-        var t = (found || []).map(function (x) { return x.rawValue; }).filter(function (v) { return /^MT:/.test(v); })[0];
-        if (t) { $('matter-code').value = t; say('matter-msg', mw('got')); }
-        else say('matter-msg', mw('no_qr'));
-      }).catch(function () { say('matter-msg', mw('bad_photo')); });
-      this.value = '';
-    };
-  }
+  // Scan the QR code: a photo of the Matter QR code, read on this phone (tv-home/web/matter-scan.js: the
+  // browser's own reader where it has one, else jsQR). This page is plain http, so there is no live camera;
+  // a file input with capture opens the camera app instead, on iPhone and Android. The code is only put in
+  // the box, nothing is sent until Add.
+  $('matter-scan').style.display = '';
+  $('matter-photo').onchange = function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    say('matter-msg', mw('reading'));
+    var S = window.CouchMatterScan;
+    (S ? S.read(f) : Promise.resolve({ ok: false, error: 'bad_photo' })).then(function (r) {
+      if (r.ok) { $('matter-code').value = r.code; say('matter-msg', mw('got')); }
+      else say('matter-msg', mw(r.error));
+    }, function () { say('matter-msg', mw('bad_photo')); });
+    this.value = '';
+  };
 
   // ---------------- this TV ----------------
   function showAdb(a) {

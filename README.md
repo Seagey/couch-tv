@@ -448,6 +448,7 @@ talks to your TV on your own Wi-Fi and to GitHub to get Couch TV. The rest happe
   `tv-home/web/backgrounds/CREDITS.md`.
 - The streaming app logos in `remote/src/app-logos/` belong to their owners.
 - Fonts: Inter and Antonio (both SIL Open Font Licence).
+- QR reading on the phone page (Scan the QR code for a Matter device): [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache 2.0), vendored unchanged as `tv-home/web/jsqr.js` with its licence in `tv-home/web/jsqr-LICENSE.txt`.
 - Show data and posters: JustWatch (credit them if you publish anything built on this).
 - Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0); the TV says "Weather data by Open-Meteo.com" under the forecast, air quality and surf it opens. Town search: Open-Meteo's place search, location data based on [GeoNames](https://www.geonames.org/) (CC BY 4.0), credited beside the town search on the phone page.
 - The doorbell card and Home Assistant scenes on the TV started in the

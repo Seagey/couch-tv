@@ -3,7 +3,7 @@
 Couch TV can show and work the smart devices people already have in **Google Home, Apple Home,
 SmartThings or Alexa**, with no Home Assistant. The person shares a device from their own home app
 with Matter's "share" (multi admin): the app gives a pairing code (11 digits, or a QR code), they
-type it on the phone page, and the TV or the home computer joins the device as one more controller.
+type it on the phone page (or tap **Scan the QR code** and take a photo of the Matter QR code: the page reads it on the phone with jsQR, `tv-home/web/matter-scan.js`, and fills the box), and the TV or the home computer joins the device as one more controller.
 The device stays in their own home app, which keeps working exactly as before.
 
 On a Google TV or Android TV the on-TV app is the controller itself. On Samsung, LG, the web TVs,
