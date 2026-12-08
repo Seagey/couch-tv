@@ -83,7 +83,7 @@ assert.strictEqual(title(), 'Recently on YouTube');
 assert(!hidden(), 'the row is on screen: the videos count, not only showsBy');
 assert.strictEqual(context.shelfEls.length, 2);
 assert(context.rowHasCards(), 'rowHasCards sees the videos');
-assert(/var anyone = rowHasCards\(\);\n\s*\$\("shelf-section"\)\.classList\.toggle\("empty", !anyone && !on\);/.test(source), 'renderNp (Night look) hides the row on the same answer');
+assert(/var anyone = rowHasCards\(\);\n\s*\$\("shelf-section"\)\.classList\.toggle\("empty", !anyone && !on && !CARDS\.length\);/.test(source), 'renderNp (Night look) hides the row on the same answer, and keeps it for custom cards as renderShelf does');
 assert.strictEqual(context.subtitle(context.data.shows[0]), 'YouTube  ·  video_card', 'a video card says Video, no season or episode');
 // the same tile again: nothing to do
 assert.strictEqual(context.followSync(), false);

@@ -3494,7 +3494,7 @@
     if (LOOP) $("shelf-section").classList.toggle("empty", !rowHasCards() && !CARDS.length);
     else if (NIGHT) {
       var anyone = rowHasCards();
-      $("shelf-section").classList.toggle("empty", !anyone && !on);
+      $("shelf-section").classList.toggle("empty", !anyone && !on && !CARDS.length);
       $("shelf-section").classList.toggle("kw-empty", !anyone);
       $("np-slot").classList.toggle("on", on);
       if (KW_ON && !data.shows.length && !CARDS.length) {   // renderShelf's empty line, never over custom cards
