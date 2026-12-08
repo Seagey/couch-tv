@@ -41,6 +41,7 @@ Every couch-tv guide in one place, grouped by what you want to do.
 |---|---|
 | [CONFIG.md](CONFIG.md) | `config.json`, every setting |
 | [DOCKER.md](DOCKER.md) | Run the bridge in Docker on a NAS or any other always-on machine |
+| [HOME-ASSISTANT.md](HOME-ASSISTANT.md) | Run the bridge as a Home Assistant app |
 | [on-tv/README.md](../on-tv/README.md) | On-TV mode (option C): the bridge inside an app on the TV, the remote with no computer |
 | [NO-BRIDGE.md](../NO-BRIDGE.md) | No always-on computer? The two options that need none |
 

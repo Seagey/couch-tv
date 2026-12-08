@@ -3,6 +3,8 @@
 If you already have an AI in Home Assistant (Anthropic, OpenAI, Gemini, Ollama and so on), the
 phone remote's **Ask** can use it instead of Claude Code. Nothing new to pay for or log in to.
 
+What you ask goes to the Home Assistant conversation agent you picked, and from there to whichever model that agent uses (a cloud service such as Anthropic, OpenAI or Google, or one on your own computer), so that service's privacy terms apply.
+
 Tried so far: Anthropic and OpenAI agents through Ask, and a Gemini agent with typed Assist requests.
 Ollama and other agents have not been tried: tell us how they do.
 

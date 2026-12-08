@@ -116,15 +116,11 @@ use that address. It is **this computer only**: it listens on the loopback addre
 in, so nothing else on your network can reach it, and Home Assistant itself can. "Turn the TV off"
 and opening the TV's settings are left out unless you switch on the last two options above.
 
-This needs a couch-tv version that has the MCP HTTP mode. On one without it the MCP server simply
-does not start and the rest of the app works the same.
-
 ## Ask, with a Home Assistant conversation agent
 
 With **Ask assistant** set to `home_assistant`, plain-words requests ("put on something for the
 kids") are answered by one of your Home Assistant conversation agents, so no extra account or key is
-needed. The conversation agent must be chosen in the app's options. Setting it up: [HOME-ASSISTANT-ASSIST.md](HOME-ASSISTANT-ASSIST.md). It needs a couch-tv
-version that has it; on an older one the option does nothing.
+needed. The conversation agent must be chosen in the app's options. Setting it up: [HOME-ASSISTANT-ASSIST.md](HOME-ASSISTANT-ASSIST.md).
 
 ## Backups
 

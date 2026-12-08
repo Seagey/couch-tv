@@ -118,6 +118,8 @@ POST /api/say/scene     {"pick": "next" | "prev"}                     -> {"scene
 GET  /api/say           {"ask": {...}, "message": {...}, "design": {...}, "scene": {...}}
 ```
 
+`POST /api/tap` takes a `label`, or `x` and `y`. It will not press a button whose label says reset, erase, wipe, format, clear data, storage or cache, uninstall, disable, developer options, or delete an account, profile or everything (nor buy, subscribe or sign in): those are for the person at the TV. The bridge refuses them itself, so this holds for every caller, the MCP `tap` tool included. A tap by `x` and `y` is checked against the label under that point, so it meets the same refusals.
+
 `/api/say/scene` is what the phone remote's Next scene and Previous scene buttons send (in its TV sheet):
 the home shows the next or the previous scene (Night) or photo (Classic) within a few seconds, if it was
 pressed in the last minute. Only `next` and `prev` are taken.
