@@ -53,6 +53,7 @@ class TestSmartIdleConfig(unittest.TestCase):
         self.assertEqual(bad["quiet_hours"]["idle_minutes"], 15)
 
     def test_clamped_values_log_warnings(self):
+        config._smart_idle_told.clear()
         with self.assertLogs("config", level="WARNING") as cm:
             out = config._smart_idle({
                 "home_idle_minutes": 2,
@@ -66,6 +67,17 @@ class TestSmartIdleConfig(unittest.TestCase):
         self.assertIn("home_idle_minutes clamped from 2 to 15", joined)
         self.assertIn("paused_idle_minutes clamped from 999 to 30", joined)
         self.assertIn("quiet_hours.idle_minutes clamped from 1 to 15", joined)
+
+    def test_clamp_warning_logged_once_per_value(self):
+        # the bridge runs _smart_idle on every paused media update, so the same bad value warns once
+        config._smart_idle_told.clear()
+        with self.assertLogs("config", level="WARNING") as cm:
+            config._smart_idle({"home_idle_minutes": 7})
+        self.assertEqual(len(cm.output), 1)
+        with self.assertNoLogs("config", level="WARNING"):
+            config._smart_idle({"home_idle_minutes": 7})
+        with self.assertLogs("config", level="WARNING"):
+            config._smart_idle({"home_idle_minutes": 8})
 
     def test_valid_values_log_no_clamp_warnings(self):
         with self.assertNoLogs("config", level="WARNING"):

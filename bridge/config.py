@@ -18,6 +18,7 @@ import custom_cards
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 _log = logging.getLogger("config")
+_smart_idle_told = set()   # (field, value) clamps already logged
 
 
 def _load_dotenv():
@@ -247,19 +248,27 @@ def _smart_idle(raw):
     paused_idle = _int_choice(orig_paused_idle, 30, (0, 10, 15, 20, 30, 45, 60))
     qh_idle = _int_choice(orig_qh_idle, 15, (5, 10, 15, 20, 30))
 
-    if orig_home_idle is not None and orig_home_idle != home_idle:
+    def _once(key, orig):
+        # _smart_idle runs on every paused media update, so each clamp is logged once per value
+        tag = (key, repr(orig))
+        if tag in _smart_idle_told:
+            return False
+        _smart_idle_told.add(tag)
+        return True
+
+    if orig_home_idle is not None and orig_home_idle != home_idle and _once("home", orig_home_idle):
         _log.warning(
             "smart_idle: home_idle_minutes clamped from %s to %s (allowed: 0, 5, 10, 15, 30, 60)",
             orig_home_idle,
             home_idle,
         )
-    if orig_paused_idle is not None and orig_paused_idle != paused_idle:
+    if orig_paused_idle is not None and orig_paused_idle != paused_idle and _once("paused", orig_paused_idle):
         _log.warning(
             "smart_idle: paused_idle_minutes clamped from %s to %s (allowed: 0, 10, 15, 20, 30, 45, 60)",
             orig_paused_idle,
             paused_idle,
         )
-    if orig_qh_idle is not None and orig_qh_idle != qh_idle:
+    if orig_qh_idle is not None and orig_qh_idle != qh_idle and _once("quiet", orig_qh_idle):
         _log.warning(
             "smart_idle: quiet_hours.idle_minutes clamped from %s to %s (allowed: 5, 10, 15, 20, 30)",
             orig_qh_idle,
