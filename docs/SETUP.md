@@ -251,7 +251,7 @@ devices on your network: Settings, Apps, Chrome, Permissions, Nearby devices, Al
 To keep the bridge running all the time, use `bridge/examples/couch-tv-bridge.plist.example`
 (macOS) or `bridge/examples/couch-tv-bridge.service.example` (Linux). Both set `CLAUDE_BIN` and a
 `PATH`, because a background service does not see your shell's.
-To run it in Docker on a NAS instead, see [DOCKER.md](DOCKER.md).
+To run it in Docker on a NAS instead, see [DOCKER.md](DOCKER.md). To run it as a Home Assistant app, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md).
 
 <details>
 <summary><b>The macOS service logs <code>No route to host</code>, or a laptop bridge stops</b></summary>

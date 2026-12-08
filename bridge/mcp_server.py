@@ -270,7 +270,8 @@ def ui(tv: str | None = None) -> dict:
 @mcp.tool()
 def tap(label: str, tv: str | None = None) -> dict:
     """Press the thing on screen with this label (from ui). Most TV screens also work with the
-    arrow keys and ok. It refuses buy, subscribe and sign in buttons."""
+    arrow keys and ok. It refuses buy, subscribe and sign in buttons, and reset,
+    erase, uninstall and the like."""
     return call("POST", "/api/tap", {"label": label}, tv=tv, timeout=40)
 
 
