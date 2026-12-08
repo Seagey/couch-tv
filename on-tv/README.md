@@ -189,8 +189,8 @@ and nothing is installed.
 
 **Use as home screen** waits a moment after switching the home on before asking Android (a first press
 showed a black screen on that TCL), and if the question is cancelled it switches the home off again.
-**When it does not ask (the release after 0.13.9).** On a TV with Google's Android TV Home (`com.google.android.tvlauncher`,
-plain Android TV, not Google TV) the press changes nothing until Couch TV can press keys on the TV. On a TCL on
+**When it does not ask (the release after 0.13.9).** On a TV with Google's Android TV Home (`com.google.android.tvlauncher`, or the older Leanback launcher
+`com.google.android.leanbacklauncher` on Android TV 7 and 8; plain Android TV, not Google TV) the press changes nothing until Couch TV can press keys on the TV. On a TCL on
 Android TV 11 installed from Downloader with no computer (23 Nov 2026), switching the home on put Google's home in
 front, and Android only lets the app bring its setup screen back from behind with "draw over apps", which it gets
 over its own key link; so the person was left on Google's home with no question. Now the setup screen stays in front

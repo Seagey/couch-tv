@@ -178,7 +178,7 @@ class BridgeService : Service() {
         if (Store.bool("stock_home_reenabled") || !Adb.connected) return
         runCatching {
             val off = Adb.shell("pm list packages -d", 10_000).lines().map { it.removePrefix("package:").trim() }
-            for (p in listOf("com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.google.android.tungsten.setupwraith")) {
+            for (p in listOf("com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.google.android.leanbacklauncher", "com.google.android.tungsten.setupwraith")) {
                 if (p in off) {
                     Adb.shell("pm enable $p", 10_000)
                     Log.w("couchtv", "switched $p back on (couch-tv 0.10 and older had switched it off)")

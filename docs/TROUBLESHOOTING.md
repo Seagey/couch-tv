@@ -56,6 +56,10 @@ later, so a broken couch-tv cannot hold the TV in a loop either. Only ambient mo
 adverts) and any ad tracker you name are switched off, and `apply.sh` refuses to switch off anything
 the TV may need to start: a home screen, a setup app, a persistent system app or part of Android.
 
+## Android TV 7 or 8 (Leanback): Home opens Google's home
+
+On an older Android TV, such as a Sony Bravia KD-55X8508C on Android 7.0, Google's Leanback home (`com.google.android.leanbacklauncher`) keeps the Home button. Couch TV counts it as Google's home, so in the on-TV app press **Make Home open Couch TV** (after Settings, Phone remote, Set it up), or run `apply.sh` from a computer. Couch TV never switches Google's home off.
+
 ## Sony Bravia: the TV turns very slow after switching off "unused" Sony apps
 
 Seen on a Sony Bravia XBR-65X850G (Android TV 10, 2.3 GB of memory). Switching off Sony's browser engine, `com.vewd.core.service`, and its three `com.sony.dtv.browser.*` packages looks safe: they belong to Sony's web browser and web apps, which most people never open. But Sony's AirPlay app, `com.sony.dtv.airplayapp`, binds to `com.vewd.core.service` when it starts, so with the engine off AirPlay crashes and Android restarts it several times a second. The log shows `Unable to bind to com.vewd.core.service/.BrowserServiceImpl`, the CPU load climbs past 30, and poster pictures stop loading on the home.

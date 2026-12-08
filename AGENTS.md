@@ -31,7 +31,7 @@ home (the person came without a computer, or `apply.sh` could not run), on a pla
 newer the app asks Android itself: it offers "Make couch-tv your home screen?" the first time it
 opens, and Home settings, About repeats it. The on-TV app does the same from its first setup step, **Make Couch
 TV your home** (the Make it my home button), except on a TV with Google's Android TV Home
-(`com.google.android.tvlauncher`) where Couch TV first needs to be allowed to press keys: there, switching the home on put Google's
+(`com.google.android.tvlauncher`, or the older Leanback launcher `com.google.android.leanbacklauncher` on Android TV 7 and 8) where Couch TV first needs to be allowed to press keys: there, switching the home on put Google's
 home in front and the setup screen could not come back (a TCL on Android TV 11, 23 Nov 2026), and Home kept
 opening Google's home by name anyway, so step 1 says so in one line, with More help behind it: let Couch TV press
 keys (Settings, Phone remote, Set it up), then press **Make Home open Couch TV** (on-tv/README.md). A TV that had no
@@ -548,7 +548,7 @@ exactly what changes:
     set, through the same safety check. Run it with `DRY_RUN=1` first and show them the list. Never
     tell them it removes all tracking; point them to docs/PRIVACY.md for the menu switches. Never add
     a launcher, setup, remote, voice, Bluetooth, CEC, keyboard or TV provider package to that list.
-  - **Never switch off the Google TV home (`launcherx`, `tvlauncher`) or the setup app
+  - **Never switch off the Google TV home (`launcherx`, `tvlauncher`, `leanbacklauncher`) or the setup app
     (`setupwraith`), by hand or through `EXTRA_OFF`.** couch-tv 0.10 and older did, and a Sony
     Bravia Google TV then looped at every restart (docs/TROUBLESHOOTING.md, "If your TV loops after a restart").
     `apply.sh` refuses them and anything else the TV may need to start.
@@ -604,7 +604,7 @@ Ask: "Ready for me to set it up? You can undo all of it." Wait for a clear yes.
    - **Google TV, Android 12 or newer:** **Settings, System, About** and **Settings, System,
      Developer options**.
    - Say "Google TV home" only if the home it reports is `com.google.android.apps.tv.launcherx`.
-     Otherwise (for example `com.google.android.tvlauncher`, or a maker's own home) call it **the
+     Otherwise (for example `com.google.android.tvlauncher`, `com.google.android.leanbacklauncher`, or a maker's own home) call it **the
      TV's own home screen**.
 4. **Allow every computer and app before `apply.sh`.** Seen on one Google TV (Android 14) set up
    by an older couch-tv: with the Google TV home and the setup app switched off, the TV stopped

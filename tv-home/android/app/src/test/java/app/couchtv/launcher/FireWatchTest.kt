@@ -44,6 +44,13 @@ class FireWatchTest {
         assertFalse(FireWatch.isStockHome(pkg, "$pkg.SettingsActivity", emptySet()))
         assertFalse(FireWatch.isStockHome(pkg, null, emptySet()))
     }
+
+    // Google's Leanback launcher (Android TV 7 and 8) is a stock home like tvlauncher.
+    @Test fun leanbackLauncherIsAStockHome() {
+        val lb = FireWatch.LEANBACK_HOME
+        assertTrue(FireWatch.isStockHome(lb, "$lb.MainActivity", emptySet()))
+        assertFalse(FireWatch.isStockHome(lb, "$lb.SettingsActivity", emptySet()))
+    }
 }
 
 /** What the Helper's `watch_back` message is answered with (rows 3 and 24 of the 4 Dec review). */

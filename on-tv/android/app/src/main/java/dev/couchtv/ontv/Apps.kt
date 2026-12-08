@@ -58,7 +58,7 @@ object Apps {
     /** Packages that mean "a home screen is in front". */
     val HOME_PACKAGES = setOf(
         BuildConfig.APPLICATION_ID, "app.couchtv.launcher",
-        "com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.android.tv.launcher",
+        "com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.google.android.leanbacklauncher", "com.android.tv.launcher",
     )
 
     /** Which app takes an https link, for /api/launch with a bare URL (a TV often has no browser). */

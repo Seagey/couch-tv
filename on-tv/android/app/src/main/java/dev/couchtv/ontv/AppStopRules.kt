@@ -16,6 +16,7 @@ object AppStopRules {
         "app.couchtv.launcher",
         "com.google.android.apps.tv.launcherx",
         "com.google.android.tvlauncher",
+        "com.google.android.leanbacklauncher",
         // not in the bridge's list, added here because the on-TV app counts it as a home screen too (Apps.HOME_PACKAGES)
         "com.android.tv.launcher",
         // the TV's own system screens and setup wizard: stopping them can leave the TV with no picture or no setup

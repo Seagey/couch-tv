@@ -33,6 +33,17 @@ class HomeKeyRulesTest {
         assertFalse(HomeKeyRules.listed("app.couchtv.launcher/.FireWatch", pkg))
     }
 
+    // A Sony Bravia KD-55X8508C on Android 7.0 has only Google's Leanback launcher: Home must need the watch there.
+    @Test fun leanbackLauncherIsAGoogleHome() {
+        assertTrue(HomeKeyRules.googleHome { it == "com.google.android.leanbacklauncher" })
+        assertTrue(HomeKeyRules.needed(HomeKeyRules.googleHome { it == "com.google.android.leanbacklauncher" }, fireTv = false))
+        assertTrue(HomeKeyRules.googleHome { it == "com.google.android.tvlauncher" })
+        assertTrue(HomeKeyRules.googleHome { it == "com.google.android.apps.tv.launcherx" })
+        // a maker's own home is not a Google home, as before
+        assertFalse(HomeKeyRules.googleHome { it == "com.mitv.tvhome.atv" || it == "com.amazon.tv.launcher" })
+        assertFalse(HomeKeyRules.needed(HomeKeyRules.googleHome { false }, fireTv = false))
+    }
+
     @Test fun onlyComponentNamesGoIntoAShellLine() {
         assertTrue(HomeKeyRules.shellSafe("com.a/.Talk:$me"))
         assertTrue(HomeKeyRules.shellSafe("com.a/com.a.Outer\$Inner"))

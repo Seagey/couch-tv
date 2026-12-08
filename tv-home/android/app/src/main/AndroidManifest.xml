@@ -59,6 +59,7 @@
         <package android:name="com.audible.application.firetv" />
         <package android:name="com.google.android.apps.tv.launcherx" />
         <package android:name="com.google.android.tvlauncher" />
+        <package android:name="com.google.android.leanbacklauncher" />
         <!-- NetTV's launcher (Genius Systems, SEI Robotics NETTV, #397). -->
         <package android:name="np.com.geniussystems.android.atv.launcher" />
         <intent>

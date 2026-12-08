@@ -20,7 +20,6 @@ import android.provider.Settings
 object HomeRole {
     const val REQUEST = 42
     private const val GOOGLE_TV_LAUNCHER = "com.google.android.apps.tv.launcherx"
-    private const val ANDROID_TV_HOME = "com.google.android.tvlauncher"
 
     /** Google TV (the Google TV launcher is installed). Plain Android TV and the makers' own homes are not. */
     fun googleTv(c: Context): Boolean = try {
@@ -28,12 +27,14 @@ object HomeRole {
     } catch (e: Exception) { false }
 
     /**
-     * A Google home is installed: Google TV's, or Google's Android TV Home. A TCL on Android TV 11 kept
+     * A Google home is installed: Google TV's, Google's Android TV Home, or the older Leanback launcher (Android TV 7 and 8). A TCL on Android TV 11 kept
      * opening Android TV Home on Home although Couch TV held Android's home role (19 Nov 2026), so the
      * setup screen says so there instead of promising the Home button.
      */
-    fun googleHome(c: Context): Boolean = googleTv(c) || try {
-        c.packageManager.getPackageInfo(ANDROID_TV_HOME, 0); true
+    fun googleHome(c: Context): Boolean = HomeKeyRules.googleHome { installed(c, it) }
+
+    private fun installed(c: Context, pkg: String): Boolean = try {
+        c.packageManager.getPackageInfo(pkg, 0); true
     } catch (e: Exception) { false }
 
     /** Whether Android lists this app's home alias as a home now (it takes a moment after the alias is switched on). */

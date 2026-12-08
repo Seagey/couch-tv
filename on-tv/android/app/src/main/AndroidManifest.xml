@@ -57,6 +57,7 @@
         <package android:name="com.audible.application.firetv" />
         <package android:name="com.google.android.apps.tv.launcherx" />
         <package android:name="com.google.android.tvlauncher" />
+        <package android:name="com.google.android.leanbacklauncher" />
         <!-- The Fix it card lists a Settings screen only where this TV has it (WakeReturn.means). -->
         <intent><action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION" /></intent>
         <intent><action android:name="android.settings.USAGE_ACCESS_SETTINGS" /></intent>

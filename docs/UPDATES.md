@@ -6,6 +6,10 @@ The newest release is **0.13.36**. The TV apps come from [the Releases page](htt
 
 ## December 2026
 
+### 8 December 2026: the Home button on Android TV 7 (on main, in the next release)
+
+On an older Android TV such as a Sony Bravia on Android 7.0, Google's Leanback home kept the Home button. Couch TV now treats it as Google's home, so the setup screen shows the Make Home open Couch TV button and says that Google's home keeps the Home button until the watch is on. The Home settings fallback also cannot dead-end on a TV with no Home settings screen, and nothing switches off the TV's own home.
+
 ### 8 December 2026: Quit app and Restart app on the on-TV app (on main, in the next release)
 
 Hold OK on an app on the home and the on-TV app can now close it or close it and open it again, using its own link to the TV. The two items show only while that link is connected, and the app never closes Couch TV, the TV's own home screen, its system screens, the setup wizard or the store. Thanks Henry-Amanortey, who asked for it on a Xiaomi MiTV ([#308](https://github.com/Seagey/couch-tv/issues/308)). It has not been tried on a real TV yet.

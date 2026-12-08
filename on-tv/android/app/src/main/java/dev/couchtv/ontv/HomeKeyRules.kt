@@ -161,6 +161,12 @@ object HomeKeyRules {
         else -> "fail"
     }
 
+    /** Google's own homes: Google TV (launcherx), Android TV Home (tvlauncher) and the older Leanback launcher (Android TV 7 and 8). */
+    val GOOGLE_HOMES = listOf("com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.google.android.leanbacklauncher")
+
+    /** A Google home is installed, given a way to ask whether a package is. A maker's own home is not one. */
+    fun googleHome(installed: (String) -> Boolean): Boolean = GOOGLE_HOMES.any(installed)
+
     /** Whether this TV needs the watch for the Home button: Google TV, a Google home by name, or a Fire TV. */
     fun needed(googleHome: Boolean, fireTv: Boolean) = googleHome || fireTv
 

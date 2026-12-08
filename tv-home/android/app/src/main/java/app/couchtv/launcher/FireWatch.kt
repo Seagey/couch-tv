@@ -355,6 +355,8 @@ class FireWatch : AccessibilityService() {
         private fun catchesHomeKey() = isXiaomi() || isKtc() || isSony() || isNokiaMy() || isSkyworth() || isHisense() || isPanasonic()
         const val GOOGLE_TV_HOME = "com.google.android.apps.tv.launcherx"
         const val ANDROID_TV_HOME = "com.google.android.tvlauncher"
+        /** Google's older Leanback launcher (Android TV 7 and 8, e.g. a Sony Bravia on Android 7.0). */
+        const val LEANBACK_HOME = "com.google.android.leanbacklauncher"
         /** Bell's Fibe TV app (Bell Streamer, Canada): its MainTvActivity is the box's HOME, and also its live TV. */
         const val BELL_FIBE_HOME = "com.quickplay.android.bellmediaplayer"
         private const val BELL_FIBE_ACTIVITY = "ca.bell.fiberemote.tv.MainTvActivity"
@@ -388,7 +390,7 @@ class FireWatch : AccessibilityService() {
          */
         fun fibeOpenedNow() { fibeSince = SystemClock.elapsedRealtime(); fibeOpenedOnPurpose = true }
         private fun fibeInGrace(): Boolean = SystemClock.elapsedRealtime() - fibeSince < FIBE_GRACE_MS
-        private val STOCK_HOMES = listOf(AMAZON_HOME, GOOGLE_TV_HOME, ANDROID_TV_HOME, BELL_FIBE_HOME, NETTV_HOME)
+        private val STOCK_HOMES = listOf(AMAZON_HOME, GOOGLE_TV_HOME, ANDROID_TV_HOME, LEANBACK_HOME, BELL_FIBE_HOME, NETTV_HOME)
 
         /** Stock activities that the TV itself lists as a HOME screen (read when the service binds). */
         @Volatile var homeClasses: Set<String> = emptySet()
@@ -414,6 +416,7 @@ class FireWatch : AccessibilityService() {
             AMAZON_HOME -> cls == "$AMAZON_HOME.ui.HomeActivity_vNext" || cls == "$AMAZON_HOME.ui.HomeActivity" || (cls != null && cls in homes)
             GOOGLE_TV_HOME -> cls == "$GOOGLE_TV_HOME.home.HomeActivity" || cls == "$GOOGLE_TV_HOME.home.VanillaModeHomeActivity" || (cls != null && cls in homes)
             ANDROID_TV_HOME -> cls == "$ANDROID_TV_HOME.MainActivity" || (cls != null && cls in homes)
+            LEANBACK_HOME -> cls == "$LEANBACK_HOME.MainActivity" || (cls != null && cls in homes)
             // Fibe's other screens (players, settings) are not its home: only the HOME activity is replaced.
             BELL_FIBE_HOME -> cls == BELL_FIBE_ACTIVITY || (cls != null && cls in homes)
             NETTV_HOME -> cls == NETTV_ACTIVITY || (cls != null && cls in homes)
