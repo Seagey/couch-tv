@@ -2,19 +2,23 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.36**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.37**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
 
-### 8 December 2026: Scan the QR code for a Matter device (on main, in the next release)
+### 9 December 2026: release 0.13.37, put the Settings button where you want it, Couch TV as a Home Assistant app, and Quit app on the on-TV app
+
+The Settings button is small now, like a Quick button, and in Couch TV Studio you choose where it goes (a free corner, where you put it, inside your apps, your Quick buttons or another widget), its icon and its style. A design never has two and never has none. The home waits for the Wi-Fi after the TV wakes, the album cover and the Keep watching pictures show with a Studio design on, the bridge can run as a Home Assistant app, the on-TV app can quit and restart apps, Scan the QR code for Matter works on every phone, and the Home button works on Android TV 7. [Release notes](../RELEASE-NOTES-0.13.37.md).
+
+### 8 December 2026: Scan the QR code for a Matter device (release 0.13.37)
 
 On the phone page, Home settings, Matter, **Scan the QR code** now works on every phone, not only Chrome on Android. Tap it, take a photo of the Matter QR code (on the device or in your home app) and the code fills the box, ready for **Add to the TV**. If the picture has no Matter code, it says so and you can try again closer or type the 11 digit number. The phone page cannot use a live camera because it opens over the home network without https, so it uses your phone's camera app and reads the photo on the phone; nothing is sent anywhere. It reads the photo with [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0). It was asked for by a Toshiba Android TV user whose QR code was not recognised. Tested with a real QR code drawn by Couch TV and read back by the decoder, not yet with a real phone camera.
 
-### 8 December 2026: the Home button on Android TV 7 (on main, in the next release)
+### 8 December 2026: the Home button on Android TV 7 (release 0.13.37)
 
 On an older Android TV such as a Sony Bravia on Android 7.0, Google's Leanback home kept the Home button. Couch TV now treats it as Google's home, so the setup screen shows the Make Home open Couch TV button and says that Google's home keeps the Home button until the watch is on. The Home settings fallback also cannot dead-end on a TV with no Home settings screen, and nothing switches off the TV's own home.
 
-### 8 December 2026: Quit app and Restart app on the on-TV app (on main, in the next release)
+### 8 December 2026: Quit app and Restart app on the on-TV app (release 0.13.37)
 
 Hold OK on an app on the home and the on-TV app can now close it or close it and open it again, using its own link to the TV. The two items show only while that link is connected, and the app never closes Couch TV, the TV's own home screen, its system screens, the setup wizard or the store. Thanks Henry-Amanortey, who asked for it on a Xiaomi MiTV ([#308](https://github.com/Seagey/couch-tv/issues/308)). It has not been tried on a real TV yet.
 
