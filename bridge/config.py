@@ -17,6 +17,7 @@ import custom_cards
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+_log = logging.getLogger("config")
 
 
 def _load_dotenv():
@@ -234,19 +235,47 @@ def _hhmm(value, default):
 
 
 def _smart_idle(raw):
-    """Normalize home.smart_idle settings; 0 minutes disables that trigger."""
+    """Normalize home.smart_idle settings; 0 minutes disables that trigger. Logs when values are clamped."""
     d = raw if isinstance(raw, dict) else {}
     qh = d.get("quiet_hours") if isinstance(d.get("quiet_hours"), dict) else {}
+
+    orig_home_idle = d.get("home_idle_minutes")
+    orig_paused_idle = d.get("paused_idle_minutes")
+    orig_qh_idle = qh.get("idle_minutes")
+
+    home_idle = _int_choice(orig_home_idle, 15, (0, 5, 10, 15, 30, 60))
+    paused_idle = _int_choice(orig_paused_idle, 30, (0, 10, 15, 20, 30, 45, 60))
+    qh_idle = _int_choice(orig_qh_idle, 15, (5, 10, 15, 20, 30))
+
+    if orig_home_idle is not None and orig_home_idle != home_idle:
+        _log.warning(
+            "smart_idle: home_idle_minutes clamped from %s to %s (allowed: 0, 5, 10, 15, 30, 60)",
+            orig_home_idle,
+            home_idle,
+        )
+    if orig_paused_idle is not None and orig_paused_idle != paused_idle:
+        _log.warning(
+            "smart_idle: paused_idle_minutes clamped from %s to %s (allowed: 0, 10, 15, 20, 30, 45, 60)",
+            orig_paused_idle,
+            paused_idle,
+        )
+    if orig_qh_idle is not None and orig_qh_idle != qh_idle:
+        _log.warning(
+            "smart_idle: quiet_hours.idle_minutes clamped from %s to %s (allowed: 5, 10, 15, 20, 30)",
+            orig_qh_idle,
+            qh_idle,
+        )
+
     return {
         "enabled": bool(d.get("enabled", False)),
-        "home_idle_minutes": _int_choice(d.get("home_idle_minutes"), 15, (0, 5, 10, 15, 30, 60)),
+        "home_idle_minutes": home_idle,
         "home_action": d.get("home_action") if d.get("home_action") in SMART_IDLE_ACTIONS else "ambient_clock",
-        "paused_idle_minutes": _int_choice(d.get("paused_idle_minutes"), 30, (0, 10, 15, 20, 30, 45, 60)),
+        "paused_idle_minutes": paused_idle,
         "quiet_hours": {
             "enabled": bool(qh.get("enabled", False)),
             "start": _hhmm(qh.get("start"), "23:00"),
             "end": _hhmm(qh.get("end"), "06:00"),
-            "idle_minutes": _int_choice(qh.get("idle_minutes"), 15, (5, 10, 15, 20, 30)),
+            "idle_minutes": qh_idle,
         },
     }
 
@@ -299,7 +328,6 @@ LOOKS = ("night", "classic", "oled", "loop")
 LOOP_DIR = os.path.join(ROOT, "tv-home", "web", "loop")
 LOOP_VARIANTS = ("dawn", "day", "dusk", "night")
 LOOP_SCREEN = (1920, 1080)   # the home's design pixels, which loop.json's fg rectangle is in
-_log = logging.getLogger("config")
 _loop_json_told = set()      # the loop.json files (path, size, time) already logged as ignored
 
 

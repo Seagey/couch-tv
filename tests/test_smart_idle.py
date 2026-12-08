@@ -52,6 +52,29 @@ class TestSmartIdleConfig(unittest.TestCase):
         self.assertEqual(bad["quiet_hours"]["end"], "06:00")
         self.assertEqual(bad["quiet_hours"]["idle_minutes"], 15)
 
+    def test_clamped_values_log_warnings(self):
+        with self.assertLogs("config", level="WARNING") as cm:
+            out = config._smart_idle({
+                "home_idle_minutes": 2,
+                "paused_idle_minutes": 999,
+                "quiet_hours": {"idle_minutes": 1},
+            })
+        self.assertEqual(out["home_idle_minutes"], 15)
+        self.assertEqual(out["paused_idle_minutes"], 30)
+        self.assertEqual(out["quiet_hours"]["idle_minutes"], 15)
+        joined = "\n".join(cm.output)
+        self.assertIn("home_idle_minutes clamped from 2 to 15", joined)
+        self.assertIn("paused_idle_minutes clamped from 999 to 30", joined)
+        self.assertIn("quiet_hours.idle_minutes clamped from 1 to 15", joined)
+
+    def test_valid_values_log_no_clamp_warnings(self):
+        with self.assertNoLogs("config", level="WARNING"):
+            config._smart_idle({
+                "home_idle_minutes": 0,
+                "paused_idle_minutes": 45,
+                "quiet_hours": {"idle_minutes": 10},
+            })
+
     def test_clean_settings_roundtrip(self):
         cleaned = server.clean_settings({
             "smart_idle": {

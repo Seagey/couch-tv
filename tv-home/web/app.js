@@ -109,6 +109,7 @@
   // home.glass_amount and home.clock_style (#25, #29).
   var GLASS_AMT = 3, CLOCK_LIQUID = false;
   var SMART_IDLE = { enabled: false, home_idle_minutes: 15, home_action: "ambient_clock", paused_idle_minutes: 30, quiet_hours: { enabled: false, start: "23:00", end: "06:00", idle_minutes: 15 } };
+  var SMART_IDLE_CONFIG = null;
   var SMART_IDLE_HOME_STEPS = [0, 5, 10, 15, 30, 60];
   var SMART_IDLE_PAUSED_STEPS = [0, 10, 15, 20, 30, 45, 60];
   var SMART_IDLE_ACTIONS = ["ambient_clock", "screen_off", "tv_off"];
@@ -1027,6 +1028,7 @@
     IDLE_PHOTO_SECONDS = IDLE_PHOTO_STEPS.indexOf(savedIdle) >= 0 ? savedIdle :
       (IDLE_PHOTO_STEPS.indexOf(configuredIdle) >= 0 ? configuredIdle : 0);
     SMART_IDLE = normSmartIdle(ST.smart_idle || HOME.smart_idle);
+    SMART_IDLE_CONFIG = HOME.smart_idle ? normSmartIdle(HOME.smart_idle) : null;
     // the language: Home settings, then config.json, then the TV's own language if the home speaks it
     if (window.I18N) window.I18N.set(ST.lang || HOME.language || window.I18N.device());
     if (CFG.weather) WXCFG = CFG.weather;
@@ -7942,29 +7944,56 @@
         SMART_IDLE.enabled = !SMART_IDLE.enabled;
         ST.smart_idle = SMART_IDLE; saveSettings(); resetSmartIdle(); renderSettings();
       } });
+    var homeIdleOverridden = SMART_IDLE_CONFIG && SMART_IDLE_CONFIG.home_idle_minutes !== SMART_IDLE.home_idle_minutes;
     rows.push({ kind: "cycle", key: "smart-idle-home", label: t("smart_idle_home"),
+      sub: homeIdleOverridden ? t("smart_idle_config_ignored") : undefined,
       value: SMART_IDLE.home_idle_minutes ? t("n_min", { n: SMART_IDLE.home_idle_minutes }) : t("off"), act: function () {
         var i = SMART_IDLE_HOME_STEPS.indexOf(SMART_IDLE.home_idle_minutes);
         SMART_IDLE.home_idle_minutes = SMART_IDLE_HOME_STEPS[(i + 1) % SMART_IDLE_HOME_STEPS.length];
         ST.smart_idle = SMART_IDLE; saveSettings(); resetSmartIdle(); renderSettings();
       } });
+    if (homeIdleOverridden) {
+      rows.push({ kind: "action", key: "smart-idle-home-reset", label: t("smart_idle_reset_config"),
+        sub: t("smart_idle_reset_config_sub"), act: function () {
+          SMART_IDLE.home_idle_minutes = SMART_IDLE_CONFIG.home_idle_minutes;
+          ST.smart_idle = SMART_IDLE; saveSettings(); resetSmartIdle(); renderSettings();
+        } });
+    }
     rows.push({ kind: "cycle", key: "smart-idle-action", label: t("smart_idle_action"),
       value: t("smart_idle_act_" + SMART_IDLE.home_action), act: function () {
         var i = SMART_IDLE_ACTIONS.indexOf(SMART_IDLE.home_action);
         SMART_IDLE.home_action = SMART_IDLE_ACTIONS[(i + 1) % SMART_IDLE_ACTIONS.length];
         ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
       } });
-    rows.push({ kind: "cycle", key: "smart-idle-paused", label: t("smart_idle_paused"), sub: t("smart_idle_paused_sub"),
+    var pausedIdleOverridden = SMART_IDLE_CONFIG && SMART_IDLE_CONFIG.paused_idle_minutes !== SMART_IDLE.paused_idle_minutes;
+    var pausedIdleSub = t("smart_idle_paused_sub") + (pausedIdleOverridden ? ", " + t("smart_idle_config_ignored") : "");
+    rows.push({ kind: "cycle", key: "smart-idle-paused", label: t("smart_idle_paused"), sub: pausedIdleSub,
       value: SMART_IDLE.paused_idle_minutes ? t("n_min", { n: SMART_IDLE.paused_idle_minutes }) : t("off"), act: function () {
         var i = SMART_IDLE_PAUSED_STEPS.indexOf(SMART_IDLE.paused_idle_minutes);
         SMART_IDLE.paused_idle_minutes = SMART_IDLE_PAUSED_STEPS[(i + 1) % SMART_IDLE_PAUSED_STEPS.length];
         ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
       } });
-    rows.push({ kind: "toggle", key: "smart-idle-quiet", label: t("smart_idle_quiet"), sub: t("smart_idle_quiet_sub"),
+    if (pausedIdleOverridden) {
+      rows.push({ kind: "action", key: "smart-idle-paused-reset", label: t("smart_idle_reset_config"),
+        sub: t("smart_idle_reset_config_sub"), act: function () {
+          SMART_IDLE.paused_idle_minutes = SMART_IDLE_CONFIG.paused_idle_minutes;
+          ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
+        } });
+    }
+    var quietOverridden = SMART_IDLE_CONFIG && SMART_IDLE_CONFIG.quiet_hours.enabled !== SMART_IDLE.quiet_hours.enabled;
+    var quietSub = t("smart_idle_quiet_sub") + (quietOverridden ? ", " + t("smart_idle_config_ignored") : "");
+    rows.push({ kind: "toggle", key: "smart-idle-quiet", label: t("smart_idle_quiet"), sub: quietSub,
       value: SMART_IDLE.quiet_hours.enabled ? t("on") : t("off"), act: function () {
         SMART_IDLE.quiet_hours.enabled = !SMART_IDLE.quiet_hours.enabled;
         ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
       } });
+    if (quietOverridden) {
+      rows.push({ kind: "action", key: "smart-idle-quiet-reset", label: t("smart_idle_reset_config"),
+        sub: t("smart_idle_reset_config_sub"), act: function () {
+          SMART_IDLE.quiet_hours.enabled = SMART_IDLE_CONFIG.quiet_hours.enabled;
+          ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
+        } });
+    }
     rows.push(head(t("soundscape")));
     var curSound = window.Soundscape ? window.Soundscape.current() : SOUND_TYPE;
     rows.push({
