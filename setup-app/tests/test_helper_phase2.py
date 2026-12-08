@@ -391,6 +391,22 @@ class RenameMigration(unittest.TestCase):
         self.assertEqual(reg.values[autostart.RUN_VALUE], '"%s" "--helper"' % new[0])
         self.assertFalse(autostart.refresh(new, "win32", registry=reg, frozen=False), "a source run never rewrites it")
 
+    def test_login_item_never_follows_a_temporary_copy(self):
+        # 8 Dec 2026: a signing check's unpacked copy started the Helper and the login item pointed at a folder that was then deleted
+        good = ["/Applications/Couch TV Setup.app/Contents/MacOS/Couch TV Setup", "--helper"]
+        from couchtv_setup.helper import autostart
+        for temp in ("/private/var/folders/pr/x/T/couchtv-sign.D00Lub/unz/Couch TV Setup.app/Contents/MacOS/Couch TV Setup",
+                     "/private/var/folders/ab/c/T/AppTranslocation/1234/d/Couch TV Setup.app/Contents/MacOS/Couch TV Setup",
+                     "/tmp/x/Couch TV Setup.app/Contents/MacOS/Couch TV Setup"):
+            home = tempfile.mkdtemp()
+            autostart.enable(good, "darwin", home)
+            before = Path(autostart.file_path("darwin", home)).read_bytes()
+            self.assertFalse(autostart.refresh([temp, "--helper"], "darwin", home, frozen=True), temp)
+            self.assertEqual(Path(autostart.file_path("darwin", home)).read_bytes(), before, temp)
+        from couchtv_setup import placement
+        self.assertFalse(placement.temporary(good[0]))
+        self.assertFalse(placement.temporary(str(Path.home() / "Applications" / "Couch TV Setup.app") + "/Contents/MacOS/Couch TV Setup"))
+
     def test_windows_link_is_registered_again_by_the_running_program(self):
         from couchtv_setup import linkin
         reg = FakeReg()

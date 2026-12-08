@@ -258,11 +258,15 @@ class MainActivity : Activity() {
         if (pageReady && offline && alone()) {
             // option A: the built-in copy is the home, nothing to look for
         } else if (pageReady && !offline) {
-            // the computer may have gone off while the page was open: then the saved copy takes over
+            // the computer may have gone off while the page was open: then the saved copy takes over. After a wake the
+            // TV's Wi-Fi can take some seconds to come back, so keep looking for a while first (WakeRules.reachableWithin)
             val base = prefs.getString("bridge", null)
-            if (base != null && hasOffline()) io.execute {
-                if (!reachable(base)) main.post { if (resumed && !offline) { showOffline(); later(OFFLINE_RETRY_MS) } }
-            }
+            // its own thread: up to 15 s of looking must not hold up the io queue (apps, Watch Next, the inbox)
+            if (base != null && hasOffline()) Thread {
+                val there = WakeRules.reachableWithin({ reachable(base) }, { Thread.sleep(it) }, { android.os.SystemClock.elapsedRealtime() },
+                    { resumed && !offline })
+                if (!there) main.post { if (resumed && !offline) { showOffline(); later(WakeRules.OFFLINE_SOON_MS) } }
+            }.start()
         } else if (offline || fallback != null) connect()
         if (appCache == null) io.execute { warmApps() }   // otherwise the package receiver below keeps the list fresh
         io.execute { watchNextCache = readWatchNext().toString() }   // off the page's thread: TV.watchNext() answers from here

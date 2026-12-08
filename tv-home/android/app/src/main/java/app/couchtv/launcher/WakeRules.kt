@@ -13,6 +13,28 @@ package app.couchtv.launcher
  * The same rules are in the on-TV app (dev.couchtv.ontv.WakeRules); keep the two in step.
  */
 object WakeRules {
+    /**
+     * Option B, the home coming back on screen (a wake from standby, or back from an app): is the computer still there?
+     * A TV's Wi-Fi is often not back for some seconds after a wake, so one failed look is not "the computer is off".
+     * Before, one look of about 1 second swapped the working home for the saved copy (Couch original, "The home computer
+     * isn't answering", no shows) and looked again only a minute later (a Toshiba, 8 Dec 2026, the computer on all the
+     * while). Now it looks again every RESUME_GAP_MS for up to RESUME_WAIT_MS, and stops early when it answers or when
+     * keepGoing() says the home is no longer on screen.
+     */
+    const val RESUME_WAIT_MS = 15_000L
+    const val RESUME_GAP_MS = 1_500L
+    /** After the saved copy did take over at a wake: the first look for the computer again (then the usual minute). */
+    const val OFFLINE_SOON_MS = 5_000L
+    fun reachableWithin(check: () -> Boolean, sleep: (Long) -> Unit, now: () -> Long, keepGoing: () -> Boolean = { true },
+                        waitMs: Long = RESUME_WAIT_MS, gapMs: Long = RESUME_GAP_MS): Boolean {
+        val end = now() + waitMs
+        while (true) {
+            if (check()) return true
+            if (!keepGoing() || now() + gapMs > end) return false
+            sleep(gapMs)
+        }
+    }
+
     /** What was in front. UNKNOWN: nothing says (no usage access, no watch). */
     enum class Front { OURS, STOCK_HOME, INPUT, OTHER, UNKNOWN }
 

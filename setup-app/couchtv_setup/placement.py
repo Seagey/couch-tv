@@ -40,5 +40,16 @@ def needs_move(path=None, platform=None, home=None, disk_image=None):
     return p.startswith(down)
 
 
+TEMP_PARTS = ("/AppTranslocation/", "/private/var/folders/", "/var/folders/", "/private/tmp/", "/tmp/")
+
+
+def temporary(path):
+    """True when a program path is a copy that goes away: macOS's translocated copy, or a temporary folder (an unpacked zip
+    in /var/folders or /tmp). A login item must never point there (8 Dec 2026: a signing check's unpacked copy started the
+    Helper, the Helper wrote its own path into the login item, and the next login found nothing to start)."""
+    p = str(path or "")
+    return any(p.startswith(t) or (t == "/AppTranslocation/" and t in p) for t in TEMP_PARTS)
+
+
 def info(path=None, platform=None, home=None):
     return {"move": needs_move(path, platform, home), "line": LINE}

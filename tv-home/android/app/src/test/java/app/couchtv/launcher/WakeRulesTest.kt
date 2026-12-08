@@ -473,4 +473,36 @@ class WakeRulesTest {
         assertFalse(WakeRules.showsGetSetup(WakeRules.switchOnLine(means(), true, enabled = false)))
         assertFalse(WakeRules.showsGetSetup(""))
     }
+
+    // ---- option B after a wake: the Wi-Fi is not back yet, the computer is on (a Toshiba, 8 Dec 2026)
+    private class Clock { var t = 0L; var looks = 0 }
+    private fun look(c: Clock, answersAtMs: Long?, keepGoing: () -> Boolean = { true }, waitMs: Long = WakeRules.RESUME_WAIT_MS) =
+        WakeRules.reachableWithin({ c.looks++; c.t += 1_200; answersAtMs != null && c.t >= answersAtMs }, { c.t += it }, { c.t }, keepGoing, waitMs)
+
+    @Test fun aComputerThatAnswersAtOnceIsLookedForOnce() {
+        val c = Clock()
+        assertTrue(look(c, 0))
+        assertEquals(1, c.looks)
+    }
+    @Test fun wiFiBackAfterSomeSecondsKeepsTheHomeAndItsDesign() {
+        // before: one look, then the saved copy (Couch original, "The home computer isn't answering") for a minute
+        val c = Clock()
+        assertTrue(look(c, 8_000))
+        assertTrue(c.looks in 3..5)
+        assertTrue(c.t < WakeRules.RESUME_WAIT_MS)
+    }
+    @Test fun aComputerThatIsReallyOffGivesUpWithinTheWait() {
+        val c = Clock()
+        assertFalse(look(c, null))
+        assertTrue("gave up at ${c.t}", c.t <= WakeRules.RESUME_WAIT_MS + 1_200)
+        assertTrue(c.looks >= 5)
+    }
+    @Test fun stopsLookingWhenTheHomeIsNoLongerOnScreen() {
+        val c = Clock()
+        assertFalse(look(c, null, keepGoing = { c.looks < 2 }))
+        assertEquals(2, c.looks)
+    }
+    @Test fun theFirstLookAgainAfterTheSavedCopyIsSoon() {
+        assertTrue(WakeRules.OFFLINE_SOON_MS <= 10_000)
+    }
 }
