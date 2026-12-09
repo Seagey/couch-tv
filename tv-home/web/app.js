@@ -9983,6 +9983,7 @@
     if (kidsOn()) { okReset(); if (window.KidsMode.key(e)) e.preventDefault(); return; }
     if (idlePhotoInput(e)) return;
     if (typingKey(e)) return;   // typing a place or a name: the keys belong to the text box
+    if (zone === "remind" && window.Reminders && window.Reminders.typingKey(e)) return;   // typing a reminder (#407)
     if (isOk(e)) {
       e.preventDefault();
       // a held key repeating: Android's long press. The hold happens now (an ADB long press sends the
@@ -11065,8 +11066,8 @@
     // the Connect 10 pool's readings, or an action's answer (AccountLink.kt pool), lane C
     accountPool: function (raw) { poolAnswer(raw); },
     // words typed on the phone remote (Type on the TV) when the TV app cannot press keys (the on-TV app
-    // with no ADB): they go into the typing box Home settings has open, at the cursor. False: no box open.
-    typeText: function (s) { return typeIn(s); },
+    // with no ADB): they go into the typing box Home settings or Reminders has open, at the cursor. False: no box open.
+    typeText: function (s) { return typeIn(s) || (zone === "remind" && !!window.Reminders && window.Reminders.typeIn(s)); },
     // At home from the phone's Home settings page (the on-TV app's /setup), handed in by the app
     atHomeRead: function () { return atHomeView(); },
     atHomeEdit: function (e) { return atHomeEdit(e); },

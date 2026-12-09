@@ -528,6 +528,14 @@ html.who-gentle.scene-fog .mood:not(.dark) .mood-hi { text-shadow: 0 0 0.5rem rg
 .rem-cal .rem-d.past { opacity: 0.3; }
 .rem-cal .rem-d.today { box-shadow: inset 0 0 0 0.125rem currentColor; }
 .rem-cal .rem-d.sel { background: #0a84ff; color: #fff; }
+/* typing a reminder (#407): the box sits under the row that opened it */
+.rem-type { margin: 0.5rem 0 0.75rem; padding: 0.875rem 1.5rem 1rem; border-radius: 1.25rem; background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 0.1875rem #fff; }
+.rem-type-label { display: block; margin-bottom: 0.25rem; font-size: 1.3125rem; line-height: 1.75rem; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.rem-type input { width: 100%; border: 0; outline: 0; background: transparent; color: #fff; font: inherit; font-size: 1.75rem; line-height: 2.5rem; font-weight: 600; caret-color: #0a84ff; }
+.rem-again { margin: 0.5rem 0 0; }
+.rem-again .rem-btn { font-size: 1.25rem; line-height: 1.75rem; padding: 0.5rem 1.25rem; }
+.rem-erow.focus .rem-again .rem-btn { background: rgba(21, 18, 26, 0.08); }
+.rem-erow.focus .rem-again .rem-btn.focus { background: #0a84ff; color: #fff; }
 .rem-due { text-align: center; }
 .rem-due .rem-save { justify-content: center; }
 .rem-bell { display: inline-flex; align-items: center; justify-content: center; width: 5rem; height: 5rem; margin-bottom: 0.75rem; border-radius: 50%; background: rgba(255, 179, 64, 0.22); color: #ffb340; }
