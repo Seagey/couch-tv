@@ -53,6 +53,9 @@
   function px(n) { return Math.round(n) + "px"; }
   function stop(el, act, arg, name) { el.setAttribute("data-act", act); if (arg !== undefined) el.setAttribute("data-arg", String(arg)); if (name) el.setAttribute("data-name", String(name)); return el; }
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  // The widget's edge, both sides together, for the room inside its box: 0 with no box (the content fills it),
+  // 16 (8 px a side) in a box. one() sets b.edge; 48 (the old 24 px a side) when a box carries none.
+  function ed(b) { return b && typeof b.edge === "number" ? b.edge : 48; }
 
   // colours: only ones design.js let through, or our own
   function rgbOf(c) {
@@ -1236,13 +1239,13 @@
       while (root.lastChild && root.lastChild.className !== "cw-bg") root.removeChild(root.lastChild);
       if (wide) {
         // a face each, the city and its time under it (12 or 24 hour as set); a heading of its own above them
-        var hd = ownHead ? fitLab(root, "clock", heading, b.w - 48) : null, fw = 0;
+        var hd = ownHead ? fitLab(root, "clock", heading, b.w - ed(b)) : null, fw = 0;
         // as many faces as their names fit across at 23 px or more, in the order picked
-        for (var kk = cities.length; kk >= 1; kk--) { fw = (b.w - 48) / kk - 16; if (kk === 1 || cities.slice(0, kk).every(function (tz) { return fitPxText(name(tz), fw, 25, 1, 650, famOf(root)); })) break; }
+        for (var kk = cities.length; kk >= 1; kk--) { fw = (b.w - ed(b)) / kk - 16; if (kk === 1 || cities.slice(0, kk).every(function (tz) { return fitPxText(name(tz), fw, 25, 1, 650, famOf(root)); })) break; }
         cities = cities.slice(0, kk);
         var faces = cities.map(function (tz) {
           var t = tzTime(tz) || { h: 0, m: 0 }, s = Math.max(48, Math.min(b.h - (hd ? 200 : 150), 170, fw)), night = t.h >= 18 || t.h < 6, fg = night ? "#fff" : "#111";
-          return E("div", "cw-col", "align-items:center;min-width:0;flex:0 1 " + px((b.w - 48) / cities.length), [svg("0 0 100 100", s, s, [S("circle", { cx: 50, cy: 50, r: 48, fill: night ? "#1c1c1f" : "#f4f4f2" }),
+          return E("div", "cw-col", "align-items:center;min-width:0;flex:0 1 " + px((b.w - ed(b)) / cities.length), [svg("0 0 100 100", s, s, [S("circle", { cx: 50, cy: 50, r: 48, fill: night ? "#1c1c1f" : "#f4f4f2" }),
             S("line", { x1: 50, y1: 50, x2: 50, y2: 27, stroke: fg, "stroke-width": 5, "stroke-linecap": "round", transform: "rotate(" + ((t.h % 12) * 30 + t.m / 2) + " 50 50)" }),
             S("line", { x1: 50, y1: 50, x2: 50, y2: 13, stroke: fg, "stroke-width": 3.4, "stroke-linecap": "round", transform: "rotate(" + t.m * 6 + " 50 50)" }),
             S("circle", { cx: 50, cy: 50, r: 3.5, fill: "#ff9f0a" })]), fitWords(root, name(tz), fw, 25, 1, 650, "color:var(--ink);margin-top:10px;text-align:center"),
@@ -1252,7 +1255,7 @@
         return;
       }
       // the cities spread from under the heading to the bottom, so the whole sits in the middle
-      var wcr = wcCities(root, wc, cities, b.w - 48, Math.max(60, b.h - 48 - 40 - 18));
+      var wcr = wcCities(root, wc, cities, b.w - ed(b), Math.max(60, b.h - ed(b) - 40 - 18));
       add(root, [lab("clock", heading), E("div", wcr.nodes.length === 1 ? "cw-col" : "cw-col cw-grow", "justify-content:space-between;margin-top:18px", wcr.nodes)]);
       if (wcr.nodes.length === 1) root.style.justifyContent = "center";   // one city: the heading and it together in the middle
     };
@@ -1351,8 +1354,8 @@
     var bare = root.classList.contains("cw-bare");
     add(root, E("div", "cw-col", "height:100%;justify-content:center;text-align:" + align + (bare ? ";text-shadow:0 2px 18px rgba(0,0,0,.35)" : ""), lines.map(function (l, i) {
       // as big as the line fits across (Inter is about .56em a letter), else on two lines at 24 px
-      var want = i ? Math.max(24, fs * 0.66) : fs, fit = (b.w - 48) / (l.length * 0.56), f = Math.max(24, Math.min(want, fit)), wrap = fit < 24 && b.h >= 120;
-      var keep = Math.max(2, Math.floor((b.h - 48) / lines.length / (f * 1.15)));
+      var want = i ? Math.max(24, fs * 0.66) : fs, fit = (b.w - ed(b)) / (l.length * 0.56), f = Math.max(24, Math.min(want, fit)), wrap = fit < 24 && b.h >= 120;
+      var keep = Math.max(2, Math.floor((b.h - ed(b)) / lines.length / (f * 1.15)));
       return E("div", i ? "cw-dim" : "", "font-size:" + px(f) + ";font-weight:" + (i ? 560 : 620) + ";letter-spacing:-.01em;line-height:1.15;" + (wrap ? "display:-webkit-box;-webkit-line-clamp:" + keep + ";-webkit-box-orient:vertical;overflow:hidden" : "white-space:nowrap;overflow:hidden;text-overflow:ellipsis") + (i ? ";margin-top:6px" : ""), [l]);
     })));
   };
@@ -1401,11 +1404,11 @@
       var own = timerOwn(o, env);
       if (!t && env.demo) t = { end: Date.now() + 668000, total: 1080000, label: own.label || "Pizza", demo: 1 };
       // wide: the ring beside the time, only when the time still has room beside it at 30 px or more
-      var wide = b.w > b.h * 1.6 && (b.w - 48 - (b.h - 48) - 24) / (5 * 0.62) >= 30, s = Math.min(wide ? b.h : b.w, b.h) - 48;
+      var wide = b.w > b.h * 1.6 && (b.w - ed(b) - (b.h - ed(b)) - 24) / (5 * 0.62) >= 30, s = Math.min(wide ? b.h : b.w, b.h) - 48;
       if (!t) {
         // the widget's own name and Quick start, so OK does what it says
         var l1 = own.label ? own.label : "No timer", l2 = own.minutes ? tl("OK starts {time}", { time: minWordsShort(own.minutes) }) : "OK to start one";
-        var small = b.w < 300, tw = wide ? b.w - 48 - 56 - 20 : b.w - (small ? 28 : 48);
+        var small = b.w < 300, tw = wide ? b.w - ed(b) - 56 - 20 : b.w - (small ? 28 : 48);
         if (small) root.style.padding = "14px";
         var big1 = wide ? 29 : small ? 25 : 29, w1 = fitWords(root, l1, tw, big1, 1, 700, "color:var(--ink)") || fitWords(root, l1, tw, 24, 2, 700, "color:var(--ink)");
         var w2 = fitWords(root, l2, tw, 23, 1, 500) || fitWords(root, l2, tw, 23, 2, 500);
@@ -1420,7 +1423,7 @@
       var fs = clamp(s * (words.length > 5 ? 0.17 : 0.21), 26, 110);
       var label = E("div", "cw-t23 cw-ell", "max-width:" + px(s * 0.78) + (done ? ";color:#ff453a;font-weight:700" : ""), [t.label]);
       if (wide) {
-        add(root, E("div", "cw-row", "height:100%", [ring(s, frac, null, done), E("div", "cw-col", "margin-left:24px;min-width:0", [E("div", "cw-big", "white-space:nowrap;font-size:" + px(Math.min(clamp(b.h * 0.42, 40, 96), (b.w - 48 - s - 24) / (words.length * 0.62))), [words]), label])]));
+        add(root, E("div", "cw-row", "height:100%", [ring(s, frac, null, done), E("div", "cw-col", "margin-left:24px;min-width:0", [E("div", "cw-big", "white-space:nowrap;font-size:" + px(Math.min(clamp(b.h * 0.42, 40, 96), (b.w - ed(b) - s - 24) / (words.length * 0.62))), [words]), label])]));
       } else {
         add(root, E("div", "cw-grow cw-row cw-center", "position:relative", [ring(s, frac, null, done),
           E("div", "", "position:absolute;text-align:center", [E("div", "", "font-size:" + px(fs) + ";font-weight:650;letter-spacing:-.02em" + (done ? ";color:#ff453a" : ""), [words]), s >= 140 ? label : null])]));
@@ -1448,11 +1451,11 @@
       var wn = ownName(o, env);
       if (wn) root.style.padding = "16px";
       add(root, [wn ? E("div", "cw-t23", "color:var(--ink);" + TWO, [wn]) : ic(wxIcon(w.code, w.is_day), 44, rgba(sh.ink, 1), "solid"), E("div", "cw-grow"),
-        E("div", "cw-big", "white-space:nowrap;font-size:" + px(wn ? Math.min(52, fitPx(w.temp + "°", b.w - 36, 52)) : fitPx(w.temp + "°", b.w - 48, 64)), [w.temp + "°"])]);
+        E("div", "cw-big", "white-space:nowrap;font-size:" + px(wn ? Math.min(52, fitPx(w.temp + "°", b.w - 36, 52)) : fitPx(w.temp + "°", b.w - ed(b), 64)), [w.temp + "°"])]);
       return;
     }
     add(root, [q.place === false ? null : E("div", "cw-t29 cw-ell", "font-weight:640", [w.place || "Here"]),
-      E("div", "cw-big", "white-space:nowrap;font-size:" + px(Math.min(tiny ? 72 : large ? Math.min(124, b.h * 0.3) : 92, fitPx(w.temp + "°", b.w - 48, 124))) + ";margin-top:6px", [w.temp + "°"]), E("div", "cw-grow"),
+      E("div", "cw-big", "white-space:nowrap;font-size:" + px(Math.min(tiny ? 72 : large ? Math.min(124, b.h * 0.3) : 92, fitPx(w.temp + "°", b.w - ed(b), 124))) + ";margin-top:6px", [w.temp + "°"]), E("div", "cw-grow"),
       tiny ? null : ic(wxIcon(w.code, w.is_day), 40, rgba(sh.ink, 1), "solid"),
       E("div", "cw-t25 cw-ell", "color:var(--ink);font-weight:600;margin-top:6px", [wxWords(w.code)]),
       q.hilo === false || w.hi === undefined ? null : E("div", "cw-t23", "", [w.ahead ? w.ahead.label + " H:" + w.ahead.hi + "° L:" + w.ahead.lo + "°" : "H:" + w.hi + "° L:" + w.lo + "°"])]);
@@ -1474,18 +1477,18 @@
       var bn = ownName(o, env);
       if (bn) root.style.padding = "16px";
       add(root, [bn ? E("div", "cw-t23", "color:var(--ink);" + TWO, [bn]) : ic(wxIcon(w.code, w.is_day), 40, rgba(sh.ink, 1), "solid"), E("div", "cw-grow"),
-        E("div", "cw-big", "white-space:nowrap;font-size:" + px(bn ? Math.min(52, fitPx(w.temp + "°", b.w - 36, 52)) : Math.min(clamp(b.w * 0.4, 56, 80), fitPx(w.temp + "°", b.w - 48, 80))) + ";letter-spacing:-.05em", [w.temp + "°"])]);
+        E("div", "cw-big", "white-space:nowrap;font-size:" + px(bn ? Math.min(52, fitPx(w.temp + "°", b.w - 36, 52)) : Math.min(clamp(b.w * 0.4, 56, 80), fitPx(w.temp + "°", b.w - ed(b), 80))) + ";letter-spacing:-.05em", [w.temp + "°"])]);
       return;
     }
     var fs = Math.min(b.h * 0.52, b.w * 0.44), ah = w.ahead;
-    fs = Math.min(fs, fitPx(w.temp + "°", b.w - 48, fs));   // a minus sign (-23°) still fits across the box
+    fs = Math.min(fs, fitPx(w.temp + "°", b.w - ed(b), fs));   // a minus sign (-23°) still fits across the box
     // in the evening the line under the number looks ahead: tomorrow's sky and top, not today's past one
     var words = ah ? E("div", "cw-col", "margin-top:6px", [E("div", "cw-t29 cw-ell", "font-weight:680", [ah.label + (ah.hi !== undefined ? ", top of " + ah.hi + "°" : "")]),
       b.h >= 300 ? E("div", "cw-t23 cw-ell cw-ahead", "", [wxWords(ah.code)]) : null])
       : E("div", "cw-t29 cw-ell", "font-weight:680;margin-top:6px", [wxWords(w.code) + (w.hi !== undefined && b.w >= 400 ? ", top of " + w.hi + "°" : "")]);
     if (ah) fs = Math.min(fs, b.h * 0.42);
     // any size: the number never pushes the line under it out of a short wide box (the icon grows with the width)
-    fs = Math.max(40, Math.min(fs, (b.h - 48 - clamp(b.w / 6, 44, 80) - (ah && b.h >= 300 ? 76 : 44)) / 0.92));
+    fs = Math.max(40, Math.min(fs, (b.h - ed(b) - clamp(b.w / 6, 44, 80) - (ah && b.h >= 300 ? 76 : 44)) / 0.92));
     add(root, [E("div", "cw-row cw-sp", "", [o.opts && o.opts.place === false ? E("span") : E("div", "cw-t29 cw-ell", "font-weight:700", [w.place || "Here"]), ic(wxIcon(w.code, w.is_day), clamp(b.w / 6, 44, 80), rgba(sh.ink, 1), "solid")]),
       E("div", "cw-grow"), E("div", "cw-big", "font-size:" + px(fs) + ";letter-spacing:-.06em", [w.temp + "°"]), words]);
   };
@@ -1493,12 +1496,12 @@
     var w = weather(env, o);
     if (!w) return noWx(root, b, env, o);
     if (!w.hourly) return empty(root, b, "clock", "The hourly forecast is on its way", "");
-    var n = hoursN(o, env, clamp(Math.floor((b.w - 48) / 110), 3, w.hourly.length), Math.floor((b.w - 48) / 72), w.hourly.length), ink = rgba(sh.ink, 1);
+    var n = hoursN(o, env, clamp(Math.floor((b.w - ed(b)) / 110), 3, w.hourly.length), Math.floor((b.w - ed(b)) / 72), w.hourly.length), ink = rgba(sh.ink, 1);
     var next = w.hourly.slice(1).filter(function (h) { return h[1] >= 51; })[0];
     // under 600 wide the place has a line of its own, and the sky's words keep their room
     var hn2 = b.w < 600, plc = E("div", "cw-t29 cw-ell", "font-weight:640", [w.place || "Here"]);
     add(root, [hn2 ? plc : null, E("div", "cw-row cw-sp", "", [E("div", "", hn2 ? "min-width:0;flex:1 1 0" : "min-width:0;flex:0 1 auto", [hn2 ? null : plc, E("div", "cw-big", "font-size:72px;margin-top:4px", [w.temp + "°"])]),
-      E("div", "cw-col", "text-align:right;align-items:flex-end;min-width:0;max-width:55%;margin-left:16px;flex:" + (hn2 ? "none" : "0 1 auto"), [ic(wxIcon(w.code, w.is_day), 44, ink, "solid"), E("div", "cw-t25 cw-ell", "color:var(--ink);font-weight:600", [next ? skyFrom(root, next[1], next[0], (b.w - 48) * 0.55 - 24) : wxWords(w.code)]), w.hi !== undefined ? E("div", "cw-t23 cw-ell", "", ["H:" + w.hi + "° L:" + w.lo + "°"]) : null])]),
+      E("div", "cw-col", "text-align:right;align-items:flex-end;min-width:0;max-width:55%;margin-left:16px;flex:" + (hn2 ? "none" : "0 1 auto"), [ic(wxIcon(w.code, w.is_day), 44, ink, "solid"), E("div", "cw-t25 cw-ell", "color:var(--ink);font-weight:600", [next ? skyFrom(root, next[1], next[0], (b.w - ed(b)) * 0.55 - 24) : wxWords(w.code)]), w.hi !== undefined ? E("div", "cw-t23 cw-ell", "", ["H:" + w.hi + "° L:" + w.lo + "°"]) : null])]),
       E("div", "cw-grow"),
       E("div", "cw-row cw-sp", "border-top:1.5px solid rgba(255,255,255,.25);padding-top:16px", w.hourly.slice(0, n).map(function (h) {
         return E("div", "cw-col", "align-items:center", [E("div", "cw-t23", "color:var(--ink)", [h[0]]), E("div", "", "margin:8px 0", [ic(wxIcon(h[1], !h[3]), 36, ink, "solid")]), E("div", "", "font-size:27px;font-weight:650", [h[2] + "°"])]);
@@ -1548,7 +1551,7 @@
       E("div", "cw-row cw-sp", "", [E("div", "cw-t29", "", ["↑ " + s.rise]), b.w >= 300 ? E("div", "cw-t29", "", ["↓ " + s.set]) : null])]);
   };
   R.moon = function (root, o, b, env) {
-    var m = moon(now()), r = 44, f = m.f, s = Math.max(60, Math.min(b.w - 48, b.h - 150) * 0.85), flip = moonSouth(o, env) ? MIRROR : "";
+    var m = moon(now()), r = 44, f = m.f, s = Math.max(60, Math.min(b.w - ed(b), b.h - 150) * 0.85), flip = moonSouth(o, env) ? MIRROR : "";
     // the lit part: a half disc and an ellipse whose width follows the phase
     var waxing = f < 0.5, k = Math.cos(f * 2 * Math.PI), ex = Math.abs(k) * r;
     var lit = S("path", { d: "M50 6 A44 44 0 0 " + (waxing ? 1 : 0) + " 50 94 A" + ex + " 44 0 0 " + ((waxing ? k > 0 : k < 0) ? 0 : 1) + " 50 6Z", fill: "#f2efe6" });
@@ -1759,7 +1762,7 @@
   R.keeprow = function (root, o, b, env) {
     var list = showsFor(o, env);
     if (!list.length) return noShows(root, b, env);
-    var q = op(o), labelH = q.label === "" || b.h < 220 ? 0 : 50, gap = 28, n = clamp(q.shows || Math.floor((b.w + gap) / 380), 1, Math.min(5, list.length, Math.max(1, Math.floor((b.w + gap) / 260)))), cw = Math.floor((b.w - 48 - (n - 1) * gap) / n);   // inside the padding
+    var q = op(o), labelH = q.label === "" || b.h < 220 ? 0 : 50, gap = 28, n = clamp(q.shows || Math.floor((b.w + gap) / 380), 1, Math.min(5, list.length, Math.max(1, Math.floor((b.w + gap) / 260)))), cw = Math.floor((b.w - ed(b) - (n - 1) * gap) / n);   // inside the padding
     add(root, [labelH ? E("div", "cw-lab", "color:var(--ink);margin-bottom:16px;text-shadow:0 2px 12px rgba(0,0,0,.3)", [q.label || (list[0].owner ? tl("{name} is watching", { name: list[0].owner }) : "Keep watching")]) : null,
       E("div", "cw-row", "flex:1;align-items:stretch;min-height:0", list.slice(0, n).map(function (s, i) {
         var p = E("div", "cw-poster", "width:" + px(cw) + ";flex:none;" + (i ? "margin-left:" + gap + "px;" : "") + (s.art ? "background-image:" + cssImg(s.art) : ""), [E("div", "cap", "", [
@@ -1843,7 +1846,7 @@
       if (!env.demo && dataOf(env).bridge === false && !dataOf(env).watchNext && !(dataOf(env).household || []).some(function (p) { return p.shows && p.shows.length; })) { soon(root, b, "favourite", "picks"); return; }
       return webEmpty(root, b, "favourite", "No picks yet", "Shows anyone at home starts on this TV make picks here", "No picks yet");
     }
-    var gap = 20, n = clamp(Math.floor((b.w - 48 + gap) / 220), 1, list.length), pw = Math.floor((b.w - 48 - (n - 1) * gap) / n);
+    var gap = 20, n = clamp(Math.floor((b.w - ed(b) + gap) / 220), 1, list.length), pw = Math.floor((b.w - ed(b) - (n - 1) * gap) / n);
     webBody(root, a, [webHead("favourite", op(o).label || "Picks for you", a), E("div", "cw-row", "flex:1;min-height:0;margin-top:14px;align-items:stretch;justify-content:" + jc(a), list.slice(0, n).map(function (p, i) {
       var cap = E("div", "", "position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.82));text-align:" + a, [
         fitT(E("div", "", WRAP + "font-size:25px;line-height:1.2;color:#fff;font-weight:700", [p.title])), dropT(fitT(E("div", "", WRAP + "font-size:23px;line-height:1.2;color:rgba(255,255,255,.86);margin-top:2px", [p.why])), 3)]);
@@ -1922,12 +1925,12 @@
     var label = q.label ? E("div", "cw-lab", "margin-bottom:12px", [q.label]) : null;
     if (b.w < 300 && b.h < 300) {
       // a Tile: four tiny icons, OK opens the folder full screen (like iOS)
-      var mini = list.slice(0, 4), s = Math.floor((Math.min(b.w, b.h) - 48 - 12) / 2);
+      var mini = list.slice(0, 4), s = Math.floor((Math.min(b.w, b.h) - ed(b) - 12) / 2);
       add(root, E("div", "cw-grow", "display:flex;flex-wrap:wrap;align-content:center;justify-content:center", mini.map(function (p) { var n = appNode(p, s, env); n.removeAttribute("data-act"); n.style.margin = "3px"; n.classList.add("cw-mini"); return n; })));
       stop(root, "detail", "folder", q.label || "Apps");
       return;
     }
-    var inner = b.w > 0 ? { w: b.w - 48, h: b.h - 48 } : b, top = label ? 50 : 0, fixed = colsOf(o, env);
+    var inner = b.w > 0 ? { w: b.w - ed(b), h: b.h - ed(b) } : b, top = label ? 50 : 0, fixed = colsOf(o, env);
     var cols = fixed || bestCols(list.length, inner, top).cols;
     // a short box (2 high) where the name above leaves the apps tiny: the name goes (it shows on OK, in
     // the folder layer) so the apps get the whole height, one row or stacked, whichever is bigger
@@ -1979,7 +1982,7 @@
     if (!list.length) return noApps(root, b, (q.apps || []).length);
     // sized in the box inside the padding; Apps across, then as many rows as fit (at least 72 px an app),
     // more across when the rows would not fit
-    var W0 = Math.max(1, b.w - 48), H0 = Math.max(1, b.h - 48), names = setting(o, env, "names") !== false && !(small && (colsOf(o, env) || 2) > 2);   // a small grid across three or four has no room for a name under each
+    var W0 = Math.max(1, b.w - ed(b)), H0 = Math.max(1, b.h - ed(b)), names = setting(o, env, "names") !== false && !(small && (colsOf(o, env) || 2) > 2);   // a small grid across three or four has no room for a name under each
     var gx = 40, gy = H0 < 400 ? 16 : 40, nameH = names ? 52 : 0, maxRows = Math.max(1, Math.floor(H0 / (72 + gy + nameH)));
     var size = function (c) { var r = Math.ceil(list.length / c); return Math.floor(Math.min((W0 - c * gx) / c, (H0 - r * gy - r * nameH) / r)); };
     var cols = small ? colsOf(o, env) || 2 : colsOf(o, env);
@@ -2031,12 +2034,12 @@
       stop(root, "detail", "player", m.title);
       return;
     }
-    var wide = b.w > b.h * 1.4, s = wide ? b.h - 48 : Math.min(b.w - 48, b.h * 0.55), big = b.w > 900;
+    var wide = b.w > b.h * 1.4, s = wide ? b.h - ed(b) : Math.min(b.w - ed(b), b.h * 0.55), big = b.w > 900;
     var art = E("div", "", "width:" + px(s) + ";height:" + px(s) + ";border-radius:24px;background:#333 center/cover;flex:none;box-shadow:0 14px 40px rgba(0,0,0,.35);" + (m.art ? "background-image:" + cssImg(m.art) : ""));
     var btn = function (name, sz) { return E("div", "", "padding:10px;border-radius:50%;display:flex", [ic(name, sz, "currentColor", "solid")]); };
     var pct = m.dur ? clamp(m.pos / m.dur, 0, 1) : 0.38;
     // any size: a short wide box (one row of tiles tall) has the song and the artist only, a bit smaller
-    var infoW = wide ? Math.min(b.w - 48 - s - 30, Math.max(260, (b.w - 48 - s - 30) * 0.6)) : b.w - 48, short = wide && b.h < 240;
+    var infoW = wide ? Math.min(b.w - ed(b) - s - 30, Math.max(260, (b.w - ed(b) - s - 30) * 0.6)) : b.w - ed(b), short = wide && b.h < 240;
     var info = E("div", "cw-col", "min-width:0;" + (wide ? "flex:0 1 auto;margin-left:30px;" + (short ? "max-width:" : "width:") + px(infoW) : "flex:1") + (short ? ";justify-content:center" : ""), [
       short ? null : E("div", "cw-lab", "", [m.app ? appIcon(m.app, 34, env) : ic("music", 30), m.source || "Now playing"]),
       E("div", "cw-ell", "margin-top:" + (short ? 0 : 10) + "px;font-size:" + px(short ? 32 : big ? 64 : 38) + ";font-weight:760;letter-spacing:-.02em;line-height:1.1", [m.title]),
@@ -2146,7 +2149,7 @@
     if (root.classList.contains("cw-photo")) { root.classList.remove("cw-photo"); root.classList.add("cw-glass"); if (!(root.firstChild && root.firstChild.className === "cw-bg")) root.insertBefore(E("div", "cw-bg"), root.firstChild); }
     soon(root, b, iconName, kind);
     var e1 = root.querySelector(".cw-e1"), tiny = b.w < 300 && b.h < 300, strip = b.h < 200 && b.w >= 300;
-    var room = strip ? b.w - 48 - 58 : b.w - 48, lines = strip ? 2 : tiny ? 2 : 3;
+    var room = strip ? b.w - ed(b) - 58 : b.w - ed(b), lines = strip ? 2 : tiny ? 2 : 3;
     if (e1 && !fitPxText(e1.textContent, room, tiny ? 24 : 29, lines, 680, famOf(root))) e1.textContent = "Set up first";
     var e2 = root.querySelector(".cw-e2");
     if (e2 && !fitPxText(e2.textContent, room, 24, 3, 560, famOf(root))) e2.parentNode.removeChild(e2);
@@ -2154,7 +2157,7 @@
   }
   function haWait(root, b, o, iconName, title, line) {
     alignRoot(root, alignOf(o));
-    add(root, [fitLab(root, iconName, title, b.w - 48), E("div", "cw-grow"), fitWords(root, line, b.w - 48, 25, 3, 560, "color:var(--sub)") || fitWords(root, "Checking", b.w - 48, 25, 1, 560)]);
+    add(root, [fitLab(root, iconName, title, b.w - ed(b)), E("div", "cw-grow"), fitWords(root, line, b.w - ed(b), 25, 3, 560, "color:var(--sub)") || fitWords(root, "Checking", b.w - ed(b), 25, 1, 560)]);
   }
 
   // a cover: only a picture from Spotify's own picture host (or the designer's demo pictures)
@@ -2228,7 +2231,7 @@
   }
   function apGroupLine(a) { var sel = (a.selected || []).slice(0, 6); return sel.length ? sel.join(", ") : "Pick speakers"; }
   R.speakers = function (root, o, b, env) {
-    var ha = haOf(env, o), info = ha.info || {}, al = alignOf(o), W = b.w - 48, ap = airplayOf(env);
+    var ha = haOf(env, o), info = ha.info || {}, al = alignOf(o), W = b.w - ed(b), ap = airplayOf(env);
     var haOn = env.demo ? !ap : !!(info.speakers && info.speakers.length);   // the designer shows one kind at a time
     if (!haOn && !(ap && ap.speakers.length)) return soonFit(root, b, "speakers", "speakers");
     var list = haOn ? speakersOf(env, o) : [], title = op(o).label || "Speakers";
@@ -2333,12 +2336,12 @@
     if (b.w < 300 && b.h < 300) {
       // a tile: the room, its temperature now, and whether it is on
       // the room's name whole: one line, else two (then the number is smaller so all of it fits)
-      var nm1 = fitWords(root, r.name || "Aircon", b.w - 48 - 30, 23, 1, 700, "color:var(--ink);min-width:0"), nmA = nm1 || fitWords(root, r.name || "Aircon", b.w - 48 - 30, 23, 2, 700, "color:var(--ink);min-width:0");
+      var nm1 = fitWords(root, r.name || "Aircon", b.w - ed(b) - 30, 23, 1, 700, "color:var(--ink);min-width:0"), nmA = nm1 || fitWords(root, r.name || "Aircon", b.w - ed(b) - 30, 23, 2, 700, "color:var(--ink);min-width:0");
       add(root, [E("div", "cw-row cw-sp", "align-items:flex-start", [nmA, dot]), E("div", "cw-grow"),
         E("div", "cw-big", "font-size:" + px(nm1 ? clamp(b.w * 0.36, 44, 64) : 40), [r.current != null ? Math.round(tconv(r.current, r, env)) + "°" : tdeg(r.target, r, env)]), E("div", "cw-t23 cw-ell", "", [on ? roomMode(r) + " " + tdeg(r.target, r, env) : "Off"])]);
     } else if (b.h < 200) {
       // a wide tile: the room and its mode beside the set temperature
-      add(root, E("div", "cw-row", "height:100%;width:100%;justify-content:center", [E("div", "cw-col", "flex:0 1 auto;min-width:0", [fitLab(root, "aircon", r.name || "Aircon", b.w - 48 - 140), E("div", "cw-row", "margin-top:8px", [dot, E("span", "cw-t25 cw-ell", "margin-left:12px;color:var(--ink);font-weight:650", [on ? roomMode(r) : "Off"])]),
+      add(root, E("div", "cw-row", "height:100%;width:100%;justify-content:center", [E("div", "cw-col", "flex:0 1 auto;min-width:0", [fitLab(root, "aircon", r.name || "Aircon", b.w - ed(b) - 140), E("div", "cw-row", "margin-top:8px", [dot, E("span", "cw-t25 cw-ell", "margin-left:12px;color:var(--ink);font-weight:650", [on ? roomMode(r) : "Off"])]),
         E("div", "cw-t23 cw-ell", "margin-top:2px", [tl("Now {temp}", { temp: tdeg(r.current, r, env) })])]),
         E("div", "cw-big", "font-size:84px;margin-left:16px;opacity:" + (on ? 1 : 0.55), [tdeg(r.target, r, env)])]));
     } else {
@@ -2346,7 +2349,7 @@
       var wideA = b.w > b.h * 1.3, others = rooms.filter(function (x) { return x !== r; }).slice(0, 4);
       // a large square widget: the other rooms in a row under the dial (a wide one has them beside it)
       var under = !wideA && b.h >= 700 && b.w >= 700 && others.length && setting(o, env, "others") !== false;
-      var s = Math.min(b.h - 130 - (under ? 90 : 0), wideA ? b.w * 0.5 : b.w - 48);
+      var s = Math.min(b.h - 130 - (under ? 90 : 0), wideA ? b.w * 0.5 : b.w - ed(b));
       var chip = function (z, css) { var zo = roomOn(z); return E("div", "cw-chip" + (zo ? " on" : ""), css + (zo ? "background:" + acCol(z, tint) : ""), [zo ? z.name + " " + tdeg(z.target, z, env) : tl("{room} off", { room: z.name })]); };
       root.style.justifyContent = "center";   // any size: the name and the dial together in the middle
       add(root, [E("div", "cw-row cw-sp", "", [lab("aircon", r.name || "Aircon"), E("div", "cw-chip on", "height:44px;font-size:23px;background:" + col + ";color:#1a1406", [on ? roomMode(r) : "Off"])]),
@@ -2373,10 +2376,10 @@
       return;
     }
     // any size: as many columns and rows as the scenes need (no empty rows), so the tiles fill the box
-    var strip = b.h < 200, cols = strip ? Math.max(1, Math.min(list.length, Math.floor((b.w - 28) / 160))) : Math.max(1, Math.min(list.length, b.w < 300 ? 1 : b.w > 500 ? Math.max(3, Math.floor((b.w - 48) / 300)) : 2));
+    var strip = b.h < 200, cols = strip ? Math.max(1, Math.min(list.length, Math.floor((b.w - 28) / 160))) : Math.max(1, Math.min(list.length, b.w < 300 ? 1 : b.w > 500 ? Math.max(3, Math.floor((b.w - ed(b)) / 300)) : 2));
     var rows = strip ? 1 : Math.max(1, Math.min(Math.ceil(list.length / cols), Math.floor((b.h - 70) / 150))), n = Math.min(list.length, cols * rows);
     // whole pixels, so a row of modules never wraps on a rounding
-    var mw = Math.floor((b.w - 48 - 20 * (cols - 1)) / cols), mh = Math.floor(strip ? b.h - 48 : (b.h - 48 - 60 - 20 * (rows - 1)) / rows);
+    var mw = Math.floor((b.w - ed(b) - 20 * (cols - 1)) / cols), mh = Math.floor(strip ? b.h - ed(b) : (b.h - ed(b) - 60 - 20 * (rows - 1)) / rows);
     add(root, [strip ? null : lab("favourite", op(o).label || "Scenes"), E("div", "cw-mods", strip ? "" : "margin-top:8px", list.slice(0, n).map(function (x) {
       var inner = mw - (strip ? 20 : 24), room = mh - (strip ? 24 : 32), icS = strip ? 46 : 58;
       var one = fitWords(root, x[1], inner, 25, 1, 700, "color:inherit"), nm = one || fitWords(root, x[1], inner, 25, 2, 700, "color:inherit");
@@ -2471,7 +2474,7 @@
       tall ? [icon, name, st] : [icon, E("div", "cw-col", "min-width:0;align-items:" + (al === "right" ? "flex-end" : "flex-start") + ";text-align:" + (al === "right" ? "right" : "left"), [name, st])]);
   }
   R.controls = function (root, o, b, env) {
-    var ha = haOf(env, o), info = ha.info || {}, q = op(o), title = q.label || "Control Centre", al = alignOf(o), W = b.w - 48, H = b.h - 48;
+    var ha = haOf(env, o), info = ha.info || {}, q = op(o), title = q.label || "Control Centre", al = alignOf(o), W = b.w - ed(b), H = b.h - ed(b);
     if (!env.demo && !(info.controls && info.controls.length)) return soonFit(root, b, "light", "controls");
     var items = controlsOf(env, o);
     if (!items) return haWait(root, b, o, "home", title, "Checking Home Assistant");
@@ -2514,7 +2517,7 @@
     });
   }
   R.camera = function (root, o, b, env) {
-    var ha = haOf(env, o), info = ha.info || {}, q = op(o), cams = info.cameras || [], al = alignOf(o), W = b.w - 48;
+    var ha = haOf(env, o), info = ha.info || {}, q = op(o), cams = info.cameras || [], al = alignOf(o), W = b.w - ed(b);
     if (!env.demo && !cams.length) return soonFit(root, b, "camera", "camera");
     var want = setting(o, env, "cam"), cam = cams.filter(function (c) { return c.entity === want; })[0] || cams[0], name = devName(o, env, cam.entity === want ? "cam" : null, cam.name, "Camera");
     var src = env.demo ? demoImg("dog") : (ha.stills || {})[cam.entity];
@@ -2538,7 +2541,7 @@
     return [fmt12(d), "Last ring " + day, day.charAt(0).toUpperCase() + day.slice(1)];
   }
   R.doorbell = function (root, o, b, env) {
-    var ha = haOf(env), info = ha.info || {}, al = alignOf(o), W = b.w - 48, H = b.h - 48;
+    var ha = haOf(env), info = ha.info || {}, al = alignOf(o), W = b.w - ed(b), H = b.h - ed(b);
     if (!env.demo && !info.doorbell) return soonFit(root, b, "doorbell", "doorbell");
     var bell = ha.bell, name = devName(o, env, null, bell && bell.name, "Doorbell");
     var words = !bell ? ["Checking", "Home Assistant", "Checking"] : !bell.ok ? ["Not answering", "Home Assistant", "Home Assistant"] : bell.ringing ? ["Ringing now", name, "At the door"] : bell.at ? ringWords(bell.at) : ["No ring", "Not this week", "This week"];
@@ -2578,7 +2581,7 @@
     }));
   }
   R.energy = function (root, o, b, env) {
-    var ha = haOf(env), info = ha.info || {}, e = ha.energy, al = alignOf(o), W = b.w - 48, H = b.h - 48;
+    var ha = haOf(env), info = ha.info || {}, e = ha.energy, al = alignOf(o), W = b.w - ed(b), H = b.h - ed(b);
     if (!env.demo && !info.energy) return soonFit(root, b, "bolt", "energy");
     var name = devName(o, env, null, e && e.name, "Energy");
     if (!e) return haWait(root, b, o, "bolt", name, "Checking Home Assistant");
@@ -2646,7 +2649,7 @@
     return E("div", "cw-row", "flex:none;align-items:baseline;max-width:100%", [fitNum(root, t[0], width - unitW, max), t[1] ? E("span", "cw-t25", "margin-left:8px;white-space:nowrap;flex:none", [t[1]]) : null]);
   }
   R.sensor = function (root, o, b, env) {
-    var p = sensorPick(env, o), al = alignOf(o), W = b.w - 48, H = b.h - 48;
+    var p = sensorPick(env, o), al = alignOf(o), W = b.w - ed(b), H = b.h - ed(b);
     if (!p) return soonFit(root, b, "temperature", "sensor");
     var iconName = SENSOR_ICON[p.s && p.s.cls] || "temperature";
     if (!p.read) return haWait(root, b, o, iconName, p.name, "Checking Home Assistant");
@@ -2743,7 +2746,7 @@
       E("div", "cw-ic", "flex:none;margin-bottom:8px", [ic(p.icon, 32, p.on ? "#1a1406" : "#fff", "solid")]), name, h >= 150 ? st : null]);
   }
   R.pool = function (root, o, b, env) {
-    var p = poolOf(env, o), title = op(o).label || "Pool", al = alignOf(o), W = b.w - 48, H = b.h - 48, c10 = !env.demo && setting(o, env, "via") === "connect10";
+    var p = poolOf(env, o), title = op(o).label || "Pool", al = alignOf(o), W = b.w - ed(b), H = b.h - ed(b), c10 = !env.demo && setting(o, env, "via") === "connect10";
     if (c10) root.setAttribute("data-pool", "c10");   // app.js asks the account for this pool only while one shows
     if (p && p.none) return soonFit(root, b, "pool", "pool");
     if (!p) return haWait(root, b, o, "pool", title, c10 ? "Checking your pool" : "Checking Home Assistant");
@@ -2804,7 +2807,7 @@
     if (!bt.devices || !bt.devices.length) return empty(root, b, "bolt", "No charge to show", "Paired remotes and controllers that report their charge show here");
     var low = +setting(o, env, "low", 20);
     if (!isFinite(low) || low < 5 || low > 50) low = 20;
-    var d = bt.devices.slice(0, b.w < 700 ? 3 : 4).map(function (x) { return [BAT_ICON[x.kind] || "bluetooth", x.name, x.level]; }), R2 = Math.max(96, Math.min((b.w - 48) / d.length - 40, b.h - 190));
+    var d = bt.devices.slice(0, b.w < 700 ? 3 : 4).map(function (x) { return [BAT_ICON[x.kind] || "bluetooth", x.name, x.level]; }), R2 = Math.max(96, Math.min((b.w - ed(b)) / d.length - 40, b.h - 190));
     // the label and the rings as one group in the middle of the box
     root.style.justifyContent = "center";
     add(root, [lab("bolt", op(o).label || "Batteries"), E("div", "cw-row", "justify-content:space-around;margin-top:16px", d.map(function (x) {
@@ -2895,8 +2898,8 @@
     if (tvText) { var q0 = {}; for (var k0 in q) if (Object.prototype.hasOwnProperty.call(q, k0)) q0[k0] = q[k0]; q0.text = tvText; q = q0; }
     if (q.label || q.text) {
       // the words fill what is left under the title, wrapping, as big as they fit (the quote's rule)
-      var room = Math.max(40, b.h - 48 - (q.label ? 52 : 0)), len = Math.max(6, (q.text || "").length);
-      var fs = clamp(Math.min(Math.sqrt((b.w - 48) * room / len / 1.7), room / 1.15), 23, 84);
+      var room = Math.max(40, b.h - ed(b) - (q.label ? 52 : 0)), len = Math.max(6, (q.text || "").length);
+      var fs = clamp(Math.min(Math.sqrt((b.w - ed(b)) * room / len / 1.7), room / 1.15), 23, 84);
       add(root, [q.label ? lab(q.icon || "info", q.label) : null, E("div", "cw-grow"),
         q.text ? E("div", "cw-big", "font-size:" + px(fs) + ";line-height:1.1;letter-spacing:-.01em;white-space:pre-line;overflow-wrap:break-word;min-width:0;max-height:" + px(room) + ";overflow:hidden", [q.text]) : null]);
       return;
@@ -2906,9 +2909,9 @@
     // Live number, picked on this TV by its title: only that card; each in turn otherwise
     var live = env.demo ? "turns" : String(setting(o, env, "live", "turns")), one = cards.filter(function (x) { return String(x.title || "") === live; });
     if (one.length) cards = one;
-    var c = cards[dayIndex(cards.length, 20)], cvWords = String(c.value || "").split(/\s+/), cvFs = Math.min(clamp(b.h / 3.2, 44, 96), fitPx(cvWords.slice().sort(function (x, y) { return y.length - x.length; })[0], b.w - 48, 96));
+    var c = cards[dayIndex(cards.length, 20)], cvWords = String(c.value || "").split(/\s+/), cvFs = Math.min(clamp(b.h / 3.2, 44, 96), fitPx(cvWords.slice().sort(function (x, y) { return y.length - x.length; })[0], b.w - ed(b), 96));
     // on a tile the title takes two lines, so the number gets what is left under it (up to two lines)
-    if (b.w < 300) cvFs = clamp(Math.min(cvFs, (b.h - 48 - 57) / (1.04 * Math.min(2, cvWords.length))), 23, 96);
+    if (b.w < 300) cvFs = clamp(Math.min(cvFs, (b.h - ed(b) - 57) / (1.04 * Math.min(2, cvWords.length))), 23, 96);
     add(root, [b.w < 300 ? E("div", "", "flex:none;max-width:100%;font-size:23px;font-weight:650;color:var(--sub);line-height:1.15;" + lines(2), [String(c.title || "")]) : E("div", "cw-lab", "", [String(c.title || "")]), E("div", "cw-grow"), E("div", "cw-big", "overflow-wrap:anywhere;font-size:" + px(cvFs) + (b.w < 300 ? ";line-height:1.04" : ""), [String(c.value || "")])]);
   };
   // the line for today: your own words (setting text), else one of the kind picked (setting mood)
@@ -2920,7 +2923,7 @@
   R.quote = function (root, o, b, env) {
     var q = quoteOf(o, env || {});
     var text = q.text;
-    var fs = clamp(Math.sqrt((b.w - 48) * (b.h - 48) / Math.max(20, text.length) / 1.6), 28, 64);
+    var fs = clamp(Math.sqrt((b.w - ed(b)) * (b.h - ed(b)) / Math.max(20, text.length) / 1.6), 28, 64);
     add(root, E("div", "cw-col", "height:100%;justify-content:center", [E("div", "", "font-size:" + px(fs) + ";font-weight:600;line-height:1.24;letter-spacing:-.01em;color:var(--ink)" + (root.classList.contains("cw-bare") ? ";text-shadow:0 2px 16px rgba(0,0,0,.3)" : ""), [text]),
       q.sub ? E("div", "cw-t25", "margin-top:14px;color:var(--ink);opacity:.75;font-weight:600", [q.sub]) : null]));
   };
@@ -2935,7 +2938,7 @@
   R.word = function (root, o, b, env) {
     var x = wordOf(o, env || {}), w = x.w;
     // the word on one line: sized by its length too, so a long one (Onomatopoeia on a small tile) is never cut off
-    var big = E("div", "cw-t48", "margin-top:10px;white-space:nowrap;font-size:" + px(clamp(Math.min(b.w / 7, (b.w - 48) / (w[0].length * 0.6)), 30, 64)), [w[0]]);
+    var big = E("div", "cw-t48", "margin-top:10px;white-space:nowrap;font-size:" + px(clamp(Math.min(b.w / 7, (b.w - ed(b)) / (w[0].length * 0.6)), 30, 64)), [w[0]]);
     big.setAttribute("data-fitw", "24");
     add(root, E("div", "cw-col", "height:100%;justify-content:center", [E("div", "cw-lab", "white-space:normal;overflow:visible;text-overflow:clip", [E("span", "", "white-space:normal;margin-right:0;flex:0 1 auto;min-width:0", [x.head])]), big,
       E("div", "cw-t25", "font-style:italic;margin-top:4px", [w[1]]), b.h >= 300 && x.meaning ? E("div", "cw-t25", "color:var(--ink);margin-top:14px", [w[2]]) : null]));
@@ -3124,7 +3127,7 @@
     if (!N.items.length) return webEmpty(root, b, "info", WEB_WORDS.news[2], "", WEB_SHORT.news[2]);
     var want = newsWant(o, env), n = want || clamp(Math.floor((b.h - 70) / 110), 1, 5);
     // the number asked for fills the box: each headline as big as its share of the room allows
-    var size = want ? clamp(((b.h - 48 - 54) / want - 40) / (3 * 1.22), 25, 40) : 29;
+    var size = want ? clamp(((b.h - ed(b) - 54) / want - 40) / (3 * 1.22), 25, 40) : 29;
     webBody(root, a, [webHead("info", N.name, a), N.stale ? line("Not updated lately", 24, "color:var(--sub)", a, 3) : N.from && b.h >= 300 ? line(tl("From {source}", { source: N.from }), 24, "color:var(--sub)", a, 3) : null, E("div", "", "height:14px;flex:none")].concat(N.items.slice(0, n).map(function (x, i) { return headline(x, a, i === 0, size, !!want); })));
   };
 
@@ -3195,7 +3198,7 @@
   R.sports = function (root, o, b, env) {
     var V = scoresOf(root, o, b, env), a = alignOf(o);
     if (!V) return;
-    var cols = b.w >= 700 ? 2 : 1, rows = clamp(Math.floor((b.h - 56) / 150), 1, 6), n = Math.min(V.games.length, cols * rows), cw = (b.w - 48 - (cols - 1) * 16) / cols;
+    var cols = b.w >= 700 ? 2 : 1, rows = clamp(Math.floor((b.h - 56) / 150), 1, 6), n = Math.min(V.games.length, cols * rows), cw = (b.w - ed(b) - (cols - 1) * 16) / cols;
     var live = V.games.some(function (g) { return g.state === "in"; }), right = V.stale ? { text: "Not updated lately" } : live ? { text: "Live now", colour: "#ff453a" } : V.off ? { text: V.off } : V.round ? { text: V.round } : null;
     var blocks = V.warn ? [line(V.warn, 24, "color:var(--sub);margin-top:6px", a, 3)] : [];
     for (var r = 0; r * cols < n; r++) {
@@ -3371,7 +3374,7 @@
     }
     // on a widget one or two rows high the line under is one small line, and the greeting gets the rest
     var short = b.h < 200, subH = q.sub ? (short ? 37 : 50) : 0;
-    var lines = text.split("\n").length, fs = clamp(Math.min((b.h - 48 - (q.kicker ? 50 : 0) - subH) / (1.08 * lines), b.w / (Math.max(8, Math.max.apply(null, text.split("\n").map(function (l) { return l.length; }))) * 0.6)), 30, 120);
+    var lines = text.split("\n").length, fs = clamp(Math.min((b.h - ed(b) - (q.kicker ? 50 : 0) - subH) / (1.08 * lines), b.w / (Math.max(8, Math.max.apply(null, text.split("\n").map(function (l) { return l.length; }))) * 0.6)), 30, 120);
     var bare = root.classList.contains("cw-bare"), sh = bare ? ";text-shadow:0 3px 24px rgba(0,0,0,.28)" : "";
     if (b.h < 100 && q.sub) {
       add(root, E("div", "cw-row", "width:100%;height:100%;align-items:center;justify-content:" + (align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start"), [
@@ -3434,9 +3437,9 @@
         label ? E("div", "cw-t23 cw-ell", "font-weight:650;color:var(--ink);margin-top:2px", [label]) : null]);
       return;
     }
-    var subEl = sub ? fitWords(root, sub, (b.w - 48) * 0.6 - 16, 25, 1, 620, "color:var(--ink);margin-top:8px") || fitWords(root, sub, (b.w - 48) * 0.6 - 16, 25, 2, 620, "color:var(--ink);margin-top:8px") : null;
+    var subEl = sub ? fitWords(root, sub, (b.w - ed(b)) * 0.6 - 16, 25, 1, 620, "color:var(--ink);margin-top:8px") || fitWords(root, sub, (b.w - ed(b)) * 0.6 - 16, 25, 2, 620, "color:var(--ink);margin-top:8px") : null;
     add(root, E("div", "cw-row", "height:100%", [E("div", "cw-col", "flex:0 1 auto;min-width:0", [label ? lab(iconName, label) : null, subEl]),
-      E("div", "cw-big", "white-space:nowrap;margin-left:16px;font-size:" + px(fitPx(value, (b.w - 48) * 0.4, 72)) + (vcol ? ";color:" + vcol : ""), [value])]));
+      E("div", "cw-big", "white-space:nowrap;margin-left:16px;font-size:" + px(fitPx(value, (b.w - ed(b)) * 0.4, 72)) + (vcol ? ";color:" + vcol : ""), [value])]));
   }
   // a kind couch-tv cannot fill yet: the setup card on a TV, the sample in Couch TV Studio
   function sample(kind, iconName, fn) { return function (root, o, b, env, sh) { if (!env.demo) return soon(root, b, iconName, kind); return fn(root, o, b, env, sh); }; }
@@ -3444,7 +3447,7 @@
     var precise = setting(o, env, "precise") === true;
     var tl = (precise ? "Twenty seven minutes past\neleven" : timeWords(nowIn(o, env))).split("\n"), longest = Math.max.apply(null, tl.map(function (l) { return l.length; }));
     var dayline = setting(o, env, "dayline") !== false;
-    var fs = clamp(Math.min((b.w - 48) / (longest * 0.56), (b.h - 48 - (dayline ? 36 : 0)) / (tl.length * 1.08)), 26, 70);
+    var fs = clamp(Math.min((b.w - ed(b)) / (longest * 0.56), (b.h - ed(b) - (dayline ? 36 : 0)) / (tl.length * 1.08)), 26, 70);
     var w = E("div", "", "font-size:" + px(fs) + ";font-weight:780;line-height:1.04;letter-spacing:-.02em;white-space:pre-line", [timeWords(nowIn(o, env), precise)]);
     var s = dayline ? E("div", "cw-t23 cw-dim", "margin-top:6px;white-space:nowrap", [DAYS[nowIn(o, env).getDay()] + " " + partOfDay(nowIn(o, env))]) : null;
     add(root, E("div", "cw-col", "height:100%;justify-content:center", [w, s]));
@@ -3527,7 +3530,7 @@
     if (!w) return noWx(root, b, env, o);
     if (!w.hourly) return empty(root, b, "clock", "The hourly forecast is on its way", "");
     // a place of its own: its name first, in the room of one hour or so
-    var hn = ownName(o, env), room = b.w - 48 - (hn ? 144 : 0);
+    var hn = ownName(o, env), room = b.w - ed(b) - (hn ? 144 : 0);
     // an hour's label is as wide as its words: "10am" in the 12 hour clock, "10:00" in the 24 hour one (the sample follows the clock)
     var per = w.hourly.some(function (h) { return String(h[0]).length > 4; }) ? 76 : 60;
     var n = hoursN(o, env, clamp(Math.floor(room / per), 2, 5), Math.floor(room / per), w.hourly.length), ink = rgba(sh.ink, 1);
@@ -3542,9 +3545,9 @@
     var w = weather(env, o);
     if (!w) return noWx(root, b, env, o);
     if (!w.daily) return empty(root, b, "calendar", "The week's forecast is on its way", "");
-    var n = clamp(Math.floor((b.w - 48) / 96), 2, 4), ink = rgba(sh.ink, 1);
+    var n = clamp(Math.floor((b.w - ed(b)) / 96), 2, 4), ink = rgba(sh.ink, 1);
     // a place picked for this widget is named above the days (Show the town name); the home's town is not
-    var nm = w.picked && setting(o, env, "place") !== false ? fitWords(root, w.place, b.w - 48, 23, 1, 650, "color:var(--ink);text-align:center") : null;
+    var nm = w.picked && setting(o, env, "place") !== false ? fitWords(root, w.place, b.w - ed(b), 23, 1, 650, "color:var(--ink);text-align:center") : null;
     var days = E("div", "cw-row cw-sp", nm ? "flex:1" : "height:100%", w.daily.slice(0, n).map(function (d) {
       return E("div", "cw-col", "align-items:center", [E("div", "cw-t23", "color:var(--ink);font-weight:650", [d[0]]), E("div", "", "margin:4px 0", [ic(wxIcon(d[1], true), nm ? 26 : 32, ink, "solid")]), E("div", "", "font-size:25px;font-weight:650", [d[3] + "°", E("span", "", "opacity:.6", [" " + d[2] + "°"])])]);
     }));
@@ -3587,8 +3590,8 @@
     }
     // the moon as tall as the box, but smaller when "Full moon Wed" would not fit beside it (a stack draws its
     // items 30 px narrower, for its dots)
-    var gapL = b.w < 460 ? 14 : 20, mw = b.h - 48, fam = famOf(root);
-    while (mw > 64 && fitPxText(m.full, b.w - 48 - mw - gapL, 24, 1, 560, fam) < 24) mw -= 4;
+    var gapL = b.w < 460 ? 14 : 20, mw = b.h - ed(b), fam = famOf(root);
+    while (mw > 64 && fitPxText(m.full, b.w - ed(b) - mw - gapL, 24, 1, 560, fam) < 24) mw -= 4;
     add(root, E("div", "cw-row", "height:100%;justify-content:center", [svg("0 0 100 100", mw, mw, [S("circle", { cx: 50, cy: 50, r: r, fill: "#2a2a30" }), lit], flip),
       E("div", "cw-col", "margin-left:" + gapL + "px;min-width:0;flex:0 1 auto", [E("div", b.w < 460 ? "cw-t25" : "cw-t29", "font-weight:680;" + TWO, [m.name]), E("div", "cw-t23 cw-ell", "", [m.full])])]));
   };
@@ -3606,8 +3609,8 @@
       // the night as big as fits on one line: "Tomorrow" at 25 px was cut to "Tomorro" in a 160 px tile
       fitWords(root, when, b.w - 36, 25, 1, 720, "color:var(--ink);margin-top:6px") || E("div", "cw-t25 cw-ell", "font-weight:720;color:var(--ink);margin-top:6px", [when])]); return; }
     // a wide tile: the night on top, then each bin with its name (a tile has room only for the lids)
-    var names = q.alt ? ["Rubbish", week % 2 === 0 ? (q.bin_a || "Recycling") : (q.bin_b || "Garden")] : [q.bin_a || "Recycling", q.bin_b || "Garden"], half = (b.w - 48) / 2;
-    add(root, E("div", "cw-col", "height:100%;justify-content:space-between;align-items:center", [E("div", "cw-row", "min-width:0;max-width:100%", [ic("calendar", 30, "currentColor"), fitWords(root, (op(o).label ? op(o).label + ", " : "") + when, b.w - 48 - 40, 29, 1, 720, "margin-left:10px") || fitWords(root, when, b.w - 48 - 40, 29, 1, 720, "margin-left:10px")]),
+    var names = q.alt ? ["Rubbish", week % 2 === 0 ? (q.bin_a || "Recycling") : (q.bin_b || "Garden")] : [q.bin_a || "Recycling", q.bin_b || "Garden"], half = (b.w - ed(b)) / 2;
+    add(root, E("div", "cw-col", "height:100%;justify-content:space-between;align-items:center", [E("div", "cw-row", "min-width:0;max-width:100%", [ic("calendar", 30, "currentColor"), fitWords(root, (op(o).label ? op(o).label + ", " : "") + when, b.w - ed(b) - 40, 29, 1, 720, "margin-left:10px") || fitWords(root, when, b.w - ed(b) - 40, 29, 1, 720, "margin-left:10px")]),
       E("div", "cw-row", "justify-content:center;max-width:100%", lids.map(function (c, i) { return E("div", "cw-row", "flex:none;max-width:" + px(half) + ";" + (i ? "margin-left:16px" : "margin-left:-8px"), [bin(c), fitWords(root, names[i], half - 60, 25, 1, 620, "margin-left:8px;color:var(--ink)")]); }))]));
   };
   CR.word = function (root, o, b, env) {
@@ -3615,7 +3618,7 @@
     // Show what it means: the meaning under the word (another language: how to say it, then the meaning),
     // wrapping and sized to fit; off, only what kind of word it is or how to say it
     var sub = x.meaning ? (x.lang === "en" ? w[2] : w[1] + ". " + w[2]) : w[1];
-    var big = E("div", "cw-t48 cw-ell", "flex:none;font-size:" + px(clamp((b.w - 48) / (w[0].length * 0.6), 30, x.meaning ? 44 : 56)), [w[0]]);
+    var big = E("div", "cw-t48 cw-ell", "flex:none;font-size:" + px(clamp((b.w - ed(b)) / (w[0].length * 0.6), 30, x.meaning ? 44 : 56)), [w[0]]);
     big.setAttribute("data-fitw", "24");   // a long word (Onomatopoeia on a small tile) gets smaller instead of cut off
     add(root, E("div", "cw-col", "height:100%;min-height:0;justify-content:center", [big,
       fitT(E("div", "", WRAP + "font-size:25px;line-height:1.22;flex:none;margin-top:4px;" + (x.meaning ? "color:var(--ink)" : "font-style:italic"), [sub]))]));
@@ -3638,7 +3641,7 @@
     if (!N) return;
     if (!N.items.length) return webEmpty(root, b, "info", WEB_WORDS.news[2], "", WEB_SHORT.news[2]);
     // two lines of words at about 12 px a letter: the newest headline of the first five that fits whole
-    var room = Math.floor((b.w - 48) / 12) * 2, x = N.items.slice(0, 5).filter(function (h) { return h.title.length <= room; })[0] || N.items.slice(0, 5).sort(function (p, q) { return p.title.length - q.title.length; })[0];
+    var room = Math.floor((b.w - ed(b)) / 12) * 2, x = N.items.slice(0, 5).filter(function (h) { return h.title.length <= room; })[0] || N.items.slice(0, 5).sort(function (p, q) { return p.title.length - q.title.length; })[0];
     // one row tall has room for one whole headline only, whatever number is asked for (widget-caps.js says so)
     var hl = line(x.title, 29, "font-weight:640;margin-top:4px", a); hl.className = "cw-hl";
     webBody(root, a, [line([N.name, agoOf(x.at)].filter(Boolean).join(" · "), 24, "color:var(--ago,#ff453a);font-weight:700", a, 2), hl]);
@@ -3771,7 +3774,7 @@
         one1("cw-t23", "", nx ? tl((ag.today.length || wk ? "" : "Tomorrow, ") + "{when}" + (list.length > 1 ? ", then {n} more" : ""), { when: nx.when, n: list.length - 1 }) : none)]));
       return;
     }
-    var n = clamp(Math.floor((b.h - 48 - 50) / (b.w < 600 ? 92 : 72)), 1, 8), more = list.length > n ? list.length - (n - 1) : 0, shown = more ? list.slice(0, n - 1) : list;
+    var n = clamp(Math.floor((b.h - ed(b) - 50) / (b.w < 600 ? 92 : 72)), 1, 8), more = list.length > n ? list.length - (n - 1) : 0, shown = more ? list.slice(0, n - 1) : list;
     add(root, ahCol(a, [ahLab("calendar", heading + (list.length ? " · " + list.length + (list.length === 1 ? " event" : " events") : "")),
       list.length ? E("div", "cw-col", "max-width:100%;margin-top:14px;flex:none;align-items:" + (a === "right" ? "flex-end" : "flex-start"), shown.map(function (e) {
         if (b.w < 600) return E("div", "cw-ev", "max-width:100%;margin-top:14px", [E("i", "", "background:" + e.col), E("div", "cw-col", "flex:0 1 auto;min-width:0", [E("div", "cw-t29 cw-ell", "max-width:100%", [e.title]), E("div", "cw-t23", "", [e.when])])]);
@@ -3787,8 +3790,8 @@
     if (!n) return soon(root, b, "edit", "note");
     // Show who it is from: "From Mum" above the words, on a narrow tile the name alone (23 px fits there)
     // the words as big as they fit (the quote's rule), wrapping, and "..." on the last line that fits
-    var fromH = n.from && b.h >= 140 && setting(o, env, "byline") !== false ? (b.w < 300 ? 28 : 40) : 0, room = Math.max(30, b.h - 48 - fromH), len = Math.max(8, n.text.length);
-    var fs = clamp(Math.min(Math.sqrt((b.w - 48) * room / len / 1.7), room / 1.2, 64), 23, 64), max = Math.max(1, Math.floor(room / (fs * 1.18)));
+    var fromH = n.from && b.h >= 140 && setting(o, env, "byline") !== false ? (b.w < 300 ? 28 : 40) : 0, room = Math.max(30, b.h - ed(b) - fromH), len = Math.max(8, n.text.length);
+    var fs = clamp(Math.min(Math.sqrt((b.w - ed(b)) * room / len / 1.7), room / 1.2, 64), 23, 64), max = Math.max(1, Math.floor(room / (fs * 1.18)));
     add(root, ahCol(a, [fromH ? one1("cw-t23", "font-weight:700;color:var(--sub)", (b.w < 300 ? "" : "From ") + n.from) : null,
       E("div", "", "flex:none;max-width:100%;font-size:" + px(fs) + ";font-weight:680;line-height:1.18;margin-top:" + (fromH ? 8 : 0) + "px;letter-spacing:-.01em;white-space:pre-line;" + lines(max), [n.text])]));
   };
@@ -3826,7 +3829,7 @@
         left.length ? one1("cw-t23", "", left.slice(0, 4).map(function (x) { return x.t; }).join(", ")) : null]));
       return;
     }
-    var n = clamp(Math.floor((b.h - 48 - 40) / 50), 1, 40), more = items.length > n ? items.length - (n - 1) : 0, shown = more ? items.slice(0, n - 1) : items;
+    var n = clamp(Math.floor((b.h - ed(b) - 40) / 50), 1, 40), more = items.length > n ? items.length - (n - 1) : 0, shown = more ? items.slice(0, n - 1) : items;
     add(root, ahCol(a, [ahLab(icon, l.name + (items.length ? " · " + count : ""), lc),
       items.length ? E("div", "cw-col", "max-width:100%;flex:none;align-items:" + (a === "right" ? "flex-end" : "flex-start"), shown.map(function (x) {
         return E("div", "cw-li" + (x.done ? " done" : ""), "max-width:100%;margin-top:14px", [E("span", "bx"), E("span", "cw-ell", "flex:0 1 auto;min-width:0", [x.t])]);
@@ -3849,14 +3852,14 @@
     if (b.h < 200 || b.w < 200) { add(root, ahCol(a, [ahLab("wifi", "Guest Wi-Fi"), one1("cw-t29", "font-weight:700;color:var(--ink);margin-top:4px", w.ssid), one1("cw-t23", "", "OK shows the code")])); return; }
     var nopass = w.sec === "nopass" || !w.pass, hideSet = !nopass && setting(o, env, "hidepass") === true;
     // a box taller than it is wide stacks the code over the words too (any size: never a code wider than its box)
-    var narrow = b.w < 600 || b.w < b.h * 1.3, pwLine = narrow && !nopass && !hideSet, qs = Math.max(80, narrow ? Math.min(b.h - 48 - 46 - (pwLine ? 32 : 0), b.w - 48) : b.h - 48), code = qrNode(w.qr, qs - 24);
+    var narrow = b.w < 600 || b.w < b.h * 1.3, pwLine = narrow && !nopass && !hideSet, qs = Math.max(80, narrow ? Math.min(b.h - ed(b) - 46 - (pwLine ? 32 : 0), b.w - ed(b)) : b.h - ed(b)), code = qrNode(w.qr, qs - 24);
     var box = E("div", "", "width:" + px(qs) + ";height:" + px(qs) + ";border-radius:22px;background:#fff;padding:12px;flex:none;overflow:hidden", [code || E("div", "cw-t23", "color:#1d1b18;padding:8px;" + lines(4), ["The name and password are too long for a code"])]);
     // Hide the password (set on this TV): the code still joins, the words never show (a name and password too long for a code always show the words)
     var hide = hideSet && !!code;
     if (narrow) { add(root, ahCol(a, [box, one1("cw-t25", "margin-top:10px;font-weight:650;color:var(--ink)", w.ssid), pwLine || (!nopass && !code) ? one1("cw-t23", "color:var(--sub)", w.pass) : null])); return; }
     var roomy = b.w >= 1000;
     add(root, E("div", "cw-row", "width:100%;height:100%;justify-content:" + FLEX[a], [box,
-      E("div", "cw-col", "margin-left:30px;min-width:0;flex:0 1 auto;max-width:" + px(b.w - 48 - qs - 30), [ahLab("wifi", "Guest Wi-Fi"), one1("cw-t48", "margin-top:10px", w.ssid),
+      E("div", "cw-col", "margin-left:30px;min-width:0;flex:0 1 auto;max-width:" + px(b.w - ed(b) - qs - 30), [ahLab("wifi", "Guest Wi-Fi"), one1("cw-t48", "margin-top:10px", w.ssid),
         one1("cw-t29 cw-dim", "margin-top:6px", nopass ? "No password" : hide ? (roomy ? "The password is in the code" : "Password in the code") : "Password"), nopass || hide ? null : one1("cw-t38", "", w.pass),
         one1("cw-t23", "margin-top:10px", roomy ? "Point your phone camera at the code" : "Scan with a phone camera")])]));
   };
@@ -3878,8 +3881,8 @@
     var a = ahAlign(root, o), g = guidePart(o, env);
     if (!g.length) return soon(root, b, "info", "guide");
     if (b.h < 200) { add(root, ahCol(a, [ahLab("info", "House guide"), one1("cw-t29", "font-weight:700;color:var(--ink);margin-top:4px", g[0].title), g.length > 1 ? one1("cw-t23", "", g.slice(1).map(function (x) { return x.title; }).join(", ")) : null])); return; }
-    var withText = b.h >= 500, rowH = withText ? 128 : 74, n = clamp(Math.floor((b.h - 48 + 16) / (rowH + 16)), 1, g.length);
-    if (g.length > n && n * (rowH + 16) + 34 > b.h - 48 + 16) n = Math.max(1, n - 1);
+    var withText = b.h >= 500, rowH = withText ? 128 : 74, n = clamp(Math.floor((b.h - ed(b) + 16) / (rowH + 16)), 1, g.length);
+    if (g.length > n && n * (rowH + 16) + 34 > b.h - ed(b) + 16) n = Math.max(1, n - 1);
     add(root, ahCol(a, g.slice(0, n).map(function (x, i) {
       return E("div", "cw-col", "width:100%;flex:none;padding:14px 20px;border-radius:24px;background:rgba(255,255,255,.12);overflow:hidden;align-items:" + FLEX[a] + ";" + (i ? "margin-top:16px" : ""), [
         ahLab(guideIcon(x.title), x.title), withText && x.text ? E("div", "cw-t23", "flex:none;max-width:100%;margin-top:4px;" + lines(2), [x.text]) : null]);
@@ -3936,9 +3939,9 @@
     var CA = window.CouchAtHome, hm = CA ? CA.hm : function (m) { return m + "m"; }, gl = CA && s.goal ? CA.goalLine(s.minutes, s.goal) : "", total = hm(s.minutes);
     // Apps shown: as many as fit, none (only the total), or up to 3 or 5
     var ac = setting(o, env, "appcount", "auto"), most = ac === "auto" || !isFinite(+ac) ? 99 : clamp(Math.round(+ac), 0, 8);
-    var apps = b.w >= 700 && b.h >= 200 ? s.apps.slice(0, Math.min(most, Math.max(0, Math.floor((b.h - 48) / 52)))) : [];
+    var apps = b.w >= 700 && b.h >= 200 ? s.apps.slice(0, Math.min(most, Math.max(0, Math.floor((b.h - ed(b)) / 52)))) : [];
     // the total as big as fits the room it has (beside the apps, half the box)
-    var appsW = Math.min(340, (b.w - 48) * 0.45), room = apps.length ? b.w - 48 - appsW - 40 : b.w - 48, fs = clamp(Math.min((b.h - 48 - (b.h < 200 ? 64 : 110)) / 0.92, room / (total.length * 0.6)), 24, 140);
+    var appsW = Math.min(340, (b.w - ed(b)) * 0.45), room = apps.length ? b.w - ed(b) - appsW - 40 : b.w - ed(b), fs = clamp(Math.min((b.h - ed(b) - (b.h < 200 ? 64 : 110)) / 0.92, room / (total.length * 0.6)), 24, 140);
     var main = ahCol(apps.length ? "center" : a, [b.h >= 200 || b.w >= 300 ? ahLab("timer", "Screen time") : ic("timer", 30, "currentColor"), E("div", "cw-big", "flex:none;max-width:100%;white-space:nowrap;font-size:" + px(fs) + ";margin-top:" + (b.h < 200 ? 2 : 12) + "px", [total]),
       one1(gl ? "cw-t25" : "cw-t23", "color:var(--ink);font-weight:650;margin-top:" + (b.h < 200 ? 0 : 8) + "px", b.w < 300 ? (s.goal ? (s.minutes > s.goal ? tl("{time} over", { time: hm(s.minutes - s.goal) }) : s.minutes < s.goal ? tl("{time} left", { time: hm(s.goal - s.minutes) }) : "On goal") : "Today") : gl || "In apps today"),
       s.goal && b.h >= 200 ? E("div", "cw-bar", "flex:none;width:100%;max-width:320px;margin-top:16px;height:14px;border-radius:7px;background:rgba(255,255,255,.25)", [E("b", "", "width:" + Math.round(clamp(s.minutes / s.goal, 0, 1) * 100) + "%;background:" + (s.minutes > s.goal ? "#ffd60a" : "#fff"))]) : null], apps.length ? "width:auto;max-width:" + px(room) + ";flex:0 1 auto" : "");
@@ -3963,6 +3966,10 @@
     var z = GROW[o.kind] ? clamp(Math.min(b.w / GROW[o.kind][0], b.h / GROW[o.kind][1]), 1, 3) : 1, bOut = b;
     if (z > 1.05) { b = {}; for (var bk in bOut) if (Object.prototype.hasOwnProperty.call(bOut, bk)) b[bk] = bOut[bk]; b.w = Math.round(bOut.w / z); z = bOut.w / b.w; b.h = Math.floor(bOut.h / z); } else z = 1;
     var sh = shell(o, b, env), root = sh.root, st = o.style || {};
+    // the edge inside the box (editor fixes, 9 Dec 2026): none with no box, 8 px in one, so the content fills the box
+    var bare = root.classList.contains("cw-bare") || root.classList.contains("cw-photo");
+    b.edge = bare ? 0 : 16;
+    if (!bare) root.style.setProperty("--pad", "8px");
     // a transform, not CSS zoom: an older TV WebView (Chrome 91, tested on the low end emulator, 28 Nov 2026) measures a
     // zoomed box in its own unzoomed pixels, which put the remote's stops in the wrong place; a transform measures right
     if (z > 1) { root.style.transformOrigin = "0 0"; root.style.webkitTransformOrigin = "0 0"; root.style.transform = root.style.webkitTransform = "scale(" + Math.round(z * 1000) / 1000 + ")"; root.setAttribute("data-zoom", String(z)); }
@@ -4109,7 +4116,7 @@
     zoneOk: zoneOk,
     timer: Timer,
     // the building blocks and data readers the detail layers share (widget-detail.js)
-    kit: { tl: tl, wl: wl, dayName: dayName, E: E, S: S, svg: svg, ic: ic, add: add, empty: empty, px: px, clamp: clamp, rgba: rgba, avatar: avatar, cssImg: cssImg, now: now, dataOf: dataOf,
+    kit: { ed: ed, tl: tl, wl: wl, dayName: dayName, E: E, S: S, svg: svg, ic: ic, add: add, empty: empty, px: px, clamp: clamp, rgba: rgba, avatar: avatar, cssImg: cssImg, now: now, dataOf: dataOf,
       weather: weather, wxIcon: wxIcon, wxWords: wxWords, shows: shows, showsFor: showsFor, music: music, photos: photos, people: people,
       appNode: appNode, appsFor: appsFor, appName: appName, appIcon: appIcon, demoImg: demoImg, bgImg: bgImg,
       sunToday: sunToday, sunTimes: sunTimes, moon: moon, tzTime: tzTime, CITY: CITY, DAYS: DAYS, MONTHS: MONTHS, longDate: longDate, clockParts: clockParts,
