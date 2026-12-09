@@ -388,9 +388,19 @@ export function PeopleSheet({ open, onClose, onSaved }) {
   );
 }
 
+// Under both Type on the TV boxes: Send also presses Enter on the TV (typing.js). Only shown where the
+// TV can do it; a tap must not take the focus from the box, or iOS drops the keyboard.
+function EnterSwitch({ can, on, onToggle }) {
+  if (!can) return null;
+  return (
+    <button type="button" role="switch" aria-checked={on} className={`chip glass type-enter ${on ? 'on' : ''}`}
+      onPointerDown={(e) => e.preventDefault()} onClick={() => { tick(); onToggle(); }}>{t('type_then_enter')}</button>
+  );
+}
+
 // Same Type on the TV form as More, focused from the main controls so iOS can raise the keyboard
 // inside the tap (#216). Always mounted; App opens the sheet then focuses the input synchronously.
-export const TypeSheet = forwardRef(function TypeSheet({ open, onClose, onText }, inputRef) {
+export const TypeSheet = forwardRef(function TypeSheet({ open, onClose, onText, canEnter, enter, onEnter }, inputRef) {
   const [typed, setTyped] = useState('');
   useEffect(() => { if (open) setTyped(''); }, [open]);
   return (
@@ -401,6 +411,7 @@ export const TypeSheet = forwardRef(function TypeSheet({ open, onClose, onText }
         <button type="submit" className="round solid small" aria-label={t('send_to_tv')} disabled={!typed.trim()}
           onPointerDown={(e) => e.preventDefault()}><Ic.Send size={18} /></button>
       </form>
+      <EnterSwitch can={canEnter} on={enter} onToggle={onEnter} />
       <p className="note">{t('type_note')}</p>
     </Sheet>
   );
@@ -542,7 +553,7 @@ const MORE_KEYS = [['return', 'key_return'], ['exit', 'key_exit'], ['smart_hub',
   ['guide', 'key_guide'], ['source', 'key_source'], ['channel_list', 'key_channel_list'],
   ['red', 'key_red'], ['green', 'key_green'], ['yellow', 'key_yellow'], ['blue', 'key_blue']];
 
-export const MoreSheet = forwardRef(function MoreSheet({ open, onClose, sleepEnds, onSleep, onKey, onText, sleepError, tvs, tvId, onTv, canMove, onMove, picture, pictureInfo, onPicture, onArrange, onPeople, onKids, onDesign, canSendDesign = true, kind, onScene }, ref) {
+export const MoreSheet = forwardRef(function MoreSheet({ open, onClose, sleepEnds, onSleep, onKey, onText, canEnter, enter, onEnter, sleepError, tvs, tvId, onTv, canMove, onMove, picture, pictureInfo, onPicture, onArrange, onPeople, onKids, onDesign, canSendDesign = true, kind, onScene }, ref) {
   const [typed, setTyped] = useState('');
   const sheetEl = useRef(null);
   const setRefs = (el) => { sheetEl.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el; };
@@ -606,6 +617,7 @@ export const MoreSheet = forwardRef(function MoreSheet({ open, onClose, sleepEnd
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('type_placeholder')} enterKeyHint="send" aria-label="Text to type on the TV" />
           <button type="submit" className="round solid small" aria-label={t('send_to_tv')} disabled={!typed.trim()}><Ic.Send size={18} /></button>
         </form>
+        <EnterSwitch can={canEnter} on={enter} onToggle={onEnter} />
         <p className="note">{t('type_note')}</p>
       </section>
 
