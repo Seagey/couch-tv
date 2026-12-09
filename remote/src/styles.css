@@ -318,6 +318,7 @@ main.single { display: flex; flex-direction: column; padding-left: var(--sa-l); 
 .more-sheet { min-height: 64%; display: flex; flex-direction: column; }
 .more-sheet .more-block.first { margin-top: auto; }
 .type-sheet .note { margin-top: 12px; }
+.type-enter { margin-top: 10px; }
 .grabber-zone .grabber { margin: 0 auto; }
 .grabber { width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); margin: 0 auto 10px; }
 .sheet-head { display: flex; align-items: center; margin-bottom: 14px; }

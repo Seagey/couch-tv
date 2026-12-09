@@ -868,7 +868,12 @@ async def h_text(request):
     text = data.get("text")
     if not isinstance(text, str) or not text:
         raise ApiError(400, "text is required", key="err_text_required")
-    await tv.text(text)
+    # "enter" and "clear" (Android TV only, issue #409) are only passed when asked for, so every
+    # other TV's text() keeps its one argument.
+    opts = {k: True for k in ("enter", "clear") if data.get(k) is True}
+    if opts and getattr(tv, "kind", "") != "android":
+        raise ApiError(400, "enter and clear work on an Android TV only", key="err_text_options_android")
+    await tv.text(text, **opts)
     record_action(request, "text", {"text": text}, True)
     return ok()
 
@@ -3337,6 +3342,9 @@ def clean_settings(s):
         out["photos"] = photos
     if isinstance(s.get("hidden_apps"), list):
         out["hidden_apps"] = [x for x in dict.fromkeys(s["hidden_apps"]) if isinstance(x, str) and _PACKAGE.fullmatch(x)][:200]
+    tiles = clean_app_tiles(s.get("app_tiles"))
+    if tiles is not None:
+        out["app_tiles"] = tiles
     if isinstance(s.get("quick"), list):
         out["quick"] = [x for x in dict.fromkeys(s["quick"]) if x in config.QUICK_IDS]
     sc = s.get("soundscape")
@@ -3359,6 +3367,33 @@ def clean_settings(s):
     b = clean_widget_settings(s.get("widgets_base"))
     if b is not None:
         out["widgets_base"] = b
+    return out
+
+
+# Your own name and icon for an app tile, from the TV's hold-OK menu (#320): { "<package>": {"name", "icon"} }.
+# The icon is one the home draws (app.js TILE_ICONS); the name is one line of up to 40 characters (app.js cleanName).
+TILE_ICONS = ("ps5", "xbox", "switch", "hdmi")
+_TILE_NAME_BAD = re.compile(r"[\x00-\x1f\x7f  ]")
+
+
+def clean_app_tiles(tiles):
+    """ST.app_tiles as the TV home writes it, or None when it is not there. Bad entries are dropped, never changed,
+    so the copy the TV takes back is the one it sent."""
+    if not isinstance(tiles, dict):
+        return None
+    out = {}
+    for pkg in list(tiles)[:200]:
+        v = tiles[pkg]
+        if not isinstance(pkg, str) or not _PACKAGE.fullmatch(pkg) or not isinstance(v, dict):
+            continue
+        o = {}
+        name = v.get("name")
+        if isinstance(name, str) and 0 < len(name) <= 40 and name == name.strip() and not _TILE_NAME_BAD.search(name):
+            o["name"] = name
+        if v.get("icon") in TILE_ICONS:
+            o["icon"] = v["icon"]
+        if o:
+            out[pkg] = o
     return out
 
 

@@ -49,6 +49,8 @@ Holding OK for about half a second (600 ms) picks something up:
 - on an app in the dock: a small menu opens (up and down, OK picks, Back closes it):
   - **Move**: the app lifts so you can move it (left, right, down to More apps, OK to drop);
   - **Hide from home**: the app is hidden on this TV (Home settings, Apps brings it back);
+  - **Rename**: type a name for the tile (Home settings' typing box; empty puts back the app's own);
+  - **Change icon**: the app's own icon, or a drawn PlayStation, Xbox, Nintendo Switch or HDMI one;
   - **Uninstall**: Android's own remove dialog, which asks first. TVs without one get the app's
     details screen, which has Uninstall;
   - **App info**: Android's details screen for that app;

@@ -35,24 +35,24 @@ const choose = (context, act) => { context.amI = acts(context).indexOf(act); con
   // With the bridge, Restart and Quit sit above Uninstall
   let s = setup();
   s.context.openAppMenu(app);
-  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'restart', 'quit', 'uninstall', 'info']);
+  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'rename', 'icon', 'restart', 'quit', 'uninstall', 'info']);
 
   // ... and are left out where nothing could really stop the app
   for (const opts of [{ OFFLINE: true }, { bridge: false }, { PREVIEW: true }, { ON_TV: true }, { ON_TV: true, bridge: false }, { ON_TV: true, ON_TV_ADB: true, OFFLINE: true }]) {
     s = setup(opts);
     s.context.openAppMenu(app);
-    assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'uninstall', 'info'], JSON.stringify(opts));
+    assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'rename', 'icon', 'uninstall', 'info'], JSON.stringify(opts));
   }
   // The on-TV app (#308): offered only while its own ADB link is connected
   s = setup({ ON_TV: true, ON_TV_ADB: true, bridge: false });
   s.context.openAppMenu(app);
-  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'restart', 'quit', 'uninstall', 'info']);
+  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'rename', 'icon', 'restart', 'quit', 'uninstall', 'info']);
   s = setup({ ON_TV: true, ON_TV_ADB: true });
   s.context.openAppMenu({ kind: 'app', package: 'app.couchtv.launcher', name: 'couch-tv' });
-  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'uninstall', 'info']);
+  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'rename', 'icon', 'uninstall', 'info']);
   s = setup();
   s.context.openAppMenu({ kind: 'app', package: 'app.couchtv.launcher', name: 'couch-tv' });
-  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'uninstall', 'info']);
+  assert.deepStrictEqual(acts(s.context), ['move', 'hide', 'rename', 'icon', 'uninstall', 'info']);
 
   // Quit: the bridge is asked, and the TV says so when it is done
   s = setup();

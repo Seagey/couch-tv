@@ -809,6 +809,7 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 }
 .grow + .grow { margin-top: 0.25rem; }
 .grow i { display: flex; flex: none; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 1rem; background: rgba(255, 255, 255, 0.12); }
+.grow i img { width: 100%; height: 100%; border-radius: 1rem; object-fit: cover; }   /* Change icon: the app's own */
 .grow svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .grow b { display: block; font-size: 1.6875rem; line-height: 2.125rem; font-weight: 620; }
 .grow small { display: block; font-size: 1.1875rem; line-height: 1.5rem; color: rgba(255, 255, 255, 0.62); }
