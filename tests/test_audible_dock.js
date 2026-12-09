@@ -5,7 +5,7 @@ const source = fs.readFileSync(require('path').join(__dirname, '../tv-home/web/a
 
 const context = {
   data: { apps: [], screens: [], order: null }, expanded: false,
-  STANDALONE: false, NIGHT: true, HIDDEN_TV: [], g: 0, lift: null,
+  STANDALONE: false, NIGHT: true, HIDDEN_TV: [], ST: {}, g: 0, lift: null,
   gridItems: [], gridEls: Array(12), hintFlash: '',
   resolveInputs: () => [], inputsTileItem: () => null, toolItems: () => [{ kind: 'gear' }],
   moreItem: () => ({ kind: 'more' }), t: key => key,
@@ -15,7 +15,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(source.slice(source.indexOf('  var APP_ORDER ='), source.indexOf('  var HOLD_MS =')), context);
-for (const name of ['sortApps', 'tucked', 'shownApps', 'arrangeItems', 'dockList', 'materialise', 'nameOf', 'holdApp', 'startMove', 'moveLift', 'dropLift']) {
+for (const name of ['sortApps', 'tileOwn', 'withTile', 'tucked', 'shownApps', 'arrangeItems', 'dockList', 'materialise', 'nameOf', 'holdApp', 'startMove', 'moveLift', 'dropLift']) {
   const start = source.indexOf('  function ' + name + '(');
   assert(start >= 0, 'function exists: ' + name);
   const firstLine = source.slice(start, source.indexOf('\n', start)).trimEnd();

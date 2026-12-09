@@ -777,6 +777,7 @@ is optional:
 | `christmas_look` | Seasonal Christmas theme over Night scenes and Classic (`true` or `false`, `false` by default). |
 | `photos` | Up to 50 (`MAX_PHOTOS` in `server.py`; the rest are dropped). Each photo is kept on the TV and read into its memory when it shows, so a very old or low memory TV may stutter near the limit: `{"id", "url"}` for a photo on the web, or `{"id", "file"}` for one the TV's file picker copied into the app (`p....jpg`, kept on the TV only). |
 | `hidden_apps` | Packages hidden from the home and More apps on this TV. |
+| `app_tiles` | Your own name and icon for an app tile, set with the TV remote (hold OK on the app, Rename or Change icon): `{"<package>": {"name": "PS5", "icon": "ps5"}}`. Either may be left out. `name` is one line of up to 40 characters; `icon` is `ps5`, `xbox`, `switch` or `hdmi`. |
 | `soundscape` | Ambient sleep sound: `{"type": "rain", "volume": 0.5, "fade_with_sleep": true}`. `type` is `off`, `rain`, `fire`, `waves` or `brown`, `volume` 0 to 1. It never plays by itself: it starts only when someone presses the Soundscape button or the row in Home settings. |
 | `quick` | The quick buttons, in order: any of `sleep`, `picture`, `look`, `soundscape`, `input`. |
 

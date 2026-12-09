@@ -551,8 +551,13 @@ Nothing to set in `config.json`. Arrange them from the phone (TV, Arrange apps) 
 remote:
 
 - **Move an app:** on the dock, hold OK on it for about half a second. A small menu opens: **Move**,
-  **Hide from home**, **Uninstall** (Android's own remove dialog, which asks first) and **App info**.
+  **Hide from home**, **Rename**, **Change icon**, **Uninstall** (Android's own remove dialog, which asks first) and **App info**.
   **Move** lifts the app and it wiggles. Left and right move it, down sends it behind More apps, OK or Back puts it down.
+- **Rename an app or change its icon** (#320): **Rename** opens the typing box in Home settings, on that
+  app's row; type the name and press OK (an empty box puts back the app's own name). **Change icon** lists
+  the app's own icon and the input tiles' drawn icons (PlayStation, Xbox, Nintendo Switch, HDMI), for an app
+  such as a TV's own input app that shows a plain Android icon. Both are kept with the other Home settings
+  (`app_tiles`, [bridge/API.md](../bridge/API.md)), so the phone's Arrange apps shows the new name too.
 - **Bring one back:** open More apps, hold OK on an app, and it goes to the end of the dock. If the
   dock is full, the dock's last app moves behind More apps to make room.
 - **Home settings, Apps** (gear tile) lists every app: OK moves one between home, More apps and
