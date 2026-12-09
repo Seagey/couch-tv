@@ -458,12 +458,12 @@
   var WEB_LEAGUES = ["afl", "nrl", "aleague", "epl", "nba", "bbl", "cricket"];
   var WEB_FEEDS = ["abc", "abc-justin", "abc-sport", "abc-business", "sbs", "guardian", "bbc", "rnz"];
   var WOPT = {
-    clock: "format ampm seconds date align zone", tallclock: "format align zone", glassclock: "format scene zone", analog: "seconds numbers zone", flipclock: "format zone",
+    clock: "format ampm seconds date align zone look scene", tallclock: "format align zone", glassclock: "format scene zone", analog: "seconds numbers zone", flipclock: "format zone",
     wordclock: "precise dayline zone", solar: "", worldclock: "label cities format", countdown: "label month day year unit icon rule", date: "show dfmt align place", month: "wstart", timer: "label minutes",
     weather: "place hilo night degrees", bigtemp: "place degrees", hourly: "place hours degrees", week: "place", rain: "label", uv: "label", sun: "label", moon: "hemi", air: "label scale", surf: "label units wind",
     photo: "image fit caption sub", slideshow: "seconds_each caption sub shuffle", mosaic: "count", artframe: "image mat caption sub", memory: "align range ago",
     keep: "", keeprow: "label shows", upnext: "apps sport", picks: "label align",
-    app: "apps", folder: "label apps cols names add", dock: "apps more", appgrid: "apps cols names", games: "label apps",
+    app: "apps icon", folder: "label apps cols names add", dock: "apps more icon", appgrid: "apps cols names", games: "label apps",
     nowplaying: "", soundscape: "sound volume", speakers: "",
     aircon: "entity others tint", scenes: "label", controls: "label controls cols", camera: "label", doorbell: "", energy: "", sensor: "label", battery: "low",
     bins: "label weekday alt anchor lid_a lid_b bin_a bin_b", people: "names", agenda: "label align days", note: "align byline", list: "label icon align done",
@@ -553,16 +553,14 @@
     if (panel === "paper" && st.texture === "paper") delete st.texture;
     return Object.keys(st).length ? st : undefined;
   }
-  // "Space inside" (fix-1129, Phase 3 item 11b): Snug (the content fills its box edge to edge), Normal (the default, never
-  // written) or Airy (space left on purpose, as a look). Every kind that draws content in a box takes it; a stack
-  // draws its own widgets and the photo kinds fill their box, so they do not.
-  OPT.space = function (v) { return SAN.pick(v, ["snug", "airy"]); };   // "normal" is the default, so it is never kept
-  var NO_SPACE = ["stack", "photo", "slideshow", "mosaic", "artframe"];
-  WKINDS.forEach(function (k) { if (NO_SPACE.indexOf(k) < 0 && String(WOPT[k] || "").split(" ").indexOf("space") < 0) WOPT[k] = (String(WOPT[k] || "") + " space").trim(); });
+  // (opts.space, "Space inside", is gone, 9 Dec 2026: it is no longer kept. Content fills its box.)
+  // the clock's look and date line, the dock's icon size (editor fixes, 9 Dec 2026)
+  OPT.look = function (v) { return SAN.pick(v, ["tall", "plain", "glass"]); };
+  OPT.date = function (v) { return typeof v === "boolean" ? v : SAN.pick(v, ["short", "long"]); };
   function sanWOpts(kind, src) {
     src = obj(src);
     var out = {};
-    String(WOPT[kind] || "").split(" ").forEach(function (k) { if (k && OPT[k] && Object.prototype.hasOwnProperty.call(src, k)) put(out, k, OPT[k](src[k])); });
+    String(WOPT[kind] || "").split(" ").forEach(function (k) { if (k && OPT[k] && Object.prototype.hasOwnProperty.call(src, k)) put(out, k, k === "icon" && (kind === "dock" || kind === "app") ? SAN.n(src.icon, 48, 200, true) : OPT[k](src[k])); });   // a dock's icon is a size in px, a list's a word
     return Object.keys(out).length ? out : undefined;
   }
   function sanWidget(src, out, inStack) {
@@ -1872,6 +1870,8 @@
         if (o.type === "widget") {
           var wn = h("div", "cd-o cw-o", { left: m.x + "px", top: m.y + "px", width: num(o.w, 360, 40, 1920) + "px", height: num(o.h, 360, 40, 1080) + "px" }, [inner(o)]);
           if (o.hidden === true) wn.style.visibility = "hidden";
+          // see through: the whole widget fades, box and content together (o.opacity, 0.05 to 1)
+          if (o.opacity !== undefined) wn.style.opacity = num(o.opacity, 1, 0.05, 1);
           wn.setAttribute("data-obj", o.id); wn.setAttribute("data-top", m.y);
           return wn;
         }
@@ -2540,9 +2540,18 @@
   }
   // pure: where the button goes for a design, as { where, id, size, icon, style, x, y }; where is what it
   // really is after the fallbacks ("auto" when the choice cannot be met)
+  // pure: does a visible widget already stand for the Settings button? A TV settings widget, or "tvsettings"
+  // in a widget's Quick buttons or apps (editor fixes, 9 Dec 2026). Then the corner chip is not drawn.
+  function settingsTile(objs) {
+    return objs.some(function (o) {
+      if (o.kind === "tvsettings") return true;
+      var q = obj(o.opts);
+      return [q.quick, q.apps].some(function (l) { return Array.isArray(l) && l.indexOf("tvsettings") >= 0; });
+    });
+  }
   function gearPlan(d) {
     var c = gearCfg(d), objs = list(d === undefined ? D && D.objects : d && d.objects).map(obj).filter(function (o) { return o.type === "widget" && o.hidden !== true; });
-    var out = { where: "auto", id: "", size: c.size, icon: c.icon, style: c.style, x: 0, y: 0 };
+    var out = { where: "auto", id: "", size: c.size, icon: c.icon, style: c.style, x: 0, y: 0, tile: settingsTile(objs) };
     function first(kind) { return objs.filter(function (o) { return o.kind === kind; })[0]; }
     var t;
     if (c.where === "free" && typeof c.x === "number" && typeof c.y === "number") { out.where = "free"; out.x = c.x; out.y = c.y; }
@@ -2560,6 +2569,11 @@
       return n;
     } };
   }
+  function settingsTileShown() {
+    var all = document.querySelectorAll('[data-act="quick"][data-arg="tvsettings"]'), i;
+    for (i = 0; i < all.length; i++) { if (getComputedStyle(all[i]).visibility !== "hidden") return true; }
+    return false;
+  }
   function gearTileThere() { return !!document.querySelector('[data-gear-tile="1"]'); }
   function gearBuild(p) {
     var sz = GEAR_SZ[p.size], g = h("div", "cw-gearchip cw-gear-" + p.size + " cw-gear-" + p.style, null, [icon(GEAR_ICON_NAME[p.icon], sz.icon), h("span", "cw-gearchip-t", null, ["Settings"])]);
@@ -2571,6 +2585,9 @@
   function gearChip() {
     if (PREVIEW || !document.body || !ON || !ROOT.classList.contains("cd-wmode")) { gearAway(); return null; }
     var p = gearPlan();
+    // a Settings tile is on screen (a TV settings widget, or one in a dock or Quick buttons): no corner chip.
+    // Looked for in the page too, so a tile hidden under "+3" or left out for room still gets the chip back.
+    if (p.tile && settingsTileShown()) { gearAway(); return null; }
     if ((p.where === "apps" || p.where === "quick") && gearTileThere()) { gearAway(); return null; }
     if (p.where === "apps" || p.where === "quick") p = gearPlan({ home: {}, objects: [] });   // the tile did not draw (no room, or an empty dock): the corner
     var key = p.size + "|" + p.icon + "|" + p.style;

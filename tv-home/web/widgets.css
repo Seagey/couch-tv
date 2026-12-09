@@ -108,9 +108,11 @@ html:not(.lighter):not(.glass-lite) .cw-ink-liquid.cw-lq-on > :not(.cw-bg) * {
 /* App icons (Phase 3 item 16, a widget's style.app_shape and app_colour, widgets.js shell) */
 .cw-ish-circle .cw-app { border-radius: 50% !important; }
 .cw-ish-square .cw-app { border-radius: 8% !important; }
-.cw-ish-words .cw-app { background: rgba(255, 255, 255, 0.16) !important; color: #fff !important; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22); padding: 6% !important; }
+.cw-ish-words .cw-app { background: rgba(255, 255, 255, 0.16) !important; color: var(--ink, #fff) !important; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22); padding: 6% !important; }
 .cw-ish-words .cw-app > img { display: none; }
 .cw-paper.cw-ish-words .cw-app { background: rgba(0, 0, 0, 0.07) !important; color: #1d1b18 !important; }
+/* words only in the ink colour: dark ink (a light colour box, or ink picked dark) gets the light grey tile */
+.cw-inkd.cw-ish-words .cw-app { background: rgba(0, 0, 0, 0.07) !important; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.12); }
 .cw-ico-mono .cw-app > img, .cw-ico-mono .cw-app.cw-tvset { -webkit-filter: grayscale(1); filter: grayscale(1); }
 .cw-ico-mono .cw-app:not(.cw-has-icon) { background: #2a2a30 !important; }
 .cw-ico-own .cw-app { border-radius: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible; }

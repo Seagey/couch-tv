@@ -122,10 +122,13 @@
   // a width in the page's own 1920 wide units -> real screen pixels: the page is drawn innerWidth / 1920 times
   // its size, and a 4K TV draws a 1920 page at devicePixelRatio 2, so the same tile is twice as many real pixels
   function realPx(a) { return a * ((window.innerWidth || 1920) / 1920) * (window.devicePixelRatio || 1); }
+  var ROUND_ICON = { youtube: "app-icons/youtube-round" };
   function iconUrl(pkg, env, a) {
     var d = dataOf(env), c = catApp(pkg);
     if (c) {   // a catalogue id: its own picture, the 512 one when the tile is large on this screen (the designer, a missing app)
       var A = cat(), pic = a && A ? A.iconFor(c.id, realPx(a)) : c.icon;
+      // Circle icons: an app whose own picture is a wide logo (YouTube) uses a round one, so it is not cut off
+      if (CTX.shape === "circle" && ROUND_ICON[c.id]) pic = ROUND_ICON[c.id] + (a && realPx(a) < 120 ? "" : "-512") + ".png";
       return pic ? CW.base + pic : null;
     }
     if (!env.demo && d.iconUrl) { try { return d.iconUrl(pkg); } catch (e) { return null; } }
@@ -736,6 +739,7 @@
     if (APP_KINDS.indexOf(kind) >= 0) {
       if (st.app_shape && st.app_shape !== "rounded") root.classList.add("cw-ish-" + st.app_shape);
       if (st.app_colour && st.app_colour !== "colour") root.classList.add("cw-ico-" + st.app_colour);
+      if (ink && ink[0] < 128 && ink[1] < 128) root.classList.add("cw-inkd");   // dark ink: words-only tiles take it (widgets.css)
     }
     return { root: root, panel: panel, ink: ink || WHITE, tile: tile };
   }
@@ -974,26 +978,67 @@
   }
 
   // clocks
-  // a clock's own edge: the usual 24 px, less in a small box so the time keeps the room (owner, 28 Nov 2026:
-  // a clock can be dragged to any size, from one tile up to the whole wall)
+  // a clock's own edge: none with no box (a bare clock or a photo look, so the digits fill the box), about
+  // 8 px inside a box (editor fixes, 9 Dec 2026: the content fills the widget as fully as it can)
   function clockPad(root, b) {
     if (root.classList.contains("cw-bare") || root.classList.contains("cw-photo")) return 0;
-    var pd = Math.round(clamp(Math.min(b.w, b.h) * 0.12, 8, 24));
-    root.style.setProperty("--pad", px(pd));
-    return pd;
+    root.style.setProperty("--pad", "8px");
+    return 8;
   }
-  // The digital clock at any size: the time as big as the box allows, then the date line and the seconds
-  // (when they are switched on) only where they still fit, the date short where the long one would not.
-  // The digits' widths: Inter at weight 640 is about .62 em a figure; am and pm are a third the size.
+  // The width of a text in em (at 100 px, no wrapping) in the font it will be drawn in, so a clock fits
+  // whatever font the design picked (a tall font and a wide one have very different digits). Not kept
+  // while fonts are still loading, so a fallback font's width is never remembered.
+  var EMW = {};
+  function emW(text, fam, weight, spacing) {
+    var key = [text, fam, weight, spacing].join("|");
+    if (EMW[key] !== undefined) return EMW[key];
+    var w = 0;
+    try {
+      var m = measureBox(), keep = m.style.whiteSpace;
+      m.style.whiteSpace = "nowrap"; m.style.width = "auto"; m.style.fontSize = "100px"; m.style.fontWeight = weight; m.style.fontFamily = fam;
+      m.style.letterSpacing = spacing || "normal"; m.style.lineHeight = "1"; m.textContent = text;
+      w = m.getBoundingClientRect().width / 100;
+      m.style.whiteSpace = keep;
+    } catch (e) { w = 0; }
+    if (!(w > 0)) return String(text).length * 0.55;   // no layout to measure in: a middling guess
+    if (!(window.document && document.fonts && document.fonts.status === "loading")) EMW[key] = w;
+    return w;
+  }
+  // The digital clock at any size and in any look (editor fixes, 9 Dec 2026). opts.look: "plain" (the font's
+  // own digits, what an old clock was), "tall" (thin condensed digits, Antonio unless the design picked a
+  // font) or "glass" (tall digits filled with the scene). The time is as big as the box allows; then the
+  // date line (opts.date: false, "short", "long"; true or nothing is the old rule, from 200 px tall), am
+  // or pm, and the seconds, each only where they still fit, the date small under the time.
+  var CLOCK_LOOKS = ["tall", "plain", "glass"];
+  var GLASS = ["night", "fog", "golden", "dawn", "water"];
   R.clock = function (root, o, b, env) {
-    var pd = clockPad(root, b), iw = b.w - 2 * pd, ih = b.h - 2 * pd, d0 = nowIn(o, env);
-    // am and pm from 300 wide, the date line from 200 tall (as before); the seconds when switched on and they still read
-    var wantSecs = setting(o, env, "seconds") === true, wantDate = setting(o, env, "date") !== false && b.h >= 200, wantAp = setting(o, env, "ampm") !== false && b.w >= 300;
+    var look = setting(o, env, "look", "plain");
+    if (CLOCK_LOOKS.indexOf(look) < 0) look = "plain";
+    var glass = look === "glass", tall = look !== "plain";
+    // style.font is honoured by every look: the tall ones fall back to Antonio only when none was chosen
+    var fam = tall ? (root.style.fontFamily || FONT.antonio) : famOf(root), wt = tall ? 300 : 640, dw = tall ? 400 : 500, ls = tall ? "-.02em" : "normal", lh = tall ? 0.98 : 0.95;
+    var pd = clockPad(root, b), iw = Math.max(1, b.w - 2 * pd), ih = Math.max(1, b.h - 2 * pd), room = iw * 0.97, d0 = nowIn(o, env);
+    var dset = setting(o, env, "date"), dmode = dset === "short" || dset === "long" ? dset : dset === false ? "" : "auto", apSet = setting(o, env, "ampm");
+    // am and pm from 300 wide unless asked for outright (opts.ampm true), the date from 200 tall unless a short or long date is asked for
+    var wantSecs = setting(o, env, "seconds") === true, wantDate = dmode === "short" || dmode === "long" || (dmode === "auto" && b.h >= 200), wantAp = apSet !== false && (op(o).ampm === true || b.w >= 300);
     var fit = function (secs, ap, date) {
       var p = clockParts(d0, o, env, secs), apOn = ap && !!p.ap;
-      var dFs = date ? clamp(ih * 0.13, 23, 96) : 0, dGap = date ? Math.max(8, dFs * 0.4) : 0;
-      var fs = Math.min((ih - dFs * 1.22 - dGap) / 0.95, iw / (p.t.length * 0.62 + (apOn ? 0.5 : 0)));
-      var dTxt = date ? (iw >= longDate(d0).length * dFs * 0.58 ? "long" : iw >= shortDate(d0).length * dFs * 0.6 ? "short" : null) : "";
+      var tEm = emW(p.t.replace(/\d/g, "0"), fam, wt, ls) + (apOn ? 0.3 * emW(p.ap, fam, 600, "") + 0.04 : 0);
+      var dFs = 0, dGap = 0, dTxt = "";
+      if (date) {
+        // a small line: about 13% of the height, never over a third of the time, never under 23 px
+        dFs = clamp(ih * 0.13, 23, 80);
+        var f0 = Math.min((ih - dFs * 1.22 - Math.max(8, dFs * 0.4)) / lh, room / tEm);
+        dFs = Math.max(23, Math.min(dFs, f0 * 0.3));
+        dTxt = null;
+        (dmode === "short" ? ["short"] : ["long", "short"]).forEach(function (c) {
+          if (dTxt) return;
+          var f = Math.min(dFs, room / emW(c === "long" ? longDate(d0) : shortDate(d0), fam, dw, ""));
+          if (f >= 23) { dTxt = c; dFs = f; }
+        });
+        dGap = Math.max(6, dFs * 0.3);
+      }
+      var fs = Math.min((ih - (date ? dFs * 1.22 + dGap : 0)) / lh, room / tEm);
       return { secs: secs, ap: apOn, date: date, fs: fs, dFs: dFs, dGap: dGap, dTxt: dTxt, ok: fs >= 20 && dTxt !== null };
     };
     // the date line and am or pm first (each goes when the time would be much smaller with it), then the seconds
@@ -1002,44 +1047,41 @@
     [[wantAp, wantDate], [false, wantDate], [wantAp, false]].some(function (c) {
       if (!c[0] && !c[1]) return false;
       var t = fit(false, c[0], c[1]);
-      if (t.ok && t.fs >= bare.fs * (c[1] ? 0.7 : 0.8)) { L = t; return true; }
+      if (t.ok && t.fs >= bare.fs * (c[1] ? (dmode === "short" || dmode === "long" ? 0.5 : 0.7) : 0.8)) { L = t; return true; }
       return false;
     });
     if (wantSecs) { var ts = fit(true, L.ap, L.date); if (ts.ok && ts.fs >= 30) L = ts; }
     var fs = Math.max(16, L.fs), secs = L.secs, showAp = L.ap, sub = L.date, shortD = L.dTxt === "short";
-    var align = op(o).align || "center", p = clockParts(d0, o, env, secs);
-    var tEl = E("span", "", "display:inline-block", [p.t]), aEl = showAp ? E("span", "", "display:inline-block;font-size:" + px(Math.max(23, fs * 0.3)) + ";letter-spacing:0;margin-left:.12em;font-weight:600;opacity:.8", [p.ap]) : null;
-    var big = E("div", "cw-big", "font-size:" + px(fs) + ";font-weight:640;white-space:nowrap;text-align:" + align + (root.classList.contains("cw-bare") ? ";text-shadow:0 4px 30px rgba(0,0,0,.25)" : ""), [tEl, aEl]);
-    var dEl = sub ? E("div", "cw-t29 cw-dim", "font-size:" + px(L.dFs) + ";white-space:nowrap;margin-top:" + px(L.dGap) + ";text-align:" + align + (root.classList.contains("cw-bare") ? ";text-shadow:0 2px 14px rgba(0,0,0,.3)" : ""), [shortD ? shortDate(d0) : longDate(d0)]) : null;
-    add(root, E("div", "cw-col cw-center", "height:100%;align-items:" + (align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center"), [big, dEl]));
+    var al = setting(o, env, "align"); if (["left", "center", "right"].indexOf(al) < 0) al = "center";
+    var p = clockParts(d0, o, env, secs), bareBox = root.classList.contains("cw-bare");
+    var apCss = "display:inline-block;font-size:" + px(Math.max(23, fs * 0.3)) + ";letter-spacing:0;margin-left:.12em;font-weight:600;opacity:.8;line-height:1;" + (glass ? "color:rgba(255,255,255,.88)" : "");
+    var aEl = showAp ? E("span", "", apCss, [p.ap]) : null;
+    var tCss = "display:inline-block;" + (glass ? "color:rgba(255,255,255,.88);background-image:url(" + CW.base + "backgrounds/scene-" + glassScene(o, env) + "-glass.jpg);background-size:1920px 1080px;background-position:center;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 8px 30px rgba(0,0,0,.25))" : "");
+    var tEl = E("span", "", tCss, [p.t]);
+    var bigCss = tall ? "font-family:" + fam + ";font-weight:300;line-height:.82;padding:.03em 0 .13em;letter-spacing:-.02em;white-space:nowrap;flex:none;text-align:" + al + ";" + (glass ? "" : "text-shadow:0 6px 40px rgba(0,0,0,.25);")
+      : "font-weight:640;white-space:nowrap;text-align:" + al + (bareBox ? ";text-shadow:0 4px 30px rgba(0,0,0,.25)" : "");
+    var big = E("div", tall ? "" : "cw-big", bigCss + ";font-size:" + px(fs), [tEl, aEl]);
+    var dEl = sub ? E("div", "cw-t29 cw-dim", "font-size:" + px(L.dFs) + ";font-weight:" + dw + ";line-height:1.2;white-space:nowrap;margin-top:" + px(L.dGap) + ";text-align:" + al + (tall ? ";font-family:" + fam : "") + (bareBox ? ";text-shadow:0 2px 14px rgba(0,0,0,.3)" : ""), [shortD ? shortDate(d0) : longDate(d0)]) : null;
+    add(root, E("div", "cw-col cw-center", "height:100%;justify-content:center;align-items:" + (al === "left" ? "flex-start" : al === "right" ? "flex-end" : "center"), [big, dEl]));
     live(root, 1000, function () { var q = clockParts(nowIn(o, env), o, env, secs); tEl.textContent = q.t; if (aEl) aEl.textContent = q.ap; if (dEl) dEl.textContent = shortD ? shortDate(nowIn(o, env)) : longDate(nowIn(o, env)); });
   };
-  // the tall digits (Antonio, line height .82): their ink runs from .05em to .93em of the line, so the
-  // box grows .12em at the bottom (and a little at the top) to hold them whole, and the size comes from
-  // the room inside the widget's own padding (seagey, 18 Nov 2026: the bottom of the digits was cut off)
-  function tallFs(root, b, len) {
-    var ins = 2 * clockPad(root, b);
-    return Math.max(16, Math.min((b.h - ins) / 0.98, (b.w - ins) / (len * 0.42)));
+  // Glass from: a scene picked for this widget, else the home's scene now
+  function glassScene(o, env) {
+    var pick = setting(o, env, "scene");
+    return GLASS.indexOf(pick) >= 0 ? pick : GLASS.indexOf(dataOf(env).scene) >= 0 ? dataOf(env).scene : "night";
   }
-  var TALL = "font-family:Antonio,'Arial Narrow',sans-serif;font-weight:300;line-height:.82;padding:.03em 0 .13em;letter-spacing:-.02em;white-space:nowrap;flex:none;";
-  R.tallclock = function (root, o, b, env) {
-    var al = setting(o, env, "align"), p = clockParts(nowIn(o, env), o, env), fs = tallFs(root, b, p.t.length);
-    if (["left", "center", "right"].indexOf(al) < 0) al = "center";
-    var tEl = E("div", "", TALL + "font-size:" + px(fs) + ";text-align:" + al + ";text-shadow:0 6px 40px rgba(0,0,0,.25)", [p.t]);
-    add(root, E("div", "cw-col", "height:100%;justify-content:center;align-items:" + (al === "left" ? "flex-start" : al === "right" ? "flex-end" : "center"), [tEl]));
-    live(root, 1000, function () { tEl.textContent = clockParts(nowIn(o, env), o, env).t; });
-  };
-  var GLASS = ["night", "fog", "golden", "dawn", "water"];
-  R.glassclock = function (root, o, b, env) {
-    // Glass from: a scene picked for this widget, else the home's scene now
-    var pick = setting(o, env, "scene"), sc = GLASS.indexOf(pick) >= 0 ? pick : GLASS.indexOf(dataOf(env).scene) >= 0 ? dataOf(env).scene : "night";
-    var p = clockParts(nowIn(o, env), o, env), fs = tallFs(root, b, p.t.length);
-    var tEl = E("div", "", TALL + "font-size:" + px(fs) + ";text-align:center;" +
-      "color:rgba(255,255,255,.88);background-image:url(" + CW.base + "backgrounds/scene-" + sc + "-glass.jpg);background-size:1920px 1080px;background-position:center;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;" +
-      "filter:drop-shadow(0 8px 30px rgba(0,0,0,.25))", [p.t]);
-    add(root, E("div", "cw-col", "height:100%;justify-content:center", [tEl]));
-    live(root, 1000, function () { tEl.textContent = clockParts(nowIn(o, env), o, env).t; });
-  };
+  // the old Tall clock and Glass clock kinds: the same clock with a look. An old design never showed am or pm
+  // or a date on them, so those stay off unless the design says so.
+  function asLook(o, look) {
+    var x = {}, k, q = {};
+    for (k in o) if (Object.prototype.hasOwnProperty.call(o, k)) x[k] = o[k];
+    for (k in op(o)) if (Object.prototype.hasOwnProperty.call(op(o), k)) q[k] = op(o)[k];
+    q.look = look; if (q.ampm === undefined) q.ampm = false; if (q.date === undefined) q.date = false;
+    x.opts = q;
+    return x;
+  }
+  R.tallclock = function (root, o, b, env) { R.clock(root, asLook(o, "tall"), b, env); };
+  R.glassclock = function (root, o, b, env) { R.clock(root, asLook(o, "glass"), b, env); };
   R.analog = function (root, o, b, env, sh) {
     var s = Math.min(b.w, b.h) - 2 * clockPad(root, b), d = nowIn(o, env), hand = "#ff6a3d", ink = rgba(sh.ink, 1);
     var ticks = [];
@@ -1050,7 +1092,7 @@
     // the widget's own settings: the second hand (on unless turned off), the numbers 12, 3, 6 and 9
     var secHand = setting(o, env, "seconds") !== false, nums = setting(o, env, "numbers") === true;
     if (nums) [[12, 50, 22], [3, 80, 53.5], [6, 50, 85], [9, 20, 53.5]].forEach(function (n) {
-      var tx = S("text", { x: n[1], y: n[2], fill: ink, "font-size": 11, "font-weight": 650, "text-anchor": "middle", "font-family": "Inter, sans-serif" });
+      var tx = S("text", { x: n[1], y: n[2], fill: ink, "font-size": 11, "font-weight": 650, "text-anchor": "middle", "font-family": "inherit" });
       tx.textContent = String(n[0]); tx.setAttribute("data-num", String(n[0])); ticks.push(tx);
     });
     var set = function () { var t = nowIn(o, env), h = t.getHours() % 12, m = t.getMinutes(), sec = t.getSeconds(); hH.setAttribute("transform", "rotate(" + (h * 30 + m / 2) + " 50 50)"); mH.setAttribute("transform", "rotate(" + m * 6 + " 50 50)"); sH.setAttribute("transform", "rotate(" + sec * 6 + " 50 50)"); };
@@ -1859,7 +1901,11 @@
     if (!list.length) return noApps(root, b, (op(o).apps || []).length);
     // the tile fits inside the panel's padding (24 a side; none with no panel): a glass App tile drew its tile
     // the whole widget wide and 24 px off, so "ABC iview" lost its last letter (28 Nov 2026)
-    var a = Math.max(40, Math.min(b.w, b.h) - (root.classList.contains("cw-photo") ? 0 : 48));
+    // the tile fills the box inside its edge (none with no box, 8 px in one); opts.icon makes it smaller
+    var apad = root.classList.contains("cw-bare") || root.classList.contains("cw-photo") ? 0 : 8;
+    root.style.padding = px(apad);
+    var a = Math.max(40, Math.min(b.w, b.h) - 2 * apad), ip = +setting(o, env, "icon");
+    if (isFinite(ip) && ip >= 48) a = Math.min(a, Math.min(200, Math.round(ip)));
     var n = appNode(list[0], a, env), act = n.getAttribute("data-act"), arg = n.getAttribute("data-arg");
     n.style.borderRadius = px(a * 0.22);
     n.removeAttribute("data-act");
@@ -1895,26 +1941,36 @@
   // the design's Settings button (home.gear, design.js gearEnv) when it lives in this widget: a tile at the end of the
   // dock, or the last Quick button. OK opens Home settings, as the corner button does.
   function gearHere(o, env, kind) { return !!(env.gear && env.gear.where === kind && env.gear.id === o.id && env.gear.icon); }
+  // opts.icon: the icon size in px at 1080p, 48 to 200 (default 112) for a dock, and an app tile too
+  function iconPx(o, env) { var v = +setting(o, env, "icon"); return isFinite(v) && v >= 48 ? Math.min(200, Math.round(v)) : 112; }
   R.dock = function (root, o, b, env) {
     var q = op(o), list = appsFor(o, env, 12), named = (q.apps || []).length > 0, gearTile = gearHere(o, env, "apps");
     if (!list.length && !canAdd(env) && !gearTile) return noApps(root, b, (q.apps || []).length);
-    var a = Math.min(112, b.h - 40), gap = 30, cap = Math.max(1, Math.floor((b.w - 40 + gap) / (a + gap))), more = setting(o, env, "more") !== false;
+    // the icons at the size asked for, never bigger than the box is tall; the box's own edge: none with no box, 8 px in one
+    var pad = root.classList.contains("cw-bare") || root.classList.contains("cw-photo") ? 0 : 8;
+    root.style.padding = px(pad);
+    var iw = Math.max(1, b.w - 2 * pad), ih = Math.max(1, b.h - 2 * pad);
+    var a = Math.max(24, Math.min(iconPx(o, env), ih)), gap = Math.round(clamp(a * 0.27, 10, 40)), more = setting(o, env, "more") !== false;
+    // a box taller than one row wraps the apps into more rows, so no room is left empty
+    var cols = Math.max(1, Math.floor((iw + gap) / (a + gap))), rows = Math.max(1, Math.floor((ih + gap) / (a + gap))), cap = cols * rows;
     var room = Math.max(1, cap - (more ? 1 : 0) - (gearTile ? 1 : 0));
-    // one row by design; apps past what fits are never dropped without a word: a "+3" place opens them
+    // apps past what fits are never dropped without a word: a "+3" place opens them
     // all (with the TV's own apps and All apps at the end, All apps already has them)
     var over = list.length > room && !(more && !named);
     var shown = list.slice(0, over ? Math.max(1, room - 1) : room);
     if (canAdd(env) && list.length < 12 && shown.length < room) shown.push("add:");
-    root.style.padding = "20px";
-    var row = E("div", "cw-row cw-center", "height:100%", shown.map(function (p, i) { var n = appNode(p, a, env); if (i) n.style.marginLeft = px(gap); return n; }));
-    if (over) { var plus = moreApps(list.length - shown.length, a, env); plus.style.marginLeft = px(gap); row.appendChild(plus); }
-    if (more) row.appendChild(stop(E("div", "cw-app cw-more", "width:" + px(a) + ";height:" + px(a) + ";border-radius:" + px(a * 0.24) + ";margin-left:" + px(gap), [ic("more", a * 0.4, "#fff")]), "more", "", "All apps"));
+    var nodes = shown.map(function (p) { return appNode(p, a, env); });
+    if (over) nodes.push(moreApps(list.length - shown.length, a, env));
+    if (more) nodes.push(stop(E("div", "cw-app cw-more", "width:" + px(a) + ";height:" + px(a) + ";border-radius:" + px(a * 0.24), [ic("more", a * 0.4, "currentColor")]), "more", "", "All apps"));
     if (gearTile) {
-      var gt = E("div", "cw-app cw-tvset", "width:" + px(a) + ";height:" + px(a) + ";border-radius:" + px(a * 0.24) + ";margin-left:" + px(gap) + ";font-size:" + px(clamp(a * 0.15, 23, 34)) + ";background:#3a3a44;flex-direction:column", [env.gear.icon(a * 0.46, "#fff"), a >= 150 ? E("span", "cw-tvset-w", "margin-top:4px", ["Settings"]) : null]);
+      var gt = E("div", "cw-app cw-tvset", "width:" + px(a) + ";height:" + px(a) + ";border-radius:" + px(a * 0.24) + ";font-size:" + px(clamp(a * 0.15, 23, 34)) + ";background:#3a3a44;flex-direction:column", [env.gear.icon(a * 0.46, "#fff"), a >= 150 ? E("span", "cw-tvset-w", "margin-top:4px", ["Settings"]) : null]);
       gt.setAttribute("data-gear-tile", "1");
-      row.appendChild(stop(gt, "gear", "", "Settings"));
+      nodes.push(stop(gt, "gear", "", "Settings"));
     }
-    add(root, row);
+    // the apps spread over as many rows as the box has, the rows even and the last one in the middle
+    var perRow = Math.max(1, Math.min(cols, Math.ceil(nodes.length / Math.max(1, Math.min(rows, Math.ceil(nodes.length / cols))))));
+    nodes.forEach(function (n) { n.style.margin = px(gap / 2); });
+    add(root, E("div", "cw-grow", "display:flex;flex-wrap:wrap;align-content:center;justify-content:center;margin:" + px(-gap / 2), rowBreaks(nodes, perRow)));
   };
   R.appgrid = function (root, o, b, env) {
     // a small grid holds four apps, each with its name (Hold OK, then All apps, has the rest)
@@ -3353,12 +3409,12 @@
     if (gearBt) shownIds.push("__gear");
     add(root, E("div", "cw-row", "height:100%;justify-content:" + (q.align === "left" ? "flex-start" : q.align === "right" ? "flex-end" : "center"), shownIds.map(function (id, i) {
       if (id === "__gear") {
-        var gb = E("div", "", "width:" + px(s) + ";height:" + px(s) + ";border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:var(--panel);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 0 0 1.5px var(--rim);" + (i ? "margin-left:" + gap + "px" : ""), [env.gear.icon(s * 0.44, "#fff")]);
+        var gb = E("div", "", "width:" + px(s) + ";height:" + px(s) + ";border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:var(--panel);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 0 0 1.5px var(--rim);" + (i ? "margin-left:" + gap + "px" : ""), [env.gear.icon(s * 0.44, "currentColor")]);
         gb.setAttribute("data-gear-tile", "1");
         return stop(gb, "gear", "", "Settings");
       }
       var nm = QNAMES[id] || ["settings", id];
-      var bt = E("div", "", "width:" + px(s) + ";height:" + px(s) + ";border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:var(--panel);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 0 0 1.5px var(--rim);" + (i ? "margin-left:" + gap + "px" : ""), [ic(nm[0], s * 0.44, "#fff")]);
+      var bt = E("div", "", "width:" + px(s) + ";height:" + px(s) + ";border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:var(--panel);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 0 0 1.5px var(--rim);" + (i ? "margin-left:" + gap + "px" : ""), [ic(nm[0], s * 0.44, "currentColor")]);
       return stop(bt, "quick", id, nm[1]);
     })));
   };
@@ -3910,20 +3966,12 @@
     // a transform, not CSS zoom: an older TV WebView (Chrome 91, tested on the low end emulator, 28 Nov 2026) measures a
     // zoomed box in its own unzoomed pixels, which put the remote's stops in the wrong place; a transform measures right
     if (z > 1) { root.style.transformOrigin = "0 0"; root.style.webkitTransformOrigin = "0 0"; root.style.transform = root.style.webkitTransform = "scale(" + Math.round(z * 1000) / 1000 + ")"; root.setAttribute("data-zoom", String(z)); }
-    CTX = { icons: st.icons || (env.look && env.look.icons) || "line" };
+    CTX = { icons: st.icons || (env.look && env.look.icons) || "line", shape: st.app_shape || "" };
     // any size (owner, 28 Nov 2026): a kind whose full layout needs more height draws its small one below that height, and
     // a box under 300 wide (one tile across, however tall) draws the small one too
-    // "Space inside" (fix-1129): Snug draws the content for a box 28 px bigger each way with the edge cut to 10 px, so it fills
-    // edge to edge; Airy draws it for a box 14% smaller each way (at least 16 px, at most 80 px), so it sits in the middle
-    // with room around it, as a look. Normal (the default) is untouched. The box itself, its panel and its edge stay the
-    // size the grid gave it; only what is drawn inside changes.
-    var spc = op(o).space, bd = b;
-    if ((spc === "snug" || spc === "airy") && !root.classList.contains("cw-bare") && !root.classList.contains("cw-photo") && o.kind !== "stack") {
-      bd = {}; for (var sk in b) if (Object.prototype.hasOwnProperty.call(b, sk)) bd[sk] = b[sk];
-      if (spc === "snug") { bd.w = b.w + 28; bd.h = b.h + 28; root.style.setProperty("--pad", "10px"); }
-      else { bd.w = Math.max(120, b.w - clamp(Math.round(b.w * 0.14), 16, 80) * 2); bd.h = Math.max(80, b.h - clamp(Math.round(b.h * 0.14), 16, 80) * 2); }
-      root.setAttribute("data-space", spc);
-    }
+    // (opts.space, the old Snug / Normal / Airy control, is gone: a widget with no box has no padding and one
+    // with a box a small one, so the content fills the box. An old design's opts.space is ignored.)
+    var bd = b;
     var draw = ((bd.h < (CR_UNDER[o.kind] || 200) || bd.w < 300) && CR[o.kind]) || R[o.kind];
     // seagey, 18 Nov 2026: "all icons etc are default centre align unless it's changed in the designer".
     // Words and icons sit in the middle unless the design sets opts.align (widgets.css .cw-mid); a
