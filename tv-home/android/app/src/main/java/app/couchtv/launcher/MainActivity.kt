@@ -647,6 +647,9 @@ class MainActivity : Activity() {
         settings.mediaPlaybackRequiresUserGesture = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.textZoom = 100
+        // a bridge served over https (#403): without this the WebView blocks the page's http://tvos.invalid
+        // pictures (app icons, Keep watching, photos) before shouldInterceptRequest can answer them
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         addJavascriptInterface(Native(), "TVOS")
         addJavascriptInterface(HaPage(this@MainActivity, this), "TVHA")   // smart home, see HaPage.kt
         addJavascriptInterface(MatterPage(this@MainActivity, this), "TVMATTER")   // Matter devices, see MatterPage.kt
