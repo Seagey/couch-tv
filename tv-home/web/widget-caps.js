@@ -179,14 +179,14 @@
 
   var C = {
     // ---------- time ----------
-    clock: { name: "Digital clock", status: "works", what: "The time, with the date if you like", needs: ["Nothing: it uses the TV's own clock"],
+    clock: { name: "Clock", status: "works", what: "The time, with the date if you like", needs: ["Nothing: it uses the TV's own clock"],
       setup: setup("nothing", ["Nothing to set up.", EDIT_TV, "With Follow this TV, set 12 or 24 hour in Home settings, Look and scenes, Clock."]),
       until: "Always shows the time", build: "",
       ok: "Opens Timers: start a kitchen timer from the remote", platforms: EVERY(), sizes: sz(["tile", "wtile", "small", "medium", "wide", "xl", "hero", "full"], [2, 1]) },
-    tallclock: { name: "Tall clock", status: "works", what: "Tall thin digits that fill the space", needs: ["Nothing: it uses the TV's own clock"],
+    tallclock: { name: "Clock", status: "works", what: "Tall thin digits that fill the space", needs: ["Nothing: it uses the TV's own clock"],
       setup: setup("nothing", CLOCK_STEPS), until: "Always shows the time", build: "",
       ok: "Opens Timers", platforms: EVERY(), sizes: sz(["tile", "wtile", "small", "medium", "wide", "xl", "hero", "full"], [2, 1]) },
-    glassclock: { name: "Glass clock", status: "works", what: "Big digits filled with the scene's photo", needs: ["Nothing: the scenes come with Couch TV"],
+    glassclock: { name: "Clock", status: "works", what: "Big digits filled with the scene's photo", needs: ["Nothing: the scenes come with Couch TV"],
       setup: setup("nothing", CLOCK_STEPS), until: "Always shows the time", build: "",
       ok: "Opens Timers", platforms: EVERY(), sizes: sz(["wtile", "small", "medium", "wide", "xl", "hero"], [2, 1]) },
     analog: { name: "Analogue clock", status: "works", what: "A clock face with hands", needs: ["Nothing: it uses the TV's own clock"],

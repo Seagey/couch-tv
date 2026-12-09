@@ -33,7 +33,7 @@ const W12 = [
   ["c", "clock", 40, 40, 440, 300], ["t", "tallclock", 500, 40, 440, 300], ["g", "glassclock", 960, 40, 440, 300], ["a", "analog", 1420, 40, 300, 300],
   ["f", "flipclock", 40, 370, 440, 300], ["wc", "wordclock", 500, 370, 520, 300], ["wo", "worldclock", 1040, 370, 400, 300], ["cd", "countdown", 1460, 370, 300, 300],
   ["d", "date", 40, 700, 660, 200], ["m", "month", 720, 700, 360, 340], ["wk", "week", 1100, 700, 460, 340], ["ti", "timer", 1580, 700, 300, 300]];
-const NAMES = { clock: "Digital clock", tallclock: "Tall clock", glassclock: "Glass clock", analog: "Analogue clock", flipclock: "Flip clock", wordclock: "Time in words",
+const NAMES = { clock: "Clock", tallclock: "Clock", glassclock: "Clock", analog: "Analogue clock", flipclock: "Flip clock", wordclock: "Time in words",
   worldclock: "World clocks", date: "Date", month: "Month", week: "This week", countdown: "Countdown", timer: "Timer" };
 const designOf = (skip) => ({ v: 1, background: { colour: "#1d3a4f" },
   elements: { dock: { hidden: true }, quick: { hidden: true }, people: { hidden: true }, keep_watching: { hidden: true }, clock: { hidden: true }, date: { hidden: true }, weather: { hidden: true } },
@@ -420,7 +420,7 @@ async function phoneTitles() {
   await tv2.evaluate(() => window.tv.settingsKey()); await tv2.waitForTimeout(250); await press(tv2, "Enter", 500);
   await goSec(tv2, "Designs");
   const rows = (await rowsText(tv2)).join(" | ");
-  ok(!rows.includes("Digital clock,") && !rows.includes("World clocks,") && !/Timer, /.test(rows) && rows.includes("Glass clock,"), "taken off: gone from Home settings, Widgets on this home: " + rows.slice(0, 200), "clock");
+  ok(!rows.includes("World clocks,") && !/Timer, /.test(rows) && rows.includes("Clock,"), "taken off: gone from Home settings, Widgets on this home: " + rows.slice(0, 200), "clock");
   await closeSettings(tv2);
   const list = await phoneTitles();
   ok(!list.some((x) => /^(c|wo|ti)\|/.test(x.key)) && list.length === 9, "taken off: gone from the phone: " + list.map((x) => x.key).join(","), "worldclock");
