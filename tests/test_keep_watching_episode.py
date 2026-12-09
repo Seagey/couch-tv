@@ -183,6 +183,30 @@ class KeepWatchingEpisode(unittest.IsolatedAsyncioTestCase):
         seen.assert_not_called()
         self.assertTrue(server.seen_playing["_untitled"]["done"])
 
+    async def test_jellyfin_and_rtp_play_are_read(self):
+        """#404: an app missing from apps.py has no id, so the media watch never read it."""
+        import apps
+        for pkg in ("org.jellyfin.androidtv", "pt.rtp.play"):
+            self.assertNotIn(apps.describe_package(pkg)["id"], server.NOT_VIEWING)
+
+    async def test_an_untitled_jellyfin_play_is_named_from_its_watch_next_row(self):
+        import apps
+        jellyfin = apps.describe_package("org.jellyfin.androidtv")
+        since = time.time() - 300
+        with patch.object(server, "cur_who", return_value=None):
+            server.untitled_step("org.jellyfin.androidtv", jellyfin, True, None)
+        await self.send_rows([{"package": "org.jellyfin.androidtv", "title": "Blue Bloods", "season": "6",
+                               "episode": "7", "engaged": int(time.time() * 1000)}])
+        u = server.seen_playing["_untitled"]
+        u.update(since=since, qualified=True)
+        with patch.object(server, "log_seen", new=AsyncMock()) as seen, \
+                patch.object(server.tv, "adb_ready", new=AsyncMock(return_value=False)):
+            await server.untitled_resolve()
+        seen.assert_awaited_once()
+        self.assertEqual(seen.await_args.args[0], "Blue Bloods")
+        self.assertEqual((seen.await_args.args[3]["season"], seen.await_args.args[3]["episode"]), ("6", "7"))
+        self.assertEqual(seen.await_args.kwargs["method"], "watch-next")
+
 
 if __name__ == "__main__":
     unittest.main()
