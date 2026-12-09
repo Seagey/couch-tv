@@ -352,6 +352,7 @@ S.en = {
   err_spotify_client_id_missing: "Spotify is not set up on the home computer yet. Whoever set up Couch TV can add it.",
   err_spotify_login_link_stale: "That Spotify sign in link is old. Start the Spotify sign in again.",
   err_text_required: "text is required",
+  err_text_options_android: "enter and clear work on an Android TV only",
   err_title_not_found: "could not find {title}",
   err_title_required: "title is required",
   err_too_many_codes: "Too many wrong codes. Please wait a minute.",
