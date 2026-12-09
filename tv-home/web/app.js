@@ -5180,8 +5180,43 @@
 
   // ---------------- apps ----------------
   function tucked(a) {
-    return TUCKED.indexOf(a.package) >= 0 || TUCKED_NAMES.test(a.name || "");
+    return TUCKED.indexOf(a.package) >= 0 || TUCKED_NAMES.test(a.appName || a.name || "");   // by the app's own name, not one you gave it
   }
+  // Your own name and icon for an app tile (#320), from the hold-OK menu: Home settings keeps them by package,
+  // ST.app_tiles = { "<package>": { name: "PS5", icon: "ps5" } }, so the bridge and the phone keep them with the
+  // rest. The icon is one of the input tiles' drawn icons, not a picture address: typing a URL with a TV remote
+  // is hard, and the home loads tile pictures only from the app itself or the TV's icon route (inputFace).
+  var TILE_ICONS = ["ps5", "xbox", "switch", "hdmi"];
+  var TILE_ICON_NAMES = { ps5: "PlayStation", xbox: "Xbox", switch: "Nintendo Switch", hdmi: "HDMI" };
+  function tileOwn(pkg) {
+    var all = ST.app_tiles, o = all && typeof all === "object" && !Array.isArray(all) && pkg ? all[pkg] : null;
+    return o && typeof o === "object" && !Array.isArray(o) ? o : null;
+  }
+  // The app as the home shows it: a renamed one keeps its own name in appName, so this can run again on the
+  // same list. An app with nothing of your own is left as it is.
+  function withTile(a) {
+    var o = tileOwn(a.package);
+    if (!o && !a.appName && !a.tileIcon) return a;
+    var base = a.appName || a.name, out = Object.assign({}, a, { name: base });
+    delete out.appName; delete out.tileIcon;
+    if (o && typeof o.name === "string" && cleanName(o.name)) { out.name = cleanName(o.name); out.appName = base; }
+    if (o && TILE_ICONS.indexOf(o.icon) >= 0) out.tileIcon = o.icon;
+    return out;
+  }
+  // patch: { name } or { icon }; "" or null puts back the app's own
+  function setTile(pkg, patch) {
+    var all = ST.app_tiles && typeof ST.app_tiles === "object" && !Array.isArray(ST.app_tiles) ? Object.assign({}, ST.app_tiles) : {};
+    var o = Object.assign({}, tileOwn(pkg) || {}, patch);
+    if (!o.name) delete o.name;
+    if (TILE_ICONS.indexOf(o.icon) < 0) delete o.icon;
+    if (Object.keys(o).length) all[pkg] = o; else delete all[pkg];
+    if (Object.keys(all).length) ST.app_tiles = all; else delete ST.app_tiles;
+    data.apps = sortApps(data.apps);
+    saveSettings();
+    renderGrid();
+  }
+  // The face of an app tile with an icon you picked: drawn like an input tile's
+  function tileFace(it) { return '<div class="face tool input-ic ic-' + esc(it.tileIcon) + '">' + ICONS[it.tileIcon] + "</div>"; }
   function isNew(pkg) { return newApps.indexOf(pkg) >= 0; }
   // The TV's apps less the ones hidden in Home settings (they come back from the Apps list there).
   function shownApps() { return data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) < 0; }); }
@@ -5390,7 +5425,8 @@
   var amI = 0, amItems = [], amApp = null;
   function openAppMenu(a) {
     amApp = a; amI = 0;
-    amItems = [{ act: "move", label: t("ctx_move") }, { act: "hide", label: t("ctx_hide") }];
+    amItems = [{ act: "move", label: t("ctx_move") }, { act: "hide", label: t("ctx_hide") },
+      { act: "rename", label: t("ctx_rename") }, { act: "icon", label: t("ctx_icon") }];
     // Restart and Quit sit above Uninstall. They need the computer's bridge: it force stops the app over ADB.
     // The TV's own call for it only asks Android, which ignores it for most apps (tried on an Android 11
     // projector), so with no bridge the items are left out rather than offered and doing nothing.
@@ -5403,7 +5439,8 @@
   function renderAppMenu() {
     var pop = $("app-pop");
     pop.innerHTML = amItems.map(function (it, i) {
-      return '<div class="grow' + (i === amI ? " focus" : "") + '" role="menuitem"><span><b>' + esc(it.label) + "</b></span></div>";
+      var glyph = it.glyph ? "<i>" + ICONS[it.glyph] + "</i>" : it.img ? '<i><img src="' + esc(it.img) + '" alt=""></i>' : "";
+      return '<div class="grow' + (i === amI ? " focus" : "") + '" role="menuitem">' + glyph + "<span><b>" + esc(it.label) + "</b></span></div>";
     }).join("");
     pop.classList.add("on");
     document.documentElement.classList.add("apping");
@@ -5460,11 +5497,39 @@
       flash(t("ctx_hidden"));
       return;
     }
+    if (it.act === "rename") { renameTile(a); return; }
+    if (it.act === "icon") { openIconMenu(a); return; }
+    if (it.act === "tile-icon") { setTile(a.package, { icon: it.icon }); paintFocus(); flash(t("saved")); return; }
     if (it.act === "quit") { stopApp(a, "/api/quit-app", { package: a.package }, "ctx_quit_done", "ctx_quit_failed"); paintFocus(); return; }
     if (it.act === "restart") { stopApp(a, "/api/restart-app", { app: a.package }, "ctx_restarting", "ctx_restart_failed", true); paintFocus(); return; }
     if (it.act === "uninstall") { try { TV.uninstall(a.package); } catch (e) {} paintFocus(); return; }
     if (it.act === "info") { try { TV.appInfo(a.package); } catch (e) {} paintFocus(); return; }
     paintFocus();
+  }
+  // Change icon: the same small menu lists the icons, the app's own first, with the one in use picked
+  function openIconMenu(a) {
+    amApp = a;
+    amItems = [{ act: "tile-icon", icon: "", label: t("tile_icon_own"), img: iconUrl(a.package) }].concat(TILE_ICONS.map(function (k) {
+      return { act: "tile-icon", icon: k, label: TILE_ICON_NAMES[k], glyph: k };
+    }));
+    amI = Math.max(0, TILE_ICONS.indexOf(a.tileIcon) + 1);
+    zone = "appmenu";
+    renderAppMenu();
+  }
+  // Rename: the typing box people are renamed with, which lives in Home settings, on this app's row in
+  // Remote and apps. OK with nothing typed puts back the app's own name.
+  function renameTile(a) {
+    var pkg = a.package, own = a.appName || a.name;
+    openSettings();
+    var i = secIndex("remote");
+    if (i >= 0) SET.sec = i;
+    SET.col = "rows"; SET.keyFocus = "app:" + pkg;
+    startTyping({ label: t("tile_rename_type", { name: own }), value: a.name, submit: function (v) {
+      var name = cleanName(String(v).replace(/[\x00-\x1f\x7f]/g, " ")).trim();   // the bridge keeps it as it is (clean_app_tiles)
+      setTile(pkg, { name: name === own ? "" : name });
+      SET.keyFocus = "app:" + pkg;
+      SET.msg = t("saved");
+    } });
   }
 
   // ---------------- hold-OK shelf menu (Watch Next dismissal) ----------------
@@ -5693,11 +5758,13 @@
     else if (it.kind === "gear") face = toolFace("gear");
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
+    else if (it.tileIcon) face = tileFace(it);
     else if (builtinFace(it.package)) face = builtinFace(it.package);
     else if (DOCK_BANNERS && it.banner) face = '<div class="face banner"><img src="' + esc(it.banner) + '" alt="" decoding="async" data-err="word" data-name="' + esc(it.name) + '"></div>';
     else if (iconUrl(it.package)) face = '<div class="face"><img src="' + esc(iconUrl(it.package)) + '" alt="" decoding="async" data-err="word" data-name="' + esc(it.name) + '"></div>';
     else face = '<div class="face word">' + esc(it.name) + "</div>";
-    var cls = "tile app dock-ic" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "") + (lift && it.package === lift.pkg ? " lifted" : "");
+    var ic = it.kind === "input" ? it.icon || "hdmi" : it.tileIcon;
+    var cls = "tile app dock-ic" + (ic ? " input-ic ic-" + esc(ic) : "") + (lift && it.package === lift.pkg ? " lifted" : "");
     // the name sits in a span: with the Mac-style dock it is a small bubble above the icon (app.css)
     return '<div class="' + cls + '" data-pkg="' + esc(it.package || it.kind || "") + '">' + face + dotHTML(it) + '<div class="label"><span>' + esc(it.name) + "</span></div></div>";
   }
@@ -5746,11 +5813,13 @@
     else if (it.kind === "gear") face = toolFace("gear");
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
+    else if (it.tileIcon) face = tileFace(it);
     else if (builtinFace(it.package)) face = builtinFace(it.package);
     else if (it.banner) face = '<div class="face"><img src="' + esc(it.banner) + '" alt="" decoding="async"></div>';
     else if (iconUrl(it.package)) face = '<div class="face icon" style="background:' + esc(it.colour || "#2a2a30") + '"><img src="' + esc(iconUrl(it.package)) + '" alt=""></div>';
     else face = '<div class="face word" style="background:' + esc(it.colour || "#2a2a30") + '">' + esc(it.name) + "</div>";
-    var cls = "tile app" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "");
+    var ic = it.kind === "input" ? it.icon || "hdmi" : it.tileIcon;
+    var cls = "tile app" + (ic ? " input-ic ic-" + esc(ic) : "");
     return '<div class="' + cls + '">' + face + dotHTML(it) + '<div class="label">' + esc(it.name) + "</div></div>";
   }
   // The small blue dot: an app not opened yet, or (on the gear tile) a new couch-tv release.
@@ -8519,7 +8588,7 @@
     var hidden = data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) >= 0; });
     if (!arr.items.length && !hidden.length) return [info("apps-none", t("apps_none"))];
     var row = function (it, where) {
-      return { kind: "item", key: "app:" + it.package, label: it.name, value: t(where), icon: it.package,
+      return { kind: "item", key: "app:" + it.package, label: it.name, value: t(where), icon: it.package, glyph: it.tileIcon,
         act: function () { cycleApp(it.package); },
         move: where === "app_hidden" ? null : function (d) { moveAppRow(it.package, d); } };
     };
@@ -9328,7 +9397,10 @@
       if (p.file) try { if (TV && TV.removePhoto) TV.removePhoto(p.file); } catch (e) {}
       idbForget(p);
     });
-    ST = Array.isArray(ST.hidden_apps) ? { hidden_apps: ST.hidden_apps } : {};
+    var apps = {};   // the apps' own settings stay: which are hidden, and their names and icons
+    if (Array.isArray(ST.hidden_apps)) apps.hidden_apps = ST.hidden_apps;
+    if (ST.app_tiles && typeof ST.app_tiles === "object") apps.app_tiles = ST.app_tiles;
+    ST = apps;
     keep("tvhome.look", null);
     if (window.I18N) window.I18N.set(HOME.language || window.I18N.device());
     saveSettings();
@@ -9515,6 +9587,7 @@
     var cls = "srow k-" + r.kind + (f ? " focus" : "") + (lifted ? " lifted" : "") + (r.danger ? " danger" : "");
     var lead = "";
     if (r.avatar) lead = avatarHTML(r.avatar);
+    else if (r.glyph && ICONS[r.glyph]) lead = '<span class="sicon none">' + ICONS[r.glyph] + "</span>";   // an app with an icon you picked (#320)
     // a logo that fails becomes the first letter in the same box, so the label never slides over (an
     // LG OLED65CX answered no icon for Hulu or Fandango at Home, and those rows jumped on every redraw)
     else if (r.icon && iconUrl(r.icon)) lead = '<img class="sicon" src="' + esc(iconUrl(r.icon)) + '" alt="" data-err="sletter" data-n="' +
@@ -9995,7 +10068,7 @@
       i = APP_LAST.indexOf(p);
       return i >= 0 ? 2000 + i : 1000;
     };
-    return list.filter(function (a) { return HIDDEN.indexOf(a.package) < 0; })
+    return list.filter(function (a) { return HIDDEN.indexOf(a.package) < 0; }).map(withTile)
       .sort(function (a, b) { return rank(a.package) - rank(b.package) || a.name.localeCompare(b.name); });
   }
 
