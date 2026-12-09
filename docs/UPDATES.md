@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.37**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.38**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 9 December 2026: release 0.13.38, a simpler Couch TV Studio editor: one Clock, free sizing and layers, and a dock you can make taller
+
+Couch TV Studio's editor is simpler. The Tall, Digital and Glass clocks are one Clock with every option (AM/PM on or off, the date off, short or long, and any font, which now changes the numbers too). Every widget fits what is inside it, with no Snug, Normal or Airy. You drag any edge or corner to size a widget, widgets can sit over each other, and Forward and Back put one in front of another. The dock can be made taller and picks its own look from its size, and its icons have their own size. A Settings tile in your Quick buttons or apps counts as the Settings button. On the TV: the round YouTube icon is a full red circle, Quick button icons take the text colour, words-only app tiles use the chosen colour, See through fades the whole widget, and a dock or folder never spills past its box. Keep watching also reads Jellyfin and RTP Play, and an Android TV home behind an https bridge shows its app icons and pictures. Thanks ruipcastro ([#403](https://github.com/Seagey/couch-tv/issues/403), [#404](https://github.com/Seagey/couch-tv/issues/404)).
 
 ### 9 December 2026: release 0.13.37, put the Settings button where you want it, Couch TV as a Home Assistant app, and Quit app on the on-TV app
 
