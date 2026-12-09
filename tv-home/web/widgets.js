@@ -1881,6 +1881,9 @@
     for (var c = 1; c <= Math.min(n, most || 6); c++) { var a = gridSize(n, c, b, top); if (a >= best.a) best = { cols: c, a: a }; }
     return best;
   }
+  // an app grid pulls itself out by half the gap on every side (negative margin) so the icons' own margins cancel out. A clipping
+  // wrapper keeps that pull from counting as the widget's own overflow (a box with a 8 px edge or none).
+  function clipGrow(grid) { return E("div", "cw-grow cw-clipgrow", "display:flex;flex-direction:column;justify-content:center;overflow:hidden;min-height:0", [grid]); }
   function appGrid(list, b, cols, env, top, names) {
     // names under the icons (a folder's "Names under icons"): each row gives up 40 px for its name
     var nh = names ? 40 : 0, rows = Math.ceil(list.length / cols), gap = gridGap(b), a = gridSize(list.length, cols, names ? { w: b.w, h: Math.max(1, b.h - rows * nh) } : b, top);
@@ -1891,7 +1894,7 @@
       return E("div", "cw-col cw-named", "align-items:center;width:" + px(a) + ";margin:" + px(gap / 2), [n, E("div", "cw-ell", "font-size:23px;line-height:1.2;height:" + px(nh - 8) + ";margin-top:8px;max-width:" + px(a + gap) + ";text-align:center;font-weight:650;color:var(--ink)", [nm])]);
     }), cols));
     g.setAttribute("data-cols", String(cols));
-    return g;
+    return clipGrow(g);
   }
   // the last place in a row that cannot show every app: "+3", and OK opens them all (the folder layer)
   function moreApps(n, a, env) {
@@ -1973,7 +1976,7 @@
     // the apps spread over as many rows as the box has, the rows even and the last one in the middle
     var perRow = Math.max(1, Math.min(cols, Math.ceil(nodes.length / Math.max(1, Math.min(rows, Math.ceil(nodes.length / cols))))));
     nodes.forEach(function (n) { n.style.margin = px(gap / 2); });
-    add(root, E("div", "cw-grow", "display:flex;flex-wrap:wrap;align-content:center;justify-content:center;margin:" + px(-gap / 2), rowBreaks(nodes, perRow)));
+    add(root, clipGrow(E("div", "cw-grow", "display:flex;flex-wrap:wrap;align-content:center;justify-content:center;margin:" + px(-gap / 2), rowBreaks(nodes, perRow))));
   };
   R.appgrid = function (root, o, b, env) {
     // a small grid holds four apps, each with its name (Hold OK, then All apps, has the rest)
