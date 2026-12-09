@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.38
+
+- Keep watching reads Jellyfin and RTP Play. The TV home's server carries the simpler Couch TV Studio designs
+  (one Clock, dock icon size and rows, round YouTube icon).
+
 ## 0.13.37
 
 - First Home Assistant app: the couch-tv bridge, the phone remote, the TV home's server and an
