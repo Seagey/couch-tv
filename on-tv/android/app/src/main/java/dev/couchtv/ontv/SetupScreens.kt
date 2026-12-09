@@ -25,8 +25,9 @@ class SetupScreens(val look: SetupLook) {
              second: String? = null, secondKind: SetupLook.Kind = SetupLook.Kind.GHOST, onSecond: () -> Unit = {},
              chip: String? = null, note: Pair<String, String>? = null, settings: (() -> Unit)? = null,
              of: Int = 2, label: String? = null, primaryKind: SetupLook.Kind = SetupLook.Kind.INK, extra: View? = null,
-             after: String? = null, side: View? = null): Step {
-        val card = look.card()
+             after: String? = null, side: View? = null, full: Boolean = false): Step {
+        // full: step 1 with the Home button watch line and the Get Couch TV Setup code together (the Play build) is taller than the normal card
+        val card = if (full) look.card(width = 780, padH = 44, padV = 28) else look.card()
         if (step > 0) card.addView(look.eyebrow(step, of, label ?: SetupWords.stepOf(step, of)), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = look.px(18) })
         // a long heading a size down, so it stays on one line in the card
         card.addView(look.heading(title, if (title.length > 26) 38f else 42f))
@@ -53,6 +54,12 @@ class SetupScreens(val look: SetupLook) {
         if (note != null) card.addView(look.note(note.first, note.second))
         val corner = settings?.let { look.pill(SetupWords.SETTINGS, SetupLook.Kind.GHOST, small = true, surface = SetupLook.WALL, on = it) }
         return Step(look.screen(card, corner), words, main, other, done, corner)
+    }
+
+    /** Step 1's lines under the first one: what happens at switch on, and the Home button watch step. full: the smaller words of the wide card. */
+    fun wakeLines(lines: List<String>, full: Boolean): View = LinearLayout(look.c).apply {
+        orientation = LinearLayout.VERTICAL
+        lines.forEach { addView(look.line(it, if (full) 17f else 20f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.px(if (full) 10 else 14) }) }
     }
 
     /** More help behind step 1: why the Home button stays, the two ways round it, the help page's QR. */

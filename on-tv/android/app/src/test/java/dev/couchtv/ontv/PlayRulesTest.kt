@@ -103,4 +103,23 @@ class PlayRulesTest {
             assertFalse(it, it.contains('—') || it.contains('–') || it.contains("-"))
         }
     }
+
+    @Test fun setupAsksForConsentFirstOnlyInPlayOnATvWithAGoogleHome() {
+        assertTrue(PlayRules.consentFirst("play", googleHome = true))
+        assertFalse(PlayRules.consentFirst("play", googleHome = false))
+        assertFalse(PlayRules.consentFirst("github", googleHome = true))
+        // not the home until the watch is on, whatever the home switch says
+        assertEquals("ready", PlayRules.view(watchOn = false, homeOn = true))
+        assertEquals("done", PlayRules.view(watchOn = true, homeOn = true))
+        val src = java.io.File("src/main/java/dev/couchtv/ontv/SetupActivity.kt").readText()
+        assertTrue(src.contains("if (consentFirst()) keyView() == \"done\" else homeIsOn()"))
+        assertTrue(src.contains("if (consentFirst()) SetupSteps.HomeStep.KEY"))
+    }
+
+    @Test fun playShowsThePrivacyPolicyUnderHelpAndGitHubIsUnchanged() {
+        val play = PlayRules.helpSites("play", "couchtv.joshuaseage.com/help")
+        assertTrue(play.contains("Privacy policy\ncouchtv.joshuaseage.com/privacy"))
+        assertTrue(play.startsWith("Or visit\ncouchtv.joshuaseage.com/help"))
+        assertEquals("Or visit\ncouchtv.joshuaseage.com/help", PlayRules.helpSites("github", "couchtv.joshuaseage.com/help"))
+    }
 }

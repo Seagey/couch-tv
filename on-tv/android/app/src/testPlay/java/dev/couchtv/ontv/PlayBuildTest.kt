@@ -37,7 +37,7 @@ class PlayBuildTest {
         assertTrue(Variant.hasWatch)
         assertEquals("0.13.38", BuildConfig.VERSION_NAME)
         assertTrue("Play versionCode above every GitHub build", BuildConfig.VERSION_CODE >= 1_000_000)
-        assertEquals("1,000,000 + 100 x GitHub + 0", 0, BuildConfig.VERSION_CODE % 100)
+        assertEquals("1,000,000 + 100 x GitHub + 2", 2, BuildConfig.VERSION_CODE % 100)
     }
 
     @Test fun manifestKeepsOnlyWhatPlayAllows() {

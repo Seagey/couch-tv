@@ -137,12 +137,13 @@ tasks.withType<Test>().configureEach {
 // Play only rebuilds): always above every GitHub build, so a TV can move from GitHub to Play once both share a
 // signing key, and a GitHub APK can never replace a Play install. PlayRules.versionCode is the same formula.
 // targetSdk 34 for both: Google Play's floor for Android TV apps (since 31 Aug 2025); the Play build is TV only.
-val PLAY_REBUILD = 0
+val PLAY_REBUILD = 2
 val PLAY_VERSION_NAME = "0.13.38"   // the GitHub versionName of the same source
 android.flavorDimensions += "store"
 android.productFlavors.create("github") { dimension = "store"; isDefault = true }
 android.productFlavors.create("play") {
     dimension = "store"
+    minSdk = 24   // Play only: Play automatic protection needs 24+ (7 Dec 2026). The github flavour stays at 23.
     versionCode = 1_000_000 + 100 * (android.defaultConfig.versionCode ?: 0) + PLAY_REBUILD
     versionName = PLAY_VERSION_NAME
 }

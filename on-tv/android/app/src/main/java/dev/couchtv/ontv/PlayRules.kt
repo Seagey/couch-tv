@@ -77,6 +77,13 @@ object PlayRules {
         else -> "settings"
     }
 
+    /**
+     * Setup step 1 in Play on a TV with a Google home (HomeRole.googleHome): Google's home keeps the Home button there whatever
+     * Android's home switch says, so step 1's button is Make Home open Couch TV and the disclosure comes in the normal setup (Google's
+     * rule), not behind Settings. Couch TV counts as the home only once the watch is on (view "done").
+     */
+    fun consentFirst(store: String, googleHome: Boolean) = play(store) && googleHome
+
     /** HomeKey's view in Play: never the computer or GitHub steps, always one press (it needs no ADB link). */
     fun view(watchOn: Boolean, homeOn: Boolean) = if (watchOn && homeOn) "done" else "ready"
 
@@ -102,11 +109,21 @@ object PlayRules {
     const val AGREE = "Agree and open Settings"
     const val NOT_NOW = "Not now"
 
+    /** Setup step 1's line in Play where consentFirst. */
+    const val STEP_LINE = "This TV keeps Google's home on the Home button. Couch TV can bring your own home back when you press Home."
+
     /** HomeKey's words in Play, on the TV and on the phone page. */
     const val READY = "Press it to see what the Home button watch reads and why. If you agree, Android's Accessibility settings " +
         "open: switch on Couch TV home watch there. It stays off until you do."
     const val READY_PHONE = "Press it, then look at the TV: it says what the Home button watch reads and why, with Agree and Not now. " +
         "If you agree there, switch on Couch TV home watch in the TV's Accessibility settings."
+    /**
+     * The privacy policy, which Google Play wants linked inside the app as well as on the listing (User Data
+     * policy). Shown under Settings, Help in the Play build; the GitHub builds keep their Help panel as it was.
+     */
+    const val PRIVACY_SITE = "couchtv.joshuaseage.com/privacy"
+    fun helpSites(store: String, helpSite: String): String =
+        if (play(store)) "Or visit\n$helpSite\n\nPrivacy policy\n$PRIVACY_SITE" else "Or visit\n$helpSite"
     /** Update's line in Play. */
     const val UPDATES = "Couch TV updates through Google Play."
     /** A web link card in Play: the phone opens it. */

@@ -140,7 +140,7 @@ class SetupActivity : Activity() {
             override fun accessibility() { DisclosureActivity.openAccessibility(this@SetupActivity) }
         })
         settings.helpQr.setImageBitmap(SettingsScreen.helpQr())
-        val first = SetupSteps.firstScreen(Store.str(SetupSteps.DONE_KEY) == "1", Auth.phoneCount(), homeIsOn())
+        val first = SetupSteps.firstScreen(Store.str(SetupSteps.DONE_KEY) == "1", Auth.phoneCount(), homeDone())
         // a TV set up before this version: remembered, so the steps do not come back on their own
         if (first == SetupSteps.Screen.READY) Store.putStr(SetupSteps.DONE_KEY, "1")
         // a phone asked to pair (App.showPin): straight to the phone remote in Settings
@@ -195,30 +195,30 @@ class SetupActivity : Activity() {
     private fun explainReason() = SetupSteps.explainReason(plan(), HomeRole.googleHome(this), Store.str(HomeAsk.BLOCKED_KEY))
     private fun keyView() = runCatching { org.json.JSONObject(HomeKey.state(this)).optString("view") }.getOrDefault("")
 
+    private fun consentFirst() = PlayRules.consentFirst(BuildConfig.FLAVOR, HomeRole.googleHome(this))
+    /** Step 1 is done: Couch TV is the home, and in Play on a TV with a Google home that means the Home button watch is on too. */
+    private fun homeDone(): Boolean = if (consentFirst()) keyView() == "done" else homeIsOn()
+
     private fun homeStepNow(): SetupSteps.HomeStep =
-        SetupSteps.homeStep(plan(), HomeRole.googleTv(this), BuildConfig.BUILD_TYPE == "watch" || Variant.play, keyView(), askSince > 0 || awaitingRole)
+        if (consentFirst()) SetupSteps.HomeStep.KEY
+        else SetupSteps.homeStep(plan(), HomeRole.googleTv(this), BuildConfig.BUILD_TYPE == "watch" || Variant.play, keyView(), askSince > 0 || awaitingRole)
     private var shownStep: SetupSteps.HomeStep? = null
 
     private fun buildHomeStep(): SetupScreens.Step {
         val k = homeStepNow(); shownStep = k
         val second = SetupWords.homeStepSecond(k)
-        return screens.step(1, SetupWords.HOME_TITLE, SetupWords.homeStepLine(k, declined, explainReason()), SetupWords.homeStepButton(k), { homeStepPressed() },
+        val m = WakeReturn.means(this)
+        val switchOn = WakeRules.switchOnLine(m, HomeRole.googleTv(this), WakeReturn.enabled(this))
+        val consent = consentFirst()
+        // the disclosure says where the watch is switched on, after Agree
+        val watch = if (consent) null else WakeRules.watchStepLine(m)
+        val side = if (WakeRules.showsGetSetup(switchOn)) screens.getSetupSide() else null
+        val full = side != null && (watch != null || consent)
+        return screens.step(1, SetupWords.HOME_TITLE, if (consent) PlayRules.STEP_LINE else SetupWords.homeStepLine(k, declined, explainReason()), SetupWords.homeStepButton(k), { homeStepPressed() },
             second = second, secondKind = if (k == SetupSteps.HomeStep.EXPLAIN) SetupLook.Kind.LINK else SetupLook.Kind.GHOST,
             onSecond = { if (shownStep == SetupSteps.HomeStep.EXPLAIN) show(SetupSteps.Screen.HOME_HELP) else show(SetupSteps.Screen.OPEN_STEP) },
-            extra = wakeLines(),
-            side = if (WakeRules.showsGetSetup(WakeRules.switchOnLine(WakeReturn.means(this), HomeRole.googleTv(this), WakeReturn.enabled(this)))) screens.getSetupSide() else null,
+            extra = screens.wakeLines(listOfNotNull(switchOn, watch), full), side = side, full = full,
             settings = { show(SetupSteps.Screen.SETTINGS) })
-    }
-
-    /** "When you switch the TV on" (what this TV will really do) and the Home button watch step (WakeRules). */
-    private fun wakeLines(): android.view.View {
-        val m = WakeReturn.means(this)
-        val col = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
-        val look = SetupLook(this)
-        fun add(t: String) = col.addView(look.line(t, 20f), android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.px(14) })
-        add(WakeRules.switchOnLine(m, HomeRole.googleTv(this), WakeReturn.enabled(this)))
-        WakeRules.watchStepLine(m)?.let { add(it) }
-        return col
     }
 
     private fun homeStepPressed() {
@@ -488,7 +488,7 @@ class SetupActivity : Activity() {
         when (screen) {
             SetupSteps.Screen.HOME_STEP -> {
                 // Couch TV is the home now: on to step 2
-                if (SetupSteps.stepOneDone(homeIsOn())) { show(SetupSteps.Screen.OPEN_STEP); return }
+                if (SetupSteps.stepOneDone(homeDone())) { show(SetupSteps.Screen.OPEN_STEP); return }
                 val k = homeStepNow()
                 // what the press offers changed (asking, a give up, HomeKey busy): build it again, keeping the focus where it was
                 if (k != shownStep) {
@@ -498,10 +498,10 @@ class SetupActivity : Activity() {
                     return
                 }
                 val busy = if (k == SetupSteps.HomeStep.BUSY) runCatching { org.json.JSONObject(HomeKey.state(this)).optString("words") }.getOrDefault("") else ""
-                s.line.text = SetupWords.homeStepLine(k, declined && !App.homeEnabled(this), explainReason(), busy)
+                s.line.text = if (consentFirst()) PlayRules.STEP_LINE else SetupWords.homeStepLine(k, declined && !App.homeEnabled(this), explainReason(), busy)
                 s.primary.alpha = if (k == SetupSteps.HomeStep.ASKING || k == SetupSteps.HomeStep.BUSY) 0.6f else 1f
             }
-            SetupSteps.Screen.OPEN_STEP -> s.chip?.visibility = if (homeIsOn()) View.VISIBLE else View.GONE
+            SetupSteps.Screen.OPEN_STEP -> s.chip?.visibility = if (homeDone()) View.VISIBLE else View.GONE
             SetupSteps.Screen.READY -> s.line.text = SetupWords.readyLine(homeOpensUs())
             SetupSteps.Screen.KEYS -> {
                 // the link came up: the walk-through is done
