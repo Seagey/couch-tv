@@ -304,12 +304,21 @@ inputs (HDMI and the rest) on TVs that have one.
 ```
 
 ### `POST /api/text`
-Types text into whatever text box is open on the TV (a search box). On Android this is `input text`,
-so only ASCII letters, digits and plain punctuation are safe. Thai, Chinese, Korean and other
-non-Latin text must be typed with the TV's own on-screen keyboard; non-Latin text comes back as
-`BufferOverflowException`.
+Types text into whatever text box is open on the TV (a search box). On an Android TV with ADB
+connected, text made only of ASCII letters, digits, spaces and `.,!?@#%*_+=:/&()-` is typed with
+`adb shell input text`: key events reach the focused box even while the TV's own on-screen keyboard
+is open (Jellyfin search, web pages), where the remote protocol's edit is accepted and changes
+nothing (issue #409). Any other text (accents, Thai, Chinese, Korean, quotes, `$`) and a TV without
+ADB use the remote protocol's edit as before, so nothing is dropped. An `adb_only` TV (Fire OS)
+always types over ADB and leaves out the characters it can't send.
+
+Two options, Android TV only (any other TV answers 400 `err_text_options_android`), both off by default:
+- `"enter": true` also presses Enter afterwards, so the search runs or the form is sent.
+- `"clear": true` empties the field first when typing over ADB (`input text` adds to what is in
+  the field; the remote protocol's edit replaces it). It moves to the end and deletes 60
+  characters, so it is a heuristic and only used when asked for.
 ```json
-{"text": "bluey"}
+{"text": "bluey", "enter": true}
 ```
 ```json
 {"ok": true}

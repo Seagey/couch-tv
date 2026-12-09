@@ -149,9 +149,10 @@ def key(key: str, hold: bool = False, tv: str | None = None) -> dict:
 
 
 @mcp.tool()
-def type_text(text: str, tv: str | None = None) -> dict:
-    """Type text into the text box that is open on the TV (a search box)."""
-    return call("POST", "/api/text", {"text": text}, tv=tv)
+def type_text(text: str, enter: bool = False, tv: str | None = None) -> dict:
+    """Type text into the text box that is open on the TV (a search box). enter=True also presses
+    Enter afterwards (runs the search); Android TV only."""
+    return call("POST", "/api/text", {"text": text, **({"enter": True} if enter else {})}, tv=tv)
 
 
 @mcp.tool()

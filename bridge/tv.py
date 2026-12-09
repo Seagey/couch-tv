@@ -209,6 +209,30 @@ def adb_text(text):
     return f"'{kept}'" if kept else ""
 
 
+def adb_text_whole(text):
+    """adb_text() when every character of the text survives it, else "" (issue #409)."""
+    text = str(text or "")
+    return adb_text(text) if text and all(_ADB_TEXT_OK.fullmatch(ch) for ch in text) else ""
+
+
+# Sent before `input text` when the caller asks to clear the field: `input text` adds to what is
+# there, where the remote protocol's IME edit replaces it. A heuristic (end of the field, then 60
+# deletes), so it is only used when asked for.
+ADB_CLEAR_FIELD = ["input", "keyevent", "KEYCODE_MOVE_END"] + ["KEYCODE_DEL"] * 60
+
+
+def adb_typing(safe, enter=False, clear=False):
+    """The `adb shell` arguments that type `safe` (from adb_text), with the optional clear and
+    Enter, in one shell call. Everything but `safe` is fixed here."""
+    args = ["shell"]
+    if clear:
+        args += ADB_CLEAR_FIELD + [";"]
+    args += ["input", "text", safe]
+    if enter:
+        args += [";", "input", "keyevent", "KEYCODE_ENTER"]
+    return args
+
+
 class TV:
     kind = "android"
     can_read_media = True   # what is playing, from the media session (ADB)
@@ -739,15 +763,27 @@ class TV:
                     raise TVUnavailable("TV not connected", key="err_tv_not_connected")
         return code
 
-    async def text(self, text):
+    async def text(self, text, enter=False, clear=False):
+        """Type into the focused text box. enter: also press Enter (run the search, send the form).
+        clear: empty the field first (ADB typing only; the IME edit already replaces the field)."""
         if self.adb_only:
             await self._adb_only_ready()
             safe = adb_text(text)
             if safe:
-                await self.adb("shell", "input", "text", safe, timeout=10)
-            return
+                await self.adb(*adb_typing(safe, enter, clear), timeout=10)
+            return "adb"
+        # ADB key events reach whatever has focus, also while the TV's own keyboard is open, where
+        # the IME edit is accepted and changes nothing (issue #409). Only when every character
+        # survives adb_text(): anything else goes the old way, so nothing is dropped silently.
+        safe = adb_text_whole(text)
+        if safe and await self.adb_ready():
+            await self.adb(*adb_typing(safe, enter, clear), timeout=10)
+            return "adb"
         self.require()
         self.remote.send_text(text)
+        if enter:
+            self.remote.send_key_command("ENTER")
+        return "remote"
 
     async def open_link(self, link):
         """Open an https or app-scheme link through the remote protocol (adb_only: `am start`)."""
