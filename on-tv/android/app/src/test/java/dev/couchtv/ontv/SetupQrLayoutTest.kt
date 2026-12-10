@@ -97,6 +97,37 @@ class SetupQrLayoutTest {
     @Test @Config(qualifiers = "w960dp-h540dp-land-tvdpi")
     fun step1CodeIsSquare84dpAt720p() = all(1280, 720, "-720")
 
+    /** The Play build's step 1 has the Home button watch line and the code: everything keeps its height inside the card (10 Dec 2026, the buttons were squashed flat). */
+    private fun playStep1(step: SetupSteps.HomeStep, w: Int, h: Int, suffix: String, consent: Boolean = false) {
+        val look = SetupLook(ctx()); val screens = SetupScreens(look)
+        val m = WakeRules.Means(false, false, true, false, 34, play = true)
+        val lines = listOfNotNull(WakeRules.switchOnLine(m, true), if (consent) null else WakeRules.watchStepLine(m))
+        assertEquals(if (consent) 1 else 2, lines.size)
+        val second = SetupWords.homeStepSecond(step)
+        val s = screens.step(1, SetupWords.HOME_TITLE, if (consent) PlayRules.STEP_LINE else SetupWords.homeStepLine(step), SetupWords.homeStepButton(step), {}, second = second,
+            secondKind = if (step == SetupSteps.HomeStep.EXPLAIN) SetupLook.Kind.LINK else SetupLook.Kind.GHOST,
+            extra = screens.wakeLines(lines, true), side = screens.getSetupSide(), settings = {}, full = true)
+        layout(s.root, w, h)
+        val name = "play-${if (consent) "consent" else step.name.lowercase()}$suffix"
+        save("step1-qr-$name", s.root, w, h)
+        assertCode(name, s.root, w, h)
+        val row = s.primary.parent as ViewGroup; val card = row.parent as View
+        assertTrue("$name: the buttons and the code end inside the card (${row.bottom} of ${card.height - card.paddingBottom})", row.bottom <= card.height - card.paddingBottom)
+        for (i in 0 until row.childCount) {
+            val c = row.getChildAt(i)
+            assertTrue("$name: child $i is inside the row (${c.top} to ${c.bottom} of ${row.height})", c.top >= 0 && c.bottom <= row.height)
+        }
+        assertTrue("$name: the button keeps its height (${s.primary.height})", s.primary.height >= s.primary.layout.height + s.primary.paddingTop + s.primary.paddingBottom)
+    }
+    private fun playAll(w: Int, h: Int, suffix: String) = listOf(SetupSteps.HomeStep.ASK, SetupSteps.HomeStep.KEY, SetupSteps.HomeStep.EXPLAIN, SetupSteps.HomeStep.SWITCH).forEach { playStep1(it, w, h, suffix) }
+        .also { playStep1(SetupSteps.HomeStep.KEY, w, h, suffix, consent = true) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-xhdpi")
+    fun playStep1FitsTheCardAt1080p() = playAll(1920, 1080, "-1080")
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-tvdpi")
+    fun playStep1FitsTheCardAt720p() = playAll(1280, 720, "-720")
+
     @Test @Config(qualifiers = "w960dp-h540dp-land-xhdpi")
     fun theCodeKeepsItsSizeEvenInARowWithNoRoomForWords() {
         val look = SetupLook(ctx()); val screens = SetupScreens(look)

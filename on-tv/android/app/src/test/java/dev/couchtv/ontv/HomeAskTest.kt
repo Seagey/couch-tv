@@ -46,7 +46,7 @@ class HomeAskTest {
         val src = File("src/main/java/dev/couchtv/ontv/SetupActivity.kt").readText()
         // step 1 moves on only when Android reports Couch TV is the home (HomeAsk.isOn), never from a saved switch
         assertTrue(src.contains("private fun homeIsOn(): Boolean = HomeAsk.isOn(App.homeEnabled(this), HomeRole.held(this), homeOpensUs(), HomeRole.googleTv(this))"))
-        assertTrue(src.contains("if (SetupSteps.stepOneDone(homeIsOn()))"))
+        assertTrue(src.contains("if (SetupSteps.stepOneDone(homeDone()))"))
     }
 
     @Test fun googleTvWithTheWatchApkShowsTheButton() {

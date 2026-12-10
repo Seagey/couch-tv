@@ -868,7 +868,12 @@ async def h_text(request):
     text = data.get("text")
     if not isinstance(text, str) or not text:
         raise ApiError(400, "text is required", key="err_text_required")
-    await tv.text(text)
+    # "enter" and "clear" (Android TV only, issue #409) are only passed when asked for, so every
+    # other TV's text() keeps its one argument.
+    opts = {k: True for k in ("enter", "clear") if data.get(k) is True}
+    if opts and getattr(tv, "kind", "") != "android":
+        raise ApiError(400, "enter and clear work on an Android TV only", key="err_text_options_android")
+    await tv.text(text, **opts)
     record_action(request, "text", {"text": text}, True)
     return ok()
 

@@ -237,7 +237,7 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
         addView(para(SetupWords.HELP_LINE))
         val r = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         r.addView(qrBox(helpQr, 150), wrap())
-        r.addView(look.line("Or visit\n${SetupWords.HELP_SITE}", 15f, SetupLook.INK_3), wrap().apply { leftMargin = look.px(26) })
+        r.addView(look.line(PlayRules.helpSites(BuildConfig.FLAVOR, SetupWords.HELP_SITE), 15f, SetupLook.INK_3), wrap().apply { leftMargin = look.px(26) })
         addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(20) })
         // the Home button version only, while its watch is off: where to switch it on
         watchRow = column().apply {
