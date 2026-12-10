@@ -88,6 +88,10 @@ class SelfRepair : JobService() {
 
         val OPS = listOf("SYSTEM_ALERT_WINDOW", "GET_USAGE_STATS", "ACCESS_RESTRICTED_SETTINGS")
 
+        /** Android's restricted settings: `appops get <pkg> ACCESS_RESTRICTED_SETTINGS` prints `...: deny` (or nothing) when the watch is refused; `allow` (or `default`) means it can be switched on. */
+        fun restrictedSettingsDenied(opResult: String?): Boolean =
+            opResult == null || !opResult.contains("allow", ignoreCase = true)
+
         fun repair(c: Context) {
             WakeReturn.publishSwitchOn(c)   // the home may have moved to the other Couch TV app: say who opens at switch on
             if (!PlayRules.changesTvRules(BuildConfig.FLAVOR)) return
