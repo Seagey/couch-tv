@@ -211,6 +211,9 @@ esac
 # The screensaver quick button cuts the screen timeout for a moment (its own screensaver refuses
 # apps), which needs "modify system settings".
 "$PY" "$T" shell "appops set app.couchtv.launcher WRITE_SETTINGS allow" > /dev/null 2>&1 || true
+# TCL resets the accessibility service at boot unless auto-start is allowed (#276).
+"$PY" "$T" shell "appops set app.couchtv.launcher AUTO_START allow" > /dev/null 2>&1 || true
+"$PY" "$T" shell "appops set app.couchtv.launcher APP_AUTO_START allow" > /dev/null 2>&1 || true
 # Android 13+ (TCL Android 14, #368): the accessibility watch is refused unless this app op is allow.
 "$PY" "$T" shell "appops set app.couchtv.launcher ACCESS_RESTRICTED_SETTINGS allow" > /dev/null 2>&1 || true
 # Spotify local media session reading needs notification access (no accounts, local only).
@@ -333,6 +336,14 @@ if [ -n "${BRIDGE_URL:-}" ]; then
   mkdir -p "$(dirname "$KEEP")"
   "$PY" -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))' < "$LIST" > "$KEEP"
 fi
+
+# Re-assert the home role after any install (#276): a TCL drops it for a moment after install.
+for try in 1 2 3; do
+  "$PY" "$T" shell "cmd package set-home-activity $HOME_ACT" > /dev/null 2>&1 || true
+  NOW=$("$PY" "$T" shell "cmd shortcut get-default-launcher" | grep -m1 Launcher || true)
+  case "$NOW" in *app.couchtv.launcher/*) break ;; esac
+  sleep 1
+done
 
 echo "4/4  Pressing Home"
 "$PY" "$T" keys HOME || true
