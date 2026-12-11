@@ -1978,7 +1978,9 @@
       var shape = SHAPES[t.icon_shape] !== undefined ? t.icon_shape : dShape;
       var style = STYLES.indexOf(t.icon_style) >= 0 ? t.icon_style : dStyle;
       var want = "cd-sh-" + shape + " cd-st-" + style;
-      if (el.getAttribute("data-cd") !== want) {
+      // the home redraws a tile's className when the dock changes, which drops these classes while
+      // data-cd still matches: check the classes themselves too, or the tile loses its shape
+      if (el.getAttribute("data-cd") !== want || !el.classList.contains("cd-sh-" + shape) || !el.classList.contains("cd-st-" + style)) {
         el.className = el.className.replace(/\s*cd-(sh|st)-\w+/g, "") + " " + want;
         el.setAttribute("data-cd", want);
       }
@@ -1990,10 +1992,16 @@
         var full = lab.getAttribute("data-full"), short = de.labels === "always" && full.length > 11 ? full.split(" ")[0] : full;
         if (lab.textContent !== short) lab.textContent = short;
       }
-      if (t.free === true && !expanded) { free.push([el, t]); el.classList.add("cd-free"); }
+      if (t.free === true && !expanded) { free.push([el, t]); el.classList.add("cd-free"); el.setAttribute("data-cd-free", "1"); }
       else {
         inflow++;
-        if (el.classList.contains("cd-free")) { el.classList.remove("cd-free"); el.style.position = el.style.left = el.style.top = el.style.width = el.style.height = el.style.visibility = ""; }
+        // back in the dock: clear where it was placed. Keyed on data-cd-free, not only the cd-free class,
+        // because that class can already be gone (see above) and the tile then kept its old place and size
+        // (Put back in the dock looked like it did nothing until a reload, a user report, 11 Dec 2026)
+        if (el.classList.contains("cd-free") || el.hasAttribute("data-cd-free")) {
+          el.classList.remove("cd-free"); el.removeAttribute("data-cd-free");
+          el.style.position = el.style.left = el.style.top = el.style.width = el.style.height = el.style.visibility = "";
+        }
       }
     });
     // the dock's columns: what stays in it, as a row, a column or a grid
