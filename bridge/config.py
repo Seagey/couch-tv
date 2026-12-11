@@ -625,6 +625,8 @@ def _home(h):
     if src:
         out["custom_cards"] = src[1] if src[0] == "url" else True
     out["watch_next_per_app"] = _int(h.get("watch_next_per_app"), 5, 1, 20)
+    # with a bridge, this TV's Watch Next rows join Keep watching too (#404, tv-home/web/keep-merge.js); off unless set
+    out["watch_next_with_bridge"] = h.get("watch_next_with_bridge") is True
     # the Loop look's files on this computer (read only: the bridge builds it, config.json cannot set it)
     out["loop"] = loop_files(LOOP_DIR)
     out["smart_idle"] = _smart_idle(h.get("smart_idle"))
