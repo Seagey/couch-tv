@@ -395,6 +395,18 @@ removed. Without a key (or a home server that needs none), "Ask for a show" answ
 off. Details, the settings API and what a model must support are in
 [docs/ASK-PROVIDERS.md](../docs/ASK-PROVIDERS.md).
 
+## Problem reports
+
+When Couch TV closes by itself, the TV keeps a short report. You read it on your phone remote and send it if you want help.
+
+- **What is saved:** the time, the Couch TV version, the TV's model, the Android version, and the error with its list of code steps. It also says in one plain line what happened, such as "Closed while opening Netflix" or "Froze on the home, then restarted".
+- **What is never saved:** photos, names, tokens, passwords, addresses, Wi-Fi details or design content. Anything that could be one of those is taken out of the report before it is saved.
+- **Where it stays:** in the app's own private storage on the TV. The TV never sends it anywhere. Only the last 5 reports are kept.
+- **What triggers it:** a crash of the app, and on Android 11 and newer also a freeze or a crash inside native code, which Android lists when the app starts again.
+- **On the TV:** after a restart like that, the home shows a small note for 8 seconds: "Couch TV restarted. It closed by itself. The report is on your phone remote, under More." In Lighter home it looks the same.
+- **On the phone:** More, Problem reports. A red number shows how many there are. Tap one to read it. **Send to Couch TV** opens your own mail app with the report filled in for couchtv@underseage.studio, and nothing goes until you press Send there. **Copy** and **Save as a file** keep it on your phone. **Delete all** clears the TV's copies.
+- **API** (a paired phone only): `GET /api/crash-reports` lists them, newest first. `GET /api/crash-reports/<id>` reads one. `POST /api/crash-reports/delete-all` removes them all. A debug build also has `POST /api/debug/crash` to make a test report; release builds answer 404.
+
 ## Uninstall
 
 ```
@@ -418,6 +430,7 @@ out every computer, so reconnect yours afterwards).
 | The phone page does not load | Phone and TV must be on the same network. The address changes if the router gives the TV a new one; reserve it in the router. iPhone asks for Local Network access once. On an Android 17 phone, Chrome showing `ERR_TOO_MANY_RETRIES` means Chrome needs Settings, Apps, Chrome, Permissions, Nearby devices, Allow. |
 | Apps do not open from the phone | Android blocked an app start from the background. Connect ADB once: the app then has the permission it needs. |
 | Home button still goes to Google's home | See "Use it as the home screen". |
+| Couch TV closed by itself | Open the phone remote, More, Problem reports. Send the report to couchtv@underseage.studio from there. See "Problem reports". |
 | Server not answering after a TV update | Open Couch TV once; it also starts at boot. |
 | Keep watching stays empty | Connect ADB (the TV reads what is playing through it), then watch a show for a minute. Apps that do not say what is playing, YouTube and music never land there. See "Keep watching and people". On a current Fire TV, where Connect ADB is not available, grant READ_TV_LISTINGS instead (Fire TV (Fire OS), above). |
 | App icons look soft on a big TV | Update the app: icons are now drawn at 256 px from the sharpest icon each app ships. Older versions drew them at the TV's own density, often 96 px. |

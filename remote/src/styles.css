@@ -597,3 +597,22 @@ a.pill.glass:active { background: var(--glass-press); transition: none; }
 /* Widgets on this TV (Sheets.jsx PhonePage): one link per widget, opening the phone Home settings page at it */
 .widget-links { display: flex; flex-direction: column; gap: 8px; }
 .widget-links .arrange-open { margin: 0; }
+
+/* Problem reports (Problems.jsx): a row in More with a red count, a list, one report */
+.problems-open { justify-content: flex-start; height: auto; min-height: 60px; padding: 8px 16px; text-align: start; }
+.problems-text { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.problems-text b { font-weight: 600; font-size: 16px; }
+.problems-text small { font-size: 13px; color: var(--ink-2); font-weight: 400; text-align: end; }
+.problems-badge { flex: none; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; display: grid; place-items: center; background: #ff5a52; color: #fff; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.problem-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.problem-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 18px; text-align: start; font: inherit; color: var(--ink); }
+.problem-when { flex: none; max-width: 40%; font-weight: 600; font-size: 16px; }
+.problem-what { flex: 1; min-width: 0; font-size: 14px; color: var(--ink-2); }
+.problem-go { flex: none; transform: rotate(180deg); color: var(--ink-2); }
+[dir="rtl"] .problem-go { transform: none; }
+.problem-delete.sure { color: var(--err); }
+.problem-device { font-size: 14px; color: var(--ink-2); line-height: 1.4; margin: -4px 2px 12px; }
+.problem-text { margin: 0 0 14px; padding: 14px; border-radius: 16px; background: rgba(0, 0, 0, 0.38); color: var(--ink); font: 12.5px/1.5 ui-monospace, 'SF Mono', Menlo, monospace; white-space: pre-wrap; tab-size: 2; overflow-wrap: anywhere; max-height: 38vh; overflow: auto; user-select: text; -webkit-user-select: text; }
+a.pill.problem-send { background: var(--solid); color: var(--on-solid); }
+.problem-note { margin: -4px 4px 12px; text-align: center; }
+.problem-msg { text-align: center; }

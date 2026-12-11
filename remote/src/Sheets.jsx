@@ -7,9 +7,10 @@ import { logoFor } from './appLogos.js';
 import { t, tBridge, LANGS, choice, setChoice, locale } from './i18n.js';
 import { readDesignCode, studioLink, newNonce, NONCE_KEY, dsw, setTranslate } from './designSend.js';
 setTranslate(t);
+import { rowNote } from './problemReports.js';
 import { hasPhonePage, widgetsOf, phonePageLink, setupLink } from './phonePage.js';
 
-export const Sheet = forwardRef(function Sheet({ open, onClose, title, children, className = '', fromTop = false, closeDrag, extra = null }, ref) {
+export const Sheet = forwardRef(function Sheet({ open, onClose, title, children, className = '', fromTop = false, closeDrag, extra = null, back = null }, ref) {
   return (
     <div className={`sheet-layer ${open ? 'open' : ''} ${fromTop ? 'from-top' : ''}`} aria-hidden={!open} inert={!open}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
@@ -19,7 +20,9 @@ export const Sheet = forwardRef(function Sheet({ open, onClose, title, children,
         <header className="sheet-head">
           <h2>{title}</h2>
           {extra}
-          <button className="round glass small" aria-label={t('close')} onClick={onClose}><Ic.Close size={18} /></button>
+          {back
+            ? <button className="round glass small" aria-label={t('pr_back')} onClick={back}><Ic.Back size={18} /></button>
+            : <button className="round glass small" aria-label={t('close')} onClick={onClose}><Ic.Close size={18} /></button>}
         </header>
         {children}
         {fromTop && <div className="grabber-zone" {...closeDrag}><div className="grabber" /></div>}
@@ -553,7 +556,7 @@ const MORE_KEYS = [['return', 'key_return'], ['exit', 'key_exit'], ['smart_hub',
   ['guide', 'key_guide'], ['source', 'key_source'], ['channel_list', 'key_channel_list'],
   ['red', 'key_red'], ['green', 'key_green'], ['yellow', 'key_yellow'], ['blue', 'key_blue']];
 
-export const MoreSheet = forwardRef(function MoreSheet({ open, onClose, sleepEnds, onSleep, onKey, onText, canEnter, enter, onEnter, sleepError, tvs, tvId, onTv, canMove, onMove, picture, pictureInfo, onPicture, onArrange, onPeople, onKids, onDesign, canSendDesign = true, kind, onScene }, ref) {
+export const MoreSheet = forwardRef(function MoreSheet({ open, onClose, sleepEnds, onSleep, onKey, onText, canEnter, enter, onEnter, sleepError, tvs, tvId, onTv, canMove, onMove, picture, pictureInfo, onPicture, onArrange, onPeople, onKids, onDesign, canSendDesign = true, kind, onScene, problems = null, onProblems }, ref) {
   const [typed, setTyped] = useState('');
   const sheetEl = useRef(null);
   const setRefs = (el) => { sheetEl.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el; };
@@ -657,6 +660,14 @@ export const MoreSheet = forwardRef(function MoreSheet({ open, onClose, sleepEnd
         <button className="pill glass arrange-open" onClick={() => { tick(); onPeople(); }}><Ic.People size={18} /> {t('people')}</button>
       </div>
       <button className="pill glass arrange-open kids-open" onClick={() => { tick(); onKids(); }}><Ic.Lock size={18} /> {t('kids_mode')}</button>
+      {/* Problem reports: shown when this TV keeps them (the on-TV app); the red badge is how many it holds */}
+      {problems !== null && onProblems && (
+        <button className="pill glass arrange-open kids-open problems-open" onClick={() => { tick(); onProblems(); }}>
+          <Ic.Info size={18} />
+          <span className="problems-text"><b>{t('pr_title')}</b><small>{rowNote(problems, t)}</small></span>
+          {problems > 0 && <span className="problems-badge" aria-label={String(problems)}>{problems}</span>}
+        </button>
+      )}
       <PhonePage open={open} />
 
       <GuestName open={open} />

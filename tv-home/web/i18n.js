@@ -36,6 +36,7 @@
   var S = {};
 
   S.en = {
+    crash_restarted: "Couch TV restarted. It closed by itself. The report is on your phone remote, under More.",
     welcome_title: "Welcome to Couch TV",
     welcome_sub: "Choose how your home looks. You can change it any time in Home settings.",
     welcome_code: "I have a design code",
@@ -1291,6 +1292,7 @@ np_rewind: "Rewind {s}s",
   };
 
   S["zh-CN"] = {
+    crash_restarted: "Couch TV 已重新启动。它自行关闭了。报告在手机遥控器的“更多”里。",
     welcome_title: "欢迎使用 Couch TV",
     welcome_sub: "选择主页的样子。之后随时可以在主页设置中更改。",
     welcome_code: "我有设计代码",
@@ -2544,6 +2546,7 @@ np_rewind: "Rewind {s}s",
   };
 
   S.cs = {
+    crash_restarted: "Couch TV se restartoval. Zavřel se sám. Hlášení najdete v ovladači v telefonu, v části Více.",
     welcome_title: "Vítá vás Couch TV",
     welcome_sub: "Vyberte, jak bude domovská obrazovka vypadat. Kdykoli to změníte v Nastavení domovské obrazovky.",
     welcome_code: "Mám kód návrhu",
@@ -3390,6 +3393,7 @@ np_rewind: "Rewind {s}s",
   };
 
   S.es = {
+    crash_restarted: "Couch TV se reinició. Se cerró solo. El informe está en el mando del móvil, en Más.",
     welcome_title: "Te damos la bienvenida a Couch TV",
     welcome_sub: "Elige cómo se ve tu inicio. Puedes cambiarlo cuando quieras en Ajustes de inicio.",
     welcome_code: "Tengo un código de diseño",
@@ -4631,6 +4635,7 @@ np_rewind: "Rebobinar {s}s",
   };
 
   S.it = {
+    crash_restarted: "Couch TV si è riavviato. Si è chiuso da solo. Il rapporto è nel telecomando sul telefono, in Altro.",
     welcome_title: "Benvenuto in Couch TV",
     welcome_sub: "Scegli l'aspetto della tua home. Puoi cambiarlo quando vuoi in Impostazioni della home.",
     welcome_code: "Ho un codice di design",
@@ -5468,6 +5473,7 @@ np_rewind: "Riavvolgi {s}s",
 
   // German. The air conditioning words are the ones Home Assistant's German interface uses.
   S.de = {
+    crash_restarted: "Couch TV wurde neu gestartet. Es hat sich von selbst beendet. Der Bericht ist in der Handy-Fernbedienung unter Mehr.",
     welcome_title: "Willkommen bei Couch TV",
     welcome_sub: "Wähle, wie dein Startbildschirm aussieht. Du kannst es jederzeit unter Startbildschirm ändern.",
     welcome_code: "Ich habe einen Designcode",
@@ -6309,6 +6315,7 @@ np_rewind: "Zurückspulen {s}s",
   };
 
   S.tr = {
+    crash_restarted: "Couch TV yeniden başladı. Kendiliğinden kapandı. Rapor telefon kumandasında, Daha fazla bölümünde.",
     welcome_title: "Couch TV'ye hoş geldin",
     welcome_sub: "Ana ekranının nasıl görüneceğini seç. Ana ekran ayarları'ndan istediğin zaman değiştirebilirsin.",
     welcome_code: "Tasarım kodum var",
@@ -7145,6 +7152,7 @@ np_rewind: "Geri sar {s}sn",
 
   // French. Not in the upstream repo yet; added here so the home speaks French.
   S.fr = {
+    crash_restarted: "Couch TV a redémarré. Il s'est fermé tout seul. Le rapport est dans la télécommande sur votre téléphone, sous Plus.",
     welcome_title: "Bienvenue sur Couch TV",
     welcome_sub: "Choisissez l'apparence de votre accueil. Vous pourrez la changer à tout moment dans Réglages de l'accueil.",
     welcome_code: "J'ai un code de design",
@@ -8001,6 +8009,7 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
     err_move_app_not_known: "Couch TV ne connaît pas l'appli {app}, il la laisse donc là où elle est.",
   };
   S.nl = {
+    crash_restarted: "Couch TV is opnieuw gestart. Het sloot uit zichzelf af. Het rapport staat in de telefoonafstandsbediening, onder Meer.",
     welcome_title: "Welkom bij Couch TV",
     welcome_sub: "Kies hoe je startscherm eruitziet. Je kunt het altijd wijzigen in Startinstellingen.",
     welcome_code: "Ik heb een ontwerpcode",
@@ -8848,6 +8857,7 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
 
   // Anything this translation does not have yet speaks English rather than showing a key.
   S["sr-Latn-RS"] = {
+    crash_restarted: "Couch TV se ponovo pokrenuo. Zatvorio se sam od sebe. Izveštaj je u daljinskom upravljaču na telefonu, pod Više.",
     welcome_title: "Dobro došli u Couch TV",
     welcome_sub: "Izaberite kako izgleda početni ekran. Možete ga promeniti bilo kada u Podešavanjima početnog ekrana.",
     welcome_code: "Imam kod dizajna",
@@ -9667,6 +9677,7 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
   // Polish. Words that change with a number (sekundy, minut, zdjęć) never follow the number:
   // "{n} s", "{n} min", "Zdjęcia: {n}".
   S.pl = {
+    crash_restarted: "Couch TV uruchomił się ponownie. Zamknął się sam. Raport jest w pilocie w telefonie, w sekcji Więcej.",
     welcome_title: "Witaj w Couch TV",
     welcome_sub: "Wybierz, jak ma wyglądać ekran główny. Zmienisz to w każdej chwili w Ustawieniach ekranu głównego.",
     welcome_code: "Mam kod projektu",
@@ -10922,6 +10933,7 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
   for (var fk in S.en) if (!(fk in S.fr)) S.fr[fk] = S.en[fk];
 
     S.he = {
+    crash_restarted: "Couch TV הופעל מחדש. הוא נסגר מעצמו. הדוח נמצא בשלט בטלפון, תחת עוד.",
     welcome_title: "ברוכים הבאים ל-Couch TV",
     welcome_sub: "בוחרים איך מסך הבית ייראה. אפשר לשנות את זה בכל עת בהגדרות מסך הבית.",
     welcome_code: "יש לי קוד עיצוב",
@@ -11751,6 +11763,7 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
 
   // Portuguese (Brazil), translated locally from en.
   S.pt = {
+    crash_restarted: "O Couch TV reiniciou. Ele fechou sozinho. O relatório está no controle no celular, em Mais.",
     welcome_title: "Boas-vindas ao Couch TV",
     welcome_sub: "Escolha como fica sua tela inicial. Você pode mudar quando quiser em Ajustes da tela inicial.",
     welcome_code: "Tenho um código de design",
@@ -12580,6 +12593,7 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
 
   // Arabic (ar). Right to left, like Hebrew. Messages from the bridge stay in English for now.
   S.ar = {
+    crash_restarted: "أُعيد تشغيل Couch TV. أُغلق من تلقاء نفسه. التقرير في جهاز التحكم على هاتفك، ضمن المزيد.",
     welcome_title: "مرحبًا بك في Couch TV",
     welcome_sub: "اختر شكل شاشتك الرئيسية. يمكنك تغييره في أي وقت من إعدادات الرئيسية.",
     welcome_code: "لدي رمز تصميم",
@@ -13442,6 +13456,7 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
 
   // Romanian. Bridge error and note keys are still shown in their supplied fallback language.
   S.ro = {
+    crash_restarted: "Couch TV a repornit. S-a închis singur. Raportul este în telecomanda de pe telefon, la Mai multe.",
     welcome_title: "Bine ai venit la Couch TV",
     welcome_sub: "Alege cum arată ecranul principal. Îl poți schimba oricând din Setările ecranului principal.",
     welcome_code: "Am un cod de design",
@@ -14305,6 +14320,7 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
 
   // Korean (한국어). 12 hour clock with 오전/오후, as most Korean TVs show it.
   S.ko = {
+    crash_restarted: "Couch TV가 다시 시작되었습니다. 저절로 종료되었습니다. 보고서는 휴대폰 리모컨의 더보기에 있습니다.",
     welcome_title: "Couch TV에 오신 것을 환영해요",
     welcome_sub: "홈 화면 모양을 골라 주세요. 홈 설정에서 언제든 바꿀 수 있어요.",
     welcome_code: "디자인 코드가 있어요",

@@ -238,6 +238,7 @@ class HomeActivity : Activity() {
         }
         @JavascriptInterface fun launch(pkg: String): Boolean {
             val i = Tv.launchIntent(pkg) ?: return false
+            CrashReports.noteLaunch(pkg)   // a crash in the next seconds is "closed while opening" this app
             main.post { runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             return true
         }
@@ -265,6 +266,8 @@ class HomeActivity : Activity() {
         /** A Keep watching card from Android's Watch Next rows (#122): the page opens it here, as the TV home app does. */
         @JavascriptInterface fun openWatchNext(id: String): Boolean = runCatching { WatchNext.open(id) }.getOrDefault(false)
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        /** True once, right after Couch TV closed by itself and came back: the page then shows its "Couch TV restarted" note (CrashReports.takeNote). */
+        @JavascriptInterface fun crashNote(): Boolean = runCatching { CrashReports.takeNote() }.getOrDefault(false)
         /** Home settings, This TV, Running: is a computer with Couch TV Setup looking after this TV right now (couchtv_helper_seen is fresh) and the TV's own switch On? With the switch Off nothing opens Couch TV, so the row must not say it does. */
         @JavascriptInterface fun helperSeen(): Boolean = runCatching { WakeReturn.helperFresh(this@HomeActivity) && WakeReturn.enabled(this@HomeActivity) }.getOrDefault(false)
         /** Total memory in MB (0 if unknown), sent with a design fetch only (design-code.js, TvReport.kt). */

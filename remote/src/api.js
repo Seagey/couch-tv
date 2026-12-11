@@ -143,6 +143,10 @@ export const api = {
   // a couch-tv Studio design code for the TV home (designSend.js); the TV asks "Use this design?" first
   sendDesign: (code) => call('POST', '/api/say/design', { code, from: 'phone' }),
   // the next or the previous scene on the TV home (g34); the home reads it from /api/say
+  // problem reports the TV saved when Couch TV closed by itself (on-TV app only; a 404 means this TV keeps none)
+  problems: () => call('GET', '/api/crash-reports', null, 15000),
+  problem: (id) => call('GET', `/api/crash-reports/${encodeURIComponent(id)}`, null, 15000),
+  deleteProblems: () => call('POST', '/api/crash-reports/delete-all', {}, 15000),
   scene: (pick) => call('POST', '/api/say/scene', { pick }),
 };
 

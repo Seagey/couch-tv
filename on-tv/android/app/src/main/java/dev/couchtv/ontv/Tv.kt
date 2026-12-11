@@ -98,6 +98,7 @@ object Tv {
     /** Opens an app. ADB when connected (works from the background on every TV), else an intent. */
     fun launchPackage(pkg: String): String {
         val i = launchIntent(pkg) ?: throw ApiError(404, "$pkg is not installed on the TV")
+        CrashReports.noteLaunch(pkg)   // a crash in the next seconds is "closed while opening" this app
         val comp = i.component
         if (Adb.connected && comp != null) {
             val out = Adb.shell("am start -n ${comp.packageName}/${comp.className} -a android.intent.action.MAIN -f 0x10200000", 12_000)

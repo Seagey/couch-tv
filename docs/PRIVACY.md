@@ -175,6 +175,14 @@ Privacy clean is about the TV's own apps. For couch-tv's own apps, the README ha
   marked From your account, and draws the photos. They are never part of the design or Share this home.
   Clearing them in your account takes them off at the next send. Names you add on the phone page with no
   account stay on the TV.
+- Problem reports (the on-TV app): when Couch TV closes by itself, the TV saves a short
+  report in the app's own private storage: the time, the Couch TV version, the TV's model, the Android
+  version, and the error with its list of code steps. Photos, names, tokens, passwords, addresses, Wi-Fi
+  details and design content are never saved: anything that could be one is taken out before the report is
+  written. The last 5 reports stay on the TV, and nothing is sent by the TV. A report is read on a paired
+  phone (More, Problem reports). It leaves only when the person taps Send to Couch TV and presses Send in
+  their own mail app: the mail goes to couchtv@underseage.studio. Delete all, or removing the app, clears
+  them.
 - Weather: the home asks Open-Meteo for the weather of the town you set, with no account.
   Weather data by Open-Meteo.com (CC BY 4.0); the TV credits it under the forecast, air quality and
   surf it opens. Town search uses Open-Meteo's place search: location data based on GeoNames
