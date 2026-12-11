@@ -1076,10 +1076,6 @@
     // glass app icons (#25): set in Home settings, else home.glass_icons; off unless switched on
     GLASS_ICONS = typeof ST.glass_icons === "boolean" ? ST.glass_icons : HOME.glass_icons === true;
     NP_ON = typeof ST.now_playing === "boolean" ? ST.now_playing : HOME.now_playing !== false;
-    // the song playing on this TV with no computer: Spotify when config.json asks (spotify_player), or any music app once the TV has
-    // given Couch TV media session access (Couch TV Setup grants it from the computer; TV.musicAccess, lane D 28 Nov 2026)
-    LOCAL_SPOTIFY = !!(OFFLINE && !STANDALONE && TV && TV.spotifyMusic && !TV.spotifyState && (HOME.spotify_player === true || musicAccess()));
-    spotifyRow();
     // config.json's spotify block, with each key Home settings saved on top: one saved row (Card alignment, say)
     // never hides the rest of config.json's block, such as enabled
     var spRaw = {}, spSrc = [(CFG && CFG.spotify) || {}, ST.spotify || {}];
@@ -1107,6 +1103,11 @@
       separate_row: (spRaw.separate_row === false || spRaw.separate_row === "kw") ? "kw" : (spRaw.separate_row === "none" ? "none" : "np"),
       sync_theme_colors: typeof spRaw.sync_theme_colors === "boolean" ? spRaw.sync_theme_colors : false
     };
+    // the song playing on this TV with no computer: Spotify when config.json asks (spotify_player), or any music app once the TV has
+    // given Couch TV media session access (Couch TV Setup grants it from the computer; TV.musicAccess, lane D 28 Nov 2026);
+    // off when the Music Controls card (SPOTIFY.enabled) is switched on so the two layouts don't clash
+    LOCAL_SPOTIFY = !!(OFFLINE && !STANDALONE && TV && TV.spotifyMusic && !SPOTIFY.enabled && (HOME.spotify_player === true || musicAccess()));
+    spotifyRow();
     applySpotifyAlign();
     // the Keep watching row: Home settings win over home.keep_watching; off hides it and stops fetching it
     KW_ON = typeof ST.keep_watching === "boolean" ? ST.keep_watching : HOME.keep_watching !== false;
@@ -8424,8 +8425,11 @@
         SPOTIFY.enabled = !SPOTIFY.enabled;
         ST.spotify = ST.spotify || {};
         ST.spotify.enabled = SPOTIFY.enabled;
+        LOCAL_SPOTIFY = !!(OFFLINE && !STANDALONE && TV && TV.spotifyMusic && !SPOTIFY.enabled && (HOME.spotify_player === true || musicAccess()));
+        spotifyRow();
         saveSettings();
-        refreshSpotify();
+        if (SPOTIFY.enabled) refreshSpotify();
+        else { music = null; refreshMusic(); }
       }
     });
 
