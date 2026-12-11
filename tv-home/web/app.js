@@ -1132,6 +1132,8 @@
     VIDEO_URL = typeof ST.video_url === "string" ? ST.video_url : typeof HOME.video_url === "string" ? HOME.video_url : "";
     VIDEO_ON = !!VIDEO_URL && (typeof ST.video === "boolean" ? ST.video : true) && !LOOP;   // the Loop look has its own clip
     ICON_SET = ICON_SETS.indexOf(ST.icon_set) >= 0 ? ST.icon_set : ICON_SETS.indexOf(HOME.icon_set) >= 0 ? HOME.icon_set : "builtin";
+    // Home settings, Look, Short Settings menu (home.gear_menu "short"): the gear menu only has Home settings and TV settings
+    GEAR_SHORT = (ST.gear_menu || HOME.gear_menu) === "short";
     GRID_COLS = NIGHT ? 12 : 8;
     DOCK_APPS = Math.max(1, Math.min(10, parseInt(HOME.dock_size, 10) || 10));
     DOCK_BANNERS = NIGHT && !LOOP && (typeof ST.dock_banners === "boolean" ? ST.dock_banners : HOME.dock_banners === true);
@@ -5745,10 +5747,17 @@
   // g24 (icon packs, asked for by two people): the home's own tiles (Settings, More apps, Inputs,
   // Screens) drawn in one of couch-tv's icon sets (icon-sets.js), from home.icon_set or Home settings,
   // Look, Icon style. Your own app icons are tv-home/tools/app-icons.sh (since 0.13, docs/TV-HOME.md).
-  var ICON_SETS = ["builtin", "line", "solid", "duotone", "tile", "glass", "playful"], ICON_SET = "builtin";
+  // "mac": drawn here, not from icon-sets.js: Settings as a Mac style gear on silver and More apps as a Launchpad style
+  // grid on graphite (both original drawings in that style); Inputs and Screens keep the standard glyphs.
+  var ICON_SETS = ["builtin", "line", "solid", "duotone", "tile", "glass", "playful", "mac"], ICON_SET = "builtin";
   var SET_CONCEPT = { gear: "settings", more: "apps", input: "input", screen: "tv" };
+  var MAC_TILE = {
+    gear: '<svg class="gmac" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gmA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#76767e"/><stop offset="1" stop-color="#2b2b30"/></linearGradient><linearGradient id="gmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4e4e9"/><stop offset="1" stop-color="#8e8e96"/></linearGradient><linearGradient id="gmS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d5d65"/><stop offset="1" stop-color="#34343a"/></linearGradient></defs><path d="M90.50 50.00 L93.98 51.38 L93.83 53.83 L90.22 54.80 L89.88 57.03 L93.07 59.00 L92.50 61.39 L88.77 61.71 L88.06 63.85 L90.85 66.34 L89.88 68.60 L86.15 68.26 L85.07 70.25 L87.40 73.19 L86.04 75.24 L82.43 74.26 L81.02 76.03 L82.80 79.33 L81.11 81.11 L77.72 79.52 L76.03 81.02 L77.21 84.58 L75.24 86.04 L72.18 83.89 L70.25 85.07 L70.79 88.78 L68.60 89.88 L65.95 87.22 L63.85 88.06 L63.74 91.80 L61.39 92.50 L59.25 89.43 L57.03 89.88 L56.28 93.55 L53.83 93.83 L52.26 90.44 L50.00 90.50 L48.62 93.98 L46.17 93.83 L45.20 90.22 L42.97 89.88 L41.00 93.07 L38.61 92.50 L38.29 88.77 L36.15 88.06 L33.66 90.85 L31.40 89.88 L31.74 86.15 L29.75 85.07 L26.81 87.40 L24.76 86.04 L25.74 82.43 L23.97 81.02 L20.67 82.80 L18.89 81.11 L20.48 77.72 L18.98 76.03 L15.42 77.21 L13.96 75.24 L16.11 72.18 L14.93 70.25 L11.22 70.79 L10.12 68.60 L12.78 65.95 L11.94 63.85 L8.20 63.74 L7.50 61.39 L10.57 59.25 L10.12 57.03 L6.45 56.28 L6.17 53.83 L9.56 52.26 L9.50 50.00 L6.02 48.62 L6.17 46.17 L9.78 45.20 L10.12 42.97 L6.93 41.00 L7.50 38.61 L11.23 38.29 L11.94 36.15 L9.15 33.66 L10.12 31.40 L13.85 31.74 L14.93 29.75 L12.60 26.81 L13.96 24.76 L17.57 25.74 L18.98 23.97 L17.20 20.67 L18.89 18.89 L22.28 20.48 L23.97 18.98 L22.79 15.42 L24.76 13.96 L27.82 16.11 L29.75 14.93 L29.21 11.22 L31.40 10.12 L34.05 12.78 L36.15 11.94 L36.26 8.20 L38.61 7.50 L40.75 10.57 L42.97 10.12 L43.72 6.45 L46.17 6.17 L47.74 9.56 L50.00 9.50 L51.38 6.02 L53.83 6.17 L54.80 9.78 L57.03 10.12 L59.00 6.93 L61.39 7.50 L61.71 11.23 L63.85 11.94 L66.34 9.15 L68.60 10.12 L68.26 13.85 L70.25 14.93 L73.19 12.60 L75.24 13.96 L74.26 17.57 L76.03 18.98 L79.33 17.20 L81.11 18.89 L79.52 22.28 L81.02 23.97 L84.58 22.79 L86.04 24.76 L83.89 27.82 L85.07 29.75 L88.78 29.21 L89.88 31.40 L87.22 34.05 L88.06 36.15 L91.80 36.26 L92.50 38.61 L89.43 40.75 L89.88 42.97 L93.55 43.72 L93.83 46.17 L90.44 47.74Z" fill="url(#gmA)" stroke="none"/><circle cx="50" cy="50" r="35" fill="url(#gmB)" stroke="none"/><circle cx="50" cy="50" r="27.5" fill="#3a3a40" stroke="none"/><circle cx="50" cy="50" r="25.5" fill="url(#gmB)" stroke="none"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(0 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(60 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(120 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(180 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(240 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(300 50 50)" fill="url(#gmS)"/><circle cx="50" cy="50" r="7.5" fill="url(#gmA)" stroke="none"/><circle cx="50" cy="50" r="3" fill="#cfcfd5" stroke="none"/></svg>',
+    more: '<svg class="gmac" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mm0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#e5484d"/></linearGradient><linearGradient id="mm1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb056"/><stop offset="1" stop-color="#f28a1f"/></linearGradient><linearGradient id="mm2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd95a"/><stop offset="1" stop-color="#f2c01f"/></linearGradient><linearGradient id="mm3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc8c"/><stop offset="1" stop-color="#30b45a"/></linearGradient><linearGradient id="mm4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd4d8"/><stop offset="1" stop-color="#1fa9b8"/></linearGradient><linearGradient id="mm5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#2477f0"/></linearGradient><linearGradient id="mm6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f8cff"/><stop offset="1" stop-color="#5b55e6"/></linearGradient><linearGradient id="mm7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c58bff"/><stop offset="1" stop-color="#9a4fe8"/></linearGradient><linearGradient id="mm8" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8cc6"/><stop offset="1" stop-color="#e8559e"/></linearGradient></defs><rect x="10.0" y="10.0" width="22" height="22" rx="6" fill="url(#mm0)" stroke="none"/><rect x="39.0" y="10.0" width="22" height="22" rx="6" fill="url(#mm1)" stroke="none"/><rect x="68.0" y="10.0" width="22" height="22" rx="6" fill="url(#mm2)" stroke="none"/><rect x="10.0" y="39.0" width="22" height="22" rx="6" fill="url(#mm3)" stroke="none"/><rect x="39.0" y="39.0" width="22" height="22" rx="6" fill="url(#mm4)" stroke="none"/><rect x="68.0" y="39.0" width="22" height="22" rx="6" fill="url(#mm5)" stroke="none"/><rect x="10.0" y="68.0" width="22" height="22" rx="6" fill="url(#mm6)" stroke="none"/><rect x="39.0" y="68.0" width="22" height="22" rx="6" fill="url(#mm7)" stroke="none"/><rect x="68.0" y="68.0" width="22" height="22" rx="6" fill="url(#mm8)" stroke="none"/></svg>'
+  };
   function toolFace(name) {
-    var T = window.TVIcons, svg = ICON_SET !== "builtin" && T && T.svg ? T.svg(ICON_SET, SET_CONCEPT[name], 0) : "";
+    if (ICON_SET === "mac" && MAC_TILE[name]) return '<div class="face tool iset-mac t-' + name + '">' + MAC_TILE[name] + "</div>";
+    var T = window.TVIcons, svg = ICON_SET !== "builtin" && ICON_SET !== "mac" && T && T.svg ? T.svg(ICON_SET, SET_CONCEPT[name], 0) : "";
     if (!svg) return '<div class="face tool">' + ICONS[name] + "</div>";
     var full = ICON_SET === "tile" || ICON_SET === "glass" || ICON_SET === "playful";
     return '<div class="face tool iset iset-' + ICON_SET + (full ? " iset-full" : "") + '">' + svg + "</div>";
@@ -6695,7 +6704,7 @@
   function closeSmart() { window.smartHome.close(); zone = "grid"; }
 
   // ---------------- the gear tile's menu: Home settings, the TV's own settings, and quick controls ----------------
-  var gi = 0;
+  var gi = 0, GEAR_SHORT = false;
   // Home settings and TV settings always; then, where the TV or the on-TV app can do it (#200), Wi-Fi,
   // Bluetooth and Screen off. They open the same screens and do the same thing as their quick buttons,
   // so the Settings key reaches them even when the quick row is off. Nothing is toggled from here:
@@ -6705,7 +6714,7 @@
       { ic: ICONS.sliders, ti: t("gear_home"), sub: updReady() ? t("upd_gear", { v: UPD.latest, c: UPD.current || "" }) : t("gear_home_sub"), act: openSettings },
       { ic: ICONS.gear, ti: t("gear_tv"), sub: t("gear_tv_sub"), act: openTvSettings }
     ];
-    if (nativeSettingsScreen() || (ON_TV && !OFFLINE)) {
+    if (!GEAR_SHORT && (nativeSettingsScreen() || (ON_TV && !OFFLINE))) {
       items.push({ ic: ICONS.network, ti: t("network"), sub: t("net_sub"), act: function () { closeGear(); paintFocus(); openSettingsScreen("network"); } });
       items.push({ ic: ICONS.bluetooth, ti: t("bluetooth"), sub: t("bt_sub"), act: function () { closeGear(); paintFocus(); openSettingsScreen("bluetooth"); } });
     }
@@ -6714,7 +6723,7 @@
     if (TV && TV.openPhoneRemote) {
       items.push({ ic: ICONS.phone, ti: t("gear_phone"), sub: t("gear_phone_sub"), act: function () { closeGear(); paintFocus(); try { TV.openPhoneRemote(); } catch (e) {} } });
     }
-    items.push({ ic: ICONS.screen_off, ti: t("screen_off"), sub: "", act: function () { closeGear(); paintFocus(); toggleScreenOff(true); } });
+    if (!GEAR_SHORT) items.push({ ic: ICONS.screen_off, ti: t("screen_off"), sub: "", act: function () { closeGear(); paintFocus(); toggleScreenOff(true); } });
     return items;
   }
   function openGear() {
@@ -8149,6 +8158,9 @@
     rows.push({ kind: "toggle", key: "lighter", label: t("lighter"), value: LIGHTER ? t("on") : t("off"), act: function () { setLighter(!LIGHTER); } });
     rows.push({ kind: "toggle", key: "icon-style", label: t("icon_style"), value: t("icon_style_" + ICON_SET), sub: t("icon_style_sub"), act: function () {
       ICON_SET = ICON_SETS[(ICON_SETS.indexOf(ICON_SET) + 1) % ICON_SETS.length]; ST.icon_set = ICON_SET; saveSettings(); renderGrid();
+    } });
+    rows.push({ kind: "toggle", key: "gear-short", label: t("gear_short"), value: GEAR_SHORT ? t("on") : t("off"), act: function () {
+      GEAR_SHORT = !GEAR_SHORT; ST.gear_menu = GEAR_SHORT ? "short" : "full"; saveSettings();
     } });
     rows.push({ kind: "toggle", key: "glass-icons", label: t("glass_icons"), value: GLASS_ICONS ? t("on") : t("off"), act: function () {
       GLASS_ICONS = !GLASS_ICONS; ST.glass_icons = GLASS_ICONS; saveSettings();
