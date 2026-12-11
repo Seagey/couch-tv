@@ -10181,6 +10181,13 @@
               var sig = pkg + "|" + (it.title || "");
               return dismissed.indexOf(id) === -1 && dismissed.indexOf(sig) === -1;
             });
+            // home.watch_next_with_bridge (#404): this TV's Watch Next rows join in (keep-merge.js), never for a kids profile
+            var kid = !!(window.KidsMode && window.KidsMode.isKid && window.KidsMode.isKid(p)) || !!p.kid;
+            if (HOME.watch_next_with_bridge === true && !kid && TV && TV.watchNext && window.KeepMerge) {
+              var wn = [];
+              try { wn = JSON.parse(TV.watchNext()) || []; } catch (e) {}
+              items = window.KeepMerge.merge(items, wn, KEEP_MAX, HOME.skip_watch_next || [], dismissed);
+            }
             data.showsBy[p.id] = items.slice(0, KEEP_MAX);
             // that person's YouTube videos, shown under the YouTube tile alone (home.shelf_follows_app)
             data.videosBy[p.id] = (j.videos || []).filter(function (it) {
