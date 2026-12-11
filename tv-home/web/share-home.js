@@ -65,6 +65,7 @@
       if (typeof snap.ambient_weather === "boolean" || snap.ambient_weather === "snow" || snap.ambient_weather === "rain") home.ambient_weather = snap.ambient_weather;   // true: the real weather; "snow" or "rain": always
       // the Night dock's style (classic, or the Mac-style wave)
       if (snap.dock_style === "mac" || snap.dock_style === "classic") home.dock = snap.dock_style;
+      if (snap.dock_glass === "liquid" || snap.dock_glass === "frosted") home.dock_glass = snap.dock_glass;
       if (snap.glass_amount > 0) home.glass_amount = snap.glass_amount;
       if (snap.dock_size > 0) home.dock_size = snap.dock_size;
       if (typeof snap.clock24 === "boolean") home.clock = snap.clock24 ? "24h" : "12h";

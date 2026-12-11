@@ -500,6 +500,8 @@ def _home(h):
     # the Mac-style dock: the focused app and its neighbours grow in a wave, its name in a bubble
     if h.get("dock") in ("mac", "classic"):
         out["dock"] = h["dock"]
+    if h.get("dock_glass") in ("liquid", "frosted"):   # the Mac dock in liquid glass
+        out["dock_glass"] = h["dock_glass"]
     # lighter home for a slow box (#58): no blur, no soft shadows, a still photo, smaller pictures
     if isinstance(h.get("lighter"), bool):
         out["lighter"] = h["lighter"]

@@ -3262,6 +3262,8 @@ def clean_settings(s):
         out["moving_tiles"] = s["moving_tiles"]
     if s.get("dock") in ("mac", "classic"):   # the Mac-style dock
         out["dock"] = s["dock"]
+    if s.get("dock_glass") in ("liquid", "frosted"):   # the Mac dock in liquid glass
+        out["dock_glass"] = s["dock_glass"]
     if isinstance(s.get("lighter"), bool):   # lighter home for a slow box (#58)
         out["lighter"] = s["lighter"]
     if isinstance(s.get("show_clock"), bool):   # Look, Show the clock (g17)
