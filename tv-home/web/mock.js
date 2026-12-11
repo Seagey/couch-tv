@@ -20,6 +20,7 @@
 //   glass=on            home.glass (on, lite: no blur)      video=<link>   home.video_url, an MP4 or MOV
 //   moving=off          home.moving_tiles: the focused tile's slow sway (off, or on)
 //   dock=mac            home.dock: the Mac-style dock (mac, or classic)
+//   dockglass=liquid    home.dock_glass: the Mac dock in liquid glass (liquid, or frosted)
 //   ambient=1           home.ambient_music: the full screen music view (needs music=1; ambient=off: off)
 //   lighter=1           home.lighter: Lighter home for a slow box (no blur, no soft shadows, a still photo)
 //   showclock=off       home.show_clock: no clock on the home   hires=always|off   home.hi_res (the 4K pictures)
@@ -82,7 +83,7 @@
   var arg = function (name) { var m = q.match(new RegExp("[?&]" + name + "=([^&]*)")); if (!m) return null; try { return decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (e) { return null; } };
   // the Home settings keys the bridge keeps (bridge/server.py clean_settings); keep the two lists alike
   var BRIDGE_KEYS = ["lang", "place", "wx_show", "wx_unit", "wx_every", "look", "idle_photo_seconds", "keep_photo", "keep_photo_pick", "glass", "glass_icons",
-    "moving_tiles", "dock", "lighter", "glass_amount", "clock_style", "digits", "now_playing", "keep_watching", "keep_watching_style", "spotify", "ambient_music", "sun_sync", "ambient_weather",
+    "moving_tiles", "dock", "dock_glass", "lighter", "glass_amount", "clock_style", "digits", "now_playing", "keep_watching", "keep_watching_style", "spotify", "ambient_music", "sun_sync", "ambient_weather",
     "ambient_sun_grade", "christmas_look", "nav_sound", "start_focus", "glass_focus", "video", "video_url", "scene_order", "scenes_off", "scene_seconds", "clock", "photos",
     "hidden_apps", "app_tiles", "quick", "soundscape", "smart_idle", "input_tile", "shelf_follows_app", "widgets", "widgets_design", "widgets_base", "show_clock", "hi_res", "icon_set"];
   if (arg("reset")) {
@@ -149,6 +150,7 @@
   if (arg("glass")) cfg.home.glass = arg("glass");
   if (arg("moving")) cfg.home.moving_tiles = arg("moving") !== "off";
   if (arg("dock")) cfg.home.dock = arg("dock");
+  if (arg("dockglass")) cfg.home.dock_glass = arg("dockglass");
   if (arg("lighter")) cfg.home.lighter = arg("lighter") !== "off";
   if (arg("showclock")) cfg.home.show_clock = arg("showclock") !== "off";   // home.show_clock
   if (arg("hires")) cfg.home.hi_res = arg("hires") === "always" ? "always" : arg("hires") === "off" ? false : true;   // home.hi_res

@@ -1235,9 +1235,14 @@
     if (LOOP) DOCK_MAC = false;   // the Loop dock has no wave
     DATE_BARS = HOME.date_bars === true;
     document.documentElement.classList.toggle("dock-mac", DOCK_MAC);
+    // Liquid glass dock (Home settings, Look; home.dock_glass "liquid"): the Mac dock's tray, name bubble and the quick
+    // buttons as clear glass, the scene bent at the tray's and bubble's rims (liquid-edge.js). Off unless chosen: the
+    // bending is costly on a slow TV (a Haier, 40 to 61 ms a frame along the dock).
+    DOCK_LIQUID = DOCK_MAC && (ST.dock_glass || HOME.dock_glass) === "liquid";
+    document.documentElement.classList.toggle("dock-liquid", DOCK_LIQUID);
     if (typeof magnify === "function") magnify();
   }
-  var DOCK_MAC = false;
+  var DOCK_MAC = false, DOCK_LIQUID = false;
   // Home settings, Look, Show the clock (g17; home.show_clock): off hides the time in every look, the big
   // scene clock in Night too, and the date moves up into its place. A design shows its own clock, so not there.
   var SHOW_CLOCK = true;
@@ -7871,7 +7876,7 @@
       scenes: SCENES.map(function (x) { return x.id; }), builtIn: BUILT_IN.map(function (x) { return x.id; }),
       scene_seconds: SCENE_MS / 1000, clock24: CLOCK24, clock_style: CLOCK_LIQUID ? "liquid" : undefined, digits: DIGITS ? "arab" : undefined,
       glass: GLASS, glass_icons: GLASS_ICONS, glass_amount: GLASS_AMT, ambient_weather: WX_AMBIENT, ambient_sun_grade: WX_SUN_GRADE, christmas_look: CHRISTMAS,
-      lighter: LIGHTER, keep_watching: KW_ON, input_tile: INPUT_TILE, now_playing: NP_ON, dock_size: DOCK_APPS, dock_style: DOCK_MAC ? "mac" : "classic", moving_tiles: MOVING,
+      lighter: LIGHTER, keep_watching: KW_ON, input_tile: INPUT_TILE, now_playing: NP_ON, dock_size: DOCK_APPS, dock_style: DOCK_MAC ? "mac" : "classic", dock_glass: DOCK_LIQUID ? "liquid" : "frosted", moving_tiles: MOVING,
       dock: arr.items.slice(0, arr.line).filter(function (it) { return !it.kind || it.kind === "app"; }).map(function (it) { return it.package; }),
       design: CFG.design && typeof CouchDesign !== "undefined" && CouchDesign.on() ? CFG.design : null
     };
@@ -8107,6 +8112,10 @@
     if (NIGHT && !LOOP) rows.push(heldByLighter({ kind: "toggle", key: "dock-mac", label: t("dock_mac"), value: DOCK_MAC ? t("on") : t("off"), act: function () {
       ST.dock = DOCK_MAC ? "classic" : "mac"; saveSettings(); movingTiles();
     } }, function () { ST.dock = "mac"; }));
+    // the Mac dock in liquid glass (only with the Mac dock: it is that dock's tray and bubble)
+    if (NIGHT && !LOOP && DOCK_MAC) rows.push(heldByLighter({ kind: "toggle", key: "dock-liquid", label: t("dock_liquid"), value: DOCK_LIQUID ? t("on") : t("off"), act: function () {
+      ST.dock_glass = DOCK_LIQUID ? "frosted" : "liquid"; saveSettings(); movingTiles();
+    } }, function () { ST.dock_glass = "liquid"; }));
     // a slow box (#58): no blur, no soft shadows, a still photo and smaller pictures, all in one switch
     // the whole Keep watching row, heading and all (home.keep_watching): off closes the gap and stops fetching it
     rows.push({ kind: "toggle", key: "keep-watching", label: t("keep_show"), value: KW_ON ? t("on") : t("off"), act: function () {
