@@ -2458,7 +2458,7 @@ class MainActivity : Activity() {
         private const val AMBIENT_EARLY_MS = 4_000L   // a resume inside this long after a press is not the screensaver ending
         private const val MATCH_W = ViewGroup.LayoutParams.MATCH_PARENT
         private val MATCH = FrameLayout.LayoutParams(MATCH_W, MATCH_W)
-        private val GROUND = Color.parseColor("#0D1E19")
+        private val GROUND = Color.parseColor("#000000")
         private val FLAP = Color.parseColor("#131614")
         private val CREAM = Color.parseColor("#F2EAD8")
         private val CREAM_2 = Color.parseColor("#BDB6A7")

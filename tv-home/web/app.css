@@ -3119,3 +3119,12 @@ html.old-engine.theme-christmas .grid {
 @media (prefers-reduced-motion: reduce) {
   html.theme-christmas .christmas-garland .xg-bulb { animation: none; }
 }
+
+/* ================= Clean start (home-in.js) =================
+   While a slow TV starts, the page stays black (index.html sets html.home-wait before anything is drawn) until the home
+   is ready to look at: the dock has its tiles and the scene showing has its photo decoded. Then it fades in once, instead
+   of an empty page, "Keep watching" alone and a half drawn frame. It always shows within 6 seconds. */
+html.home-wait, html.home-wait body { background: #000 !important; }
+html.home-wait body > * { visibility: hidden; }
+html.home-in body { animation: home-in 450ms ease-out both; }
+@keyframes home-in { from { opacity: 0; } to { opacity: 1; } }
