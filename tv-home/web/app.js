@@ -4109,14 +4109,14 @@
   // A short confirmation in the middle of the top of the screen, for something that happened by
   // itself (the weekly Developer Mode extend) rather than a key press.
   var toastTimer = null;
-  function toast(text) {
+  function toast(text, ms) {
     var el = $("toast");
     el.innerHTML = ICONS.check + "<span>" + esc(text) + "</span>";
     el.classList.add("on");
     clearTimeout(toastTimer);
     // and its words go once it has faded, so the page does not keep saying it (a Frame's page read later still
     // had "This TV is a bit slow" in it, long after it was shown once)
-    toastTimer = setTimeout(function () { el.classList.remove("on"); toastTimer = setTimeout(function () { el.innerHTML = ""; }, 1000); }, 9000);
+    toastTimer = setTimeout(function () { el.classList.remove("on"); toastTimer = setTimeout(function () { el.innerHTML = ""; }, 1000); }, ms || 9000);
   }
   function bedtimeOn() { return HOME.bedtime_dim === true; }   // off unless config.json home.bedtime_dim is true
   function refreshBedtimeDim() {
@@ -7657,6 +7657,12 @@
     var u = CouchDesignCode.undoFresh();
     // the two lines as i18n.js has them (tw_acct_new_title, tw_acct_new), so tv-words.js shows them in the TV's language
     if (u) toast(u.title ? "New design from your account: " + u.title + ". To undo it, open Settings, More, Designs." : "New design from your account. To undo it, open Settings, More, Designs.");
+  }
+  // Couch TV closed by itself and came back (the on-TV app saved a problem report, CrashReports.kt): say so for 8 seconds,
+  // and where the report is. Once per report. The toast is the same pill as every other note, so Lighter home keeps it as it is.
+  function crashNotice() {
+    if (MOCK || PREVIEW) return;
+    try { if (TV && TV.crashNote && TV.crashNote()) setTimeout(function () { toast(t("crash_restarted"), 8000); }, 2500); } catch (e) {}
   }
   function undoAccountDesign() {
     var choice = CouchDesignCode.undoNew();
@@ -12052,6 +12058,7 @@
     makeitSchedule(MAKEIT_CALM);   // the Make it yours card, if it was due and never showed
     setupDesign();           // Couch TV Setup's design code, if it brought one: no typing
     accountNewNotice();      // a design the account just sent: say so once, with where Undo is
+    crashNotice();           // Couch TV closed by itself and restarted: a note for 8 seconds, the report is on the phone
     // Couch TV Setup asked for a look while the page was starting (a cold start): do it now that the page is ready
     try { if (typeof TV !== "undefined" && TV && TV.checkInboxPending && TV.checkInboxPending()) window.tv.checkInboxNow(); } catch (e) {}
     inboxAsk("open");        // the account's TV inbox, when this TV is linked (after 30 minutes away, or due)

@@ -26,6 +26,8 @@ import java.security.Security
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Problem reports (CrashReports.kt): first, so a crash in anything below is saved too
+        runCatching { CrashReports.install(this) }
         // TLS 1.3 for wireless debugging on every Android version (the ADB library asks for it).
         runCatching { Security.insertProviderAt(org.conscrypt.Conscrypt.newProvider(), 1) }
         Store.init(this); Adb.init(this); Tv.init(this)

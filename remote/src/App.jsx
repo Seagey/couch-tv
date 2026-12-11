@@ -7,6 +7,7 @@ import { TopBar, NowPlaying, Pad, Controls, AskButton } from './Remote.jsx';
 import { Watch } from './Watch.jsx';
 import { AskSheet, MoreSheet, TypeSheet, ArrangeSheet, PeopleSheet, Onboarding } from './Sheets.jsx';
 import { KidsSheet, PinSheet } from './Kids.jsx';
+import { ProblemsSheet } from './Problems.jsx';
 import { usePullDown, usePageDrag } from './gestures.js';
 import { t, tBridge, useLang, setTvLang } from './i18n.js';
 import { ENTER_KEY, canPressEnter, enterOn } from './typing.js';
@@ -337,6 +338,11 @@ export default function App() {
     setPictureInfo(null);
     if (sheet === 'more' && thisTv?.picture) api.getPicture().then(setPictureInfo).catch(() => {});
   }, [sheet, tvId]);
+  // Problem reports (Problems.jsx): how many the on-TV app holds; null where the TV keeps none (the computer bridge, an older app)
+  const [problems, setProblems] = useState(null);
+  useEffect(() => {
+    if (sheet === 'more') api.problems().then((d) => setProblems((d.reports || []).length)).catch(() => setProblems(null));
+  }, [sheet, tvId]); // eslint-disable-line react-hooks/exhaustive-deps
   const onPicture = async (mode) => {
     try { const r = await api.picture(mode); setPictureInfo((i) => ({ ...(i || {}), ...r })); setTv((t) => t && { ...t, picture: r.mode }); say(t('picture_now', { mode: pictureInfo?.modes?.find((m) => m.id === r.mode)?.name || r.mode })); } catch (e) { say(tBridge(e.key, e.vars, e.message), 'err'); }
   };
@@ -485,7 +491,8 @@ export default function App() {
         canMove={!offState && ['playing', 'paused', 'buffering'].includes(tv?.playing?.state) && Boolean(tv?.playing?.title)} onMove={onMove}
         picture={tv?.picture} pictureInfo={pictureInfo} onPicture={onPicture} onClose={() => setSheet(null)} sleepEnds={sleepEnds} sleepError={sleepError} onSleep={onSleep}
         onKey={onKey} onText={sendText} canEnter={canEnter} enter={typeEnter} onEnter={toggleEnter} onArrange={() => setSheet('arrange')} onPeople={() => setSheet('people')} onKids={() => setSheet('kids')} onDesign={sendDesign} canSendDesign={canSend((thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind)}
-        kind={(thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind} onScene={onScene} />
+        kind={(thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind} onScene={onScene} problems={problems} onProblems={() => setSheet('problems')} />
+      <ProblemsSheet open={sheet === 'problems'} onClose={() => setSheet(null)} onCount={setProblems} />
       <ArrangeSheet open={sheet === 'arrange'} onClose={() => setSheet(null)} tvName={thisTv?.name} hidden={hidden} />
       <KidsSheet open={sheet === 'kids'} onClose={() => setSheet(null)} onChanged={loadConfig} />
       <PinSheet ask={pinAsk} onClose={() => setPinAsk(null)} />

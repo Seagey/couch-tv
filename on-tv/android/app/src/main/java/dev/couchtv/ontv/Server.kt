@@ -195,12 +195,34 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         if (path.startsWith("/api/matter/")) return matter("$m $path", s)
 
         val q = { k: String -> s.parameters[k]?.firstOrNull() }
+        // one problem report (CrashReports.kt); the id is digits only, so a path never names another file
+        if (m == Method.GET && path.startsWith("/api/crash-reports/")) {
+            val id = CrashRules.validId(path.removePrefix("/api/crash-reports/")) ?: throw ApiError(400, "that is not a report number")
+            val r = CrashReports.get(id) ?: throw ApiError(404, "no such report")
+            return json(200, ok().put("report", r.full()))
+        }
         return when ("$m $path") {
             "GET /api/now" -> json(200, Now.payload())
             "GET /api/events" -> events()
             "GET /api/tvs" -> json(200, ok().put("default", Store.TV_ID).put("tvs", JSONArray().put(JSONObject().put("id", Store.TV_ID)
                 .put("name", Store.tvName()).put("paired", true).put("connected", true).put("adb", Adb.connected)
                 .put("picture", false).put("power", if (Tv.isOn) "on" else "off"))))
+            // Problem reports: what the TV saved when Couch TV closed by itself, for the phone remote (More, Problem reports).
+            // Paired phones only, like every call here. Nothing is sent anywhere by the TV.
+            "GET /api/crash-reports" -> {
+                val list = JSONArray(); CrashReports.list().forEach { list.put(it.brief()) }
+                json(200, ok().put("count", list.length()).put("reports", list))
+            }
+            "POST /api/crash-reports/delete-all" -> json(200, ok().put("deleted", CrashReports.deleteAll()))
+            // a debug build only (BuildConfig.DEBUG is false in every release): makes a report to look at
+            "POST /api/debug/crash" -> {
+                if (!BuildConfig.DEBUG) throw ApiError(404, "no such endpoint: $m $path")
+                val b = body(s)
+                b.optString("app").takeIf { it.isNotEmpty() }?.let { CrashReports.noteLaunchName(it) }
+                if (b.optString("kind") == "freeze") android.os.Handler(android.os.Looper.getMainLooper()).post { Thread.sleep(40_000) }
+                else Thread { throw IllegalStateException("Debug crash from /api/debug/crash") }.start()
+                json(200, ok())
+            }
             "GET /api/config" -> json(200, ok(Store.publicConfig()))
             "POST /api/key" -> {
                 val b = body(s)
