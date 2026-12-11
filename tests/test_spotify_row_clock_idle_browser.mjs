@@ -34,7 +34,7 @@ const SONG = { available: true, title: "A song", artist: "Someone", state: "play
   speed: 1, actions: 3125244, package: "com.spotify.tv.android" };
 
 const browser = await chromium.launch();
-async function open(scene) {
+async function open(scene, spotify = {}) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -48,7 +48,7 @@ async function open(scene) {
   });
   await page.goto(BASE + "&reset=1");
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem("mock:tvhome.settings", JSON.stringify({ s, updated: 1 })); },
-    { spotify: { enabled: true }, scenes: [scene] });
+    { spotify: { enabled: true, ...spotify }, scenes: [scene] });
   await page.goto(BASE);
   await page.waitForFunction(() => window.tv && document.querySelector("#shelf"));
   await page.waitForTimeout(700);
@@ -84,6 +84,16 @@ try {
       scene + ": the clock keeps its place and size (" + before.left + "/" + before.top + "/" + before.fontSize + " -> " + m.left + "/" + m.top + "/" + m.fontSize + ")");
     ok(m.clockTop >= m.dateBottom - 1, scene + ": the clock starts below the date line (" + m.clockTop.toFixed(0) + " vs " + m.dateBottom.toFixed(0) + ")");
     ok(page.errors.length === 0, scene + ": no page errors (" + page.errors.join(" | ").slice(0, 200) + ")");
+    await page.close();
+  }
+
+  // Card alignment never puts the card off screen, with nothing in Keep watching (#419)
+  for (const align of ["center", "dock_center"]) {
+    const page = await open("night", { align });
+    await play(page, SONG);
+    await page.waitForTimeout(500);
+    const box = await page.evaluate(() => { const r = document.getElementById("np").getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width }; });
+    ok(box.width > 0 && box.left >= 0 && box.right <= 1920, align + ": the music card is on screen (" + box.left.toFixed(0) + " to " + box.right.toFixed(0) + ")");
     await page.close();
   }
 

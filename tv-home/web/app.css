@@ -1425,6 +1425,12 @@ html.spotify-row.theme-night .nb { width: 3.75rem; height: 3.75rem; background: 
 html.spotify-row.theme-night .nb svg { width: 1.75rem; height: 1.75rem; }
 html.spotify-row.theme-night .np-slot.on + .shelf-clip { padding-left: 1.5rem; margin-left: -1.5rem; }
 html.spotify-row.theme-night .shelf { top: 40.25rem; left: 39.75rem; right: 3.1rem; }
+/* Card alignment (Centre, Centre of dock) cannot centre this layout: the card is placed from the row's left
+   edge, so a centred row put the card off screen, most of all with nothing in Keep watching (#419). */
+html.spotify-row.spotify-align-center.theme-night .shelf,
+html.spotify-row.spotify-align-dock-center.theme-night .shelf { left: 39.75rem; right: 3.1rem; width: auto !important; max-width: none; transform: none; padding: 0; }
+html.spotify-row.spotify-align-dock-center.theme-night .shelf-head,
+html.spotify-row.spotify-align-dock-center.theme-night .shelf-row { justify-content: flex-start; }
 /* The scene's clock keeps its own place and size beside the music card: the card sits at the bottom left, so
    nothing up there needs the room. Moving it (left: 23rem; top: 5rem) put it over the date line. */
 html.cd.spotify-row.theme-night #scenes .gclock { font-size: 21.25rem; }
