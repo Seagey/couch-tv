@@ -443,7 +443,7 @@ def loop_version(folder, variants):
 # g24: icon packs. home.icon_set (or Home settings, Look, Icon style) draws the home's own tiles (Settings,
 # More apps, Inputs, Screens) from couch-tv's icon sets (tv-home/web/icon-sets.js STYLES); "builtin" is
 # the usual drawing. Your own app icons are tv-home/tools/app-icons.sh (since 0.13, docs/TV-HOME.md).
-ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful")
+ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful", "mac")   # builtin and mac are drawn by app.js
 
 
 def _home(h):
@@ -466,6 +466,8 @@ def _home(h):
     }
     if h.get("icon_set") in ICON_SETS:
         out["icon_set"] = h["icon_set"]
+    if h.get("gear_menu") in ("short", "full"):   # the gear menu: only Home settings and TV settings, or the full one
+        out["gear_menu"] = h["gear_menu"]
     idle_photo_seconds = h.get("idle_photo_seconds")
     if type(idle_photo_seconds) is int and idle_photo_seconds in (0, 5, 10, 15, 30, 60):
         out["idle_photo_seconds"] = idle_photo_seconds

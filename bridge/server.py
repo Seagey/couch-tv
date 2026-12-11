@@ -3258,6 +3258,8 @@ def clean_settings(s):
         out["glass_icons"] = s["glass_icons"]
     if s.get("icon_set") in config.ICON_SETS:   # Home settings, Look, Icon style (g24)
         out["icon_set"] = s["icon_set"]
+    if s.get("gear_menu") in ("short", "full"):   # Home settings, Look, Short Settings menu
+        out["gear_menu"] = s["gear_menu"]
     if isinstance(s.get("moving_tiles"), bool):   # the focused tile's slow sway (#52)
         out["moving_tiles"] = s["moving_tiles"]
     if s.get("dock") in ("mac", "classic"):   # the Mac-style dock

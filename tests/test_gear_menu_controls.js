@@ -12,7 +12,7 @@ assert(m, 'gearItems is in app.js');
 function build(env) {
   const calls = [];
   const names = ['ICONS', 't', 'updReady', 'UPD', 'openSettings', 'openTvSettings', 'nativeSettingsScreen', 'ON_TV', 'OFFLINE',
-    'closeGear', 'paintFocus', 'openSettingsScreen', 'toggleScreenOff', 'TV'];
+    'closeGear', 'paintFocus', 'openSettingsScreen', 'toggleScreenOff', 'TV', 'GEAR_SHORT'];
   const vals = [
     new Proxy({}, { get: (_, k) => '<' + String(k) + '>' }),
     (k) => k,
@@ -21,7 +21,7 @@ function build(env) {
     () => env.native, env.onTv, env.offline,
     () => calls.push('close'), () => calls.push('paint'),
     (w) => calls.push('screen:' + w), (on) => calls.push('off:' + on),
-    env.tv || null
+    env.tv || null, !!env.short
   ];
   const gearItems = new Function(...names, m[0] + '; return gearItems;')(...vals);
   return { items: gearItems(), calls };
@@ -59,6 +59,13 @@ r = build({ native: false, onTv: true, offline: false, tv: { openPhoneRemote: ()
 assert.deepStrictEqual(titles(r), ['gear_home', 'gear_tv', 'network', 'bluetooth', 'gear_phone', 'screen_off']);
 r.calls.length = 0; r.items[4].act();
 assert.deepStrictEqual(r.calls, ['close', 'paint', 'phone']);
+// Short Settings menu (home.gear_menu "short"): only Home settings and TV settings, whatever the TV can open;
+// the on-TV app's Phone remote screen stays, as it is how that app is set up
+for (const o of [{ native: true, onTv: false, offline: true }, { native: false, onTv: true, offline: false }, { native: false, onTv: false, offline: true }]) {
+  assert.deepStrictEqual(titles(build(Object.assign({ short: true }, o))), ['gear_home', 'gear_tv']);
+}
+r = build({ short: true, native: false, onTv: true, offline: false, tv: { openPhoneRemote: () => true } });
+assert.deepStrictEqual(titles(r), ['gear_home', 'gear_tv', 'gear_phone']);
 // a TV whose app has no such screen (the TV home app, a browser): not listed
 r = build({ native: true, onTv: false, offline: true, tv: { launch: () => true } });
 assert(!titles(r).includes('gear_phone'));
