@@ -60,12 +60,39 @@ object FireHome {
      */
     fun isAmazonHome(pkg: String?, cls: String?) = FireHomeWindow.isHome(pkg, cls, homeClasses)
 
+    /**
+     * #300: Fire OS 8 draws Amazon's search and its Appstore in the same activity as its home
+     * (HomeActivity_vNext), so a window event alone cannot say which of them came forward. The Home key can:
+     * Fire OS starts that activity from the key, and the watch sees the key before the activity starts
+     * ([WatchService.onKeyEvent], which asks for the key filter on a Fire TV for this).
+     *
+     * The gate stays off until a Home key has reached the watch on this TV: on a Fire OS build that never
+     * hands the key over, every window event still counts, so the Home button is never lost to this gate.
+     * A press couch-tv sends itself is recent, but it does not open the gate (see [FireHomeWindow.HomeKey]).
+     */
+    private val homeKeys = FireHomeWindow.HomeKey({ android.os.SystemClock.elapsedRealtime() }, HOME_KEY_GRACE_MS)
+    private const val HOME_KEY_GRACE_MS = 2_000L
+
+    /** The watch caught the Home key on the TV: recent, and the gate is on for good (#300). */
+    fun noteHomeKey() {
+        if (homeKeys.caught()) Log.i(TAG, "a Home key reached the watch: search and the store are left alone (#300)")
+    }
+
+    /** Couch-tv sent a Home press itself (the phone remote): recent, but it does not open the gate (#300). */
+    fun noteSentHomeKey() = homeKeys.sent()
+
     /** The WatchService saw Amazon's home come on screen. */
     fun onAmazonHome() {
         // Recents is its own Amazon activity (issue #223). The Home screen under it reports itself
         // for a moment as it opens, which is not a Home press, so a window just after Recents is left alone.
         if (android.os.SystemClock.elapsedRealtime() - recentsAt < RECENTS_QUIET_MS) {
             Log.i(TAG, "Amazon home right after Recents: left alone")
+            return
+        }
+        // #300: with the key arriving, only a Home press brings couch-tv back; search and the Appstore,
+        // which share this activity, are left open. Power on is handled in onWatchConnected.
+        if (isFireTv && homeKeys.gateOn() && !homeKeys.recent()) {
+            Log.i(TAG, "Amazon home without a Home key: search or the store, left alone")
             return
         }
         if (wanted) jump()
