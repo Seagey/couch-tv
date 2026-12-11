@@ -17,6 +17,30 @@ internal object FireHomeWindow {
     fun homeStillInFront(amazonHome: Boolean, otherHome: Boolean, ownHomeShown: Boolean): Boolean =
         (amazonHome || otherHome) && !ownHomeShown
 
+    /**
+     * #264: how long Amazon's home keeps counting as the screen in front after its window event.
+     * It is never held longer than this, nor past the looks after a jump ([FireHome]).
+     */
+    const val AMAZON_HOME_HOLD_MS = 6_000L
+
+    /**
+     * #264: is Amazon's home the screen in front? A second, quick Home press brings it forward while the
+     * jump to couch-tv is still settling, and that press fires no new window event, so the flag has to
+     * outlive the first event. But it must never outlive the screen it describes: a stale one would let
+     * the look after a jump pull somebody out of an app they had just opened.
+     *
+     * So it is dropped as soon as couch-tv's own window comes forward (a window event: [homeStillInFront]'s
+     * ownHomeShown is [HomeActivity.isInFront()], which can still read false when that event arrives) or
+     * any other app does, and [sinceSeenMs] caps the rest.
+     *
+     * @param amazonHomeNow this window event was Amazon's home
+     * @param ownWindow couch-tv's own window (package [BuildConfig.APPLICATION_ID]) came forward
+     * @param otherApp another app came forward: not a home, a hint window or a system overlay
+     * @param sinceSeenMs how long ago Amazon's home was last seen (ignored while [amazonHomeNow])
+     */
+    fun amazonHomeInFrontNow(amazonHomeNow: Boolean, ownWindow: Boolean, otherApp: Boolean, sinceSeenMs: Long): Boolean =
+        !ownWindow && !otherApp && (amazonHomeNow || sinceSeenMs <= AMAZON_HOME_HOLD_MS)
+
     fun isHome(pkg: String?, cls: String?, resolvedHomes: Set<String> = emptySet()): Boolean =
         pkg == "com.amazon.tv.launcher" && cls != null &&
             (cls == "com.amazon.tv.launcher.ui.HomeActivity_vNext" ||
