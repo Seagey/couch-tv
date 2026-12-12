@@ -649,7 +649,7 @@ HOME_ASSISTANT_TOKEN=<the long-lived token>
 | `scenes` | Up to 10 scenes or scripts (`scene.*`, `script.*`), shown as tiles that run on OK. This is also the way to put lights, blinds or anything else on the TV: make a scene or script for it in Home Assistant. Nothing that opens the house: a scene or script whose id or Home Assistant name says garage, gate, door, lock, alarm or disarm is refused (joined words too, such as frontgate, backdoor or unlock, but not gateway, doorbell, indoor, outdoor, clock or block; names in other languages are not caught), and the TV never lists or runs a scene that sets a lock, an alarm, a group, or a garage door, gate or door, nor one whose blinds or switches it cannot read. |
 | `doorbell` | `entity`: what rings, one of `event.*` (most doorbells, a new event per press), `binary_sensor.*` or `input_boolean.*` (on while ringing). `camera` (optional): a `camera.*` for the still picture. `name` (optional): the card's title. |
 | `controls` | Up to 16 lights, switches, fans and blinds (`light.*`, `switch.*`, `fan.*`, `cover.*`) for a design's **Control Centre** widget. Never a lock, an alarm, a garage door or a gate: `lock.*` and `alarm_control_panel.*` are refused, so is a `cover.*` or `switch.*` whose id says garage, gate, door, lock, alarm or disarm (joined words too, such as frontgate, backdoor or smartlock, but not gateway, doorbell, indoor, outdoor, clock or block). On the TV a blind or switch whose Home Assistant name says so, or a blind Home Assistant calls a garage door, gate or door, never shows and is never switched; door, garage door, lock, opening and window sensors are never listed either. |
-| `cameras` | Up to 4 cameras (`camera.*`) for the **Camera** widget: a still picture, new every 2 seconds, never video. |
+| `cameras` | Up to 4 cameras (`camera.*`) for the **Cameras** row of the Smart home screen and the **Camera** widget: a still picture, new every 2 seconds, never video. |
 | `sensors` | Up to 8 sensors (`sensor.*`, the pool, a rain gauge, humidity) for the **Sensor** widget: the reading and its last 24 hours. |
 | `energy` | One sensor for the **Solar and energy** widget: `entity`, either today's energy total (kWh or Wh, the kind that counts up through the day) or power (W or kW); `name` (optional); `battery` (optional): a home battery's charge in %. |
 | `speakers` | Up to 6 speakers (`media_player.*`, anything Home Assistant plays on: Sonos, Google, others) for the **Speakers** widget: what each plays, its volume, louder, quieter, play and pause. |
@@ -693,9 +693,11 @@ check out switches smart home off on the TV.
 **On the TV.** A **Smart home** tile sits just before Settings in the dock (it takes one of the
 dock's places, so the dock holds nine apps). OK opens one screen: each room as a card with its set
 point, the temperature now and what it is doing, and four buttons (cooler, warmer, on or off, mode),
-then the scenes. Left and right move, up and down change rows, Back closes. The rooms are read again
-every 20 seconds while the screen is open, and never while it is closed. A doorbell alone has no
-tile.
+then the scenes, then the cameras. Left and right move, up and down change rows, Back closes. The rooms are read again
+every 20 seconds while the screen is open, and never while it is closed. Each camera shows its still
+picture, new every 2 seconds while the screen is open (never while it is closed or the TV's screen is
+off); OK on a camera shows it on the whole screen, left and right go to the next camera, and Back goes
+back to the screen. Rooms, scenes or cameras each give the tile; a doorbell alone has no tile.
 
 **The doorbell card.** While the TV screen is on, the app asks the doorbell entity every 3
 seconds (screen off: it asks nothing). When someone rings, a card with the camera's still picture,

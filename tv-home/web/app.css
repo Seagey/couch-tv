@@ -1003,8 +1003,35 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 .sh-scene.focus i { background: rgba(0, 0, 0, 0.07); }
 .sh-msg { min-height: 2rem; margin: auto 0 0 0.25rem; font-size: 1.4375rem; line-height: 2rem; font-weight: 550; color: #8fd3ff; }
 .sh-hint { margin: 0.25rem 0 0 0.25rem; font-size: 1.25rem; line-height: 1.75rem; color: rgba(255, 255, 255, 0.5); }
+/* the cameras: a still picture each, four to a line (the same width as five scenes), new every 2 seconds.
+   With rooms, scenes and cameras together the screen can be taller than the TV: the focused one is
+   scrolled into view (smarthome.js render). */
+.smart { overflow-y: hidden; }
+.smart > * { flex-shrink: 0; }
+.sh-cams { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.sh-scenes + .sh-head { margin-top: 1.75rem; }
+.sh-cam {
+  flex: 0 0 26.25rem; scroll-margin: 2rem 0; border-radius: 1.5rem; overflow: hidden; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.92);
+  transition: transform 200ms var(--ease), background 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+.sh-pic { position: relative; height: 14.75rem; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; }
+.sh-pic img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.sh-pic span, .sh-big-pic span { font-size: 1.375rem; line-height: 1.875rem; color: rgba(255, 255, 255, 0.55); }
+.sh-cam-name { display: flex; align-items: center; gap: 0.75rem; height: 4rem; padding: 0 1.25rem; }
+.sh-cam-name i { display: flex; }
+.sh-cam-name svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sh-cam-name b { min-width: 0; font-size: 1.625rem; line-height: 2.125rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-cam.focus { background: #fff; color: #111; transform: scale(1.06); box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.45); }
+/* one camera on the whole screen (OK on a camera; Back goes back) */
+.sh-big { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; background: #000; }
+.sh-big-pic { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; }
+.sh-big-pic img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
+.sh-big-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: baseline; gap: 1.5rem; padding: 2rem var(--safe-x) var(--safe-y);
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); }
+.sh-big-bar b { font-size: 2.25rem; line-height: 2.875rem; font-weight: 650; }
+.sh-big-bar span { font-size: 1.375rem; line-height: 1.875rem; color: rgba(255, 255, 255, 0.65); }
 @media (prefers-reduced-motion: reduce) {
-  .sh-b, .sh-scene, .sh-room, .sh-rooms, .sh-dial .arc { transition: none; }
+  .sh-b, .sh-scene, .sh-room, .sh-rooms, .sh-dial .arc, .sh-cam { transition: none; }
 }
 
 /* ================= the video background (Home settings, Look; home.video_url) =================
@@ -1233,6 +1260,9 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 .no-flex-gap .sh-b > * + * { margin-left: 0.5rem; }
 .no-flex-gap .sh-scene > * + * { margin-left: 1rem; }
 .no-flex-gap .sh-scenes { margin: 0 -1.25rem -1.25rem 0; }
+.no-flex-gap .sh-cam-name > * + * { margin-left: 0.75rem; }
+.no-flex-gap .sh-cams { margin: 0 -1.25rem -1.25rem 0; }
+.no-flex-gap .sh-cam { margin: 0 1.25rem 1.25rem 0; }
 .no-flex-gap .sh-scene { margin: 0 1.25rem 1.25rem 0; }
 
 /* ================= Older WebViews: no CSS grid (#59) =================

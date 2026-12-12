@@ -122,6 +122,44 @@ With **Ask assistant** set to `home_assistant`, plain-words requests ("put on so
 kids") are answered by one of your Home Assistant conversation agents, so no extra account or key is
 needed. The conversation agent must be chosen in the app's options. Setting it up: [HOME-ASSISTANT-ASSIST.md](HOME-ASSISTANT-ASSIST.md).
 
+## Example: a games console button and the door cameras on the TV
+
+couch-tv shows Home Assistant things on the **Smart home** screen (the tile just before Settings in the
+dock): scenes and scripts as buttons that run on OK, and cameras as still pictures, new every 2 seconds
+(OK shows one on the whole screen). This works the same with or without this app, because on a Google TV
+or Android TV the couch-tv app talks to Home Assistant itself.
+
+1. **Make a script for the console in Home Assistant** (Settings, Automations and scenes, Scripts), for
+   example `script.games_console_on`: switch on its smart plug, then wake it with the console's own
+   integration (PlayStation Network, Xbox, or HDMI-CEC through the TV). Give it a plain name, such as
+   "PS5". A switch alone also works in a design's Control Centre widget, but a script is one press on the
+   Smart home screen. Scripts and scenes named for a garage, gate, door, lock or alarm are never shown.
+2. **Pick what the TV shows.** Either from a phone: Home settings, Designs, **Smart home**, scan the code,
+   sign in to Home Assistant, and tick the script and up to 4 cameras. Or in `config.json`, with
+   `HOME_ASSISTANT_TOKEN` in `.env`:
+
+   ```json
+   "home_assistant": {
+     "url": "http://homeassistant.local:8123",
+     "scenes": [{ "entity": "script.games_console_on", "name": "PS5" }],
+     "cameras": [
+       { "entity": "camera.front_door_live_view", "name": "Front door" },
+       { "entity": "camera.garden_live_view", "name": "Garden" },
+       { "entity": "camera.living_room", "name": "Living room" }
+     ],
+     "doorbell": { "entity": "event.front_door_ding", "camera": "camera.front_door_live_view", "name": "Front door" }
+   }
+   ```
+
+   The `doorbell` line is optional: it slides the door camera's picture in over whatever is playing when
+   someone rings. Change `config.json` and restart the app (option B) or run `apply.sh` again.
+3. **Ring, Blink and other cloud cameras.** couch-tv asks Home Assistant for a still picture
+   (`/api/camera_proxy`), so a camera shows whatever picture Home Assistant has for it. With Ring, the
+   "Live view" camera gives a fresh picture and the plain camera the last recording's picture; Blink
+   cameras show the last picture they took. If one stays on "No picture right now", try the other entity
+   of the same camera, or open it in Home Assistant's own dashboard to see whether Home Assistant has a
+   picture for it. There is no live video and no sound, on purpose.
+
 ## Backups
 
 The config folder is part of the app's backup. Backing up the app and restoring it brought back every
