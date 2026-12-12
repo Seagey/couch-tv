@@ -151,7 +151,8 @@ def css_var_fallbacks(css):
     root = re.search(r":root\s*\{([^}]*)\}", css)
     consts = dict(re.findall(r"--([\w-]+)\s*:\s*([^;]+);", root.group(1))) if root else {}
     consts = {k: v.strip() for k, v in consts.items()
-              if len(re.findall(r"--" + re.escape(k) + r"\s*:", css)) == 1}   # set only in :root
+              if len(re.findall(r"--" + re.escape(k) + r"\s*:", css)) == 1    # set only in :root
+              or k in ("text", "text-2", "text-3")}   # and the text colours: only the Loop look changes them
 
     def sub(m):
         prop, value = m.group(1), m.group(2)
@@ -332,7 +333,8 @@ def main():
     html = html.replace(tag, '<script src="settings.js"></script>\n<script src="webos-apps.js"></script>\n'
                              '<script src="webos.js"></script>\n' + tag)
     # the loading screen covers the ~4 s before the home first paints on a real LG (OLED B5)
-    html = html.replace("<body>", '<body>\n<script src="loader.js"></script>', 1)
+    # old-chrome.js comes first: what Chrome 38 (webOS 3.x) lacks, nothing on a newer LG
+    html = html.replace("<body>", '<body>\n<script src="old-chrome.js"></script>\n<script src="loader.js"></script>', 1)
     with open(index, "w") as f:
         f.write(html)
 

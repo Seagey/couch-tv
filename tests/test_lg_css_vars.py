@@ -30,6 +30,8 @@ class CssVarFallbacks(unittest.TestCase):
         out = build.css_var_fallbacks(css)
         self.assertEqual(out.count("var("), css.count("var("))
         self.assertIn("top: 3.75rem; top: var(--safe-y);", out)
+        # the text colours too, though the Loop look changes them: without one the dock icons do not show
+        self.assertIn("stroke: #f5f5f7; stroke: var(--text);", out)
 
 
 class FontWeightFallbacks(unittest.TestCase):
