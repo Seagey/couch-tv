@@ -2670,12 +2670,14 @@
       }
       if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > H || b.right < 0 || b.left > W) continue;
       if (FROST.radius[i] == null) FROST.radius[i] = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-      p += frostRect(b, FROST.radius[i]);
-      if (AER.native) FROST.rects.push([b.left * dpr, b.top * dpr, b.width * dpr, b.height * dpr, Math.min(FROST.radius[i], b.width / 2, b.height / 2) * dpr].map(function (n) { return n.toFixed(1); }).join(","));
+      if (AER.native) FROST.rects.push(Math.round(b.left * dpr) + "," + Math.round(b.top * dpr) + "," + Math.round(b.width * dpr) + "," +
+        Math.round(b.height * dpr) + "," + Math.round(Math.min(FROST.radius[i], b.width / 2, b.height / 2) * dpr));
+      else p += frostRect(b, FROST.radius[i]);
     }
+    if (AER.native) p = FROST.rects.join(";");
     if (p !== FROST.last) {
       FROST.last = p;
-      if (AER.native) { try { TV.aerialFrost(FROST.rects.join(";")); } catch (e) {} }
+      if (AER.native) { try { TV.aerialFrost(p); } catch (e) {} }
       else f.style.clipPath = p ? "path('" + p + "')" : "inset(100%)";
     }
     FROST.raf = performance.now() < FROST.until ? requestAnimationFrame(frostTick) : 0;
@@ -2684,7 +2686,10 @@
   function frostNudge(rebuilt) {
     if (rebuilt) FROST.els = null;
     FROST.until = performance.now() + 700;
-    if (!FROST.raf) FROST.raf = requestAnimationFrame(frostTick);
+    // The native glass starts measuring a frame later: measuring in the frame the key paints forced that
+    // frame's style and layout early and held the key's first frame back (the glass is a separate layer
+    // that keeps the last outline meanwhile, and the panels only start to move in that first frame).
+    if (!FROST.raf) FROST.raf = AER.native ? requestAnimationFrame(function () { FROST.raf = requestAnimationFrame(frostTick); }) : requestAnimationFrame(frostTick);
   }
   function frostStart() { frostNudge(true); }
   function frostStop() {

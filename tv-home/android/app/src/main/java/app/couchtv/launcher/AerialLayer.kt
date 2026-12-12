@@ -13,6 +13,7 @@ import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -165,7 +166,7 @@ internal class AerialLayer(private val context: Context, private val folder: Str
             n++
         }
         val a = if (n * 5 == out.size) out else out.copyOf(n * 5)
-        h.post { if (!dead) { frost = a; draw() } }
+        h.post { if (!dead && !a.contentEquals(frost)) { frost = a; requestDraw() } }
     }
 
     /** The frost fades to [to] (0..1) over [ms]: the aerial screensaver takes the panels and their glass away. */
@@ -186,9 +187,7 @@ internal class AerialLayer(private val context: Context, private val folder: Str
         frostA = frostFrom + (frostTo - frostFrom) * (t * t * (3f - 2f * t))
         if (t >= 1f) frostMs = 0L
     }
-    private val frostTick: Runnable = object : Runnable {
-        override fun run() { stepFrost(); draw(); if (frostMs > 0L) h.postDelayed(this, 33) }
-    }
+    private val frostTick: Runnable = Runnable { requestDraw() }
 
     /** Measuring builds only (MainActivity.Native.aerialDebug): "end" jumps to 3 s before the clip's end; "state". */
     fun debug(cmd: String): String {
@@ -414,15 +413,8 @@ internal class AerialLayer(private val context: Context, private val folder: Str
         h.removeCallbacks(fadeTick); h.post(fadeTick)
     }
 
-    // the clip's own frames drive the drawing while it plays; this keeps a fade going over a paused clip
-    private val fadeTick: Runnable = object : Runnable {
-        override fun run() {
-            if (fadeMs <= 0L) return
-            stepFade()
-            draw()
-            if (fadeMs > 0L) h.postDelayed(this, 16)
-        }
-    }
+    // a fade asks for frames until it is done (drawFrame asks again while fadeMs or frostMs runs)
+    private val fadeTick: Runnable = Runnable { requestDraw() }
 
     private fun stepFade() {
         if (fadeMs <= 0L) return
@@ -443,6 +435,7 @@ internal class AerialLayer(private val context: Context, private val folder: Str
         dbgUpd += SystemClock.elapsedRealtimeNanos() - t0
         if (player == null) return
         framesSinceStart++
+        frameSeq++
         if (framesSinceStart < 2) return   // the first frame handed over can still be the decoder warming up
         if (!hasFrame) {
             hasFrame = true
@@ -454,7 +447,26 @@ internal class AerialLayer(private val context: Context, private val folder: Str
                 cur?.let { listener.shown(it.name, it.title) }
             }
         }
+        requestDraw()
+    }
+
+    /* Drawing is paced by the display: everything that changes the picture (a clip's frame, the glass moving with
+     * the page, a fade) asks for the next vsync, and one frame is drawn there for all of them. Drawn as each came,
+     * a focus move over a playing clip drew up to 90 frames a second (the clip's 30 and the glass's 60), each a
+     * full screen and a GPU wait, beside the page drawing its own. */
+    private var drawPending = false
+    private var choreographer: Choreographer? = null
+    private val frameCb = Choreographer.FrameCallback {
+        drawPending = false
+        stepFade(); stepFrost()   // here too: with no window to draw in, a fade still ends on time
         draw()
+        if (fadeMs > 0L || frostMs > 0L) { if (window != EGL14.EGL_NO_SURFACE) requestDraw() else h.postDelayed(fadeTick, 100) }
+    }
+    private fun requestDraw() {
+        if (drawPending || dead) return
+        val c = choreographer ?: Choreographer.getInstance().also { choreographer = it }
+        drawPending = true
+        c.postFrameCallback(frameCb)
     }
 
     // ---------------- GL ----------------
@@ -551,6 +563,7 @@ internal class AerialLayer(private val context: Context, private val folder: Str
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         GLES20.glFinish()
         heldValid = true
+        blurKey = Long.MIN_VALUE   // a new picture in the held copy
         showingHeld = true
     }
 
@@ -579,6 +592,9 @@ internal class AerialLayer(private val context: Context, private val folder: Str
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+    private var frameSeq = 0L
+    private var blurKey = Long.MIN_VALUE
+    private var blurW = 0
     private var dbgMode = ""
     private var dbgUpd = 0L
     private var dbgDraw = 0L
@@ -598,7 +614,10 @@ internal class AerialLayer(private val context: Context, private val folder: Str
         GLES20.glDisable(GLES20.GL_BLEND)
         stepFrost()
         val frosted = frost.isNotEmpty() && frostA > 0.002f && dbgMode != "noblur"
-        if (src && alpha > 0.002f && frosted) {
+        // the blur only changes with the picture under it: the glass moving over the same frame reuses it
+        val key = if (live) frameSeq else -1L - (if (heldValid) 1 else 0)
+        if (src && alpha > 0.002f && frosted && (key != blurKey || smallW != blurW)) {
+            blurKey = key; blurW = smallW
             // the quarter size copy, then the blur across and down
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo[0])
             GLES20.glViewport(0, 0, smallW, smallH)

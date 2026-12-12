@@ -657,6 +657,15 @@ class MainActivity : Activity() {
      */
     private class HomeWebView(context: Context) : WebView(context) {
         override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(View.VISIBLE) }
+
+        /* The Home button watch (KeyWatch, FireWatch) is an accessibility service, so Android asks every window for
+         * its accessibility tree and Chromium then keeps one for the whole page, rebuilt in every frame something
+         * changes (4 ms of the frame a key press draws, on a Shield). Nothing reads it unless a screen reader is on:
+         * with TalkBack (touch exploration) on, the page's tree is there as before. */
+        override fun getAccessibilityNodeProvider(): android.view.accessibility.AccessibilityNodeProvider? {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+            return if (am != null && am.isTouchExplorationEnabled) super.getAccessibilityNodeProvider() else null
+        }
     }
 
     private fun makeWebView(): WebView = HomeWebView(this).apply {
