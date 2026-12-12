@@ -1414,41 +1414,6 @@ html.lighter .np-title-spacer {
 .theme-night:not(.no-flex-gap) .np-slot.on + .shelf-clip { padding-left: 1.25rem; margin-left: -1.25rem; }
 .theme-night .np { width: 38rem; margin: 0; padding: 1rem; border-radius: 1.875rem; }
 .theme-night .np-art { width: 5.9375rem; height: 5.9375rem; border-radius: 1rem; }
-html.spotify-row.theme-night .np-slot.on { position: absolute; left: 0; top: -23rem; z-index: 2; }
-html.spotify-row.theme-night .np { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 1rem; width: 19rem; height: 19rem; box-sizing: border-box; padding: 1.25rem; isolation: isolate; }
-html.spotify-row.theme-night .np:not(.on) { display: none; }
-html.spotify-row.theme-night .np-art { opacity: .72; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; z-index: -2; object-fit: cover; }
-html.spotify-row.theme-night .np::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,0.04), rgba(0,0,0,0.62)); }
-html.spotify-row.theme-night .np-t { flex: none; width: 100%; text-align: left; text-shadow: 0 1px 4px #000; }
-html.spotify-row.theme-night .np-ctl { justify-content: center; gap: .5rem; }
-html.spotify-row.theme-night .nb { width: 3.75rem; height: 3.75rem; background: rgba(255, 255, 255, 0.22); }
-html.spotify-row.theme-night .nb svg { width: 1.75rem; height: 1.75rem; }
-html.spotify-row.theme-night .np-slot.on + .shelf-clip { padding-left: 1.5rem; margin-left: -1.5rem; }
-html.spotify-row.theme-night .shelf { top: 40.25rem; left: 39.75rem; right: 3.1rem; }
-/* Card alignment (Centre, Centre of dock) cannot centre this layout: the card is placed from the row's left
-   edge, so a centred row put the card off screen, most of all with nothing in Keep watching (#419). */
-html.spotify-row.spotify-align-center.theme-night .shelf,
-html.spotify-row.spotify-align-dock-center.theme-night .shelf { left: 39.75rem; right: 3.1rem; width: auto !important; max-width: none; transform: none; padding: 0; }
-html.spotify-row.spotify-align-dock-center.theme-night .shelf-head,
-html.spotify-row.spotify-align-dock-center.theme-night .shelf-row { justify-content: flex-start; }
-/* The scene's clock keeps its own place and size beside the music card: the card sits at the bottom left, so
-   nothing up there needs the room. Moving it (left: 23rem; top: 5rem) put it over the date line. */
-html.cd.spotify-row.theme-night #scenes .gclock { font-size: 21.25rem; }
-html.spotify-row.theme-night .np-slot.on { top: 3.25rem; left: -36.65rem; }
-html.spotify-row.theme-night .np { width: 13.95rem; height: 13.95rem; padding: .6rem; gap: .4rem; border-radius: 1.5rem; }
-html.spotify-row.theme-night .np-t b { font-size: 1.2rem; line-height: 1.45rem; margin-top: .1rem; }
-html.spotify-row.theme-night .np-t small { font-size: 1rem; line-height: 1.25rem; }
-html.spotify-row.theme-night .ncard { background: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none; position: relative; overflow: hidden; display: block; box-sizing: border-box; width: 24.8rem; height: 13.95rem; padding: 0; border-radius: 1.5rem; }
-html.spotify-row.theme-night .ncard .thumb { opacity: .72; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
-html.spotify-row.theme-night .ncard .t { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 1rem; background: linear-gradient(transparent 28%, rgba(0,0,0,.72)); text-shadow: 0 1px 4px rgba(0,0,0,.9); }
-html.spotify-row.theme-night .ncard .nap { color: rgba(255,255,255,.9); }
-html.spotify-row.theme-night:not(.expanded) .apps { left: 3.1rem; right: 3.1rem; bottom: 1.16rem; width: calc(100% - 6.2rem); transform: none; }
-html.spotify-row.theme-night:not(.expanded) .grid { display: flex; justify-content: space-evenly; width: 100%; box-sizing: border-box; gap: 0.75rem; padding: 0.9rem 1rem; border-radius: 1.5rem; }
-html.spotify-row.theme-night:not(.expanded) .app { width: 5.05rem; height: 5.05rem; flex: none; }
-html.spotify-row.theme-night .shelf-clip { max-width: none; }
-/* the clock has moved up and aside: the date goes with it, in one place above it, in every scene (#361) */
-html.spotify-row.theme-night .date { top: 2rem; left: 23rem; right: 1.16rem; }
-[dir="rtl"].spotify-row.theme-night.scene-fog .date { text-align: right; }
 #football-scores { display: none; }
 html.theme-night #football-scores.focus { outline: .3rem solid white; outline-offset: .2rem; }
 html.theme-night #football-scores.on { display: flex; position: fixed; z-index: 5; top: 43.5rem; left: 18.425rem; right: auto; width: 19.95rem; height: 13.95rem; box-sizing: border-box; flex-direction: column; overflow: hidden; padding: 1rem; border-radius: 1.5rem; background: rgba(14,18,24,.65); color: white; text-shadow: 0 1px 3px rgba(0,0,0,.8); box-shadow: 0 0.5rem 2rem rgba(0,0,0,.22); }
@@ -2335,17 +2300,6 @@ html.idle-photo .quick-note,
 html.idle-photo .np,
 html.idle-photo .shelf,
 html.idle-photo .apps {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 400ms ease, visibility 0s linear 400ms;
-}
-/* A song on the music card: the card stays beside the beats while Keep watching and the dock fade, so the
-   faded home still says what is playing */
-html.idle-photo.spotify-row .shelf,
-html.idle-photo.spotify-row .np.on { opacity: 1; visibility: visible; }
-html.idle-photo.spotify-row .shelf-head,
-html.idle-photo.spotify-row .shelf-clip {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

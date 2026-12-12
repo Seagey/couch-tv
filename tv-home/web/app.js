@@ -1079,7 +1079,6 @@
     // the song playing on this TV with no computer: Spotify when config.json asks (spotify_player), or any music app once the TV has
     // given Couch TV media session access (Couch TV Setup grants it from the computer; TV.musicAccess, lane D 28 Nov 2026)
     LOCAL_SPOTIFY = !!(OFFLINE && !STANDALONE && TV && TV.spotifyMusic && (HOME.spotify_player === true || musicAccess()));
-    spotifyRow();
     // config.json's spotify block, with each key Home settings saved on top: one saved row (Card alignment, say)
     // never hides the rest of config.json's block, such as enabled
     var spRaw = {}, spSrc = [(CFG && CFG.spotify) || {}, ST.spotify || {}];
@@ -3465,8 +3464,7 @@
     var sec = $("shelf-section"), np = $("np"), grid = $("grid"), root = document.documentElement;
     if (!sec) return;
     var lift = 0;
-    if (NIGHT && !LOOP && np && grid && np.classList.contains("on") && !root.classList.contains("np-mini-mode") &&
-        !root.classList.contains("spotify-row")) {
+    if (NIGHT && !LOOP && np && grid && np.classList.contains("on") && !root.classList.contains("np-mini-mode")) {
       if (root.classList.contains("expanded")) return;   // the dock is open as a grid: measure it again later
       var rem = parseFloat(getComputedStyle(root).fontSize) || 16, gr = grid.getBoundingClientRect();
       // the dock not in its place yet (a design still being drawn, Couch TV Studio's picture): measure again
@@ -3483,21 +3481,9 @@
     else sec.style.removeProperty("--np-lift");
   }
 
-  // The TV's Spotify row layout (a smaller clock moved right, the row and the dock around the card) only
-  // while its card is on screen. Music access alone turns LOCAL_SPOTIFY on (Lane D), so with nothing
-  // playing the clock sat over the date and the row made room for a card that was not there (#361).
-  function spotifyRow() {
-    var np = $("np");
-    var root = document.documentElement, want = !!(LOCAL_SPOTIFY && np && np.classList.contains("on"));
-    if (root.classList.contains("spotify-row") === want) return;
-    root.classList.toggle("spotify-row", want);
-    fitDate();   // the date and the clock moved: check the top bar again
-  }
-
   function renderNp() {
     var el = $("np"), on = npVisible();
     el.classList.toggle("on", on);
-    spotifyRow();
     if (LOOP) $("shelf-section").classList.toggle("empty", !rowHasCards() && !CARDS.length);
     else if (NIGHT) {
       var anyone = rowHasCards();
@@ -4952,7 +4938,7 @@
 
   // home.keep_watching_style "poster" (#192): the Night row uses the Classic tiles. Not in the Loop look
   // (its own thumbnails), the TV's own Spotify row (its own tiles) or a couch-tv Studio design (its own shapes).
-  function postersFit() { return NIGHT && !LOOP && !LOCAL_SPOTIFY && !(typeof CouchDesign !== "undefined" && CouchDesign.on()); }
+  function postersFit() { return NIGHT && !LOOP && !(typeof CouchDesign !== "undefined" && CouchDesign.on()); }
   function nightPosters() { return postersFit() && KW_POSTER; }
 
   function renderShelf() {
@@ -6324,14 +6310,14 @@
       } else if (dy > 0) zone = NIGHT && npReach() ? "np" : cards.length ? "shelf" : "grid";
     } else if (zone === "shelf") {
       if (dx < 0 && s === 0 && footballEnabled && NIGHT && !LOOP) zone = "football";
-      else if (dx < 0 && s === 0 && NIGHT && !LOOP && npReach() && !LOCAL_SPOTIFY) {   // the TV's Spotify row: Now playing is above, not beside
+      else if (dx < 0 && s === 0 && NIGHT && !LOOP && npReach()) {
         zone = "np";
         npI = Math.max(0, (currentNpBtns.length || npButtons().length) - 1);
       }
       else if (dx < 0 && s === 0 && !expanded && GRID_COLS === 1 && gridEls.length > 1) { zone = "grid"; g = 0; }
       else if (dx) s = Math.max(0, Math.min(shelfEls.length - 1, s + dx));
       // Loop: Now playing sits straight above the row, under the people
-      else if (dy < 0) { if ((LOOP || LOCAL_SPOTIFY) && npReach()) zone = "np"; else if (peopleOn()) toPeople(); else if (!NIGHT && npReach()) zone = "np"; else if (hasQuick()) { zone = "quick"; qi = 0; } }
+      else if (dy < 0) { if (LOOP && npReach()) zone = "np"; else if (peopleOn()) toPeople(); else if (!NIGHT && npReach()) zone = "np"; else if (hasQuick()) { zone = "quick"; qi = 0; } }
       else if (dy > 0 && gridEls.length) {
         // land on the app under the show
         var b = shelfEls[s].getBoundingClientRect();
@@ -6364,7 +6350,7 @@
         // the Night look with shows in the row: Up from a tile under the Now playing card goes to its nearest
         // button, else to the nearest card. Not in the Loop look (a line at the top left), with the football
         // scores beside it, or the TV's Spotify row; with no shows, Up opens the full screen view as before.
-        if (NIGHT && !LOOP && !footballEnabled && !LOCAL_SPOTIFY && cards.length && npReach()) {
+        if (NIGHT && !LOOP && !footballEnabled && cards.length && npReach()) {
           var nb = $("np") ? $("np").getBoundingClientRect() : null;
           var curTile = gridEls[g] ? gridEls[g].getBoundingClientRect() : null;
           var midTile = curTile ? (curTile.left + curTile.width / 2) : 0;
