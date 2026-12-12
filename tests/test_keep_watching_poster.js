@@ -17,8 +17,7 @@ assert(appJs.includes('ST.keep_watching_style = KW_POSTER ? "poster" : "card"'),
 // the wide cards are drawn only when the poster style is off; custom cards follow the same shape
 assert(appJs.includes('if (NIGHT && !nightPosters()) {\n      // lock screen notifications'), 'shows: cards unless posters');
 assert(appJs.includes('if (NIGHT && !nightPosters()) {\n        el.className = "tile ncard ccard";'), 'custom cards: cards unless posters');
-// the Loop look, the TV's own Spotify row and a Studio design keep their own shapes
-assert(appJs.includes('function postersFit() { return NIGHT && !LOOP && !LOCAL_SPOTIFY && !(typeof CouchDesign !== "undefined" && CouchDesign.on()); }'), 'not in Loop, the Spotify row or a design');
+assert(appJs.includes('function postersFit() { return NIGHT && !LOOP && !(typeof CouchDesign !== "undefined" && CouchDesign.on()); }'), 'not in Loop or a design');
 assert(appJs.includes('function nightPosters() { return postersFit() && KW_POSTER; }'), 'posters only where they fit');
 assert(appJs.includes('if (KW_ON && postersFit()) rows.push({ kind: "toggle", key: "kw-posters"'), 'the switch shows only where posters apply');
 assert(css.includes('html.kw-poster.theme-night .shelf .show { width: 15.625rem; height: 8.789rem; }'), 'two dock columns wide, 16:9');
