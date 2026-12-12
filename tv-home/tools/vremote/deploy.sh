@@ -5,7 +5,11 @@ set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd); cd "$ROOT"; . .local/env.sh
 S="adb -s $TV_IP:5555"
 if [ "$1" = "--no-build" ]; then shift; else
-  ./tv-home/android/gradlew -p tv-home/android -q assembleRelease "-PconfigJson=$ROOT/config.json" -PupdateRepo= "$@" 2>&1 | grep -v "^w:" || true
+  LOG=$(mktemp)
+  if ! ./tv-home/android/gradlew -p tv-home/android -q assembleRelease "-PconfigJson=$ROOT/config.json" -PupdateRepo= "$@" >"$LOG" 2>&1; then
+    grep -v "^w:" "$LOG"; rm -f "$LOG"; echo "build failed, nothing installed" >&2; exit 1
+  fi
+  grep -v "^w:" "$LOG" || true; rm -f "$LOG"
 fi
 APK=${APK:-tv-home/android/app/build/outputs/apk/release/app-release.apk}
 CUR=$($S shell settings get secure enabled_accessibility_services | tr -d '\r')
