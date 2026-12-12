@@ -196,6 +196,7 @@ internal class AerialLayer(private val context: Context, private val folder: Str
         h.post {
             val p = player
             if (cmd == "end" && p != null && playerReady) runCatching { p.seekTo(p.duration - 3000) }
+            if (cmd == "fail") fail("asked to (debug)")
             if (cmd.startsWith("mode=")) { dbgMode = cmd.removePrefix("mode="); dbgUpd = 0; dbgDraw = 0; dbgN = 0 }
             if (cmd.startsWith("play=")) { val n = cmd.removePrefix("play="); open(Clip(n, n, false), 0, fadeIn = true) }
             if (cmd.startsWith("direct=")) {
@@ -273,6 +274,8 @@ internal class AerialLayer(private val context: Context, private val folder: Str
     private fun pick(): Clip? {
         val night = isNight()
         if (queue.isEmpty() || queueNight != night) {
+            // the folder read again for each new run: clips added or taken away since show up (or stop) without a restart
+            readClips().takeIf { it.isNotEmpty() }?.let { clips = it }
             var pool = clips.filter { it.night == night }
             if (pool.isEmpty()) pool = clips
             queue.clear(); queue.addAll(pool.shuffled()); queueNight = night
