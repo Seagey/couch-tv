@@ -41,6 +41,37 @@ internal object FireHomeWindow {
     fun amazonHomeInFrontNow(amazonHomeNow: Boolean, ownWindow: Boolean, otherApp: Boolean, sinceSeenMs: Long): Boolean =
         !ownWindow && !otherApp && (amazonHomeNow || sinceSeenMs <= AMAZON_HOME_HOLD_MS)
 
+    /** #300: a Home key press counts as recent within [graceMs] of it. No key ever seen is not recent. */
+    fun homeKeyRecent(homeKeyAt: Long, now: Long, graceMs: Long): Boolean =
+        homeKeyAt > 0 && now - homeKeyAt in 0..graceMs
+
+    /**
+     * #300: the two Home-key facts, kept apart. A press couch-tv sends itself (the phone remote) is recent,
+     * but only a key the WatchService caught turns the gate on: only that proves Fire OS hands the Home key
+     * to an accessibility service. A gate opened by our own press would ignore every later real Home press
+     * on a TV that never hands the key over.
+     */
+    class HomeKey(private val now: () -> Long, private val graceMs: Long) {
+        @Volatile private var at = 0L           // elapsedRealtime of the last Home press, 0 if none
+        @Volatile private var fromWatch = false  // the watch itself caught a Home key
+
+        /** A Home press couch-tv sent: recent, but the gate stays as it was. */
+        fun sent() { at = now() }
+
+        /** The watch caught the key: recent, and the gate is on from now on. True the first time only. */
+        fun caught(): Boolean {
+            at = now()
+            val first = !fromWatch
+            fromWatch = true
+            return first
+        }
+
+        /** Amazon's home without a Home key is search or the store only once the gate is on. */
+        fun gateOn(): Boolean = fromWatch
+
+        fun recent(): Boolean = homeKeyRecent(at, now(), graceMs)
+    }
+
     fun isHome(pkg: String?, cls: String?, resolvedHomes: Set<String> = emptySet()): Boolean =
         pkg == "com.amazon.tv.launcher" && cls != null &&
             (cls == "com.amazon.tv.launcher.ui.HomeActivity_vNext" ||

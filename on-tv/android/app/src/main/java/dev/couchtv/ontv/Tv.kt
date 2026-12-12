@@ -42,6 +42,10 @@ object Tv {
     // ---------- keys and text ----------
     fun key(name: String, hold: Boolean = false): String {
         val code = Keys.resolve(name) ?: throw ApiError(400, "unknown key: $name")
+        // #300: a Home press couch-tv sends is a Home press too, whether it opens this home directly or goes
+        // through ADB's input (whose key may never reach the watch). It never opens the gate: only a key the
+        // watch catches proves Fire OS hands the Home key over.
+        if (code == "KEYCODE_HOME") FireHome.noteSentHomeKey()
         if (!Adb.connected && code == "KEYCODE_HOME" && startHome()) return code
         if (!Adb.connected && code in VOLUME_CODES) { volumeLocal(code); return code }
         // media keys always go Android's own way to the session that is playing (no ADB needed, and
