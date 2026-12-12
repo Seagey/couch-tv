@@ -2521,12 +2521,18 @@
     var c = aerialCfg();
     if (!c) return false;
     AER.cfg = c;
-    if (!AER.list) {
-      try { AER.list = JSON.parse(TV.aerials()) || []; } catch (e) { AER.list = []; }
-      // the app's own little server on this TV (AerialServer.kt), which the video player reads reliably
-      try { AER.base = TV.aerialBase ? TV.aerialBase() : ""; } catch (e) { AER.base = ""; }
+    // Played natively (below): Android reads the clip folder itself, on its own thread. Listing it here as well
+    // held the page's start for 150 ms on a Shield (24 clips on shared storage, the first look after a restart);
+    // a folder with no clips makes the native side fail, and the page then lists it for its own players.
+    if (AER.native == null) try { AER.native = !!(TV && TV.aerialNative && TV.aerialNative()); } catch (e) { AER.native = false; }
+    if (!AER.native) {
+      if (!AER.list) {
+        try { AER.list = JSON.parse(TV.aerials()) || []; } catch (e) { AER.list = []; }
+        // the app's own little server on this TV (AerialServer.kt), which the video player reads reliably
+        try { AER.base = TV.aerialBase ? TV.aerialBase() : ""; } catch (e) { AER.base = ""; }
+      }
+      if (!AER.list.length || !AER.base) return false;   // no clips, or the app's little server could not start: the photos stay
     }
-    if (!AER.list.length || !AER.base) return false;   // no clips, or the app's little server could not start: the photos stay
     var root = document.documentElement;
     // hold the plain night scene (centred clock, white date) under the clips
     if (!root.classList.contains("aerial-mode") && NIGHT && !LOOP) {
@@ -2538,7 +2544,6 @@
     // Played natively under the page (AerialLayer.kt): the page is see-through over the clip and only draws when
     // something on it changes, instead of compositing the whole home for every frame of the clip (80% of a core on
     // a Shield). The page sends the glass panels' outlines for the frost; Android fades, pauses and resumes the clip.
-    if (AER.native == null) try { AER.native = !!(TV && TV.aerialNative && TV.aerialNative()); } catch (e) { AER.native = false; }
     if (AER.native) {
       root.classList.add("native-aerial", "has-video", "aerial-seen", "aerial-clip");
       try { TV.aerialNativeStart(JSON.stringify({ night_from: c.night_from, day_from: c.day_from })); } catch (e) {}

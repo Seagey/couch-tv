@@ -2189,6 +2189,8 @@ class MainActivity : Activity() {
         return try {
             val raw = String(android.util.Base64.decode(token, android.util.Base64.URL_SAFE))
             if (raw !in watchNextArtSeen) return null
+            val disk = artDiskFile("$maxW/$raw")
+            artDiskGet(disk, raw)?.let { artSmall["$maxW/$token"] = it; return it }
             val u = android.net.Uri.parse(raw)
             val b = when (u.scheme) {
                 "http", "https" -> {
@@ -2199,8 +2201,32 @@ class MainActivity : Activity() {
                 "content", "android.resource" -> contentResolver.openInputStream(u)?.use { it.readBytes() }
                 else -> null
             } ?: return null
-            artShrunk(b, maxW).also { artSmall["$maxW/$token"] = it }
+            artShrunk(b, maxW).also { artSmall["$maxW/$token"] = it; artDiskPut(disk, it) }
         } catch (e: Exception) { null }
+    }
+
+    /* The shrunk pictures are kept on disk too (cacheDir/art, a day for a content address, a week for a web one).
+     * Only in memory, a home started afresh (after Android let it go for a big app, or a restart) fetched and
+     * shrank every card's picture again, six at once, while it drew its first frame: about 0.8 s of the four
+     * cores on a Shield, and the home a second later on screen. */
+    private val artDir by lazy { java.io.File(cacheDir, "art").apply { mkdirs() } }
+    private fun artDiskFile(key: String): java.io.File {
+        val h = java.security.MessageDigest.getInstance("SHA-1").digest(key.toByteArray())
+        return java.io.File(artDir, h.joinToString("") { "%02x".format(it) } + ".jpg")
+    }
+    private fun artDiskGet(f: java.io.File, raw: String): ByteArray? {
+        val maxAge = if (raw.startsWith("http")) 7 * 86_400_000L else 86_400_000L
+        if (!f.isFile || System.currentTimeMillis() - f.lastModified() > maxAge) return null
+        return runCatching { f.readBytes() }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+    private fun artDiskPut(f: java.io.File, b: ByteArray) {
+        runCatching {
+            val tmp = java.io.File(f.path + ".tmp")
+            tmp.writeBytes(b)
+            if (!tmp.renameTo(f)) tmp.delete()
+            val all = artDir.listFiles() ?: return@runCatching
+            if (all.size > 200) all.sortedBy { it.lastModified() }.take(all.size - 150).forEach { it.delete() }
+        }
     }
     // The cards' pictures as the page gets them (artShrunk), by token: a few dozen KB each
     private val artSmall = object : java.util.LinkedHashMap<String, ByteArray>(32, 0.75f, true) {
@@ -2592,6 +2618,18 @@ class MainActivity : Activity() {
     /** The app's square icon as a PNG, for the small badge on Keep watching tiles. */
     private fun iconImage(pkg: String): ByteArray? {
         icons[pkg]?.let { return it }
+        // kept on disk like the banners (by the app's update time): drawn and packed as a PNG afresh, every icon
+        // cost the first frame of a home started again tens of ms of a busy CPU
+        val version = try { packageManager.getPackageInfo(pkg, 0).lastUpdateTime } catch (e: Exception) { 0L }
+        val file = java.io.File(java.io.File(filesDir, "icons").apply { mkdirs() }, "$pkg-$version-v1.png")
+        if (file.length() > 0) runCatching { file.readBytes() }.getOrNull()?.let { icons[pkg] = it; return it }
+        return iconDrawn(pkg)?.also { b -> runCatching {
+            file.parentFile?.listFiles()?.filter { it.name.startsWith("$pkg-") && it.name != file.name }?.forEach { it.delete() }
+            val tmp = java.io.File(file.path + ".tmp"); tmp.writeBytes(b); if (!tmp.renameTo(file)) tmp.delete()
+        } }
+    }
+
+    private fun iconDrawn(pkg: String): ByteArray? {
         val ri = tvApps().firstOrNull { it.activityInfo.packageName == pkg }
         // At 256 px from the sharpest icon the app ships: at the TV's own xhdpi most icons are 96 px
         // and looked soft on a big 4K screen (issue #17).
