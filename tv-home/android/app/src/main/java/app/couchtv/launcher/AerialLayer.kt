@@ -365,7 +365,9 @@ internal class AerialLayer(private val context: Context, private val folder: Str
     private fun update() {
         // a playing clip keeps the screen on, as the page's playing video did (the home's own screensaver,
         // home.aerials.saver_minutes, takes over; Android's comes only while the clip is held)
-        val on = playing() && started
+        // The page's ambient clock (black over the home) holds the clip but not the screen: the clip playing under
+        // it kept the screen on before, and the clock is meant to stay up.
+        val on = !away && started && holds.all { it == "ambient" }
         if (on != screenOn) { screenOn = on; mainH.post { view.keepScreenOn = on } }
         val p = player
         if (p == null) {

@@ -4811,6 +4811,12 @@
       ov.classList.remove("active");
     }
     sceneVideos(!idleAmbientActive);   // no clip decoding behind the ambient clock
+    // nor the native aerial clip: held once the black has faded in over it (0.8 s), back at once on waking
+    if (AER.native) {
+      clearTimeout(AER.ambientT);
+      if (idleAmbientActive) AER.ambientT = setTimeout(function () { if (idleAmbientActive) try { TV.aerialNativeHold("ambient", true); } catch (e) {} }, 900);
+      else try { TV.aerialNativeHold("ambient", false); } catch (e) {}
+    }
     designVideo("idle", idleAmbientActive);
     loopCover();   // nor the Loop look's
   }
