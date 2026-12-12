@@ -593,7 +593,8 @@ const tick = () => new Promise((r) => setImmediate(r));
     const count = (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length;
     assert.strictEqual(count, 17, `${k} must exist in all 17 languages (found ${count})`);
   });
-  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 17, 'Loop is a name, the same everywhere');
+  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 16, 'Loop is the name in every language except German');
+  assert(/look_loop: "Endlosschleife"/.test(i18n), 'German calls the Loop look Endlosschleife');
 
   // ---------------- depth: the moving cut-out over the clock (docs/LOOP.md, the depth effect) ----------------
   const META = { still: true, seconds: 34, fps: 30, zoom: 0.06, sway: 0.3, fg: { x: 480, y: 162, w: 960, h: 318 } };
