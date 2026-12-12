@@ -220,6 +220,7 @@ internal class AerialLayer(private val context: Context, private val folder: Str
             dead = true
             h.removeCallbacksAndMessages(null)
             freePlayer()
+            pending?.let { runCatching { it.p.release() } }; pending = null
             runCatching { st?.release() }; runCatching { stSurface?.release() }
             if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
                 EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
@@ -281,46 +282,67 @@ internal class AerialLayer(private val context: Context, private val folder: Str
         return if (queue.isEmpty()) null else queue.removeAt(0)
     }
 
+    /** A player opened ahead (during the fade to black), so the next clip is ready the moment it is dark. */
+    private class Pending(val clip: Clip, val p: MediaPlayer) { var ready = false; var want = -1 }
+    private var pending: Pending? = null
+
     private fun next() {
-        val c = pick() ?: run { fail("no clip"); return }
-        open(c, 0, fadeIn = true)
+        val pd = pending?.also { pending = null } ?: pick()?.let { makePlayer(it) } ?: run { if (clips.isEmpty()) fail("no clip") else clipFailed(); return }
+        attach(pd, 0, fadeIn = true)
     }
 
     private fun open(c: Clip, atMs: Int, fadeIn: Boolean) {
-        freePlayer()
-        val f = Aerials.file(folder, c.name) ?: java.io.File(folder, c.name).takeIf { dbgMode.isNotEmpty() || c.name.startsWith("zz") } ?: run { clipFailed(); return }
-        cur = c
-        resumeAtMs = atMs
-        framesSinceStart = 0
-        hasFrame = false
-        if (fadeIn) { alpha = 0f; fadeTo = 0f; fadeMs = 0L; showingHeld = false }
-        fadingOut = false
+        val pd = makePlayer(c) ?: run { clipFailed(); return }
+        attach(pd, atMs, fadeIn)
+    }
+
+    /** Opens [c] in a player of its own (no picture yet): prepared in the background, attached later. */
+    private fun makePlayer(c: Clip): Pending? {
+        val f = Aerials.file(folder, c.name) ?: java.io.File(folder, c.name).takeIf { dbgMode.isNotEmpty() && it.isFile } ?: return null
         val p = MediaPlayer()
-        player = p
-        playerReady = false
-        try {
+        val pd = Pending(c, p)
+        return try {
             p.setDataSource(f.path)
-            p.setSurface(stSurface)
             p.setVolume(0f, 0f)
-            p.setOnPreparedListener {
-                if (player !== it) return@setOnPreparedListener
-                playerReady = true
-                if (atMs > 0) {
-                    // back from a let go player: the exact frame it was on, then on (the held copy shows meanwhile)
-                    if (android.os.Build.VERSION.SDK_INT >= 26) it.seekTo(atMs.toLong(), MediaPlayer.SEEK_CLOSEST) else it.seekTo(atMs)
-                }
-                update()
-            }
+            p.setOnPreparedListener { pd.ready = true; if (pd.want >= 0 && player === it) attach(pd, pd.want, fadeIn = false, again = true) }
             p.setOnErrorListener { mp, what, extra ->
-                if (player === mp) { android.util.Log.w(TAG, "clip ${c.name} failed: $what/$extra"); clipFailed() }
+                android.util.Log.w(TAG, "clip ${c.name} failed: $what/$extra")
+                if (player === mp) clipFailed() else if (pending === pd) { pending = null; runCatching { mp.release() } }
                 true
             }
             p.setOnCompletionListener { if (player === it) { freePlayer(); next() } }
             p.prepareAsync()
+            pd
         } catch (e: Exception) {
             android.util.Log.w(TAG, "clip ${c.name} would not open: $e")
-            clipFailed()
+            runCatching { p.release() }
+            null
         }
+    }
+
+    /** [pd] becomes the clip on screen, from [atMs]; it plays (or waits to be prepared) and shows from its 2nd frame. */
+    private fun attach(pd: Pending, atMs: Int, fadeIn: Boolean, again: Boolean = false) {
+        if (!again) {
+            if (player !== pd.p) freePlayer()
+            cur = pd.clip
+            resumeAtMs = atMs
+            framesSinceStart = 0
+            hasFrame = false
+            if (fadeIn) { alpha = 0f; fadeTo = 0f; fadeMs = 0L; showingHeld = false }
+            fadingOut = false
+            player = pd.p
+            playerReady = false
+        }
+        if (!pd.ready) { pd.want = atMs; return }
+        try {
+            pd.p.setSurface(stSurface)
+            if (atMs > 0) {
+                // back from a let go player: the exact frame it was on, then on (the held copy shows meanwhile)
+                if (android.os.Build.VERSION.SDK_INT >= 26) pd.p.seekTo(atMs.toLong(), MediaPlayer.SEEK_CLOSEST) else pd.p.seekTo(atMs)
+            }
+        } catch (e: Exception) { clipFailed(); return }
+        playerReady = true
+        update()
     }
 
     private fun clipFailed() {
@@ -369,6 +391,7 @@ internal class AerialLayer(private val context: Context, private val folder: Str
                 if (!fadingOut && p.duration > 0 && left < 1700) {
                     fadingOut = true
                     fade(0f, FADE_MS)
+                    if (pending == null) pick()?.let { pending = makePlayer(it) }
                     h.postDelayed({ if (!dead && fadingOut && player === p) { freePlayer(); next() } }, FADE_MS)
                 }
             } catch (_: IllegalStateException) { return }
