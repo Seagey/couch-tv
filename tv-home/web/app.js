@@ -6566,7 +6566,7 @@
       return;
     }
     if (zone === "settings") { setBack(); return; }
-    if (zone === "smart") { closeSmart(); paintFocus(); return; }
+    if (zone === "smart") { if (window.smartHome.back && window.smartHome.back()) return; closeSmart(); paintFocus(); return; }
     if (zone === "remind") { window.Reminders.back(); return; }
     if (zone === "gear") { closeGear(); paintFocus(); return; }
     if (zone === "appmenu") { closeAppMenu(); paintFocus(); return; }
