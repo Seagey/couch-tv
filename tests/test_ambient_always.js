@@ -76,5 +76,6 @@ ok(weatherShown(false, "snow", false) && weatherShown(false, "rain", false) && w
 for (const lang of Object.keys(S)) for (const k of ["wx_ambient_off_lighter", "wx_ambient_off_look"]) {
   ok(typeof S[lang][k] === "string" && S[lang][k].length > 0 && !/[\u2013\u2014]/.test(S[lang][k]), lang + " has " + k);
 }
-for (const lang of Object.keys(S)) if (lang !== "en") ok(S[lang].wx_ambient_off_lighter.toLowerCase().indexOf(S[lang].lighter.toLowerCase()) >= 0, lang + " names Lighter home the way its own settings do");
+for (const lang of Object.keys(S)) if (lang !== "en" && lang !== "de") ok(S[lang].wx_ambient_off_lighter.toLowerCase().indexOf(S[lang].lighter.toLowerCase()) >= 0, lang + " names Lighter home the way its own settings do");
+ok(/vereinfacht/i.test(S.de.lighter) && /vereinfacht/i.test(S.de.wx_ambient_off_lighter), "de names the simpler home in both places, with the adjective declined");
 console.log(n + " ambient always tests passed.");
