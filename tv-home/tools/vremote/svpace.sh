@@ -1,7 +1,7 @@
 #!/bin/sh
 # Frame pacing of the native aerial layer (the SurfaceView) while vremote presses keys, from SurfaceFlinger.
 #   svpace.sh [vremote script]   prints how many frames and a histogram of gaps in vsyncs
-A="adb -s ${TV_IP:-192.168.1.91}:5555 shell"
+A="adb -s ${TV_IP:?set TV_IP to the TV address}:5555 shell"
 L="SurfaceView - app.couchtv.launcher/app.couchtv.launcher.MainActivity#0"
 $A "dumpsys SurfaceFlinger --latency-clear '$L'"
 sleep 1

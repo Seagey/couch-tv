@@ -9,11 +9,11 @@ the frames the screen really showed come from SurfaceFlinger (`--latency`, the s
 Also, with --idle, the CPU the home and the graphics stack use over 10 s with nobody pressing anything.
 
 Usage: perf.py [--rounds N] [--seq "right right right left left left"] [--gap MS] [--idle] [--json]
-TV_IP from the environment (default 192.168.1.91). Needs build/vremote pushed to /data/local/tmp/vremote.
+TV_IP (the TV address) from the environment. Needs build/vremote pushed to /data/local/tmp/vremote.
 """
 import argparse, json, os, re, statistics, subprocess, sys, time
 
-TV = os.environ.get("TV_IP", "192.168.1.91") + ":5555"
+TV = os.environ.get("TV_IP") or sys.exit("set TV_IP to the TV address") + ":5555"
 PKG = "app.couchtv.launcher"
 
 

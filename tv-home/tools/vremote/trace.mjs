@@ -3,7 +3,7 @@
 //   node trace.mjs OUT.json "k right\ns 700\nk right\n..."   (vremote script; \n as real newlines or escaped)
 import { execFileSync, spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-const S = (process.env.TV_IP || "192.168.1.91") + ":5555";
+const S = (process.env.TV_IP || (console.error("set TV_IP to the TV address"), process.exit(2))) + ":5555";
 const [out, script] = process.argv.slice(2);
 const unix = execFileSync("adb", ["-s", S, "shell", "cat /proc/net/unix"], { encoding: "utf8" });
 const sock = (unix.match(/@(webview_devtools_remote_\d+)/) || [])[1];

@@ -2,7 +2,7 @@
 // Evaluate JavaScript in the couch-tv home over ADB (a -PwebDebug=true build). TV_IP from env.
 //   node cdp.mjs "<expression>"     prints the JSON value
 import { execFileSync } from "node:child_process";
-const S = (process.env.TV_IP || "192.168.1.91") + ":5555";
+const S = (process.env.TV_IP || (console.error("set TV_IP to the TV address"), process.exit(2))) + ":5555";
 const unix = execFileSync("adb", ["-s", S, "shell", "cat /proc/net/unix"], { encoding: "utf8" });
 const sock = (unix.match(/@(webview_devtools_remote_\d+)/) || [])[1];
 if (!sock) { console.error("no inspectable WebView"); process.exit(1); }
