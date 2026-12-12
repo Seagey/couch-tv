@@ -3025,7 +3025,11 @@ html.lighter.shabbat-mode .bg, html.lighter.shabbat-mode .scenes, html.lighter.s
 .live-dot { flex: none; position: relative; width: 0.625rem; height: 0.625rem; border-radius: 50%; }
 .live-dot::before, .live-dot::after { content: ""; position: absolute; border-radius: 50%; }
 .live-dot::before { left: -0.5rem; top: -0.5rem; width: 1.625rem; height: 1.625rem; background: rgba(255, 59, 48, 0.55);
-  opacity: 0; transform: scale(0.384615); animation: livepulse 2.4s ease-out infinite; }
+  opacity: 0; transform: scale(0.384615); animation: livepulse 2.4s ease-out 3; }
+/* Three pulses as the row comes, then a still dot; it goes on pulsing only while the remote is on the row. Even a
+   transform and an opacity cost a whole frame of the WebView on every screen refresh while they run (on a Shield
+   the endless pulse alone held the home at 60 frames a second: about 70% of a core over a still home). */
+#live-section:has(.ncard.focus) .live-dot::before { animation-iteration-count: infinite; }
 .live-dot::after { left: 0; top: 0; right: 0; bottom: 0; background: #ff3b30; }
 @keyframes livepulse {
   0% { transform: scale(0.384615); opacity: 1; }
@@ -3182,3 +3186,9 @@ html.aerial-mode.aerial-still-in .aerial-poster { transition: opacity 900ms ease
    hard edge partway across the screen. On the left the row shows 1.3rem past its first card, under the
    1.375rem between cards: room for the focus ring, never a sliver of a card scrolled away. */
 html.theme-night:not(.kw-poster) .shelf-row .shelf-clip { padding-left: 1.3rem; margin-left: -1.3rem; padding-right: 0; margin-right: calc(-1 * var(--safe-x)); }
+
+/* ---------------- Native aerials (AerialLayer.kt) ----------------
+   The clip and its frost are drawn by Android under the page; the page is see-through over them and keeps only
+   the scrim, the panels' own tint and everything on top. */
+html.native-aerial, html.native-aerial body { background: transparent !important; }
+html.native-aerial .bgvid, html.native-aerial .aerial-poster, html.native-aerial .aerial-frost { display: none !important; }

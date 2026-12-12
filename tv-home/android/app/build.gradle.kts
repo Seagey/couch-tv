@@ -33,6 +33,8 @@ android {
         // (AccountLink.studio()). Release builds ignore it; empty by default.
         val studioTest = (project.findProperty("studioTestUrl") as String? ?: "").trim().filter { it.isLetterOrDigit() || it in ":/.-" }
         buildConfigField("String", "STUDIO_TEST", "\"" + studioTest + "\"")
+        // Measuring builds only: -PwebDebug=true lets a computer inspect the page over ADB in a release build.
+        buildConfigField("boolean", "WEB_DEBUG", if ((project.findProperty("webDebug") as String?) == "true") "true" else "false")
         // A beta build names its own version (-PbetaVersionCode=15 -PbetaVersionName=0.13-beta.1). Its
         // versionCode sits between this release and the next one, so the next stable release must use
         // a higher versionCode than any beta handed out (Android never steps a version down).
