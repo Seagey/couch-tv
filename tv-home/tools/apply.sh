@@ -273,7 +273,9 @@ elif "$PY" "$T" shell "appops get app.couchtv.launcher SYSTEM_ALERT_WINDOW" 2> /
 fi
 # Aerial backgrounds (home.aerials, Aerials.kt): reading the clip folder needs storage read access, granted
 # only while the feature is set up and taken back when it is not (READ_MEDIA_VIDEO from Android 13).
+AERIALS=
 if "$PY" -c "import sys; sys.path.insert(0, '$ROOT/bridge'); import config; sys.exit(0 if config._home(config.CONFIG.get('home') or {}).get('aerials') else 1)" 2>/dev/null; then
+  AERIALS=1
   "$PY" "$T" shell "pm grant app.couchtv.launcher android.permission.READ_EXTERNAL_STORAGE" > /dev/null 2>&1 || true
   "$PY" "$T" shell "pm grant app.couchtv.launcher android.permission.READ_MEDIA_VIDEO" > /dev/null 2>&1 || true
   echo "     aerial backgrounds: on (storage read access granted)"
@@ -286,9 +288,13 @@ fi
 # its access and showed "No videos or photos found" (an NVIDIA Shield, Android 11, 30 Nov 2026). Only access the
 # app had and Android took away (AUTO_REVOKED) is given back, and Android is told not to take it again. Never for
 # Android's or Google's own screensavers. docs/TROUBLESHOOTING.md, "The screensaver says no videos or photos found".
-SAVER=$("$PY" "$T" shell "settings get secure screensaver_components" 2> /dev/null | tr -d '\r' | cut -d, -f1 | cut -d/ -f1)
+# It changes another app, so only for a household that keeps its videos on the TV (home.aerials set up), and only
+# for a name that passes the bridge's own package check (tv.PACKAGE_RE).
+SAVER=
+[ -n "$AERIALS" ] && SAVER=$("$PY" "$T" shell "settings get secure screensaver_components" 2> /dev/null | tr -d '\r' | cut -d, -f1 | cut -d/ -f1)
+printf '%s' "$SAVER" | grep -Eqx '[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+' || SAVER=
 case "$SAVER" in
-  ""|null|android|com.android.*|com.google.*|*[!A-Za-z0-9._]*) ;;
+  ""|android|com.android.*|com.google.*) ;;
   *)
     "$PY" "$T" shell "appops set $SAVER AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore" > /dev/null 2>&1 || true
     SAVER_PERMS=$("$PY" "$T" shell "dumpsys package $SAVER" 2> /dev/null | grep "granted=false" | grep AUTO_REVOKED)

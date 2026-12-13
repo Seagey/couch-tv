@@ -309,7 +309,7 @@ screensaver time with no key pressed while another app is in front (a paused str
 permissions back from apps it thinks are unused, and a screensaver never looks used, so one that plays videos from
 the TV's storage loses its access to them. Seen on an NVIDIA Shield (Android 11).
 
-`apply.sh` puts it right: when your screensaver is an app you chose, it gives back storage access Android took away
+`apply.sh` puts it right when aerial backgrounds (`home.aerials`) are set up: when your screensaver is an app you chose, it gives back storage access Android took away
 (only that) and tells Android not to take it again. By hand, with the screensaver's package (`adb shell settings get
 secure screensaver_components`, the part before the `/`):
 

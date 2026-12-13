@@ -1,8 +1,10 @@
 #!/bin/sh
-# Build couch-tv here, update it on the Shield in place (keeps its settings) and put the home and
+# Build couch-tv here, update it on the TV in place (keeps its settings) and put the home and
 # its Home button watch back. Usage: deploy.sh [--no-build] [extra gradle -P flags...]
 set -e
-ROOT=$(cd "$(dirname "$0")/../../.." && pwd); cd "$ROOT"; . .local/env.sh
+ROOT=$(cd "$(dirname "$0")/../../.." && pwd); cd "$ROOT"
+# TV_IP, and for the build JAVA_HOME, ANDROID_HOME and COUCHTV_KEYSTORE (app/build.gradle.kts), come from your shell
+: "${TV_IP:?set TV_IP to the TV's address}"
 S="adb -s $TV_IP:5555"
 if [ "$1" = "--no-build" ]; then shift; else
   LOG=$(mktemp)
