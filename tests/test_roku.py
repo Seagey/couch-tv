@@ -170,6 +170,13 @@ class Reading(Base):
         self.assertEqual(await self.tv.wait_for_app({"com.netflix.ninja"}, timeout=1), "com.netflix.ninja")
         self.assertIsNone(await self.tv.wait_for_app({"au.com.stan.and"}, timeout=0.3))
 
+    async def test_an_input_opened_by_its_id_counts_as_up(self):
+        # the couch-tv channel opens a TV's HDMI input as "roku.tvinput.hdmi3" through /api/launch
+        self.s.active = ("tvinput.hdmi3", "PlayStation 4")
+        self.assertEqual(await self.tv.wait_for_app({"roku.tvinput.hdmi3"}, timeout=1), "roku.tvinput.hdmi3")
+        self.assertIsNone(await self.tv.wait_for_app({"roku.tvinput.hdmi1"}, timeout=0.3))
+        self.assertEqual(self.tv._candidates("roku.tvinput.hdmi3"), ["tvinput.hdmi3"])
+
     async def test_what_is_playing(self):
         await self.tv._read_power()
         self.tv.visible = "12"
