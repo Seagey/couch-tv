@@ -97,7 +97,7 @@ class MainActivity : Activity() {
     private var savedMusicVolume: Int? = null
     private val fotMobScores by lazy { FotMobScores(io) }
     private val twitchLive by lazy { TwitchLive(Executors.newSingleThreadExecutor()) { TwitchKey.get(this) } }
-    private val aerialServer by lazy { AerialServer(filesDir) { aerialFolder() } }
+    private val aerialServer by lazy { AerialServer(cacheDir) { aerialFolder() } }
 
     /**
      * `home.render_height` (config.json): draw the home this many pixels high in its own hardware layer and
@@ -167,6 +167,8 @@ class MainActivity : Activity() {
         else if (start?.second == StartRules.Do.ASK) main.post { ask(start.first) }
         startPhonePage()   // option A only: the phone's Home settings page, from this TV (PhoneServer.kt)
         io.execute { warmApps() }
+        // The aerial stills were kept in filesDir before they moved to cacheDir (made again whenever missing)
+        io.execute { java.io.File(filesDir, "aerial-posters").deleteRecursively(); java.io.File(filesDir, "aerial-frames").deleteRecursively() }
         // An app installed, removed or renamed (or the TV's language changed): the list is read again,
         // in the background, instead of on every return to the home.
         listenForChanges(android.content.IntentFilter().apply {
@@ -255,6 +257,7 @@ class MainActivity : Activity() {
         uncoverWhenDrawn()
         WakeReturn.oursResumed(this)
         WakeMask.homeChanged()
+        (web as? HomeWebView)?.apply { aerials = aerialFolder() != null; checkTree() }   // new settings, a service switched on
         // the page's timers and script were paused while another app or the screensaver was in front
         web?.resumeTimers(); web?.onResume()
         js("window.couchAway && couchAway(false)")   // the page sees the home in view again (away.js)
@@ -324,11 +327,14 @@ class MainActivity : Activity() {
         // music poll costing the TV a dumpsys. evaluateJavascript (tv.home, tv.pause) still runs.
         // Not while the page is still loading (the TV's own home flashes up at boot): a paused load
         // would only show the app grid.
-        // The WebView itself is not paused (WebView.onPause) and not told its window went away (HomeWebView):
-        // either made Chromium throw away everything it had drawn, and the way back drew the whole home again
-        // before the aerial clip could move. The page is told instead (away.js): document.hidden and
-        // visibilitychange follow it as they followed the WebView.
-        if (pageReady) { web?.pauseTimers(); js("window.couchAway && couchAway(true)") }
+        // With the aerial clips on, the WebView itself is not paused (WebView.onPause) and not told its window went
+        // away (HomeWebView): either made Chromium throw away everything it had drawn, and the way back drew the
+        // whole home again before the clip could move. The page is told instead (away.js): document.hidden and
+        // visibilitychange follow it as they followed the WebView. With the clips off, paused as before.
+        if (pageReady) {
+            if ((web as? HomeWebView)?.aerials == true) { web?.pauseTimers(); js("window.couchAway && couchAway(true)") }
+            else { web?.onPause(); web?.pauseTimers() }
+        }
     }
 
     private fun wakeContentReady(token: Any, ownDialog: Boolean): Boolean {
@@ -447,7 +453,8 @@ class MainActivity : Activity() {
     private fun take(i: Intent, starting: Boolean) {
         val settings = StartRules.hasSettings(i)
         // only a start with settings changes settings
-        if (settings) readExtras(i) else AccountLink.readExtras(this, i)
+        if (settings) { readExtras(i); (web as? HomeWebView)?.aerials = aerialFolder() != null }
+        else AccountLink.readExtras(this, i)
         if (starting) return
         if (settings) {
             startPhonePage()   // a computer added: its own page from now on, this one stops (none: it starts)
@@ -654,30 +661,71 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The home's WebView, never told that its window went out of sight (an app in front, the screensaver, the screen
-     * off). Told that, Chromium dropped its drawing (every tile and decoded picture) and the aerial clip's decoder, and
-     * the way back from an app drew the whole home again before the clip could move (on a Shield, Home to the clip
-     * fading in: 672 ms before, 388 ms kept; back from 4K playback 1029 ms before, 619 ms kept). Android draws nothing
-     * of a window that is out of sight anyway, the page's timers are held (pauseTimers), and the page is told it is
-     * away (away.js). What it costs while an app is in front, measured: about 24 MB more graphics memory, the paused
-     * clip's decoder kept (the Shield's HEVC decoder takes 32 at once; a 4K HEVC film played beside it without a
-     * dropped frame), and Chromium's frame clock ticking on the main thread (about 1% of one core). Under memory
-     * pressure the WebView still lets its drawing go (its onTrimMemory).
+     * The home's WebView. With the aerial clips on (home.aerials) it is never told that its window went out of sight
+     * (an app in front, the screensaver, the screen off). Told that, Chromium dropped its drawing (every tile and
+     * decoded picture) and the aerial clip's decoder, and the way back from an app drew the whole home again before
+     * the clip could move (on a Shield, Home to the clip fading in: 672 ms before, 388 ms kept; back from 4K playback
+     * 1029 ms before, 619 ms kept). Android draws nothing of a window that is out of sight anyway, the page's timers are
+     * held (pauseTimers), and the page is told it is away (away.js). What it costs while an app is in front, measured:
+     * about 24 MB more graphics memory, the paused clip's decoder kept (the Shield's HEVC decoder takes 32 at once; a
+     * 4K HEVC film played beside it without a dropped frame), and Chromium's frame clock ticking on the main thread
+     * (about 1% of one core). Under memory pressure the WebView still lets its drawing go (its onTrimMemory). With the
+     * clips off there is no clip to win back and the memory matters more on a 1 or 2 GB box, so the WebView is told
+     * and paused as it always was.
      */
     private class HomeWebView(context: Context) : WebView(context) {
-        override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(View.VISIBLE) }
+        /** home.aerials is on: MainActivity sets it when the WebView is made, on new settings and on every resume. */
+        var aerials = false
+            set(v) { if (field != v) { field = v; checkTree() } }
+
+        override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(if (aerials) View.VISIBLE else visibility) }
 
         /* The Home button watch (KeyWatch, FireWatch) is an accessibility service, so Android asks every window for
          * its accessibility tree and Chromium then keeps one for the whole page, rebuilt in every frame something
-         * changes (4 ms of the frame a key press draws, on a Shield). Nothing reads it unless a screen reader is on:
-         * with TalkBack (touch exploration) on, the page's tree is there as before. */
-        override fun getAccessibilityNodeProvider(): android.view.accessibility.AccessibilityNodeProvider? {
-            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
-            return if (am != null && am.isTouchExplorationEnabled) super.getAccessibilityNodeProvider() else null
+         * changes (4 ms of the frame a key press draws, on a Shield, where the aerial clip leaves little to spare).
+         * So with the clips on and no accessibility service on but our own, the page gives no tree. Any other
+         * service (TalkBack, Switch Access, ...) gets the page's tree as before, and with the clips off it is always
+         * there. Asked often, so the answer is kept and worked out again when a service or the setting changes. */
+        private val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+        @Volatile private var noTree = false
+        private val stateChanged = android.view.accessibility.AccessibilityManager.AccessibilityStateChangeListener { checkTree() }
+        private val touchChanged = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { checkTree() }
+        private val servicesChanged: Any? = if (Build.VERSION.SDK_INT >= 33)
+            android.view.accessibility.AccessibilityManager.AccessibilityServicesStateChangeListener { checkTree() } else null
+
+        /** Works out again whether the page gives its tree; also on every resume, as a service switched on in the
+         *  TV's settings before Android 13 says nothing while another one (ours) is already on. */
+        fun checkTree() {
+            val m = am
+            noTree = aerials && m != null && runCatching {
+                m.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                    .all { it.resolveInfo?.serviceInfo?.packageName == context.packageName }
+            }.getOrDefault(false)
         }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            am?.addAccessibilityStateChangeListener(stateChanged)
+            am?.addTouchExplorationStateChangeListener(touchChanged)
+            if (Build.VERSION.SDK_INT >= 33) am?.addAccessibilityServicesStateChangeListener(
+                context.mainExecutor, servicesChanged as android.view.accessibility.AccessibilityManager.AccessibilityServicesStateChangeListener)
+            checkTree()
+        }
+
+        override fun onDetachedFromWindow() {
+            am?.removeAccessibilityStateChangeListener(stateChanged)
+            am?.removeTouchExplorationStateChangeListener(touchChanged)
+            if (Build.VERSION.SDK_INT >= 33) am?.removeAccessibilityServicesStateChangeListener(
+                servicesChanged as android.view.accessibility.AccessibilityManager.AccessibilityServicesStateChangeListener)
+            super.onDetachedFromWindow()
+        }
+
+        override fun getAccessibilityNodeProvider(): android.view.accessibility.AccessibilityNodeProvider? =
+            if (noTree) null else super.getAccessibilityNodeProvider()
     }
 
     private fun makeWebView(): WebView = HomeWebView(this).apply {
+        aerials = aerialFolder() != null
         setBackgroundColor(if (aerialLayer != null) Color.TRANSPARENT else ground())
         if (resumed) resumeTimers()   // a WebView made while the last one's pause is still in force (a renderer crash while covered)
         isFocusable = true
@@ -714,7 +762,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (!loadFailed && url.startsWith("http")) {
                     pageReady = true
-                    if (!resumed) js("window.couchAway && couchAway(true)")   // loaded behind an app (away.js)
+                    if (!resumed && (view as? HomeWebView)?.aerials == true) js("window.couchAway && couchAway(true)")   // loaded behind an app, the clips on (away.js)
                     removeFallback()
                     view.visibility = View.VISIBLE
                     view.requestFocus()
@@ -1024,7 +1072,7 @@ class MainActivity : Activity() {
             if (name.isEmpty()) { stillBmp = null; return }
             // until a copy of the home itself is taken (postLaunch), the still, dimmed about as the page dims it
             Thread {
-                val src = runCatching { Aerials.poster(dir, name, filesDir)?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }.getOrNull()
+                val src = runCatching { Aerials.poster(dir, name, cacheDir)?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }.getOrNull()
                     ?: return@Thread
                 val bmp = src.copy(Bitmap.Config.ARGB_8888, true).also { src.recycle() }
                 Canvas(bmp).drawColor(Color.argb(70, 0, 0, 0))
@@ -2468,7 +2516,7 @@ class MainActivity : Activity() {
         val token = ++leaveToken
         fun after(ui: Bitmap?) = Thread {
             val fr = dir?.let { d -> runCatching { Aerials.grabFrame(d, name, atSec) }.getOrNull() }
-            val src = fr?.bmp ?: dir?.let { d -> runCatching { Aerials.poster(d, name, filesDir)?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }.getOrNull() }
+            val src = fr?.bmp ?: dir?.let { d -> runCatching { Aerials.poster(d, name, cacheDir)?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }.getOrNull() }
             val full = if (ui != null && src != null) Bitmap.createBitmap(ui.width, ui.height, Bitmap.Config.ARGB_8888).also { out ->
                 val c = Canvas(out)
                 c.drawBitmap(src, null, android.graphics.Rect(0, 0, out.width, out.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))

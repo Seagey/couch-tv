@@ -58,11 +58,14 @@ const html = fs.readFileSync(path.join(__dirname, '../tv-home/web/index.html'), 
 const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
 assert.strictEqual(scripts[0], 'away.js', 'away.js is the first script');
 
-// the launcher: the WebView is never told its window went away, and the page is told on pause, resume and a load behind an app
+// the launcher, with the aerial clips on: the WebView is never told its window went away, and the page is told on
+// pause, resume and a load behind an app. With the clips off, the WebView is told and paused as before.
 const kt = fs.readFileSync(path.join(__dirname, '../tv-home/android/app/src/main/java/app/couchtv/launcher/MainActivity.kt'), 'utf8');
-assert(/class HomeWebView[\s\S]*?onWindowVisibilityChanged\(visibility: Int\) \{ super\.onWindowVisibilityChanged\(View\.VISIBLE\) \}/.test(kt), 'HomeWebView keeps its window visible to Chromium');
+assert(/class HomeWebView[\s\S]*?onWindowVisibilityChanged\(visibility: Int\) \{ super\.onWindowVisibilityChanged\(if \(aerials\) View\.VISIBLE else visibility\) \}/.test(kt), 'HomeWebView keeps its window visible to Chromium, only with the clips on');
+const pause = kt.slice(kt.indexOf('override fun onPause()'), kt.indexOf('private fun wakeContentReady'));
+assert(/aerials == true\) \{ web\?\.pauseTimers\(\); js\("window\.couchAway && couchAway\(true\)"\) \}\s*else \{ web\?\.onPause\(\); web\?\.pauseTimers\(\) \}/.test(pause), 'onPause tells the page with the clips on, pauses the WebView with them off');
 assert(/makeWebView\(\): WebView = HomeWebView\(this\)/.test(kt), 'the home uses HomeWebView');
 assert(/couchAway\(false\)/.test(kt.slice(kt.indexOf('override fun onResume()'), kt.indexOf('override fun onPause()'))), 'onResume tells the page it is back');
-assert(/if \(!resumed\) js\("window\.couchAway && couchAway\(true\)"\)/.test(kt), 'a page loaded behind an app is told it is away');
+assert(/if \(!resumed && \(view as\? HomeWebView\)\?\.aerials == true\) js\("window\.couchAway && couchAway\(true\)"\)/.test(kt), 'a page loaded behind an app is told it is away, with the clips on');
 
 console.log('home away tests passed');

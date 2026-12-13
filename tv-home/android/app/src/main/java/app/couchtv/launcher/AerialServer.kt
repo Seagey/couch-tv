@@ -66,7 +66,9 @@ internal class AerialServer(private val cache: File, private val folder: () -> S
             else if (segs.size == 2) Aerials.file(dir, URLDecoder.decode(segs[1], "UTF-8"))
             else if (segs.size == 3 && segs[1] == "poster") Aerials.poster(dir, URLDecoder.decode(segs[2], "UTF-8"), cache)
             else null
-        // <secret>/stillat/<clip>: the time in seconds the still shows, where the clip goes on from
+        // <secret>/stillat/<clip>: the time in seconds the still shows, where the clip goes on from. The page reads it
+        // with an XMLHttpRequest from its own origin (the computer, or the built-in copy), so this one answer says it
+        // may (Access-Control-Allow-Origin); the clips, stills and frames go to <video> and <img>, which need nothing.
         if (ok && dir != null && segs.size == 3 && segs[1] == "stillat") {
             val f = Aerials.file(dir, URLDecoder.decode(segs[2], "UTF-8"))
             val body = (if (f == null) "0" else (Aerials.stillAtUs(f) / 1e6).toString()).toByteArray()
@@ -79,7 +81,7 @@ internal class AerialServer(private val cache: File, private val folder: () -> S
             val t = Regex("[?&]t=([0-9.]+)").find(path)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
             val fr = Aerials.frame(dir, URLDecoder.decode(segs[2], "UTF-8"), t, cache)
             if (fr == null) { status(404, "Not Found", listOf("Content-Length: 0")); out.flush(); return }
-            send(fr.first, null, parts[0] == "HEAD", out, ::status, listOf("X-Still-At: ${fr.second / 1e6}", "Access-Control-Expose-Headers: X-Still-At"))
+            send(fr.first, null, parts[0] == "HEAD", out, ::status, listOf("X-Still-At: ${fr.second / 1e6}"))
             return
         }
         if (file == null) { status(404, "Not Found", listOf("Content-Length: 0")); out.flush(); return }
@@ -107,8 +109,7 @@ internal class AerialServer(private val cache: File, private val folder: () -> S
             status(416, "Range Not Satisfiable", listOf("Content-Range: bytes */$size", "Content-Length: 0")); out.flush(); return
         }
         val length = end - start + 1
-        val common = listOf("Content-Type: $mime", "Accept-Ranges: bytes", "Content-Length: $length", "Cache-Control: no-store",
-            "Access-Control-Allow-Origin: *") + extra
+        val common = listOf("Content-Type: $mime", "Accept-Ranges: bytes", "Content-Length: $length", "Cache-Control: no-store") + extra
         if (m != null) status(206, "Partial Content", common + "Content-Range: bytes $start-$end/$size") else status(200, "OK", common)
         if (headOnly) { out.flush(); return }
         RandomAccessFile(f, "r").use { raf ->
