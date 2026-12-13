@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ctx = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, "tv-home/web/keep-merge.js"), "utf8"), ctx);
-const { merge } = ctx.window.KeepMerge;
+const { merge, addPicks } = ctx.window.KeepMerge;
 let n = 0;
 const eq = (a, b, m) => { assert.deepStrictEqual(a, b, m); n++; };
 
@@ -43,5 +43,25 @@ const cards = [card("B", 1 * H), card("A", 1 * H)];
 eq(ids(merge(cards, [], 10)), ["h-B", "h-A"], "no rows changes nothing");
 eq(ids(merge(cards, null, 10)), ["h-B", "h-A"], "no Watch Next at all changes nothing");
 eq(merge([card("A", 1 * H)], [row("B", 2 * H), row("C", 3 * H)], 2).length, 2, "at most max cards");
+
+// the apps' notification picks (AppPicks.kt, #122 and #183, a Fire TV's Netflix): they come after the real cards
+const pick = (title, ago, pkg = "com.netflix.ninja", id = "nt:" + title) => ({ id, wn: true, pick: true, title, engaged: NOW - ago, package: pkg, app: { package: pkg } });
+eq(ids(addPicks([card("Ozark", 5 * H)], [pick("Lupin", 1 * H), pick("Dark", 2 * H)], 10)), ["h-Ozark", "nt:Lupin", "nt:Dark"],
+  "picks follow the real cards, newest first, even when newer than them");
+eq(ids(addPicks([card("Ozark", 5 * H)], [pick("Ozark", 1 * H), pick("Lupin", 2 * H)], 10)), ["h-Ozark", "nt:Lupin"],
+  "a show already in the row keeps its own card, whoever is newer");
+eq(ids(addPicks([card("The Office", 5 * H)], [pick("The Office (US)", 1 * H)], 10)), ["h-The Office"], "a bracket is the same show");
+eq(ids(addPicks([], [pick("Lupin", 3 * H, "a.one", "x"), pick("Lupin", 1 * H, "a.two", "y")], 10)), ["y"], "one pick per show, the newer");
+eq(ids(addPicks([], [pick("A", 1 * H), pick("B", 1 * H), pick("C", 1 * H)], 10)), ["nt:A", "nt:B", "nt:C"], "a batch posted at once keeps its order");
+eq(ids(addPicks([card("A", 1 * H), card("B", 2 * H)], [pick("C", 1 * H), pick("D", 1 * H)], 3)), ["h-A", "h-B", "nt:C"], "picks fill only what is left of max");
+eq(ids(addPicks([card("A", 1 * H), card("B", 2 * H)], [pick("C", 1 * H)], 1)), ["h-A"], "max below the cards never adds a pick");
+const left = addPicks([], [
+  pick("A video", 1 * H, "com.google.android.youtube.tv"), pick("Skipped", 1 * H, "com.tcl.browser"),
+  pick("Gone by id", 1 * H), pick("Gone by title", 1 * H), pick("Kept", 1 * H),
+], 10, ["com.tcl.browser"], ["nt:Gone by id", "com.netflix.ninja|Gone by title"]);
+eq(ids(left), ["nt:Kept"], "left out, skipped and dismissed picks stay out");
+eq(ids(addPicks([card("A", 1 * H)], [], 10)), ["h-A"], "no picks changes nothing");
+eq(ids(addPicks([card("A", 1 * H)], null, 10)), ["h-A"], "no picks at all changes nothing");
+eq(ids(addPicks([], [pick("", 1 * H), { id: "z", title: "No app" }], 10)), [], "a pick with no title or no app is left out");
 
 console.log("ok " + n + " checks");

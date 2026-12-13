@@ -1183,6 +1183,10 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun watchNext(): String = watchNextCache ?: readWatchNext().toString().also { watchNextCache = it }   // the first ask reads; later ones answer at once
 
+        /** The recommendation cards apps post as notifications (AppPicks), as JSON. Empty until notification access is granted. */
+        @JavascriptInterface
+        fun appPicks(): String = readAppPicks().toString()
+
         /** Opens one Watch Next item (its row id) in the app that owns it. */
         @JavascriptInterface
         fun openWatchNext(id: String): Boolean = openWatchNextItem(id)
@@ -2185,7 +2189,27 @@ class MainActivity : Activity() {
         return out
     }
 
+    /** The apps' notification picks as cards (AppPicks): at most watch_next_per_app from each app, newest first. */
+    private fun readAppPicks(): JSONArray {
+        val perApp = try {
+            prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optInt("watch_next_per_app", 5) } ?: 5
+        } catch (e: Exception) { 5 }.coerceIn(1, 20)
+        val hidden = prefs.getStringSet("hidden_watch_next_ids", emptySet()) ?: emptySet()
+        val shown = AppPicks.snapshot().filter { it.id !in hidden && "${it.pkg}|${it.title}" !in hidden }
+        return AppPicks.cards(shown, perApp,
+            label = { pkg -> try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg } },
+            art = { p -> "pick:${p.id}".also { watchNextArtSeen.add(it) }.let { artRoute(it) } })
+    }
+
+    /** A pick card opens the app's own notification link, else the app. */
+    private fun openPick(id: String): Boolean {
+        val pkg = AppPicks.pkgOf(id) ?: return false
+        try { AppPicks.intent(id)?.let { it.send(); return true } } catch (e: Exception) {}
+        return launchPackage(pkg)
+    }
+
     private fun openWatchNextItem(id: String): Boolean {
+        if (id.startsWith(AppPicks.PREFIX)) return openPick(id)
         try {
             // a card from an app's own Continue Watching channel (channelCards), or a Watch Next row
             val fromChannel = id.startsWith(CHANNEL_CARD)
@@ -2296,6 +2320,7 @@ class MainActivity : Activity() {
         return try {
             val raw = String(android.util.Base64.decode(token, android.util.Base64.URL_SAFE))
             if (raw !in watchNextArtSeen) return null
+            if (raw.startsWith("pick:")) return AppPicks.picture(raw.removePrefix("pick:"))?.let { artShrunk(it, maxW) }   // held in memory by AppPicks, never cached here: a new picture can come for the same id
             val disk = artDiskFile("$maxW/$raw")
             artDiskGet(disk, raw)?.let { artSmall["$maxW/$token"] = it; return it }
             val u = android.net.Uri.parse(raw)

@@ -10922,6 +10922,15 @@
     });
   }
 
+  // The recommendation cards apps post as notifications (a Fire TV's Netflix; AppPicks.kt) come after the real
+  // Keep watching cards, as many as fit. TV.appPicks() is empty until notification access is granted.
+  function withPicks(cards, dismissed) {
+    if (!(TV && TV.appPicks && window.KeepMerge)) return cards;
+    var picks = [];
+    try { picks = JSON.parse(TV.appPicks()) || []; } catch (e) {}
+    return picks.length ? window.KeepMerge.addPicks(cards, picks, Math.max(KEEP_MAX, cards.length), HOME.skip_watch_next || [], dismissed) : cards;
+  }
+
   function sendWatchNext() {
     if (!TV || !TV.watchNext) return Promise.resolve();
     var rows = [];
@@ -10972,7 +10981,11 @@
           c.app = { package: it.app.package, name: "Stremio" };
           return c;
         });
-        PEOPLE.forEach(function (p) { data.showsBy[p.id] = wn; });
+        var wnPicks = withPicks(wn, dismissed);
+        PEOPLE.forEach(function (p) {
+          var kid = !!(window.KidsMode && window.KidsMode.isKid && window.KidsMode.isKid(p)) || !!p.kid;
+          data.showsBy[p.id] = kid ? wn : wnPicks;   // apps' picks never for a kids profile
+        });
       }
       detectNew();
       status(ALONE ? "" : t("computer_off"), true);
@@ -11005,6 +11018,7 @@
               try { wn = JSON.parse(TV.watchNext()) || []; } catch (e) {}
               items = window.KeepMerge.merge(items, wn, KEEP_MAX, HOME.skip_watch_next || [], dismissed);
             }
+            if (!kid) items = withPicks(items, dismissed);
             data.showsBy[p.id] = items.slice(0, KEEP_MAX);
             // that person's YouTube videos, shown under the YouTube tile alone (home.shelf_follows_app)
             data.videosBy[p.id] = (j.videos || []).filter(function (it) {

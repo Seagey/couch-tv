@@ -6,6 +6,10 @@ The newest release is **0.13.38**. The TV apps come from [the Releases page](htt
 
 ## December 2026
 
+### 13 December 2026: Keep watching shows the apps' picks on a Fire TV (on main, in the next release)
+
+Netflix and some other apps keep nothing in Android's Watch Next list and post their recommendations as notifications instead, which Fire TV's own home reads. Give Couch TV notification access (`APP_PICKS=1 sh tv-home/tools/apply.sh`, or the `adb shell cmd notification allow_listener` line in [CONFIG.md](CONFIG.md)) and Keep watching adds those cards after the shows it already has, with the notification's picture, and OK opens the app. It is off until the access is given, reads only notifications an app files as a recommendation, keeps them in memory on the TV and sends nothing anywhere. Asked for in [#122](https://github.com/Seagey/couch-tv/issues/122) and [#183](https://github.com/Seagey/couch-tv/issues/183). Not tried on a real Fire TV yet.
+
 ### 9 December 2026: release 0.13.38, a simpler Couch TV Studio editor: one Clock, free sizing and layers, and a dock you can make taller
 
 Couch TV Studio's editor is simpler. The Tall, Digital and Glass clocks are one Clock with every option (AM/PM on or off, the date off, short or long, and any font, which now changes the numbers too). Every widget fits what is inside it, with no Snug, Normal or Airy. You drag any edge or corner to size a widget, widgets can sit over each other, and Forward and Back put one in front of another. The dock can be made taller and picks its own look from its size, and its icons have their own size. A Settings tile in your Quick buttons or apps counts as the Settings button. On the TV: the round YouTube icon is a full red circle, Quick button icons take the text colour, words-only app tiles use the chosen colour, See through fades the whole widget, and a dock or folder never spills past its box. Keep watching also reads Jellyfin and RTP Play, and an Android TV home behind an https bridge shows its app icons and pictures. Thanks ruipcastro ([#403](https://github.com/Seagey/couch-tv/issues/403), [#404](https://github.com/Seagey/couch-tv/issues/404)).
