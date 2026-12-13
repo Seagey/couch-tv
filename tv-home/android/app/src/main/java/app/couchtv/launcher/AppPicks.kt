@@ -48,7 +48,9 @@ object AppPicks {
     fun counts(category: String?, pkg: String, title: CharSequence?, own: String): Boolean =
         category == Notification.CATEGORY_RECOMMENDATION && pkg != own && !title.isNullOrBlank()
 
-    fun idOf(pkg: String, title: String): String = PREFIX + Integer.toHexString((pkg + "\n" + title).hashCode())
+    /** Stable per app and title. A full SHA-1, so two titles never share an id (a 32-bit hash could). */
+    fun idOf(pkg: String, title: String): String = PREFIX + java.security.MessageDigest.getInstance("SHA-1")
+        .digest((pkg + "\n" + title).toByteArray()).joinToString("") { "%02x".format(it) }
 
     /** Adds [p] as the newest, replacing an older copy of it, and keeps the newest [perApp] of its app and [max] in all. Returns the ids dropped. */
     fun remember(list: MutableList<Pick>, p: Pick, perApp: Int = PER_APP, max: Int = MAX): List<String> {
@@ -91,23 +93,28 @@ object AppPicks {
     fun intent(id: String): PendingIntent? = intents[id]
     fun pkgOf(id: String): String? = synchronized(picks) { picks.firstOrNull { it.id == id }?.pkg }
 
-    internal fun take(ctx: Context, s: StatusBarNotification): Boolean {
-        val n = s.notification ?: return false
-        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)
-        if (!counts(n.category, s.packageName, title, ctx.packageName)) return false
-        val id = idOf(s.packageName, title.toString())
-        val bmp = picture(ctx, n)
-        val p = Pick(id, s.packageName, title.toString(), n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "",
-            s.postTime, bmp != null)
-        if (bmp != null) pictures[id] = jpeg(bmp)
-        n.contentIntent?.let { intents[id] = it }
-        synchronized(picks) { remember(picks, p) }.forEach { pictures.remove(it); intents.remove(it) }
-        return true
-    }
+    /** Never throws: another app's notification must not take the home down. */
+    internal fun take(ctx: Context, s: StatusBarNotification): Boolean = try {
+        val n = s.notification
+        val title = n?.extras?.getCharSequence(Notification.EXTRA_TITLE)
+        if (n == null || !counts(n.category, s.packageName, title, ctx.packageName)) false
+        else {
+            val id = idOf(s.packageName, title.toString())
+            val jpg = picture(ctx, n)?.let { jpeg(it) }
+            val p = Pick(id, s.packageName, title.toString(), n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "",
+                s.postTime, jpg != null)
+            // a repost replaces both: no picture or no link this time means none is kept from before
+            if (jpg != null) pictures[id] = jpg else pictures.remove(id)
+            n.contentIntent?.let { intents[id] = it } ?: intents.remove(id)
+            synchronized(picks) { remember(picks, p) }.forEach { pictures.remove(it); intents.remove(it) }
+            true
+        }
+    } catch (e: Throwable) { false }   // includes OutOfMemoryError from a huge picture
 
-    private fun picture(ctx: Context, n: Notification): Bitmap? =
+    private fun picture(ctx: Context, n: Notification): Bitmap? = try {
         (n.extras.getParcelable(Notification.EXTRA_PICTURE) as? Bitmap)
             ?: n.getLargeIcon()?.let { bitmap(it.loadDrawable(ctx)) }
+    } catch (e: Throwable) { null }   // no picture beats no pick
 
     private fun bitmap(d: Drawable?): Bitmap? {
         if (d == null) return null

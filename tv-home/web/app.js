@@ -10981,8 +10981,11 @@
           c.app = { package: it.app.package, name: "Stremio" };
           return c;
         });
-        wn = withPicks(wn, dismissed);
-        PEOPLE.forEach(function (p) { data.showsBy[p.id] = wn; });
+        var wnPicks = withPicks(wn, dismissed);
+        PEOPLE.forEach(function (p) {
+          var kid = !!(window.KidsMode && window.KidsMode.isKid && window.KidsMode.isKid(p)) || !!p.kid;
+          data.showsBy[p.id] = kid ? wn : wnPicks;   // apps' picks never for a kids profile
+        });
       }
       detectNew();
       status(ALONE ? "" : t("computer_off"), true);

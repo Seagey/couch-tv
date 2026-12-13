@@ -2194,7 +2194,9 @@ class MainActivity : Activity() {
         val perApp = try {
             prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optInt("watch_next_per_app", 5) } ?: 5
         } catch (e: Exception) { 5 }.coerceIn(1, 20)
-        return AppPicks.cards(AppPicks.snapshot(), perApp,
+        val hidden = prefs.getStringSet("hidden_watch_next_ids", emptySet()) ?: emptySet()
+        val shown = AppPicks.snapshot().filter { it.id !in hidden && "${it.pkg}|${it.title}" !in hidden }
+        return AppPicks.cards(shown, perApp,
             label = { pkg -> try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg } },
             art = { p -> "pick:${p.id}".also { watchNextArtSeen.add(it) }.let { artRoute(it) } })
     }
