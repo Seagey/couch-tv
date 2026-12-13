@@ -260,6 +260,9 @@ PAIRING_KEY=$("$PY" "$HERE/home-config.py" --key)
 # "none" (no section, or it is switched off) switches smart home off on the TV.
 HA64=$("$PY" "$HERE/home-config.py" --ha)
 SMART=$("$PY" "$HERE/home-config.py" --ha --check)
+# Live now (home.twitch_live): the Twitch app key from .env goes to the app on its own too, never into
+# the page's settings, and is never printed. "none" (no channels, or no key) takes a kept key off the TV.
+TW64=$("$PY" "$HERE/home-config.py" --twitch)
 echo "     $(echo "$SMART" | head -1)"
 # The doorbell card shows over other apps, which needs "display over other apps". Only granted
 # when a doorbell is set up; taken back if one was set up before and is not any more.
@@ -268,7 +271,42 @@ if echo "$SMART" | grep -qx doorbell; then
 elif "$PY" "$T" shell "appops get app.couchtv.launcher SYSTEM_ALERT_WINDOW" 2> /dev/null | grep -q allow; then
   "$PY" "$T" shell "appops set app.couchtv.launcher SYSTEM_ALERT_WINDOW default"
 fi
-SETS="--es bridge ${BRIDGE_URL:-none} --es config_b64 $CFG64 --es ha_b64 $HA64 ${TV_ID:+--es tv $TV_ID} --es key \"${PAIRING_KEY:-}\""
+# Aerial backgrounds (home.aerials, Aerials.kt): reading the clip folder needs storage read access, granted
+# only while the feature is set up and taken back when it is not (READ_MEDIA_VIDEO from Android 13).
+AERIALS=
+if "$PY" -c "import sys; sys.path.insert(0, '$ROOT/bridge'); import config; sys.exit(0 if config._home(config.CONFIG.get('home') or {}).get('aerials') else 1)" 2>/dev/null; then
+  AERIALS=1
+  "$PY" "$T" shell "pm grant app.couchtv.launcher android.permission.READ_EXTERNAL_STORAGE" > /dev/null 2>&1 || true
+  "$PY" "$T" shell "pm grant app.couchtv.launcher android.permission.READ_MEDIA_VIDEO" > /dev/null 2>&1 || true
+  echo "     aerial backgrounds: on (storage read access granted)"
+else
+  "$PY" "$T" shell "pm revoke app.couchtv.launcher android.permission.READ_EXTERNAL_STORAGE" > /dev/null 2>&1 || true
+  "$PY" "$T" shell "pm revoke app.couchtv.launcher android.permission.READ_MEDIA_VIDEO" > /dev/null 2>&1 || true
+fi
+# The TV's own screensaver, when it is an app you chose (Aerial Views, say): Android takes a permission back from
+# an app it thinks is unused, and a screensaver never looks used, so one playing videos from the TV's storage lost
+# its access and showed "No videos or photos found" (an NVIDIA Shield, Android 11, 30 Nov 2026). Only access the
+# app had and Android took away (AUTO_REVOKED) is given back, and Android is told not to take it again. Never for
+# Android's or Google's own screensavers. docs/TROUBLESHOOTING.md, "The screensaver says no videos or photos found".
+# It changes another app, so only for a household that keeps its videos on the TV (home.aerials set up), and only
+# for a name that passes the bridge's own package check (tv.PACKAGE_RE).
+SAVER=
+[ -n "$AERIALS" ] && SAVER=$("$PY" "$T" shell "settings get secure screensaver_components" 2> /dev/null | tr -d '\r' | cut -d, -f1 | cut -d/ -f1)
+printf '%s' "$SAVER" | grep -Eqx '[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+' || SAVER=
+case "$SAVER" in
+  ""|android|com.android.*|com.google.*) ;;
+  *)
+    "$PY" "$T" shell "appops set $SAVER AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore" > /dev/null 2>&1 || true
+    SAVER_PERMS=$("$PY" "$T" shell "dumpsys package $SAVER" 2> /dev/null | grep "granted=false" | grep AUTO_REVOKED)
+    for p in READ_EXTERNAL_STORAGE READ_MEDIA_VIDEO READ_MEDIA_IMAGES; do
+      if echo "$SAVER_PERMS" | grep -q "android.permission.$p:"; then
+        "$PY" "$T" shell "pm grant $SAVER android.permission.$p" > /dev/null 2>&1 && \
+          echo "     screensaver ($SAVER): $p given back (Android had taken it away as unused)"
+      fi
+    done
+    ;;
+esac
+SETS="--es bridge ${BRIDGE_URL:-none} --es config_b64 $CFG64 --es ha_b64 $HA64 --es twitch_b64 $TW64 ${TV_ID:+--es tv $TV_ID} --es key \"${PAIRING_KEY:-}\""
 # FromComputer only answers a computer over ADB (0.13.15). An older app has no such screen: then the old way.
 STARTED=$("$PY" "$T" shell "am force-stop app.couchtv.launcher; am start -n app.couchtv.launcher/.FromComputer $SETS" 2>&1) || true
 case "$STARTED" in

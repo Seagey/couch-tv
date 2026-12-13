@@ -183,6 +183,10 @@ Privacy clean is about the TV's own apps. For couch-tv's own apps, the README ha
   for this week's candle lighting and havdalah, sending only the latitude and longitude of the town you
   set (rounded) and its time zone, with no account, cookies or referrer. Shabbat times by Hebcal.com
   (CC BY 4.0), credited under the switch.
+- Up next for Stremio series (off unless `home.stremio_up_next` is `true` in `config.json`): when a
+  Stremio episode in Keep watching is watched, the home asks Cinemeta, Stremio's public catalogue, for
+  that series' episodes, sending only its IMDb id, with no account or cookies, so the card can show the
+  next one. The answer is kept 12 hours.
 
 ## Sources
 

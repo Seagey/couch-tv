@@ -96,6 +96,8 @@ class MainActivity : Activity() {
     private var spotifyPush: ((org.json.JSONObject) -> Unit)? = null   // this activity's SpotifyMediaListener callback
     private var savedMusicVolume: Int? = null
     private val fotMobScores by lazy { FotMobScores(io) }
+    private val twitchLive by lazy { TwitchLive(Executors.newSingleThreadExecutor()) { TwitchKey.get(this) } }
+    private val aerialServer by lazy { AerialServer(cacheDir) { aerialFolder() } }
 
     /**
      * `home.render_height` (config.json): draw the home this many pixels high in its own hardware layer and
@@ -138,9 +140,14 @@ class MainActivity : Activity() {
         main.postDelayed({ CrashGuard.settled(this) }, CrashGuard.SETTLE_MS)
         // Lets a computer inspect the page over ADB (chrome://inspect). Only reachable with ADB access.
         // Right after power on the TV's WebView can still be getting ready: never crash over it.
-        runCatching { WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG) }
+        runCatching { WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG || BuildConfig.WEB_DEBUG) }
         CrashGuard.install(this)   // the WebView puts its own crash handler in front: ours goes first again
-        root = FrameLayout(this).apply { setBackgroundColor(GROUND) }
+        root = FrameLayout(this).apply { setBackgroundColor(ground()) }
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(ground()))
+        // An opaque window: Android's picture of the home, shown on the way back from an app, kept the window's
+        // see-through pixels, and the app closing underneath (Stremio's grey launch screen and logo) showed
+        // through it for most of a second. Nothing on the home needs to see through to what is below it.
+        window.setFormat(android.graphics.PixelFormat.OPAQUE)
         val screenSize = android.graphics.Point().also { runCatching { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealSize(it) } }
         val renderH = renderHeight(this)
         if (renderH in 360 until screenSize.y) {
@@ -160,6 +167,8 @@ class MainActivity : Activity() {
         else if (start?.second == StartRules.Do.ASK) main.post { ask(start.first) }
         startPhonePage()   // option A only: the phone's Home settings page, from this TV (PhoneServer.kt)
         io.execute { warmApps() }
+        // The aerial stills were kept in filesDir before they moved to cacheDir (made again whenever missing)
+        io.execute { java.io.File(filesDir, "aerial-posters").deleteRecursively(); java.io.File(filesDir, "aerial-frames").deleteRecursively() }
         // An app installed, removed or renamed (or the TV's language changed): the list is read again,
         // in the background, instead of on every return to the home.
         listenForChanges(android.content.IntentFilter().apply {
@@ -215,6 +224,9 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Brought back over an app: no closing animation (see FireWatch.startHome), however it was started
+        // (FireWatch's own start carries its grow-in animation: kept)
+        if (!resumed && !intent.getBooleanExtra(EXTRA_ANIMATED, false)) runCatching { overridePendingTransition(0, 0) }
         runCatching { WakeReturn.noteStart(this, intent) }
         startOf(intent, null)?.let { (i, act) ->
             if (act == StartRules.Do.TAKE) take(i, starting = false) else if (act == StartRules.Do.ASK) ask(i)
@@ -232,6 +244,8 @@ class MainActivity : Activity() {
             main.postDelayed({ js("window.tv && tv.settingsKey && tv.settingsKey()") }, 250)
             return
         }
+        // HOME pressed in an app (FireWatch): the home as it was left, the outline on what was opened
+        if (!resumed && intent.getBooleanExtra(EXTRA_ANIMATED, false)) { js("window.tv && (tv.fromApp ? tv.fromApp() : tv.home())"); return }
         // HOME pressed while we are already in front: back to the first tile.
         js("window.tv && tv.home()")
     }
@@ -239,10 +253,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        aerialLayer?.setResumed(true)
+        uncoverWhenDrawn()
         WakeReturn.oursResumed(this)
         WakeMask.homeChanged()
+        (web as? HomeWebView)?.apply { aerials = aerialFolder() != null; checkTree() }   // new settings, a service switched on
         // the page's timers and script were paused while another app or the screensaver was in front
         web?.resumeTimers(); web?.onResume()
+        js("window.couchAway && couchAway(false)")   // the page sees the home in view again (away.js)
         restoreTimeout(resume = true)   // back in front: the normal screen timeout goes back (not for the first moments of a press, see ambientAt)
         hideSystemBars()
         // Back within a moment of opening a channel card: the app crashed on the way in (see
@@ -282,6 +300,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (SpotifyMediaListener.onStateChangedListener === spotifyPush) SpotifyMediaListener.onStateChangedListener = null
         spotifyPush = null
+        aerialLayer?.release(); aerialLayer = null
         runCatching { unregisterReceiver(packageChanged) }
         runCatching { contentResolver.unregisterContentObserver(watchNextChanged) }
         super.onDestroy()
@@ -290,6 +309,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        aerialLayer?.setResumed(false)
         WakeReturn.oursPaused(this)
         wakeFrame = null
         try {
@@ -307,7 +327,14 @@ class MainActivity : Activity() {
         // music poll costing the TV a dumpsys. evaluateJavascript (tv.home, tv.pause) still runs.
         // Not while the page is still loading (the TV's own home flashes up at boot): a paused load
         // would only show the app grid.
-        if (pageReady) { web?.onPause(); web?.pauseTimers() }
+        // With the aerial clips on, the WebView itself is not paused (WebView.onPause) and not told its window went
+        // away (HomeWebView): either made Chromium throw away everything it had drawn, and the way back drew the
+        // whole home again before the clip could move. The page is told instead (away.js): document.hidden and
+        // visibilitychange follow it as they followed the WebView. With the clips off, paused as before.
+        if (pageReady) {
+            if ((web as? HomeWebView)?.aerials == true) { web?.pauseTimers(); js("window.couchAway && couchAway(true)") }
+            else { web?.onPause(); web?.pauseTimers() }
+        }
     }
 
     private fun wakeContentReady(token: Any, ownDialog: Boolean): Boolean {
@@ -426,7 +453,8 @@ class MainActivity : Activity() {
     private fun take(i: Intent, starting: Boolean) {
         val settings = StartRules.hasSettings(i)
         // only a start with settings changes settings
-        if (settings) readExtras(i) else AccountLink.readExtras(this, i)
+        if (settings) { readExtras(i); (web as? HomeWebView)?.aerials = aerialFolder() != null }
+        else AccountLink.readExtras(this, i)
         if (starting) return
         if (settings) {
             startPhonePage()   // a computer added: its own page from now on, this one stops (none: it starts)
@@ -482,6 +510,7 @@ class MainActivity : Activity() {
         }
         e.apply()
         HomeAssistant.readExtras(this, i)   // smart home ("ha_b64"), kept apart from the page's settings
+        TwitchKey.readExtras(this, i)       // Live now's Twitch app key ("twitch_b64"), kept apart too
         AccountLink.readExtras(this, i)     // Couch TV Setup: "account_link" and "design_code", kept apart too
     }
 
@@ -631,8 +660,73 @@ class MainActivity : Activity() {
         main.postDelayed({ if (!pageReady) showFallback() }, SLOW_MS)
     }
 
-    private fun makeWebView(): WebView = WebView(this).apply {
-        setBackgroundColor(GROUND)
+    /**
+     * The home's WebView. With the aerial clips on (home.aerials) it is never told that its window went out of sight
+     * (an app in front, the screensaver, the screen off). Told that, Chromium dropped its drawing (every tile and
+     * decoded picture) and the aerial clip's decoder, and the way back from an app drew the whole home again before
+     * the clip could move (on a Shield, Home to the clip fading in: 672 ms before, 388 ms kept; back from 4K playback
+     * 1029 ms before, 619 ms kept). Android draws nothing of a window that is out of sight anyway, the page's timers are
+     * held (pauseTimers), and the page is told it is away (away.js). What it costs while an app is in front, measured:
+     * about 24 MB more graphics memory, the paused clip's decoder kept (the Shield's HEVC decoder takes 32 at once; a
+     * 4K HEVC film played beside it without a dropped frame), and Chromium's frame clock ticking on the main thread
+     * (about 1% of one core). Under memory pressure the WebView still lets its drawing go (its onTrimMemory). With the
+     * clips off there is no clip to win back and the memory matters more on a 1 or 2 GB box, so the WebView is told
+     * and paused as it always was.
+     */
+    private class HomeWebView(context: Context) : WebView(context) {
+        /** home.aerials is on: MainActivity sets it when the WebView is made, on new settings and on every resume. */
+        var aerials = false
+            set(v) { if (field != v) { field = v; checkTree() } }
+
+        override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(if (aerials) View.VISIBLE else visibility) }
+
+        /* The Home button watch (KeyWatch, FireWatch) is an accessibility service, so Android asks every window for
+         * its accessibility tree and Chromium then keeps one for the whole page, rebuilt in every frame something
+         * changes (4 ms of the frame a key press draws, on a Shield, where the aerial clip leaves little to spare).
+         * So with the clips on and no accessibility service on but our own, the page gives no tree. Any other
+         * service (TalkBack, Switch Access, ...) gets the page's tree as before, and with the clips off it is always
+         * there. Asked often, so the answer is kept and worked out again when a service or the setting changes. */
+        private val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+        @Volatile private var noTree = false
+        private val stateChanged = android.view.accessibility.AccessibilityManager.AccessibilityStateChangeListener { checkTree() }
+        private val touchChanged = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { checkTree() }
+        private val servicesChanged: Any? = if (Build.VERSION.SDK_INT >= 33)
+            android.view.accessibility.AccessibilityManager.AccessibilityServicesStateChangeListener { checkTree() } else null
+
+        /** Works out again whether the page gives its tree; also on every resume, as a service switched on in the
+         *  TV's settings before Android 13 says nothing while another one (ours) is already on. */
+        fun checkTree() {
+            val m = am
+            noTree = aerials && m != null && runCatching {
+                m.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                    .all { it.resolveInfo?.serviceInfo?.packageName == context.packageName }
+            }.getOrDefault(false)
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            am?.addAccessibilityStateChangeListener(stateChanged)
+            am?.addTouchExplorationStateChangeListener(touchChanged)
+            if (Build.VERSION.SDK_INT >= 33) am?.addAccessibilityServicesStateChangeListener(
+                context.mainExecutor, servicesChanged as android.view.accessibility.AccessibilityManager.AccessibilityServicesStateChangeListener)
+            checkTree()
+        }
+
+        override fun onDetachedFromWindow() {
+            am?.removeAccessibilityStateChangeListener(stateChanged)
+            am?.removeTouchExplorationStateChangeListener(touchChanged)
+            if (Build.VERSION.SDK_INT >= 33) am?.removeAccessibilityServicesStateChangeListener(
+                servicesChanged as android.view.accessibility.AccessibilityManager.AccessibilityServicesStateChangeListener)
+            super.onDetachedFromWindow()
+        }
+
+        override fun getAccessibilityNodeProvider(): android.view.accessibility.AccessibilityNodeProvider? =
+            if (noTree) null else super.getAccessibilityNodeProvider()
+    }
+
+    private fun makeWebView(): WebView = HomeWebView(this).apply {
+        aerials = aerialFolder() != null
+        setBackgroundColor(if (aerialLayer != null) Color.TRANSPARENT else ground())
         if (resumed) resumeTimers()   // a WebView made while the last one's pause is still in force (a renderer crash while covered)
         isFocusable = true
         isFocusableInTouchMode = true
@@ -647,6 +741,16 @@ class MainActivity : Activity() {
         settings.mediaPlaybackRequiresUserGesture = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.textZoom = 100
+        // A video with no picture yet (a wallpaper clip starting again or let go, back from an app) showed the
+        // WebView's own placeholder for a moment: a grey screen with a round play button. Nothing instead.
+        // JavaScript's dialogs stay off, as they were with no client.
+        webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            override fun onJsAlert(view: WebView, url: String?, message: String?, result: android.webkit.JsResult): Boolean { result.cancel(); return true }
+            override fun onJsConfirm(view: WebView, url: String?, message: String?, result: android.webkit.JsResult): Boolean { result.cancel(); return true }
+            override fun onJsPrompt(view: WebView, url: String?, message: String?, defaultValue: String?, result: android.webkit.JsPromptResult): Boolean { result.cancel(); return true }
+            override fun onJsBeforeUnload(view: WebView, url: String?, message: String?, result: android.webkit.JsResult): Boolean { result.confirm(); return true }
+        }
         // a bridge served over https (#403): without this the WebView blocks the page's http://tvos.invalid
         // pictures (app icons, Keep watching, photos) before shouldInterceptRequest can answer them
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
@@ -658,6 +762,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (!loadFailed && url.startsWith("http")) {
                     pageReady = true
+                    if (!resumed && (view as? HomeWebView)?.aerials == true) js("window.couchAway && couchAway(true)")   // loaded behind an app, the clips on (away.js)
                     removeFallback()
                     view.visibility = View.VISIBLE
                     view.requestFocus()
@@ -707,7 +812,9 @@ class MainActivity : Activity() {
                     }
                 }
                 if (u.pathSegments.firstOrNull() == "art") {
-                    val b = watchNextArt(u.lastPathSegment ?: "") ?: return null
+                    // ?w=: the width the page draws it at, twice over (app.js artFor); else ART_MAX_W
+                    val w = Regex("[?&]w=(\\d{2,4})").find(u.toString())?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(160, ART_MAX_W) ?: ART_MAX_W
+                    val b = watchNextArt(u.lastPathSegment ?: "", w) ?: return null
                     return WebResourceResponse("image/jpeg", null, ByteArrayInputStream(b)).apply {
                         responseHeaders = mapOf("Cache-Control" to "max-age=86400")
                     }
@@ -895,8 +1002,35 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- what the page can ask for
 
     inner class Native {
+        /** Whether the aerial clips can be played natively under the page (AerialLayer.kt). */
+        @JavascriptInterface
+        fun aerialNative(): Boolean = !aerialNativeOff && aerialFolder() != null && Build.VERSION.SDK_INT >= 26
+        @JavascriptInterface
+        fun aerialNativeStart(cfg: String) { main.post { startNativeAerials(cfg) } }
+        /** The page holds the native clip (a dark screen, the ambient clock) or lets it go on. */
+        @JavascriptInterface
+        fun aerialNativeHold(why: String, on: Boolean) { aerialLayer?.hold(why, on) }
+        /** The glass panels' outlines for the native frost: "x,y,w,h,r;..." in the page's device pixels. */
+        @JavascriptInterface
+        fun aerialFrost(rects: String) { aerialLayer?.frost(rects) }
+        @JavascriptInterface
+        fun aerialDebug(cmd: String): String = if (BuildConfig.WEB_DEBUG) aerialLayer?.debug(cmd) ?: "none" else ""
+        @JavascriptInterface
+        fun aerialFrostFade(to: Float, ms: Int) { aerialLayer?.frostFade(to, ms.toLong()) }
         @JavascriptInterface
         fun fotmobScores(): String = fotMobScores.current()
+        /** Live now (home.twitch_live): which of the household's Twitch channels are streaming. */
+        @JavascriptInterface
+        fun twitchLive(settings: String): String = twitchLive.current(settings)
+        /** Aerial backgrounds (home.aerials): the clips in the folder the settings name, as JSON ([] when off or unreadable). */
+        @JavascriptInterface
+        fun aerials(): String = aerialFolder()?.let { Aerials.list(it) } ?: "[]"
+        /** Aerial backgrounds: where the page reads the clips (AerialServer, this TV only), or "" when off. */
+        @JavascriptInterface
+        fun aerialBase(): String = if (aerialFolder() == null) "" else aerialServer.base() ?: ""
+        /** Live now: open a link in an app started afresh on its own home, so Back from the stream lands there. */
+        @JavascriptInterface
+        fun openLinkOverApp(uri: String, pkg: String): Boolean = openOverApp(uri, pkg)
         @JavascriptInterface
         fun spotifyMusic(): String = spotifyPlayer.current()
 
@@ -925,6 +1059,46 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun launch(pkg: String): Boolean = launchPackage(pkg)
+
+        /** The aerial clip is let go as an app opens: the still of its frame (Aerials.poster) for the copy of the
+         *  home laid over the page (copyHomeThen), or "" when its still is not ready (black there instead). */
+        @JavascriptInterface
+        fun aerialStill(name: String) {
+            val dir = aerialFolder() ?: return
+            stillOn = true
+            val gen = ++groundGen
+            // no still ready for this clip (it has only just started): the copy is laid over the home all the
+            // same, black where the page's background is (without it, the app closing behind showed through)
+            if (name.isEmpty()) { stillBmp = null; return }
+            // until a copy of the home itself is taken (postLaunch), the still, dimmed about as the page dims it
+            Thread {
+                val src = runCatching { Aerials.poster(dir, name, cacheDir)?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }.getOrNull()
+                    ?: return@Thread
+                val bmp = src.copy(Bitmap.Config.ARGB_8888, true).also { src.recycle() }
+                Canvas(bmp).drawColor(Color.argb(70, 0, 0, 0))
+                // kept for the copy (copyHomeThen); swapping the window's background here, as the app opened,
+                // showed one flat grey frame on a Shield
+                main.post { if (gen == groundGen) stillBmp = bmp }
+            }.start()
+        }
+
+        /**
+         * An app is about to open over a playing clip, paused on the frame it is on (app.js aerialLeaveOnFrame): the
+         * app opens at once, and the copy of the home for the way back is made over that frame meanwhile
+         * (copyUiThen). "" when nothing opened after all.
+         */
+        @JavascriptInterface
+        fun leaveOnFrame(name: String, atSec: Double) { leaveFrame = if (name.isEmpty()) null else name to atSec }
+
+        /** The next app start waits this long (up to 250 ms): see launchHoldMs. */
+        @JavascriptInterface
+        fun holdLaunch(ms: Int) { launchHoldMs = ms.toLong() }
+
+        /** Back from an app, the aerial clip is fading in (app.js aerialReveal): the page has been drawing steadily for a
+         *  few frames by then, so the copy of the home laid over it (coverWith) can go now rather than hide the clip's
+         *  first moments of motion; otherwise it goes as before, a moment after the page first draws (uncoverWhenDrawn). */
+        @JavascriptInterface
+        fun aerialShown() { main.post { if (resumed) uncover() } }
 
         /** This launcher relays the web widgets' sources (WebData.kt, http://tvos.invalid/webdata). */
         @JavascriptInterface
@@ -1838,7 +2012,9 @@ class MainActivity : Activity() {
     // provider id, which does not change with the TV's language. Stremio (com.stremio.one) keeps a
     // "Continue Watching" channel. Read the same way as Watch Next: the TV provider, READ_TV_LISTINGS,
     // read only, no account. Their cards have ids "ch:<the app's own id for the item>".
-    private val CONTINUE_CHANNELS = mapOf("com.stremio.one" to "continue_watching_channel")
+    // Stremio's other builds (com.stremio.one.hdr, the HDR build) keep the same channel: any com.stremio.one*
+    // package's channel whose id mentions "continue" counts too (continueChannels).
+    private val CONTINUE_CHANNELS = mapOf("com.stremio.one" to "continue_watching_channel", "com.stremio.one.hdr" to "continue_watching_channel")
     private val TV_CHANNELS = android.net.Uri.parse("content://android.media.tv/channel")
     private val PREVIEW_PROGRAMS = android.net.Uri.parse("content://android.media.tv/preview_program")
     private val CHANNEL_CARD = "ch:"
@@ -1935,7 +2111,8 @@ class MainActivity : Activity() {
         contentResolver.query(TV_CHANNELS, arrayOf("_id", "package_name", "internal_provider_id"), null, null, null)?.use { c ->
             while (c.moveToNext()) {
                 val pkg = c.getString(1) ?: continue
-                if (CONTINUE_CHANNELS[pkg] == c.getString(2)) out[c.getLong(0)] = pkg
+                val id = c.getString(2)
+                if (CONTINUE_CHANNELS[pkg] == id || (pkg.startsWith("com.stremio.one") && id?.contains("continue", ignoreCase = true) == true)) out[c.getLong(0)] = pkg
             }
         }
         return out
@@ -2054,7 +2231,13 @@ class MainActivity : Activity() {
      */
     private fun channelItem(item: String): Pair<String, String?>? {
         if (!CHANNEL_ITEM.matches(item)) return null
-        for ((channel, pkg) in continueChannels()) {
+        // only the channels the cards were taken from (channelCards): Stremio and Stremio HDR list the same
+        // items under the same ids, and the first match opened the card in the old Stremio the household skips
+        val skip = try {
+            prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optJSONArray("skip_watch_next") }
+                ?.let { a -> (0 until a.length()).mapNotNull { a.optString(it)?.trim()?.takeIf { s -> s.isNotEmpty() } }.toSet() }
+        } catch (_: Exception) { null } ?: emptySet()
+        for ((channel, pkg) in continueChannels().filterValues { it !in skip }) {
             contentResolver.query(programsOf(channel), arrayOf("internal_provider_id", "intent_uri"), null, null, null)?.use { c ->
                 while (c.moveToNext()) if (c.getString(0) == item) return pkg to c.getString(1)
             }
@@ -2108,12 +2291,15 @@ class MainActivity : Activity() {
     }
 
     /** The picture behind a Watch Next card: a web address or a content address the page cannot read itself. */
-    private fun watchNextArt(token: String): ByteArray? {
+    private fun watchNextArt(token: String, maxW: Int = ART_MAX_W): ByteArray? {
+        artSmall["$maxW/$token"]?.let { return it }
         return try {
             val raw = String(android.util.Base64.decode(token, android.util.Base64.URL_SAFE))
             if (raw !in watchNextArtSeen) return null
+            val disk = artDiskFile("$maxW/$raw")
+            artDiskGet(disk, raw)?.let { artSmall["$maxW/$token"] = it; return it }
             val u = android.net.Uri.parse(raw)
-            when (u.scheme) {
+            val b = when (u.scheme) {
                 "http", "https" -> {
                     val c = URL(raw).openConnection() as HttpURLConnection
                     c.connectTimeout = 6000; c.readTimeout = 8000
@@ -2121,9 +2307,61 @@ class MainActivity : Activity() {
                 }
                 "content", "android.resource" -> contentResolver.openInputStream(u)?.use { it.readBytes() }
                 else -> null
-            }
+            } ?: return null
+            artShrunk(b, maxW).also { artSmall["$maxW/$token"] = it; artDiskPut(disk, it) }
         } catch (e: Exception) { null }
     }
+
+    /* The shrunk pictures are kept on disk too (cacheDir/art, a day for a content address, a week for a web one).
+     * Only in memory, a home started afresh (after Android let it go for a big app, or a restart) fetched and
+     * shrank every card's picture again, six at once, while it drew its first frame: about 0.8 s of the four
+     * cores on a Shield, and the home a second later on screen. */
+    private val artDir by lazy { java.io.File(cacheDir, "art").apply { mkdirs() } }
+    private fun artDiskFile(key: String): java.io.File {
+        val h = java.security.MessageDigest.getInstance("SHA-1").digest(key.toByteArray())
+        return java.io.File(artDir, h.joinToString("") { "%02x".format(it) } + ".jpg")
+    }
+    private fun artDiskGet(f: java.io.File, raw: String): ByteArray? {
+        val maxAge = if (raw.startsWith("http")) 7 * 86_400_000L else 86_400_000L
+        if (!f.isFile || System.currentTimeMillis() - f.lastModified() > maxAge) return null
+        return runCatching { f.readBytes() }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+    private fun artDiskPut(f: java.io.File, b: ByteArray) {
+        runCatching {
+            val tmp = java.io.File(f.path + ".tmp")
+            tmp.writeBytes(b)
+            if (!tmp.renameTo(f)) tmp.delete()
+            val all = artDir.listFiles() ?: return@runCatching
+            if (all.size > 200) all.sortedBy { it.lastModified() }.take(all.size - 150).forEach { it.delete() }
+        }
+    }
+    // The cards' pictures as the page gets them (artShrunk), by token: a few dozen KB each
+    private val artSmall = object : java.util.LinkedHashMap<String, ByteArray>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?) = size > 48
+    }.let { java.util.Collections.synchronizedMap(it) }
+    /**
+     * A card's picture no wider than maxW (ART_MAX_W, or the width the page asks for). Stremio hands over 1920x1080 backdrops for a card drawn about 170 px
+     * wide (520 at the most, the Spotify row's full card), and the WebView throws its decoded pictures away while
+     * the home is hidden: back from an app it decoded all ten again, 25 to 140 ms each, one after another, before
+     * it drew a frame (an 800 ms freeze on a Shield, the aerial clip held back with it). Scaled down here once, they
+     * look the same and decode in a few ms. A picture with transparency, or one already small, is passed on as it is.
+     */
+    private fun artShrunk(b: ByteArray, maxW: Int = ART_MAX_W): ByteArray = try {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        if (o.outWidth <= maxW || o.outHeight <= 0) b else {
+            var sample = 1
+            while (o.outWidth / (sample * 2) >= maxW) sample *= 2
+            val d = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+            if (d == null || d.hasAlpha()) { d?.recycle(); b } else {
+                val s = if (d.width > maxW) Bitmap.createScaledBitmap(d, maxW, Math.max(1, Math.round(d.height * maxW / d.width.toFloat())), true) else d
+                val out = java.io.ByteArrayOutputStream()
+                s.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                if (s !== d) s.recycle(); d.recycle()
+                out.toByteArray()
+            }
+        }
+    } catch (_: Throwable) { b }
 
     private fun openShowLink(uri: String, pkg: String): Boolean {
         if (pkg.isBlank() || uri.length > 2000 || pkg == packageName) return false
@@ -2141,6 +2379,71 @@ class MainActivity : Activity() {
             i.selector = null
             if (i.resolveActivity(packageManager) == null) false else start(i)
         } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** What is under the page. With the aerial clips on, black, the page's own ground: coming back from an app,
+     *  Android fades its picture of the home out to this colour before the page draws again, and the green showed
+     *  as a short glow over the black (seen on a Shield). */
+    private fun ground(): Int = if (aerialFolder() != null) Color.BLACK else GROUND
+
+    /** The folder of aerial clips from the settings apply.sh handed over (home.aerials.folder), or null when off. */
+    /** The aerial clips played natively under the page (AerialLayer.kt), once the page asks for them. */
+    @Volatile private var aerialLayer: AerialLayer? = null
+    @Volatile private var aerialNativeOff = false
+    private fun startNativeAerials(cfg: String) {
+        if (aerialNativeOff || isFinishing || isDestroyed) return
+        val folder = aerialFolder() ?: return
+        val layer = aerialLayer ?: AerialLayer(this, folder, object : AerialLayer.Listener {
+            override fun shown(name: String, title: String) {
+                main.post { js("window.tv && tv.aerialShown && tv.aerialShown(" + JSONObject.quote(name) + "," + JSONObject.quote(title) + ")") }
+            }
+            override fun failed(why: String) {
+                main.post { stopNativeAerials(); js("window.tv && tv.aerialNativeFailed && tv.aerialNativeFailed()") }
+            }
+        }).also { l ->
+            aerialLayer = l
+            root.addView(l.view, 0, FrameLayout.LayoutParams(MATCH_W, MATCH_W))
+            // the page is see-through over the clip
+            web?.setBackgroundColor(Color.TRANSPARENT)
+            root.setBackgroundColor(Color.TRANSPARENT)
+            l.setResumed(resumed)
+        }
+        layer.start(cfg)
+    }
+    private fun stopNativeAerials() {
+        aerialNativeOff = true
+        val l = aerialLayer ?: return
+        aerialLayer = null
+        l.release()
+        root.removeView(l.view)
+        web?.setBackgroundColor(ground()); root.setBackgroundColor(ground())
+    }
+
+    private fun aerialFolder(): String? = try {
+        val a = prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optJSONObject("aerials") }
+        a?.takeIf { it.optBoolean("enabled", true) }?.optString("folder")?.takeIf { it.startsWith("/") && !it.contains("..") }
+    } catch (_: Exception) {
+        null
+    }
+
+    // The app's own home first, then the link on top, in a task of their own started afresh: the link
+    // always reaches a new screen (S0undTV ignores one sent to a player already open), and Back from it
+    // goes to the app's home rather than straight out to ours.
+    private fun openOverApp(uri: String, pkg: String): Boolean {
+        if (pkg.isBlank() || pkg == packageName || uri.length > 2000 || uri.startsWith("intent:")) return false
+        return try {
+            packageManager.getPackageInfo(pkg, 0)
+            val home = packageManager.getLeanbackLaunchIntentForPackage(pkg)
+                ?: packageManager.getLaunchIntentForPackage(pkg)
+                ?: return openShowLink(uri, pkg)
+            home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg)
+            if (view.resolveActivity(packageManager) == null) return false
+            postLaunch { startActivities(arrayOf(home, view), openAnim()) }
+            true
+        } catch (_: Exception) {
             false
         }
     }
@@ -2174,14 +2477,156 @@ class MainActivity : Activity() {
         return start(i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
 
+    /** How long the next app start waits (TV.holdLaunch): the aerial clip lets go just before an app opens,
+     *  and the page needs a frame or two to draw the plain black that takes its place. Android keeps the
+     *  page's last frame and shows it again on the way back; with the clip still in that frame, coming
+     *  back went clip, then black, then the clip again. Used once, then back to 0. */
+    @Volatile private var launchHoldMs = 0L
+    private fun postLaunch(r: () -> Unit) {
+        val hold = launchHoldMs.coerceIn(0L, 250L); launchHoldMs = 0L
+        val go = { try { r() } catch (_: Exception) { } }
+        main.postDelayed({
+            val lf = leaveFrame; leaveFrame = null
+            if (lf != null) copyUiThen(lf.first, lf.second, go) else if (stillOn) copyHomeThen(go) else go()
+        }, hold)
+    }
+
+    /** An app opening from the home grows in over it (res/anim/app_open_enter, home_open_exit): the mirror of the
+     *  way back (FireWatch.startHome), so the app's own start is hidden in the motion. */
+    private fun openAnim(): android.os.Bundle? =
+        runCatching { android.app.ActivityOptions.makeCustomAnimation(this, R.anim.app_open_enter, R.anim.home_open_exit).toBundle() }.getOrNull()
+
+    // The clip paused as an app opens (leaveOnFrame): its name and where it is.
+    @Volatile private var leaveFrame: Pair<String, Double>? = null
+    private var leaveToken = 0
+    /**
+     * An app opens over a paused clip. Swapping in the clip's 10 s still first, a different and often brighter picture,
+     * looked like a white flash and a frozen screen; decoding the frame on screen first held the app back a second.
+     * So the app opens at once, over the paused clip (Android's picture of the home keeps it), and meanwhile the key
+     * frame the clip is on (Aerials.grabFrame, at most 2 s back) goes under a copy of the home's own drawing (the
+     * window's copy has a hole where the clip is), laid over the page for the way back. Then the page lets its clip go
+     * (tv.aerialFrameLeft) and goes on from that frame when the home is back.
+     */
+    private fun copyUiThen(name: String, atSec: Double, go: () -> Unit) {
+        stillOn = false
+        val v = window.decorView
+        var done = false
+        val once = { if (!done) { done = true; go() } }
+        val dir = aerialFolder()
+        val token = ++leaveToken
+        fun after(ui: Bitmap?) = Thread {
+            val fr = dir?.let { d -> runCatching { Aerials.grabFrame(d, name, atSec) }.getOrNull() }
+            val src = fr?.bmp ?: dir?.let { d -> runCatching { Aerials.poster(d, name, cacheDir)?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }.getOrNull() }
+            val full = if (ui != null && src != null) Bitmap.createBitmap(ui.width, ui.height, Bitmap.Config.ARGB_8888).also { out ->
+                val c = Canvas(out)
+                c.drawBitmap(src, null, android.graphics.Rect(0, 0, out.width, out.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                c.drawColor(Color.argb(70, 0, 0, 0))
+                c.drawBitmap(ui, 0f, 0f, null)
+            } else null
+            ui?.recycle()
+            if (fr == null) src?.recycle()
+            val at = fr?.let { it.atUs / 1e6 } ?: -1.0
+            main.post {
+                if (token != leaveToken) return@post
+                // back already (the app closed at once): the paused clip just plays on
+                if (resumed) { js("window.tv && tv.aerialFrameLeft && tv.aerialFrameLeft(" + org.json.JSONObject.quote(name) + ", -2)"); return@post }
+                if (full != null) coverWith(full)
+                js("window.tv && tv.aerialFrameLeft && tv.aerialFrameLeft(" + org.json.JSONObject.quote(name) + ", " + at + ")")
+            }
+        }.start()
+        if (Build.VERSION.SDK_INT < 26 || v.width <= 0 || v.height <= 0) { go(); after(null); return }
+        try {
+            val k = Math.max(1, Math.ceil(v.width / 1920.0).toInt())
+            val bmp = Bitmap.createBitmap(v.width / k, v.height / k, Bitmap.Config.ARGB_8888)
+            android.view.PixelCopy.request(window, bmp, { res ->
+                once()
+                after(if (res == android.view.PixelCopy.SUCCESS) bmp else { bmp.recycle(); null })
+            }, main)
+            main.postDelayed(once, 150)   // never hold an app back for a copy that does not come
+        } catch (_: Throwable) { once(); after(null) }
+    }
+
+    // What is under the page while the aerial still shows (TV.aerialStill). Coming back from an app, Android
+    // shows the picture it kept of the home and fades it out to the window's background before the page draws
+    // again: black there was a dip to black, the bare still a flash brighter. A copy of the home as it is on
+    // screen just before the app opens is the same picture, so that fade shows nothing.
+    @Volatile private var stillOn = false
+    private var stillBmp: Bitmap? = null
+    private var groundGen = 0
+    private fun setGround(bmp: Bitmap) {
+        window.setBackgroundDrawable(android.graphics.drawable.BitmapDrawable(resources, bmp))
+        root.background = android.graphics.drawable.BitmapDrawable(resources, bmp)
+    }
+    // A copy of the home laid over the page while an app is open. Android keeps a picture of the home to show
+    // on the way back; taken of the page itself, the WebView had let its full screen layers go by then, and the
+    // picture had a hole where the background was, with the app closing behind showing through it (Stremio's
+    // grey launch screen and logo). Back in front, the page draws again under the copy, which then fades away.
+    private var cover: android.widget.ImageView? = null
+    private fun coverWith(bmp: Bitmap) {
+        uncover(now = true)
+        val v = android.widget.ImageView(this).apply {
+            setImageBitmap(bmp); scaleType = android.widget.ImageView.ScaleType.FIT_XY
+            isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        cover = v
+        main.postDelayed({ if (resumed && cover === v) uncover() }, 2500)   // no app came in front after all
+    }
+    private fun uncover(now: Boolean = false) {
+        val v = cover ?: return
+        cover = null
+        if (now) { root.removeView(v); return }
+        v.animate().alpha(0f).setDuration(220).withEndAction { root.removeView(v) }.start()
+    }
+    /** Back in front: the copy goes once the page has drawn under it. */
+    private fun uncoverWhenDrawn() {
+        val v = cover ?: return
+        val w = web ?: run { uncover(); return }
+        try {
+            w.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) { main.postDelayed({ if (cover === v) uncover() }, 250) }
+            })
+        } catch (_: Throwable) { }
+        main.postDelayed({ if (cover === v) uncover() }, 1800)
+    }
+
+    private fun copyHomeThen(go: () -> Unit) {
+        stillOn = false
+        val v = window.decorView
+        if (Build.VERSION.SDK_INT < 26 || v.width <= 0 || v.height <= 0) { go(); return }
+        var done = false
+        val once = { if (!done) { done = true; go() } }
+        try {
+            // at most 1920 wide: on a 4K Shield the window is 3840x2160, a 33 MB picture to copy, compose,
+            // upload and fade (a hitch of up to 0.4 s on the way back); it shows for a second or so, scaled up
+            val k = Math.max(1, Math.ceil(v.width / 1920.0).toInt())
+            val bmp = Bitmap.createBitmap(v.width / k, v.height / k, Bitmap.Config.ARGB_8888)
+            android.view.PixelCopy.request(window, bmp, { res ->
+                if (res == android.view.PixelCopy.SUCCESS) {
+                    // The window's own picture has a hole where the page's background is (the WebView draws a
+                    // full screen layer of its own there): the clip's still goes under it, dimmed like the page.
+                    val st = stillBmp
+                    val full = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888).also { out ->
+                        val c = Canvas(out)
+                        if (st != null) c.drawBitmap(st, null, android.graphics.Rect(0, 0, out.width, out.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                        else c.drawColor(Color.BLACK)
+                        c.drawBitmap(bmp, 0f, 0f, null)
+                    }
+                    bmp.recycle()
+                    // laid over the page only: swapping the window's background as well showed one flat grey
+                    // frame on a Shield as the app opened
+                    groundGen++
+                    coverWith(full)
+                }
+                once()
+            }, main)
+            main.postDelayed(once, 150)   // never hold an app back for a copy that does not come
+        } catch (_: Throwable) { once() }
+    }
+
     private fun start(i: Intent): Boolean = try {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        main.post {
-            try {
-                startActivity(i)
-            } catch (_: Exception) {
-            }
-        }
+        postLaunch { startActivity(i, openAnim()) }
         true
     } catch (e: Exception) {
         false
@@ -2280,6 +2725,18 @@ class MainActivity : Activity() {
     /** The app's square icon as a PNG, for the small badge on Keep watching tiles. */
     private fun iconImage(pkg: String): ByteArray? {
         icons[pkg]?.let { return it }
+        // kept on disk like the banners (by the app's update time): drawn and packed as a PNG afresh, every icon
+        // cost the first frame of a home started again tens of ms of a busy CPU
+        val version = try { packageManager.getPackageInfo(pkg, 0).lastUpdateTime } catch (e: Exception) { 0L }
+        val file = java.io.File(java.io.File(filesDir, "icons").apply { mkdirs() }, "$pkg-$version-v1.png")
+        if (file.length() > 0) runCatching { file.readBytes() }.getOrNull()?.let { icons[pkg] = it; return it }
+        return iconDrawn(pkg)?.also { b -> runCatching {
+            file.parentFile?.listFiles()?.filter { it.name.startsWith("$pkg-") && it.name != file.name }?.forEach { it.delete() }
+            val tmp = java.io.File(file.path + ".tmp"); tmp.writeBytes(b); if (!tmp.renameTo(file)) tmp.delete()
+        } }
+    }
+
+    private fun iconDrawn(pkg: String): ByteArray? {
         val ri = tvApps().firstOrNull { it.activityInfo.packageName == pkg }
         // At 256 px from the sharpest icon the app ships: at the TV's own xhdpi most icons are 96 px
         // and looked soft on a big 4K screen (issue #17).
@@ -2395,7 +2852,11 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        @Volatile private var shown: java.lang.ref.WeakReference<MainActivity>? = null
+        /** On FireWatch's start of the home: it carries its own animation, which onNewIntent leaves in place. */
+        const val EXTRA_ANIMATED = "couchtv.animated"
+        /** The widest a Keep watching picture reaches the page (artShrunk): the widest card draws it about 520 px. */
+        private const val ART_MAX_W = 640
+        @Volatile private var shown:java.lang.ref.WeakReference<MainActivity>? = null
         /** The phone's Home settings page with no computer (option A), started once for the app's life. */
         @Volatile private var phone: PhoneServer? = null
 
@@ -2404,6 +2865,18 @@ class MainActivity : Activity() {
 
         /** True while the home is resumed (in front). FireWatch checks this after a move to front on Android 10 (issue #202). */
         fun isInFront(): Boolean = shown?.get()?.resumed == true
+
+        /**
+         * Home pressed while the home is already in front (FireWatch): the page goes back to its first tile
+         * without the activity being started again. A start, even of the activity already in front, has
+         * Android pause and resume it around onNewIntent, and a pause lets go of the aerial clip: the old
+         * photo flashed up and the clip loaded again, freezing the home for a moment on every press.
+         */
+        fun homeInFront(): Boolean {
+            val a = shown?.get()?.takeIf { it.resumed } ?: return false
+            a.main.post { a.js("window.tv && tv.home()") }
+            return true
+        }
 
         internal fun wakeContentReady(token: Any, ownDialog: Boolean): Boolean =
             shown?.get()?.wakeContentReady(token, ownDialog) == true

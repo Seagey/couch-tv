@@ -20,6 +20,17 @@
 <!-- the Loop look (home.look "loop"): app.js puts its two <video> elements and the glass container in by itself,
      the sharp clip first in the body and the glass just after the scrim; nothing of it is here in the other looks -->
 <video class="bgvid" id="bgvid" muted loop playsinline preload="none" aria-hidden="true"></video>
+<!-- Aerial backgrounds (home.aerials): two players that crossfade from one clip to the next, a soft scrim
+     so the home reads over bright footage, and the place's name in the corner for a few seconds -->
+<img class="aerial-poster" id="aerial-poster" alt="" aria-hidden="true" decoding="async">
+<video class="bgvid aerial" id="aerial-a" muted playsinline preload="none" aria-hidden="true"></video>
+<video class="bgvid aerial" id="aerial-b" muted playsinline preload="none" aria-hidden="true"></video>
+<div class="aerial-scrim" id="aerial-scrim" aria-hidden="true"></div>
+<!-- Aerial backgrounds: the frost behind the cards, the dock and the buttons, one layer cut to their shapes (app.js) -->
+<div class="aerial-frost" id="aerial-frost" aria-hidden="true"></div>
+<div class="aerial-cap" id="aerial-cap" aria-hidden="true"></div>
+<!-- Aerial screensaver: after a few idle minutes only the clip, the time and the place, drifting a little each minute -->
+<div class="aerial-saver-tag" id="aerial-saver-tag" aria-hidden="true"><b id="aerial-saver-time"></b><span id="aerial-saver-place"></span></div>
 <div class="scenes" id="scenes" aria-hidden="true"></div>
 <!-- Ambient Weather & Solar Celestial Lighting Overlays -->
 <div class="ambient-lighting" id="ambient-lighting" aria-hidden="true"></div>
@@ -114,6 +125,12 @@
 
 <main class="home">
   <div class="amb-wave" id="amb-wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <!-- Live now (home.twitch_live): the household's Twitch channels that are streaming, above Keep watching -->
+  <section class="shelf live-shelf empty" id="live-section" aria-labelledby="live-title">
+    <header class="shelf-head"><h2 id="live-title"><span class="live-dot"></span>Live now</h2></header>
+    <div class="shelf-row"><div class="shelf-clip"><div class="shelf-track" id="live"></div></div></div>
+  </section>
+
   <section class="shelf" id="shelf-section" aria-labelledby="shelf-title">
     <header class="shelf-head">
       <h2 id="shelf-title">Keep watching</h2>
@@ -193,6 +210,7 @@
   <div class="screen-off-hint" id="screen-off-hint"></div>
 </div>
 
+<script src="away.js"></script>
 <script src="i18n.js"></script>
 <script src="caps-words.js"></script>
 <script src="tv-words.js"></script>

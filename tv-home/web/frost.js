@@ -24,7 +24,7 @@
   function allowed() {
     var c = root.classList;
     if (!EDGE || !c.contains("theme-night") || c.contains("lighter") || c.contains("glass") || c.contains("old-engine") ||
-        c.contains("depth-zoom") || c.contains("has-video") || c.contains("np-sync-colors") || c.contains("theme-loop") || c.contains("amb-fx")) return false;
+        c.contains("depth-zoom") || c.contains("has-video") || c.contains("aerial-mode") || c.contains("np-sync-colors") || c.contains("theme-loop") || c.contains("amb-fx")) return false;
     if (document.querySelector("#scenes .scene.on .svid.playing")) return false;
     return true;
   }

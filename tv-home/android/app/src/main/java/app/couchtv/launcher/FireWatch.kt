@@ -64,7 +64,8 @@ class FireWatch : AccessibilityService() {
         val homeKey = event.keyCode == KeyEvent.KEYCODE_HOME ||
             (event.keyCode == KeyEvent.KEYCODE_BUTTON_5 && event.scanCode == XIAOMI_MI_SCAN)
         if (!homeKey || CrashGuard.standingAside(this)) return false
-        if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0) bringBack()
+        // already home: just back to the first tile, never a fresh start of the home (see MainActivity.homeInFront)
+        if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0 && !MainActivity.homeInFront()) bringBack()
         return true
     }
 
@@ -180,7 +181,17 @@ class FireWatch : AccessibilityService() {
     }
 
     private fun startHome() {
-        runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(WakeRules.EXTRA_OWN_OPEN, true)) }
+        // No custom fade: one (220 ms, from transparent) left a black screen on a Shield while the page woke up.
+        // No animation at all: Android's own one faded the app out showing its launch screen (Stremio's grey
+        // with its logo) over the home for most of a second. The home is there at once, its last frame under it.
+        // Now the home grows in over the app instead (res/anim/home_enter.xml): the page's cover (a copy of the
+        // home taken before the app opened, MainActivity.coverWith) is what fades in, never a black page, and
+        // the clip starts loading while it moves, so the wait for it is hidden in the animation.
+        val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_ANIMATED, true).putExtra(WakeRules.EXTRA_OWN_OPEN, true)
+        val anim = runCatching { android.app.ActivityOptions.makeCustomAnimation(this, R.anim.home_enter, R.anim.app_exit).toBundle() }.getOrNull()
+        runCatching { startActivity(i, anim) }.onFailure {
+            runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra(WakeRules.EXTRA_OWN_OPEN, true)) }
+        }
     }
 
     /**
@@ -352,7 +363,9 @@ class FireWatch : AccessibilityService() {
         private fun isHisense() = Build.MANUFACTURER.equals("Hisense", ignoreCase = true)
         /** Panasonic Android TV 10 (Vestel board, #202): the move to front is refused and the backup start waits out the 5 s app-switch delay. */
         private fun isPanasonic() = Build.MANUFACTURER.equals("Panasonic", ignoreCase = true)
-        private fun catchesHomeKey() = isXiaomi() || isKtc() || isSony() || isNokiaMy() || isSkyworth() || isHisense() || isPanasonic()
+        /** NVIDIA Shield (Android TV 11): the system starts tvlauncher by name on Home, so the stock home flashed up for about a second before the watch brought couch-tv back. */
+        private fun isNvidia() = Build.MANUFACTURER.equals("NVIDIA", ignoreCase = true)
+        private fun catchesHomeKey() = isXiaomi() || isKtc() || isSony() || isNokiaMy() || isSkyworth() || isHisense() || isPanasonic() || isNvidia()
         const val GOOGLE_TV_HOME = "com.google.android.apps.tv.launcherx"
         const val ANDROID_TV_HOME = "com.google.android.tvlauncher"
         /** Google's older Leanback launcher (Android TV 7 and 8, e.g. a Sony Bravia on Android 7.0). */

@@ -543,7 +543,7 @@
   // rows without activating the focused app.
   function idlePhotoAllowed() {
     return IDLE_PHOTO_SECONDS > 0 && !kidsOn() && !document.hidden && !screenOffActive && !expanded && !lift &&
-      ["grid", "shelf", "people", "quick", "np"].indexOf(zone) >= 0;
+      ["grid", "shelf", "live", "people", "quick", "np"].indexOf(zone) >= 0;
   }
   function resetIdlePhoto() {
     clearTimeout(idlePhotoTimer);
@@ -558,7 +558,56 @@
       document.documentElement.classList.add("idle-photo");
     }, IDLE_PHOTO_SECONDS * 1000);
   }
+  // ---- Aerial screensaver (home.aerials.saver_minutes, 5 by default) ----
+  // After a few minutes on the home with no remote press, everything but the clip fades away: no clock,
+  // rows or dock standing still on an OLED for hours, only the aerial footage full screen, with the time
+  // and the place small in a corner that moves a little every minute. The first press only wakes the home.
+  // (A playing clip holds the screen on, so the TV's own screensaver never comes; smart_idle's screen off
+  // or TV off is the later step.)
+  var SAVER = { timer: null, active: false, shift: null, pos: 0 };
+  function saverMinutes() { var a = HOME.aerials; var m = a && typeof a.saver_minutes === "number" ? a.saver_minutes : 5; return m > 0 ? m : 0; }
+  function saverAllowed() {
+    var root = document.documentElement;
+    return saverMinutes() > 0 && root.classList.contains("aerial-mode") && root.classList.contains("aerial-clip") && !kidsOn() &&
+      !document.hidden && !screenOffActive && !idleAmbientActive && !expanded && !lift &&
+      ["grid", "shelf", "live", "people", "quick", "np"].indexOf(zone) >= 0;
+  }
+  function saverTag() {
+    var tEl = $("aerial-saver-time"), pEl = $("aerial-saver-place"), tag = $("aerial-saver-tag");
+    if (!tag) return;
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    var c24 = typeof CouchDesign !== "undefined" && CouchDesign.clock24 ? CouchDesign.clock24(CLOCK24) : CLOCK24;
+    if (tEl) tEl.textContent = (c24 ? (h < 10 ? "0" : "") + h : (h % 12 || 12)) + ":" + (m < 10 ? "0" : "") + m;
+    if (pEl) pEl.textContent = AER.native ? (AER.nativeTitle || "") : AER.cur ? AER.cur.clip.title : "";
+    // four corners in turn, a step each minute: nothing stays on the same pixels
+    tag.setAttribute("data-pos", String(SAVER.pos % 4));
+  }
+  function saverOn() {
+    SAVER.timer = null;
+    // a menu, Home settings or an app was up when it was due: look again in a minute
+    if (!saverAllowed()) { if (saverMinutes() > 0) SAVER.timer = setTimeout(saverOn, 60000); return; }
+    SAVER.active = true;
+    SAVER.pos = Math.floor(Math.random() * 4);
+    saverTag();
+    document.documentElement.classList.add("aerial-saver");
+    if (AER.native) try { TV.aerialFrostFade(0, 2500); } catch (e) {}
+    clearInterval(SAVER.shift);
+    SAVER.shift = setInterval(function () { SAVER.pos++; saverTag(); }, 60000);
+  }
+  function resetAerialSaver() {
+    clearTimeout(SAVER.timer);
+    clearInterval(SAVER.shift);
+    SAVER.timer = SAVER.shift = null;
+    if (SAVER.active && AER.native) try { TV.aerialFrostFade(1, 0); } catch (e) {}
+    SAVER.active = false;
+    document.documentElement.classList.remove("aerial-saver");
+    if (saverMinutes() > 0) SAVER.timer = setTimeout(saverOn, saverMinutes() * 60000);
+  }
   function idlePhotoInput(e) {
+    // the aerial screensaver: the first press only wakes the home
+    var saverWas = SAVER.active;
+    resetAerialSaver();
+    if (saverWas && e) { e.preventDefault(); e.stopPropagation(); paintFocus(); return true; }
     // a dialog or screen that came forward while the rows were hidden gets its key straight away
     var wakeOnly = idlePhotoActive && idlePhotoAllowed();
     resetIdlePhoto();
@@ -1275,6 +1324,14 @@
   var DATE_BARS = false;   // home.date_bars: thin vertical bars between the day, the place and the weather
   // Lighter home: ask for the 640 px size of a Keep watching picture, not the 1440 px one (a card is about 500 px wide)
   function slim(u) { return LIGHTER && typeof u === "string" ? u.replace("/s1440/", "/s640/") : u; }
+  // A Keep watching picture from the app's art route at the width it is drawn at, twice over (MainActivity.artShrunk):
+  // a 168 px thumbnail from a 352 px picture looks the same as from a 640 px one, and the TV decodes a third of the
+  // pixels each time the home comes back from an app (the WebView drops its decoded pictures while hidden). The
+  // Spotify row's full-card picture (520 px) keeps the default size.
+  function artFor(u, w) {
+    if (typeof u !== "string" || u.indexOf("//tvos.invalid/art/") < 0 || document.documentElement.classList.contains("spotify-row")) return u;
+    return u + (u.indexOf("?") < 0 ? "?" : "&") + "w=" + w;
+  }
   // A Keep watching picture that does not load is asked for again a little later, up to six times
   // (about a minute and a quarter), instead of staying broken until the row is drawn again (#274):
   // just after a TV restart the home is up before the Wi-Fi and the apps' picture providers are.
@@ -1302,7 +1359,7 @@
     setTimeout(function () {
       // the row was drawn again meanwhile, with a new picture (not isConnected: Chrome 53, webOS 4, lacks it)
       if (!document.documentElement.contains(img)) return;
-      if (src.indexOf("//tvos.invalid/art/") >= 0) img.src = src + "?r=" + (n + 1);
+      if (src.indexOf("//tvos.invalid/art/") >= 0) img.src = src + (src.indexOf("?") < 0 ? "?" : "&") + "r=" + (n + 1);
       else { img.removeAttribute("src"); img.src = src; }
     }, ART_RETRY_MS[n]);
   };
@@ -2346,9 +2403,423 @@
   // home is not on screen (the launcher calls tv.pause, and the page's own visibility).
   var vidTimer = null;
   function greenTv() { return !!(window.CouchVideo && CouchVideo.greenMarked && CouchVideo.greenMarked()); }
+
+  // ---------------- Aerial backgrounds (home.aerials, Aerials.kt) ----------------
+  // The household's own aerial clips from a folder on the TV, played in place of the photos: a shuffled
+  // run of the day clips by day and the night ones (Night, Aurora) by night, each to its end, the next
+  // fading in over the last for three seconds on the second player. Only one player holds the TV's
+  // decoder except during that fade. Stops while the home is away, like the single clip above.
+  var AER = { list: null, cfg: null, cur: null, next: null, queue: [], capTimer: null, failed: 0, resumeAt: 0, fading: false };
+  function aerialCfg() { var a = HOME.aerials; return a && typeof a === "object" && a.enabled !== false && TV && TV.aerials && !LOOP ? a : null; }
+  function aerialNight() {
+    var c = AER.cfg || {}, h = new Date().getHours(), from = c.night_from == null ? 19 : c.night_from, to = c.day_from == null ? 6 : c.day_from;
+    return from > to ? (h >= from || h < to) : (h >= from && h < to);
+  }
+  function aerialPick() {
+    var night = aerialNight(), list = AER.list || [];
+    var pool = list.filter(function (c) { return !!c.night === night; });
+    if (!pool.length) pool = list;   // no clip for this time of day: any
+    if (!AER.queue.length || AER.queue.night !== night) {
+      AER.queue = pool.slice();
+      for (var i = AER.queue.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t2 = AER.queue[i]; AER.queue[i] = AER.queue[j]; AER.queue[j] = t2; }
+      AER.queue.night = night;
+      // never the same clip twice in a row across a reshuffle
+      if (AER.cur && AER.queue.length > 1 && AER.queue[0].name === AER.cur.clip.name) AER.queue.push(AER.queue.shift());
+    }
+    return AER.queue.shift();
+  }
+  function aerialEls() { return [$("aerial-a"), $("aerial-b")]; }
+  function aerialCaption(title) {
+    var cap = $("aerial-cap");
+    if (!cap || (AER.cfg && AER.cfg.caption === false)) return;
+    clearTimeout(AER.capTimer);
+    cap.textContent = title;
+    cap.classList.add("on");
+    AER.capTimer = setTimeout(function () { cap.classList.remove("on"); }, 9000);
+  }
+  // let a player go of its clip and the decoder
+  function aerialFree(v) {
+    if (!v) return;
+    if (AER.parked && AER.parked.v === v) AER.parked = null;
+    aerialPark(v);
+    v.removeAttribute("src");
+    try { v.load(); } catch (e) {}
+  }
+  // Off screen and paused, but the clip stays open in the player: coming back from an app it only seeks and plays
+  // (a few hundred ms) instead of opening the file afresh, which read its index from the far end of a 400 MB file
+  // and set up the demuxer again (a second or more on a Shield before the decoder even started). Android lets go
+  // of the decoder itself while the home is away.
+  function aerialPark(v) {
+    v.onplaying = v.onerror = v.ontimeupdate = v.onended = v.onloadedmetadata = null;
+    v.classList.remove("on", "quick");
+    // Gone at once, not faded: a player let go of mid fade kept drawing its decoder's memory, which the app
+    // opening next had already reused (Stremio's grey launch screen and logo showed behind the home).
+    v.style.visibility = "hidden";
+    v.pause();
+  }
+  // The next clip, the way Apple TV changes aerials: the one playing fades to black (1.5 s), lets go of the
+  // decoder, and only then the next one starts and fades in. One 4K clip decoded at a time: two at once for
+  // a crossfade froze the home on a Shield, and holding the last frame as a picture does not work there
+  // (a frame copied out of a hardware HEVC clip comes back flat grey).
+  var AER_FADE_MS = 1500;
+  function aerialPlay() {
+    var old = AER.cur;
+    if (old && old.v.getAttribute("src") && old.v.classList.contains("on")) {
+      if (AER.fading) return;
+      AER.fading = true;
+      old.v.classList.remove("on");
+      setTimeout(function () { AER.fading = false; aerialFree(old.v); if (AER.cur === old) aerialStartNext(); }, AER_FADE_MS);
+      return;
+    }
+    aerialStartNext();
+  }
+  // The still of a clip's first frame (AerialServer, poster/<clip>), loaded as the clip is picked so it is ready
+  // to show the moment the clip is let go. AER.still: the clip whose still is loaded.
+  function aerialStillLoad(clip) {
+    var img = $("aerial-poster");
+    if (!img || !AER.base) return;
+    if (AER.stillWant === clip.name) return;
+    AER.stillWant = clip.name;
+    // a different clip's still on screen stays until this one is ready (the clip after a clip change)
+    img.onload = function () { if (AER.stillWant === clip.name) AER.still = clip.name; };
+    img.onerror = function () { if (AER.stillWant === clip.name) AER.still = ""; };
+    if (!document.documentElement.classList.contains("aerial-still")) AER.still = "";
+    img.src = AER.base + "poster/" + encodeURIComponent(clip.name);
+    // the time of that frame (a key frame near 10 s in), where the clip goes on from after an app
+    AER.stillAt = AER.stillAt || {};
+    if (AER.frameName === clip.name) { delete AER.stillAt[clip.name]; AER.frameName = null; }   // was the frame it froze on (aerialLeaveOnFrame)
+    if (!(clip.name in AER.stillAt)) try {
+      var x = new XMLHttpRequest();
+      x.open("GET", AER.base + "stillat/" + encodeURIComponent(clip.name));
+      x.onload = function () { var t = parseFloat(x.responseText); if (t >= 0) AER.stillAt[clip.name] = t; };
+      x.send();
+    } catch (e) {}
+  }
+  // An app opened some other way (voice search, the Shield's own menus): once the home is hidden the clip lets
+  // go the same way, so coming back is the still and the clip again, not a stale player.
+  document.addEventListener("visibilitychange", function () {
+    // back with the frame never handed over (aerialFrameLeft): the clip lets go and goes on as after any app
+    if (!document.hidden) { if (AER.leaving) { AER.leaving = null; if (AER.cur && AER.cur.v.getAttribute("src")) { aerialRelease(); startVideo(); } } return; }
+    if (!AER.cfg || !(AER.cur && AER.cur.v.getAttribute("src") || AER.next)) return;
+    // Android is handing over the frame the clip was on (aerialFrameLeft): the clip is let go then. (No timer here
+    // for a hand-over that never comes: the page's timers stop while it is hidden.)
+    if (AER.leaving) return;
+    aerialRelease();
+  });
+  function aerialStartNext() {
+    var clip = aerialPick();
+    if (!clip) return;
+    var els = aerialEls(), root = document.documentElement;
+    // the clip parked on the way out to an app (aerialRelease) goes on in its own player; any other is let go
+    var parked = AER.parked; AER.parked = null;
+    var reuse = parked && parked.name === clip.name && parked.v.getAttribute("src") && !parked.v.error ? parked.v : null;
+    if (parked && !reuse) aerialFree(parked.v);
+    var v = reuse || (AER.cur && AER.cur.v === els[0] ? els[1] : els[0]);
+    if (!reuse) aerialFree(v);
+    var at = AER.resumeAt || 0; AER.resumeAt = 0;
+    AER.next = { v: v, clip: clip, at: at };
+    aerialStillLoad(clip);
+    // Shown only once the clip has a real frame on screen: "playing" comes before the first decoded frame
+    // reaches the screen, and in between the empty video showed flat grey (seen on a Shield at every clip
+    // start and on the way back from an app). Until then the black cover stays.
+    var revealed = false;
+    v.onplaying = function () {
+      if (!AER.next || AER.next.v !== v || revealed) return;
+      var go = function () { if (revealed) return; revealed = true; aerialReveal(v, clip); };
+      // The first frames handed over are not yet the picture: on a Shield the clip's layer showed flat grey for
+      // its first few, and a fade started on the first one faded in grey (a flash). Six real frames in, the
+      // picture is there.
+      if (v.requestVideoFrameCallback) {
+        // ...and only once they come steadily: the first ones arrive in bursts while the GPU makes room for
+        // the clip's frames (one stall of 190 ms seen on a Shield), and a fade started then stuttered.
+        var first = -1, times = [];
+        var seen = function (now, md) {
+          if (revealed) return;
+          var n = md && md.presentedFrames || 0;
+          if (first < 0) first = n;
+          times.push(now); if (times.length > 3) times.shift();
+          var steady = times.length === 3 && times.every(function (t, i) { return !i || t - times[i - 1] < 70; });
+          if (n - first >= (AER.quick ? 2 : 6) && steady) requestAnimationFrame(go);
+          else v.requestVideoFrameCallback(seen);
+        };
+        v.requestVideoFrameCallback(seen);
+      }
+      setTimeout(go, 2500);   // a TV without the frame callback, or one that never calls it
+    };
+    function aerialReveal(v, clip) {
+      if (!AER.next || AER.next.v !== v) return;
+      var root = document.documentElement;
+      AER.failed = 0;
+      AER.cur = AER.next; AER.next = null;
+      v.classList.toggle("quick", !!AER.quick); AER.quick = false;   // over its own still: a short fade
+      root.classList.add("has-video", "aerial-seen", "aerial-clip");
+      clearTimeout(AER.stillT);
+      AER.stillT = setTimeout(function () { if (AER.cur && AER.cur.v === v) root.classList.remove("aerial-still"); v.classList.remove("quick"); }, 5000);
+      v.classList.add("on");
+      // back from an app: Android's copy of the home over the page goes as the clip fades in (MainActivity.aerialShown)
+      try { if (TV && TV.aerialShown) TV.aerialShown(); } catch (e) {}
+      frostStart();
+      if (!SAVER.timer && !SAVER.active) resetAerialSaver();   // the screensaver countdown starts with the first clip
+      if (SAVER.active) saverTag();   // a new clip under the screensaver: its place in the corner
+      aerialCaption(clip.title);
+    }
+    v.onerror = function () {
+      clearTimeout(AER.reuseT);
+      aerialFree(v); AER.next = null;
+      // a parked clip that will not go on is opened afresh, from the same frame
+      if (reuse) { AER.queue.unshift(clip); AER.resumeAt = at; aerialStartNext(); return; }
+      // a clip that will not play is skipped; after five in a row the photos come back
+      if (++AER.failed < 5) aerialStartNext(); else if (!AER.cur) aerialStop();
+    };
+    // 1.7 s before the end the clip fades to black, and the next one starts once it is dark (aerialPlay)
+    v.ontimeupdate = function () {
+      if (AER.cur && AER.cur.v === v && !AER.next && !AER.fading && v.duration && v.duration - v.currentTime < 1.7) aerialPlay();
+    };
+    v.onended = function () { if (AER.cur && AER.cur.v === v && !AER.next && !AER.fading) aerialPlay(); };
+    // back from an app: on from where the clip was (if it is not nearly over)
+    // back from an app: the player opens the clip at the still's frame (#t=), rather than loading from the start
+    // and seeking after (a second or more of 4K decoding on a Shield)
+    v.onloadedmetadata = null;
+    AER.quick = at > 0;
+    v.style.visibility = "";
+    clearTimeout(AER.reuseT);
+    if (reuse) {
+      // the parked clip: back to the still's frame (a key frame, so the seek decodes from there) and on
+      try { v.currentTime = at; } catch (e) {}
+      // a player that does not get going again (its pipeline gone while the home was away) is opened afresh. Not too
+      // soon: on the way back the TV is busy drawing the home again, and a slow start reopened from scratch was slower
+      // still (3 s, seen once in 18 returns on a Shield with a 1.5 s limit); an error reopens it at once (onerror).
+      AER.reuseT = setTimeout(function () { if (AER.next && AER.next.v === v && !revealed && v.readyState < 3) v.onerror(); }, 4000);
+    } else v.src = AER.base + encodeURIComponent(clip.name) + (at > 0 ? "#t=" + at.toFixed(3) : "");
+    var p = v.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+  function aerialStart() {
+    var c = aerialCfg();
+    if (!c) return false;
+    AER.cfg = c;
+    // Played natively (below): Android reads the clip folder itself, on its own thread. Listing it here as well
+    // held the page's start for 150 ms on a Shield (24 clips on shared storage, the first look after a restart);
+    // a folder with no clips makes the native side fail, and the page then lists it for its own players.
+    if (AER.native == null) try { AER.native = !!(TV && TV.aerialNative && TV.aerialNative()); } catch (e) { AER.native = false; }
+    if (!AER.native) {
+      if (!AER.list) {
+        try { AER.list = JSON.parse(TV.aerials()) || []; } catch (e) { AER.list = []; }
+        // the app's own little server on this TV (AerialServer.kt), which the video player reads reliably
+        try { AER.base = TV.aerialBase ? TV.aerialBase() : ""; } catch (e) { AER.base = ""; }
+      }
+      if (!AER.list.length || !AER.base) return false;   // no clips, or the app's little server could not start: the photos stay
+    }
+    var root = document.documentElement;
+    // hold the plain night scene (centred clock, white date) under the clips
+    if (!root.classList.contains("aerial-mode") && NIGHT && !LOOP) {
+      var ni = SCENES.map(function (x) { return x.id; }).indexOf("night");
+      if (ni >= 0 && ni !== scene) showScene(ni);
+    }
+    root.classList.add("aerial-mode");
+    root.style.setProperty("--aerial-dim", String(typeof c.dim === "number" ? c.dim : 0.18));
+    // Played natively under the page (AerialLayer.kt): the page is see-through over the clip and only draws when
+    // something on it changes, instead of compositing the whole home for every frame of the clip (80% of a core on
+    // a Shield). The page sends the glass panels' outlines for the frost; Android fades, pauses and resumes the clip.
+    if (AER.native) {
+      root.classList.add("native-aerial", "has-video", "aerial-seen", "aerial-clip");
+      try { TV.aerialNativeStart(JSON.stringify({ night_from: c.night_from, day_from: c.day_from })); } catch (e) {}
+      if (!screenOffActive) try { TV.aerialNativeHold("dark", false); } catch (e) {}
+      frostStart();
+      return true;
+    }
+    // back from an app: the clip that was playing goes on from where it stopped
+    if (AER.cur && AER.cur.v.getAttribute("src")) { var p = AER.cur.v.play(); if (p && p.catch) p.catch(function () {}); frostStart(); return true; }
+    if (AER.cur && AER.cur.resume) {
+      // back from an app: the clip starts again a moment after the home is drawn, over the held frame, so
+      // loading and seeking a 4K clip does not land on the same frames as the way back in
+      var r = AER.cur.resume; AER.cur = null; AER.queue.unshift(r.clip); AER.resumeAt = r.at;
+      clearTimeout(AER.resumeT);
+      AER.resumeT = setTimeout(function () { AER.resumeT = 0; if (!document.hidden && !AER.next && !AER.cur) aerialStartNext(); }, 0);
+      return true;
+    }
+    if (AER.resumeT) return true;   // already on its way
+    if (!AER.next && !AER.firstT) { if (!AER.begun) { AER.begun = true; aerialFirst(); } else aerialStartNext(); }
+    return true;
+  }
+  // The first clip after the home starts: its still at once, the clip itself once the home has drawn and
+  // warmed up (warmUp, 4 s). Started with the page, the clip's fade landed on the home's first paint (two
+  // seconds of drawing on a Shield) and the clip popped in after a 1.6 s freeze, over black.
+  function aerialFirst() {
+    var clip = aerialPick();
+    if (!clip) return;
+    AER.queue.unshift(clip);   // it is the one that plays
+    aerialStillLoad(clip);
+    var root = document.documentElement, img = $("aerial-poster");
+    var show = function () {
+      if (AER.still !== clip.name || AER.cur || AER.next) return;
+      root.classList.add("aerial-still-in");
+      void img.offsetWidth;   // the fade starts from the poster at 0
+      root.classList.add("has-video", "aerial-seen", "aerial-still");
+      frostStart();
+      setTimeout(function () { root.classList.remove("aerial-still-in"); }, 1000);
+    };
+    if (img) img.addEventListener("load", function () { setTimeout(show, 0); }, { once: true });
+    AER.firstT = setTimeout(function () {
+      AER.firstT = 0;
+      if (document.hidden || AER.cur || AER.next) return;
+      // from the still's frame when it is on screen, else from the start
+      if (root.classList.contains("aerial-still") && AER.stillAt && AER.stillAt[clip.name] > 0) AER.resumeAt = AER.stillAt[clip.name];
+      aerialStartNext();
+    }, 5500);
+  }
+  // the home went away: both players let go of the decoder, remembering where the clip was
+  function aerialRelease(frameAt) {
+    // native: Android pauses the clip while the home is away; only a dark screen holds it here
+    if (AER.native) { if (screenOffActive) try { TV.aerialNativeHold("dark", true); } catch (e) {} return; }
+    if (AER.resumeT) { clearTimeout(AER.resumeT); AER.resumeT = 0; }
+    if (!AER.cur && !AER.next) return;
+    // Back from an app the same clip goes on from AER.stillAt, the frame its still shows meanwhile, so the
+    // clip fades in over the same picture (where it was would take a fresh 4K decode to show as a still).
+    // A clip still on its way in (AER.next: the home back for a moment and away again, as Android TV's Settings
+    // does on the way in, pausing the home, resuming it and pausing it again within 200 ms) is the one kept: let
+    // go, it came back as another clip, faded in from black.
+    var keep = AER.cur ? { clip: AER.cur.clip, at: AER.stillAt[AER.cur.clip.name] || 0 }
+      : AER.next ? { clip: AER.next.clip, at: AER.next.at || AER.stillAt[AER.next.clip.name] || 0 } : null;
+    // that clip's player is parked, its file kept open (aerialPark); the other lets go of everything
+    var els = aerialEls(), park = null;
+    if (keep && AER.cur && !AER.cur.resume && AER.cur.v && AER.cur.v.getAttribute("src")) park = AER.cur.v;
+    else if (keep && !AER.cur && AER.next.v.getAttribute("src")) park = AER.next.v;
+    else if (keep && AER.parked && AER.parked.name === keep.clip.name) park = AER.parked.v;
+    els.forEach(function (v) { if (v === park) aerialPark(v); else aerialFree(v); });
+    AER.parked = park ? { v: park, name: keep.clip.name } : null;
+    AER.fading = false;
+    var still = !!(keep && AER.still === keep.clip.name);
+    // over the still the glass stays as it is (the same picture under it); over black it goes
+    if (still) { if (FROST.raf) cancelAnimationFrame(FROST.raf); FROST.raf = 0; } else frostStop();
+    AER.next = null;
+    AER.cur = keep ? { v: park === els[0] ? els[1] : els[0], clip: keep.clip, resume: keep } : null;
+    // The home keeps its video look (has-video: the clock, the glass, the scrim) all the while the aerials are on,
+    // a clip on screen or not: switching it off while an app was in front had everything change on the way back
+    // (a flash), and woke frost.js to bake the glass from the hidden photo (a 229 ms stall). Only aerial-clip,
+    // whether a clip is showing, goes: black is under the home until the next one is in.
+    document.documentElement.classList.remove("aerial-clip");
+    // the clip's first frame as a still in its place; it starts from that frame again when the home is back
+    clearTimeout(AER.stillT);
+    if (still) {
+      document.documentElement.classList.add("aerial-still");
+      try {
+        // the frame the clip was on is with Android already (aerialFrameLeft); else the clip's 10 s still
+        if (frameAt == null && TV && TV.aerialStill) TV.aerialStill(keep.clip.name);
+      } catch (e) {}
+    }
+    else { document.documentElement.classList.remove("aerial-still"); try { if (TV && TV.aerialStill) TV.aerialStill(""); } catch (e) {} }
+    var cap = $("aerial-cap"); if (cap) cap.classList.remove("on");
+  }
+  // The frost over the aerials: one layer that blurs the clip, cut to the outline of every glass panel
+  // (the cards, the dock, the people, the buttons) with a single clip-path. Each panel blurring the clip
+  // for itself, about ten blurs a frame, dropped frames on a Shield (45 fps, 400 missed deadlines in 30 s);
+  // one shaped layer holds 60 fps like no blur at all. The outline follows the panels every frame while
+  // the clip plays, so a card growing on focus or a row sliding along stays frosted exactly.
+  var FROST = { raf: 0, last: "", until: 0, els: null, radius: null };
+  var FROST_SEL = ".ncard, .grid, .people, .qbtn";
+  function frostRect(b, r) {
+    var x = Math.round(b.left), y = Math.round(b.top), w = Math.round(b.width), h = Math.round(b.height);
+    r = Math.min(r, w / 2, h / 2);
+    return "M" + (x + r) + " " + y + "H" + (x + w - r) + "A" + r + " " + r + " 0 0 1 " + (x + w) + " " + (y + r) + "V" + (y + h - r) +
+      "A" + r + " " + r + " 0 0 1 " + (x + w - r) + " " + (y + h) + "H" + (x + r) + "A" + r + " " + r + " 0 0 1 " + x + " " + (y + h - r) +
+      "V" + (y + r) + "A" + r + " " + r + " 0 0 1 " + (x + r) + " " + y + "Z";
+  }
+  // The outline only changes while something moves (a card growing on focus, a row sliding, a row drawn
+  // again), so it is worked out for a short while after each of those and the loop sleeps otherwise:
+  // measuring every panel every frame forced the page's layout mid animation and cost frames while
+  // scrolling. The panel list and their corner radii are kept until a row is drawn again.
+  function frostTick() {
+    var f = $("aerial-frost"), root = document.documentElement;
+    if (!f || !root.classList.contains("aerial-mode") || !root.classList.contains("has-video") || document.hidden) { FROST.raf = 0; return; }
+    if (!FROST.els) { FROST.els = Array.prototype.slice.call(document.querySelectorAll(FROST_SEL)); FROST.radius = []; }
+    var p = "", W = innerWidth, H = innerHeight, cl = root.classList, dpr = window.devicePixelRatio || 1;
+    FROST.rects = [];
+    // the states that fade the rows out (a menu, the gear, an app being moved): their cards go unfrosted
+    var rowsOff = cl.contains("gearing") || cl.contains("apping") || cl.contains("lifting") || cl.contains("hinting") || cl.contains("dock-down");
+    for (var i = 0; i < FROST.els.length; i++) {
+      var el = FROST.els[i];
+      if (!el.isConnected) continue;
+      if (rowsOff && el.closest(".shelf")) continue;
+      var b = el.getBoundingClientRect();
+      // a card scrolled out of its row is cut off by the row (.shelf-clip): so is its glass (a sliver of glass
+      // showed at the left edge once Keep watching had scrolled)
+      if (el.__fclip === undefined) el.__fclip = el.closest(".shelf-clip") || null;
+      if (el.__fclip) {
+        var c = el.__fclip.getBoundingClientRect(), l = Math.max(b.left, c.left), r = Math.min(b.right, c.right);
+        if (r - l < 2) continue;
+        if (l !== b.left || r !== b.right) b = { left: l, right: r, top: b.top, bottom: b.bottom, width: r - l, height: b.height };
+      }
+      if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > H || b.right < 0 || b.left > W) continue;
+      if (FROST.radius[i] == null) FROST.radius[i] = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+      if (AER.native) FROST.rects.push(Math.round(b.left * dpr) + "," + Math.round(b.top * dpr) + "," + Math.round(b.width * dpr) + "," +
+        Math.round(b.height * dpr) + "," + Math.round(Math.min(FROST.radius[i], b.width / 2, b.height / 2) * dpr));
+      else p += frostRect(b, FROST.radius[i]);
+    }
+    if (AER.native) p = FROST.rects.join(";");
+    if (p !== FROST.last) {
+      FROST.last = p;
+      if (AER.native) { try { TV.aerialFrost(p); } catch (e) {} }
+      else f.style.clipPath = p ? "path('" + p + "')" : "inset(100%)";
+    }
+    FROST.raf = performance.now() < FROST.until ? requestAnimationFrame(frostTick) : 0;
+  }
+  // follow the panels for the next 0.7 s (a focus move, a slide, a fade): longer than any of their transitions
+  function frostNudge(rebuilt) {
+    if (rebuilt) FROST.els = null;
+    FROST.until = performance.now() + 700;
+    // The native glass starts measuring a frame later: measuring in the frame the key paints forced that
+    // frame's style and layout early and held the key's first frame back (the glass is a separate layer
+    // that keeps the last outline meanwhile, and the panels only start to move in that first frame).
+    if (!FROST.raf) FROST.raf = AER.native ? requestAnimationFrame(function () { FROST.raf = requestAnimationFrame(frostTick); }) : requestAnimationFrame(frostTick);
+  }
+  function frostStart() { frostNudge(true); }
+  function frostStop() {
+    if (FROST.raf) cancelAnimationFrame(FROST.raf);
+    FROST.raf = 0; FROST.last = ""; FROST.els = null;
+    if (AER.native) try { TV.aerialFrost(""); } catch (e) {}
+    var f = $("aerial-frost"); if (f) f.style.clipPath = "inset(100%)";
+  }
+
+  function aerialStop() {
+    if (AER.native) return;   // the native layer stops itself (and says so: tv.aerialNativeFailed)
+    clearTimeout(AER.firstT); AER.firstT = 0;
+    frostStop();
+    AER.fading = false;
+    aerialEls().forEach(aerialFree);
+    AER.cur = AER.next = AER.parked = null;
+    document.documentElement.classList.remove("aerial-mode", "has-video", "aerial-seen", "aerial-clip", "aerial-still");
+  }
+
+  // ---------------- Warm up (the first move after a start) ----------------
+  // The first press after the home starts paid for everything done for the first time: the moving and
+  // painting code compiled, the frost's panels measured, the focused card's textures made (a trace on a
+  // Shield: 62 ms for the key, 46 + 35 ms for the frame after it, 43 ms of GPU textures; the second press,
+  // 14 ms). A few seconds after the start, while nobody is pressing anything, each row the remote can be
+  // in is focused and a step taken there and back, all in one go before the screen is drawn, so nothing is
+  // seen to move; the focus ends exactly where it was. Never while someone is using the remote.
+  var warmedUp = false;
+  function warmUp() {
+    if (warmedUp || document.hidden || Date.now() - lastKeyAt < 3000) { if (!warmedUp) setTimeout(warmUp, 2000); return; }
+    if (["grid", "shelf", "live", "people", "quick", "np"].indexOf(zone) < 0 || expanded || lift) { setTimeout(warmUp, 2000); return; }
+    warmedUp = true;
+    var keep = { zone: zone, s: s, g: g, li: li, pi: pi, qi: qi, touched: touched };
+    try {
+      ["live", "shelf", "grid"].forEach(function (z) {
+        if ((z === "live" && !liveEls.length) || (z === "shelf" && !shelfEls.length) || (z === "grid" && !gridEls.length)) return;
+        zone = z; s = 0; g = 0; li = 0;
+        paintFocus();
+        move(1, 0); move(-1, 0);
+      });
+    } catch (e) {}
+    zone = keep.zone; s = keep.s; g = keep.g; li = keep.li; pi = keep.pi; qi = keep.qi; touched = keep.touched;
+    paintFocus();
+  }
+
   function startVideo() {
     var v = $("bgvid"), root = document.documentElement;
     if (LOOP) loopResume();
+    if (aerialStart()) return;   // aerial backgrounds win over a single clip
     if (!VIDEO_ON) return;
     if (greenTv()) { stopVideo(); return; }   // this TV showed a clip as green this week: the photo (g33)
     if (v.getAttribute("src") !== VIDEO_URL) {
@@ -2379,8 +2850,9 @@
   // of the decoder while the home is away, and the photo shows again until the clip really plays.
   function releaseBgVideo() {
     var v = $("bgvid");
+    aerialRelease();
     clearTimeout(vidTimer);
-    document.documentElement.classList.remove("has-video");
+    if (!AER.cfg) document.documentElement.classList.remove("has-video");   // the aerials keep theirs (aerialRelease)
     if (!v.getAttribute("src")) return;
     v.pause();
     v.removeAttribute("src");
@@ -2513,6 +2985,10 @@
     }, 2000);
     clearTimeout(preReadyTimer);
     preReadyTimer = setTimeout(function () {
+      // Under the aerials the scenes do not take turns (sceneMayChange) and their photos are hidden: readying the next
+      // one only fetched and decoded a hidden photo and cut-out (340 ms of decoding), and with the page's timers held
+      // while an app was in front, it landed on the way back, just as the clip was starting again.
+      if (document.documentElement.classList.contains("aerial-mode")) return;
       var next = nextFrom(scene);
       if (SUN_SYNC) { var idx = SCENES.map(function (x) { return x.id; }).indexOf(sunTargetScene()); if (idx >= 0) next = idx; }
       if (next !== scene) readyScene(next);
@@ -2800,6 +3276,9 @@
   // and the clock tick (sun_sync) both ask again on their next turn.
   var sceneHeldSince = 0;
   function sceneMayChange() {
+    // Aerial backgrounds: one scene holds while the clips play, so the clock and date keep the layout
+    // made for the video instead of each photo's own (the fog scene's dark date, its left-hand clock)
+    if (document.documentElement.classList.contains("aerial-mode")) return false;
     var now = Date.now();
     if (now - lastKeyAt < 4000) {
       sceneHeldSince = sceneHeldSince || now;
@@ -3958,7 +4437,7 @@
           lastTrackKey = trackKey;
           ambientDismissed = false;
           // only take the screen from the home itself: never from Home settings, a menu or a pop-up
-          if ((zone === "grid" || zone === "shelf" || zone === "np") && !kidsOn()) {
+          if ((zone === "grid" || zone === "shelf" || zone === "live" || zone === "np") && !kidsOn()) {
             ambientOpen = true;
             zone = "ambient";
             ambI = 1;
@@ -4202,7 +4681,7 @@
     if (!devDue()) return;
     var asked = parseInt(kept("tvhome.devmode.asked"), 10) || 0;
     if (Date.now() - asked < 24 * 3600 * 1000) return;
-    if (zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") return;
+    if (zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") return;
     askKind = "dev";
     ai = 0;
     zone = "updask";
@@ -4421,11 +4900,13 @@
         overlay.classList.add("active");
       }
       try { if (TV && TV.setScreenOff) TV.setScreenOff(true); } catch (e) {}
+      aerialRelease();   // a black screen decodes no aerial clip
     } else {
       if (overlay) overlay.classList.remove("active");
       try { if (TV && TV.setScreenOff) TV.setScreenOff(false); } catch (e) {}
       paintFocus();
       clock();   // the clock rested in the dark
+      if (AER.cfg) startVideo();   // the aerials go on where they were
     }
     sceneVideos(!screenOffActive);
     ambientSync();    // nor rain or snow on a black screen
@@ -4483,6 +4964,12 @@
       ov.classList.remove("active");
     }
     sceneVideos(!idleAmbientActive);   // no clip decoding behind the ambient clock
+    // nor the native aerial clip: held once the black has faded in over it (0.8 s), back at once on waking
+    if (AER.native) {
+      clearTimeout(AER.ambientT);
+      if (idleAmbientActive) AER.ambientT = setTimeout(function () { if (idleAmbientActive) try { TV.aerialNativeHold("ambient", true); } catch (e) {} }, 900);
+      else try { TV.aerialNativeHold("ambient", false); } catch (e) {}
+    }
     ambientSync();                     // nor rain or snow behind it
     designVideo("idle", idleAmbientActive);
     loopCover();   // nor the Loop look's
@@ -4498,8 +4985,66 @@
     if (done) openingT = setTimeout(function () { designVideo("opening", false); }, 4000);
     return done;
   }
-  function tvLaunch(pkg) { designVideo("opening", true); return videoOpening(TV.launch(pkg)); }
-  function tvWatchNext(id) { designVideo("opening", true); return videoOpening(TV.openWatchNext(id)); }
+  // An app is opening from the home: the aerial clip lets go first, while the page still draws, so the last
+  // frame the page leaves behind is the plain black cover. Coming back, Android shows that frame again for a
+  // moment before the page draws anew; with the clip still in it, it showed as flat grey (the clip's decoder
+  // gone). If nothing opens, the clip goes on (aerialStay).
+  function aerialLeave() {
+    if (!AER.cfg || AER.native) return;
+    // only the first clip's still on screen so far (aerialFirst): the copy laid over the home all the same
+    if (!(AER.cur || AER.next)) {
+      if (document.documentElement.classList.contains("aerial-still") && AER.still && TV && TV.aerialStill) try { TV.aerialStill(AER.still); TV.holdLaunch(120); } catch (e) {}
+      return;
+    }
+    var showing = document.documentElement.classList.contains("aerial-clip");
+    if (showing && aerialLeaveOnFrame()) return;
+    aerialRelease();
+    // the app starts a few frames later, once the page has drawn the black (MainActivity.launchHoldMs)
+    if (showing && TV && TV.holdLaunch) try { TV.holdLaunch(120); } catch (e) {}
+  }
+  // As an app opens over a playing clip, the clip pauses on the frame it is on and the app opens at once, over it
+  // (Android's picture of the home keeps that frame). Android then makes the copy of the home for the way back over
+  // the key frame the clip is on (MainActivity.copyUiThen) and the clip here lets go (tv.aerialFrameLeft). Swapping
+  // in the clip's 10 s still first, a different and often brighter picture, looked like a white flash and a frozen
+  // screen. Back from the app the clip goes on from that frame.
+  AER.leaveGen = 0;
+  function aerialLeaveOnFrame() {
+    var cur = AER.cur, v = cur && cur.v;
+    if (AER.leaving && Date.now() - AER.leaving.t < 3000) return true;   // asked again (openLive's fallback)
+    if (!cur || !v || AER.next || AER.fading || !AER.base || !TV || !TV.leaveOnFrame || !(v.currentTime > 0)) return false;
+    try { v.pause(); } catch (e) {}
+    try { TV.leaveOnFrame(cur.clip.name, v.currentTime); TV.holdLaunch(0); } catch (e) { try { v.play(); } catch (e2) {} return false; }
+    AER.leaving = { gen: ++AER.leaveGen, name: cur.clip.name, t: Date.now() };
+    return true;
+  }
+  // Android's copy of the home for the way back is on: the clip lets go, its frame the still in its place
+  // (at: its time; -1 no frame, the 10 s still; -2 the home is back already, the clip plays on)
+  function aerialFrameLeft(name, at) {
+    var l = AER.leaving;
+    AER.leaving = null;
+    if (!l || l.gen !== AER.leaveGen || !AER.cur || AER.cur.clip.name !== name) return;
+    if (at === -2) { if (AER.cur.v && AER.cur.v.paused && AER.cur.v.getAttribute("src")) try { AER.cur.v.play(); } catch (e) {} return; }
+    var img = $("aerial-poster");
+    if (!(at >= 0) || !img) { aerialRelease(); return; }
+    img.onload = img.onerror = null;
+    img.src = AER.base + "frame/" + encodeURIComponent(name) + "?t=" + at.toFixed(6);
+    // the clip is kept to go on from that frame (its picture is under Android's copy until it loads)
+    AER.stillWant = AER.still = name;
+    (AER.stillAt = AER.stillAt || {})[name] = at;
+    AER.frameName = name;
+    aerialRelease(at);
+  }
+  function aerialStay() {
+    if (AER.native) return;
+    AER.leaveGen++; AER.leaving = null;
+    if (TV && TV.holdLaunch) try { TV.holdLaunch(0); } catch (e) {}
+    if (TV && TV.leaveOnFrame) try { TV.leaveOnFrame("", 0); } catch (e) {}
+    // nothing opened: a clip paused for its frame (aerialLeaveOnFrame) plays on
+    if (AER.cur && AER.cur.v && AER.cur.v.getAttribute("src") && AER.cur.v.paused) try { AER.cur.v.play(); } catch (e) {}
+    if (AER.cfg && !document.hidden) setTimeout(function () { if (!document.hidden) startVideo(); }, 300);
+  }
+  function tvLaunch(pkg) { designVideo("opening", true); aerialLeave(); var ok = videoOpening(TV.launch(pkg)); if (!ok) aerialStay(); return ok; }
+  function tvWatchNext(id) { designVideo("opening", true); aerialLeave(); var ok = videoOpening(TV.openWatchNext(id)); if (!ok) aerialStay(); return ok; }
   function soundscapePlaying() {
     try { return !!(window.Soundscape && window.Soundscape.current && window.Soundscape.current() !== "off"); } catch (e) { return false; }
   }
@@ -4662,10 +5207,10 @@
       // a due reminder pops up only over the plain home, never over Settings, a menu or kids mode
       canAlert: function () {
         return NIGHT && !document.hidden && !lift && !expanded && !kidsOn() && !idleAmbientActive && !screenOffActive &&
-          ["grid", "shelf", "quick", "people"].indexOf(zone) >= 0;
+          ["grid", "shelf", "live", "quick", "people"].indexOf(zone) >= 0;
       },
       takeKeys: function () { remPrev = zone; zone = "remind"; clearFocus(); },
-      done: function () { zone = ["grid", "shelf", "quick", "people"].indexOf(remPrev) >= 0 ? remPrev : "grid"; paintFocus(); }
+      done: function () { zone = ["grid", "shelf", "live", "quick", "people"].indexOf(remPrev) >= 0 ? remPrev : "grid"; paintFocus(); }
     });
   }
   // Headphones: the TV's own Bluetooth screen. The launcher opens it itself, the on-TV app through
@@ -4954,8 +5499,19 @@
   function postersFit() { return NIGHT && !LOOP && !LOCAL_SPOTIFY && !(typeof CouchDesign !== "undefined" && CouchDesign.on()); }
   function nightPosters() { return postersFit() && KW_POSTER; }
 
-  function renderShelf() {
+  // Back from an app the outline stays on what was opened (tv.fromApp): a card that moved in its row (Keep watching
+  // puts what was just watched first; Live now sorts by viewers) is followed there. The next key press lets it go.
+  var OPENED = null;
+  function followOpened() {
+    var o = OPENED, i, n;
+    if (!o || zone !== o.zone) return;
+    if (o.zone === "shelf") { n = -1; for (i = 0; i < data.shows.length; i++) if (data.shows[i].id === o.id) { n = i; break; } if (n >= 0 && n !== s && n < shelfEls.length) { s = n; scrollShelf(); paintFocus(); } }
+    else if (o.zone === "live") { n = -1; for (i = 0; i < LIVE.length; i++) if (LIVE[i].login === o.login) { n = i; break; } if (n >= 0 && n !== li) { li = n; paintFocus(); } }
+  }
+  function renderShelf() { renderShelfCards(); followOpened(); }
+  function renderShelfCards() {
     var track = $("shelf");
+    if (document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // new cards: the frost finds them again
     document.documentElement.classList.toggle("kw-poster", nightPosters());
     data.shows = KW_ON ? visibleShows() : [];   // the whole row, or one app's cards while the remote follows it
     if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("shows", [who, data.shows.map(function (x) { return x.title + (x.progress || ""); })]);
@@ -5007,8 +5563,9 @@
       track.innerHTML = data.shows.map(function (it) {
         var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package, lg = appLogo(pkg);
         var ep = it.kind === "video" ? t("video_card") : it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
+        if (it.upnext) ep += " · Up next";
         return '<div class="tile ncard">' +
-          (art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '">' : '<span class="thumb none"></span>') +
+          (art ? '<img class="thumb" src="' + esc(artFor(art, 352)) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '">' : '<span class="thumb none"></span>') +
           '<div class="t"><div class="nap' + (lg ? " hasl" : "") + '">' + (lg ? lg.html : pkg && iconUrl(pkg) ? '<img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="remove">' : "") +
           (lg && lg.word ? "" : esc(it.app ? it.app.name : "")) + "</div><b>" + esc(it.title) + "</b>" + (ep ? "<i>" + esc(ep) + "</i>" : "") +
           (it.progress ? '<span class="nbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "") + "</div></div>";
@@ -5030,6 +5587,142 @@
     }).join("");
     shelfEls = Array.prototype.slice.call(track.children);
     addCards(track);
+  }
+
+  // ---------------- Live now (home.twitch_live, TwitchLive.kt) ----------------
+  // The household's Twitch channels that are streaming, in a row of their own above Keep watching (Night
+  // look), the favourites first and then the most watched. OK opens the stream in the Twitch app named in
+  // the settings (S0undTV by default) through its own link. Asked of the app every 20 seconds; the app asks
+  // Twitch at most every 90.
+  var LIVE = [], liveEls = [], li = 0, liveKey = "", LIVE_ARG = "", LIVE_SOON = 0;
+  var LIVE_APP = "com.s0und.s0undtv";
+  function liveSettings() {
+    var c = HOME.twitch_live;
+    return c && typeof c === "object" && c.enabled !== false && TV && TV.twitchLive ? c : null;
+  }
+  function liveReach() { return NIGHT && !LOOP && !expanded && !kidsOn() && liveEls.length > 0; }
+  function liveFavs() { var c = liveSettings(); return c && Array.isArray(c.favourites) ? c.favourites.map(function (x) { return String(x).toLowerCase(); }) : []; }
+  function liveCount(n) {
+    n = Math.max(0, +n || 0);
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, "") + "K";
+    return String(n);
+  }
+  function liveFor(iso) {
+    var t = Date.parse(iso || "");
+    if (!t) return "";
+    var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    return m < 60 ? m + "m" : Math.floor(m / 60) + "h " + (m % 60 < 10 ? "0" : "") + (m % 60) + "m";
+  }
+  function refreshLive() {
+    var c = liveSettings();
+    if (!c) { if (LIVE.length) { LIVE = []; renderLive(); } return; }
+    // only the channels: the Twitch app key never reaches the page, the app keeps it (TwitchKey, from apply.sh)
+    if (!LIVE_ARG) LIVE_ARG = JSON.stringify({ channels: Array.isArray(c.channels) ? c.channels : [] });
+    if (typeof c.app === "string" && /^[A-Za-z0-9_.]{3,200}$/.test(c.app)) LIVE_APP = c.app;
+    var res;
+    try { res = JSON.parse(TV.twitchLive(LIVE_ARG)); } catch (e) { return; }
+    if (!res || res.state !== "ok" || !Array.isArray(res.live)) {   // keep the last good row
+      // the first answer is still on its way: ask again soon rather than at the next 20 second tick
+      if (res && res.state === "loading" && !LIVE_SOON) { LIVE_SOON = setTimeout(function () { LIVE_SOON = 0; refreshLive(); }, 2500); }
+      return;
+    }
+    var fav = liveFavs(), max = Math.max(1, Math.min(20, parseInt(c.max, 10) || 12));
+    LIVE = res.live.filter(function (x) { return x && /^[a-z0-9_]{1,25}$/.test(x.login); }).sort(function (a, b) {
+      var fa = fav.indexOf(a.login), fb = fav.indexOf(b.login);
+      if (fa < 0) fa = 999;
+      if (fb < 0) fb = 999;
+      return fa !== fb ? fa - fb : (b.viewers || 0) - (a.viewers || 0);
+    }).slice(0, max);
+    renderLive();
+  }
+  function renderLive() { renderLiveCards(); followOpened(); }
+  function renderLiveCards() {
+    var sec = $("live-section"), track = $("live");
+    if (!sec || !track) return;
+    var show = NIGHT && !LOOP && !kidsOn() && LIVE.length > 0;
+    sec.classList.toggle("empty", !show);
+    document.documentElement.classList.toggle("live-on", show);
+    if (!show) {
+      liveKey = "";
+      track.innerHTML = "";
+      liveEls = [];
+      if (zone === "live") { zone = shelfReach() ? "shelf" : "grid"; paintFocus(); }
+      return;
+    }
+    var bust = Math.floor(Date.now() / 300000);   // Twitch makes a new preview picture every few minutes
+    var fav = liveFavs();
+    var thumbOf = function (it) {
+      var th = String(it.thumb || "").replace("{width}", "320").replace("{height}", "180");
+      return /^https:\/\//.test(th) ? th + (th.indexOf("?") < 0 ? "?" : "&") + "b=" + bust : "";
+    };
+    var lineOf = function (it) { return [it.game || "", liveFor(it.started)].filter(Boolean).join(" · "); };
+    // The same streamers in the same order (most refreshes: a viewer count, the minutes live, a new
+    // preview): the cards are updated where they are, never drawn again, so nothing on screen jumps and
+    // no picture reloads under the remote. Only a new line-up draws the row afresh.
+    var shape = LIVE.map(function (it) { return it.login + (fav.indexOf(it.login) >= 0 ? "*" : "") + (it.avatar ? "a" : "") + (thumbOf(it) ? "t" : "") + (lineOf(it) ? "l" : ""); }).join("|");
+    if (shape === liveKey && liveEls.length === LIVE.length) {
+      LIVE.forEach(function (it, i) {
+        var el = liveEls[i];
+        var nap = el.querySelector(".nap"), b = el.querySelector("b"), iEl = el.querySelector("i"), img = el.querySelector("img.thumb");
+        var count = liveCount(it.viewers) + " watching", name = it.name || it.login, line = lineOf(it), th = thumbOf(it);
+        if (nap && nap.lastChild && nap.lastChild.nodeType === 3 && nap.lastChild.nodeValue !== count) nap.lastChild.nodeValue = count;
+        if (b && b.textContent !== name) b.textContent = name;
+        if (iEl && iEl.textContent !== line) iEl.textContent = line;
+        if (img && th && img.getAttribute("src") !== th) img.setAttribute("src", th);
+      });
+      return;
+    }
+    var keep = liveEls[li] ? liveEls[li].getAttribute("data-login") : "";
+    liveKey = shape;
+    track.innerHTML = LIVE.map(function (it) {
+      var th = thumbOf(it);
+      var av = /^https:\/\//.test(it.avatar || "") ? it.avatar : "";
+      var line = lineOf(it);
+      return '<div class="tile ncard live-card' + (fav.indexOf(it.login) >= 0 ? " fav" : "") + '" data-login="' + esc(it.login) + '">' +
+        '<span class="lthumb">' + (th ? '<img class="thumb" src="' + esc(th) + '" alt="" decoding="async" data-err="remove">' : '<span class="thumb none"></span>') +
+        '<span class="livechip">LIVE</span></span>' +
+        '<div class="t"><div class="nap">' + (av ? '<img class="lav" src="' + esc(av) + '" alt="" data-err="remove">' : "") +
+        esc(liveCount(it.viewers)) + " watching</div><b>" + esc(it.name || it.login) + "</b>" + (line ? "<i>" + esc(line) + "</i>" : "") + "</div></div>";
+    }).join("");
+    liveEls = Array.prototype.slice.call(track.children);
+    if (FROST && document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // new cards: the frost finds them
+    // the remote stays on the same streamer when the row is drawn again
+    var at = keep ? LIVE.map(function (x) { return x.login; }).indexOf(keep) : -1;
+    li = Math.max(0, Math.min(at >= 0 ? at : li, liveEls.length - 1));
+    if (zone === "live") { liveEls[li].classList.add("focus"); scrollLive(); }
+  }
+  function scrollLive() {
+    var track = $("live"), el = liveEls[li];
+    if (!track) return;
+    if (!el) { track.style.transform = ""; return; }
+    var step = el.offsetWidth + parseFloat(getComputedStyle(track).columnGap || 0);
+    var fit = Math.max(1, Math.floor((track.parentNode.clientWidth + step - el.offsetWidth) / step));
+    var first = Math.max(0, Math.min(li - fit + 1, liveEls.length - fit));
+    var rtl = document.documentElement.dir === "rtl";
+    track.style.transform = "translateX(" + (rtl ? first * step : -first * step) + "px)";
+  }
+  function nearestEl(els, x) {
+    var best = 0, bestD = Infinity;
+    els.forEach(function (el, i) { var b = el.getBoundingClientRect(), d = Math.abs(b.left + b.width / 2 - x); if (d < bestD) { bestD = d; best = i; } });
+    return best;
+  }
+  function cardMidX(el) { var b = el ? el.getBoundingClientRect() : null; return b ? b.left + b.width / 2 : 0; }
+  function openLive() {
+    var it = LIVE[li];
+    if (!it) return;
+    OPENED = { zone: "live", login: it.login };
+    status(t("opening", { title: it.name || it.login }), true);
+    // S0undTV reads the channel from its link only when its player starts: a link that reaches a player
+    // already open (the last stream, still running behind the home) is ignored and the old stream comes
+    // back. So S0undTV is started afresh, its own home first and the stream on top (Back from the stream
+    // lands on S0undTV's home). An app built before openLinkOverApp starts just the stream afresh.
+    var url = "s0undtv://stream/" + it.login, ok = false;
+    aerialLeave();   // the black cover is the page's last frame (see aerialLeave)
+    if (TV && TV.openLinkOverApp) ok = TV.openLinkOverApp(url, LIVE_APP);
+    else if (TV && TV.openLink) ok = TV.openLink("intent://stream/" + it.login + "#Intent;scheme=s0undtv;package=" + LIVE_APP + ";launchFlags=0x10008000;end", LIVE_APP);
+    if (!ok && TV && TV.launch) tvLaunch(LIVE_APP);
+    setTimeout(function () { status(""); }, 2500);
   }
 
   // ---------------- custom cards (home.custom_cards, cards.js; idea from geissmannz on Instagram) ----------------
@@ -5915,6 +6608,7 @@
   }
 
   function renderGrid() {
+    if (FROST && document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // the dock drawn again: new tiles
     document.documentElement.classList.toggle("expanded", expanded);
     document.documentElement.classList.toggle("lifting", !!lift);
     if (!expanded) npLiftFit();
@@ -5975,7 +6669,7 @@
 
   // ---------------- focus ----------------
   function clearFocus() {
-    shelfEls.concat(gridEls, quickEls).forEach(function (el) { if (el) el.classList.remove("focus"); });
+    shelfEls.concat(gridEls, quickEls, liveEls).forEach(function (el) { if (el) el.classList.remove("focus"); });
     $("people").classList.remove("focus");
     if ($("football-scores")) $("football-scores").classList.remove("focus");
     Array.prototype.forEach.call($("people").children, function (el) { el.classList.remove("focus"); });
@@ -6060,6 +6754,11 @@
   }
 
   function paintFocus() {
+    // the frost follows a move only where panels move: the cards (they grow, the rows slide) and the people
+    // and buttons. Along the dock nothing frosted moves (the icons grow inside the still dock), and
+    // measuring every panel on every dock press kept the loop running the whole time.
+    if (FROST && (zone !== "grid" || FROST.zone !== "grid") && document.documentElement.classList.contains("aerial-mode")) frostNudge(false);
+    if (FROST) FROST.zone = zone;
     if (DOCK_MAC) setTimeout(magnify, 0);   // after this paint has put the focus class where it belongs
     saveFocusSoon();
     followSync();   // the row follows the app tile the remote is on (home.shelf_follows_app)
@@ -6106,6 +6805,14 @@
       hero(null);
       $("place").style.visibility = "";
       showPhoto();
+      return;
+    }
+    if (zone === "live") {
+      if (!liveReach()) { zone = shelfReach() ? "shelf" : "grid"; paintFocus(); return; }
+      li = Math.max(0, Math.min(li, liveEls.length - 1));
+      liveEls[li].classList.add("focus");
+      scrollLive();
+      renderHint();
       return;
     }
     if (zone === "shelf" && shelfEls[s]) {
@@ -6272,7 +6979,8 @@
             npSub = "bar";
             npScrubPos = getPlaybackPosition();
           } else {
-            if (peopleOn()) toPeople();
+            if (liveReach()) { zone = "live"; li = 0; }
+            else if (peopleOn()) toPeople();
             else if (hasQuick()) { zone = "quick"; qi = 0; }
           }
         } else if (dy > 0) {
@@ -6308,6 +7016,7 @@
       else if (dx) qi = Math.max(0, Math.min(nq - 1, qi + dx));
       else if (dy > 0) {
         if (!NIGHT && npReach()) zone = "np";
+        else if (liveReach()) { zone = "live"; li = nearestEl(liveEls, cardMidX(quickEls[qi])); }
         else if (peopleOn()) toPeople();
         else if (cards.length) zone = "shelf";
         else { zone = "grid"; g = Math.min(GRID_COLS, gridEls.length) - 1; }
@@ -6320,7 +7029,20 @@
       else if (dx && !isHead()) {
         // moving across the names only moves the outline; OK picks (you have to click to select), so passing a name on the way to Sleep timer changes nothing
         pi = Math.max(0, Math.min(PEOPLE.length - 1, pi + dx));
-      } else if (dy > 0) zone = NIGHT && npReach() ? "np" : cards.length ? "shelf" : "grid";
+      } else if (dy > 0) {
+        if (liveReach()) { zone = "live"; li = 0; }
+        else zone = NIGHT && npReach() ? "np" : cards.length ? "shelf" : "grid";
+      }
+    } else if (zone === "live") {
+      // Live now: its own row above Keep watching; Up goes on to the people or the quick buttons
+      if (dx) li = Math.max(0, Math.min(liveEls.length - 1, li + dx));
+      else if (dy < 0) { if (peopleOn()) toPeople(); else if (hasQuick()) { zone = "quick"; qi = 0; } }
+      else if (dy > 0) {
+        var lx = cardMidX(liveEls[li]);
+        if (NIGHT && npReach() && !LOCAL_SPOTIFY && $("np") && lx < $("np").getBoundingClientRect().right) zone = "np";
+        else if (cards.length) { zone = "shelf"; s = nearestEl(cards, lx); }
+        else if (gridEls.length) { zone = "grid"; g = nearestInRow(0, lx); }
+      }
     } else if (zone === "shelf") {
       if (dx < 0 && s === 0 && footballEnabled && NIGHT && !LOOP) zone = "football";
       else if (dx < 0 && s === 0 && NIGHT && !LOOP && npReach() && !LOCAL_SPOTIFY) {   // the TV's Spotify row: Now playing is above, not beside
@@ -6330,6 +7052,7 @@
       else if (dx < 0 && s === 0 && !expanded && GRID_COLS === 1 && gridEls.length > 1) { zone = "grid"; g = 0; }
       else if (dx) s = Math.max(0, Math.min(shelfEls.length - 1, s + dx));
       // Loop: Now playing sits straight above the row, under the people
+      else if (dy < 0 && liveReach() && !((LOOP || LOCAL_SPOTIFY) && npReach())) { zone = "live"; li = nearestEl(liveEls, cardMidX(shelfEls[s])); }
       else if (dy < 0) { if ((LOOP || LOCAL_SPOTIFY) && npReach()) zone = "np"; else if (peopleOn()) toPeople(); else if (!NIGHT && npReach()) zone = "np"; else if (hasQuick()) { zone = "quick"; qi = 0; } }
       else if (dy > 0 && gridEls.length) {
         // land on the app under the show
@@ -6390,6 +7113,7 @@
         } else if (footballEnabled && NIGHT && !LOOP && npReach() && gridEls[g] && gridEls[g].getBoundingClientRect().left < $("np").getBoundingClientRect().right) zone = "np";
         else if (footballEnabled && NIGHT && !LOOP && (!cards.length || (gridEls[g] && gridEls[g].getBoundingClientRect().left < $("football-scores").getBoundingClientRect().right))) zone = "football";
         else if (cards.length) zone = "shelf";
+        else if (liveReach()) { zone = "live"; li = nearestEl(liveEls, cardMidX(gridEls[g])); }
         else if (npReach()) {
           if (AMBIENT_MUSIC && music) {
             ambientOpen = true;
@@ -6427,7 +7151,7 @@
   // is this key down the arrow of the press still going (held), rather than a new press?
   function arrowAgain(p, dir, now, repeat) { return !!(repeat || (p && p.dir === dir && now - p.last < 1000)); }
   function navState() {
-    return [zone, g, s, pi, qi, npI, menuI, pmi, gi, amI, smI, ai, inI, ambI, expanded, !!lift, plift,
+    return [zone, g, s, li, pi, qi, npI, menuI, pmi, gi, amI, smI, ai, inI, ambI, expanded, !!lift, plift,
       SET.col, SET.sec, SET.ri, !!SET.lift, !!SET.sub, SET.peeks || 0].join("|");   // peeks: a scroll with no row to move to is a move, not an end
   }
   // where a list of n entries goes round to: forwards to the first, backwards to the last
@@ -6468,6 +7192,8 @@
         else if (shelfReach() && !(NIGHT && expanded)) { zone = "shelf"; s = 0; }
         else g = g % GRID_COLS;
       }
+    } else if (zone === "live") {
+      if (dx) li = wrapIndex(liveEls.length, dx);
     } else if (zone === "shelf") {
       if (dx) s = wrapIndex(shelfEls.length, dx);
       else if (dy < 0 && gridEls.length) { zone = "grid"; g = 0; }   // nothing above the cards: round to the apps
@@ -6643,11 +7369,18 @@
       paintFocus();
       return;
     }
+    if (zone === "live") { openLive(); return; }
     if (zone === "shelf") {
       if (cardAt(s)) { openCard(cardAt(s)); return; }
       var it = data.shows[s];
       if (!it) return;
+      OPENED = { zone: "shelf", id: it.id };
       status(it.app ? t("opening_in", { title: it.title, app: it.app.name }) : t("opening", { title: it.title }), true);
+      if (it.upnext && it.link && it.app && TV && TV.openLink) {
+        aerialLeave();
+        if (TV.openLink(it.link, it.app.package)) { status(""); return; }
+        aerialStay();
+      }
       if (it.wn && TV && TV.openWatchNext) {
         if (!tvWatchNext(String(it.id)) && it.app) tvLaunch(it.app.package);
         status("");
@@ -8871,7 +9604,7 @@
     if (!UPD || !UPD.supported || UPD.answered || kidsOn()) return;
     if (HOME.updates === "notify" || HOME.updates === "manual") { upd().auto(HOME.updates === "notify"); return; }
     if (welcomeSeen || zone === "welcome" || kept(WELCOME_KEY) === "ask" || welcomeJustAnswered()) { updLater = true; return; }
-    if (zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") return;
+    if (zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") return;
     // never behind "Use this design?" or any other sheet on the home: it waits for the sheet to go
     if (updSheetUp()) { updLater = true; updFront(); return; }
     askKind = "upd";
@@ -8899,7 +9632,7 @@
   function updAskLater() {
     updWait = 0;
     if (!updLater || document.hidden || PAGE_PAUSED || kept(WELCOME_KEY) === "ask") return;
-    if ((zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") || updSheetUp()) {
+    if ((zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") || updSheetUp()) {
       updWait = setTimeout(updAskLater, 3000);   // still waiting: asked once the home is clear
       return;
     }
@@ -8984,7 +9717,7 @@
   }
   function homeAsk() {
     if (kept("tvhome.home.asked") || kidsOn()) return;
-    if (zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") return;
+    if (zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") return;
     if (homeState() !== "ask") return;
     askKind = "home"; zone = "updask"; ai = 0;
     clearFocus();
@@ -9194,7 +9927,7 @@
     if (kidsOn() || guestOn()) return;   // asked again if the profile changes and the home comes to the front
     if (document.hidden || PAGE_PAUSED || screenOffActive || idleAmbientActive) return;   // the front again: makeitSchedule
     // not on the home yet (a question, a sheet, Home settings, setup): look again soon
-    if ((zone !== "grid" && zone !== "shelf" && zone !== "people" && zone !== "quick") || updSheetUp() ||
+    if ((zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick") || updSheetUp() ||
       (homeState() === "ask" && !kept("tvhome.home.asked"))) { makeitSchedule(10000); return; }
     makeitOpen(false);
   }
@@ -9984,6 +10717,7 @@
 
   document.addEventListener("keydown", function (e) {
     lastKeyAt = Date.now();
+    OPENED = null;
     clipWake();
     resetSmartIdle();
     if (screenOffActive) {
@@ -10133,6 +10867,61 @@
     }
   }
 
+  // ---------------- Up next (Stremio series) ----------------
+  // Stremio keeps a series in its Continue Watching on the episode last played. Once that episode is
+  // watched (90% or more), its card turns into the next one: "S2 E4 · Up next", no progress bar, and OK
+  // opens that episode in Stremio (stremio:///detail/series/<imdb>/<imdb>:<s>:<e>, the stream list).
+  // The episodes come from Cinemeta, Stremio's own public catalogue, by the card's IMDb id, kept for 12
+  // hours; an episode not out yet is never offered, and after the last one out the card stays as it is.
+  // Off unless home.stremio_up_next is true: it is the home's only call to Cinemeta, so with it off
+  // nothing is asked and the cards stay as Stremio has them.
+  var UPNEXT = { meta: {}, pending: {}, again: null };
+  var UPNEXT_DONE = 0.9, UPNEXT_KEEP_MS = 12 * 3600 * 1000;
+  function upNextMeta(imdb) {
+    var m = UPNEXT.meta[imdb];
+    if (m && Date.now() - m.at < UPNEXT_KEEP_MS) return m;
+    if (!UPNEXT.pending[imdb] && window.fetch) {
+      UPNEXT.pending[imdb] = true;
+      fetch("https://v3-cinemeta.strem.io/meta/series/" + imdb + ".json", { credentials: "omit", cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          UPNEXT.pending[imdb] = false;
+          var now = Date.now(), vids = ((j && j.meta && j.meta.videos) || []).filter(function (v) {
+            return v && v.season > 0 && v.episode > 0 && typeof v.id === "string" && (!v.released || Date.parse(v.released) <= now);
+          }).map(function (v) {
+            return { id: v.id, s: +v.season, e: +v.episode, name: String(v.name || v.title || "") };
+          }).sort(function (x, y) { return x.s - y.s || x.e - y.e; });
+          UPNEXT.meta[imdb] = { at: now, videos: vids };
+          // draw the row again with what came back (once, however many series answered together)
+          clearTimeout(UPNEXT.again);
+          // (refresh() hands back the last answer within 1.5 s of it, which was built before this came)
+          UPNEXT.again = setTimeout(function () { refreshAt = 0; refresh(); }, 300);
+        }, function () { UPNEXT.pending[imdb] = false; });
+    }
+    return m || null;
+  }
+  function upNext(list) {
+    if (HOME.stremio_up_next !== true) return list;
+    return list.map(function (it) {
+      var pkg = (it.app && it.app.package) || it.package || "";
+      var m = /^ch:(tt\d{5,10})$/.exec(String(it.id || ""));
+      var s = parseInt(it.season, 10), e = parseInt(it.episode, 10);
+      if (!/^com\.stremio\.one/.test(pkg) || !m || !s || !e || !(it.progress >= UPNEXT_DONE)) return it;
+      var meta = upNextMeta(m[1]);
+      if (!meta) return it;
+      var at = -1;
+      for (var i = 0; i < meta.videos.length; i++) if (meta.videos[i].s === s && meta.videos[i].e === e) { at = i; break; }
+      var nx = at >= 0 ? meta.videos[at + 1] : null;
+      if (!nx) return it;   // the last episode out: Stremio's own card stays
+      var c = {};
+      for (var k in it) c[k] = it[k];
+      c.season = nx.s; c.episode = nx.e; c.episode_title = nx.name; c.progress = 0;
+      c.upnext = true;
+      c.link = "stremio:///detail/series/" + m[1] + "/" + encodeURIComponent(nx.id);
+      return c;
+    });
+  }
+
   function sendWatchNext() {
     if (!TV || !TV.watchNext) return Promise.resolve();
     var rows = [];
@@ -10174,6 +10963,14 @@
           var id = String(it.id || "");
           var sig = pkg + "|" + (it.title || "");
           return skipPkgs.indexOf(pkg) === -1 && dismissed.indexOf(id) === -1 && dismissed.indexOf(sig) === -1;
+        });
+        wn = upNext(wn);   // a watched Stremio episode turns into the next one
+        // Stremio's HDR build calls itself "Stremio HDR": the cards just say Stremio
+        wn = wn.map(function (it) {
+          if (!(it.app && /^com\.stremio\.one/.test(it.app.package || "")) || it.app.name === "Stremio") return it;
+          var c = {}; for (var k in it) c[k] = it[k];
+          c.app = { package: it.app.package, name: "Stremio" };
+          return c;
         });
         PEOPLE.forEach(function (p) { data.showsBy[p.id] = wn; });
       }
@@ -11049,10 +11846,31 @@
   }
   // the native side calls these
   // Home on the remote also re-reads the lists, so an order arranged on the phone shows straight away
-  window.tv = { back: function () { if (window.CouchAsk && window.CouchAsk.back && window.CouchAsk.back()) return; if (typeof CouchShare !== "undefined" && CouchShare.close()) return; if (typeof CouchDesign !== "undefined" && CouchDesign.back && CouchDesign.back()) return; if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
+  window.tv = { aerialFrameLeft: function (name, at) { aerialFrameLeft(name, at); },
+    // the native clip (AerialLayer.kt) is fading in
+    aerialShown: function (name, title) {
+      AER.nativeTitle = title;
+      if (!SAVER.timer && !SAVER.active) resetAerialSaver();
+      if (SAVER.active) saverTag();
+      aerialCaption(title);
+    },
+    // the native layer could not play: the page's own players take over
+    aerialNativeFailed: function () {
+      AER.native = false;
+      frostStop();
+      document.documentElement.classList.remove("native-aerial");
+      if (!document.hidden) startVideo();
+    }, back: function () { if (window.CouchAsk && window.CouchAsk.back && window.CouchAsk.back()) return; if (typeof CouchShare !== "undefined" && CouchShare.close()) return; if (typeof CouchDesign !== "undefined" && CouchDesign.back && CouchDesign.back()) return; if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
     home: function () { forgetFocus(); updFront(); if (zone === "welcome") return;   // the first-run welcome stays until it is answered
       if (zone === "makeit") { makeitClose(); return; }
       clipWake(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
+    // Home pressed in an app (FireWatch, MainActivity.onNewIntent): the home as it was left, the outline on what was
+    // opened, not the first tile (that is Home pressed on the home itself, tv.home)
+    fromApp: function () { updFront(); if (zone === "welcome" || zone === "makeit") return;
+      clipWake(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); }
+      if (zone === "settings") closeSettings();
+      else if (zone !== "grid" && zone !== "shelf" && zone !== "live" && zone !== "people" && zone !== "quick" && zone !== "np") goHome();
+      paintFocus(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
     screenOff: function () { toggleScreenOff(true); },
     // the TV home app's Spotify listener says the moment the song, play or pause changes (MainActivity), so
     // the card follows at once; the 5 second look in refreshMusic stays as the fallback
@@ -11971,7 +12789,7 @@
       // wherever that page exists (as Change this on your phone in Home settings: phoneLinkFn)
       get phoneLink() { return phoneLinkKnown() ? function () { return phoneLinkFn()().then(function (j) { return j && j.url; }); } : null; },
       // widget mode: whether the home itself has the remote (no menu, settings or pop up open)
-      free: function () { return !screenOffActive && !idleAmbientActive && !kidsOn() && !expanded && !lift && ["grid", "shelf", "np", "people", "quick"].indexOf(zone) >= 0; },
+      free: function () { return !screenOffActive && !idleAmbientActive && !kidsOn() && !expanded && !lift && ["grid", "shelf", "live", "np", "people", "quick"].indexOf(zone) >= 0; },
       // what the widgets show: only what this TV already has
       data: function () {
         return { weather: WX_SHOW ? data.weather : null, wxOff: !WX_SHOW, place: { name: String((WXCFG && WXCFG.place) || "").split(",")[0], lat: WXCFG && WXCFG.lat, lon: WXCFG && WXCFG.lon },
@@ -12120,11 +12938,17 @@
     photo = photoForHour(new Date().getHours());
     showPhoto();
     startVideo();
+    setTimeout(warmUp, 4000);   // the first move after a start as smooth as the rest (see warmUp)
     photoTimer = setInterval(nextPhoto, PHOTO_MS);
     // Shabbat times (Home settings, Weather): every hour while on, never before the home is drawn
     if (SHAB_ON) setTimeout(startShabbat, 1800);
     // custom cards (home.custom_cards): every 10 minutes, and never before the home is drawn
     // (or the account's link, which may arrive later in a pack: the timer always runs and reads nothing until there is a link)
+    // Live now (home.twitch_live): every 20 seconds while set up; the app asks Twitch at most every 90
+    if (liveSettings()) {
+      setTimeout(refreshLive, 1200);
+      setInterval(refreshLive, 20000);
+    }
     if (window.CustomCards) {
       setTimeout(refreshCards, 1500);
       setInterval(refreshCards, window.CustomCards.EVERY_MIN * 60000);

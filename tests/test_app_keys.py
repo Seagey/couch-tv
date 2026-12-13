@@ -18,6 +18,11 @@ class AppKeysConfig(unittest.TestCase):
         self.assertEqual(config._home({"app_keys": keys})["app_keys"], keys)
         self.assertNotIn("app_keys", config._home({"app_keys": ["scan66:Gear", "scan66:gear.x;y", "scan66:gears"]}))
 
+    def test_none_makes_a_button_do_nothing(self):
+        keys = ["KEYCODE_BUTTON_12:none", "scan393:none"]
+        self.assertEqual(config._home({"app_keys": keys})["app_keys"], keys)
+        self.assertNotIn("app_keys", config._home({"app_keys": ["KEYCODE_BUTTON_12:None", "KEYCODE_BUTTON_12:nones"]}))
+
     def test_drops_bad_entries(self):
         out = config._home({"app_keys": ["KEYCODE_F4:ok.pkg", "F4:ok.pkg", "KEYCODE_F4:", "KEYCODE_F4:bad pkg; rm", 7, "x"]})
         self.assertEqual(out["app_keys"], ["KEYCODE_F4:ok.pkg"])

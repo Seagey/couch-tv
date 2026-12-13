@@ -514,10 +514,11 @@ def _home(h):
     # the app reads it from the saved settings, so it only needs to get through here
     if isinstance(h.get("render_height"), int) and not isinstance(h.get("render_height"), bool) and 360 <= h["render_height"] <= 2160:
         out["render_height"] = h["render_height"]
-    # remote buttons that open an app (KeyWatch.kt): "KEYCODE_BUTTON_3:org.smarttube.stable", "190:pkg" or "scan384:pkg"
+    # remote buttons that open an app (KeyWatch.kt): "KEYCODE_BUTTON_3:org.smarttube.stable", "190:pkg" or "scan384:pkg";
+    # "gear" opens the gear menu, "none" makes the button do nothing
     if isinstance(h.get("app_keys"), list):
         keys = [k for k in h["app_keys"] if isinstance(k, str) and re.fullmatch(
-            r"(KEYCODE_[A-Z0-9_]{1,40}|\d{1,4}|scan\d{1,4}):(gear|[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+)", k)]
+            r"(KEYCODE_[A-Z0-9_]{1,40}|\d{1,4}|scan\d{1,4}):(gear|none|[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+)", k)]
         if keys:
             out["app_keys"] = keys[:30]
     # "always": the 4K copies on a 4K panel whose interface is drawn at 1080 (#191). false: a 4K screen with a weak chip keeps the 1080 backgrounds (lg/build.py then leaves the 4K copies out)
@@ -631,12 +632,57 @@ def _home(h):
     out["watch_next_per_app"] = _int(h.get("watch_next_per_app"), 5, 1, 20)
     # with a bridge, this TV's Watch Next rows join Keep watching too (#404, tv-home/web/keep-merge.js); off unless set
     out["watch_next_with_bridge"] = h.get("watch_next_with_bridge") is True
+    # a watched Stremio episode turns into the next one, looked up on Cinemeta (app.js upNext); off unless set,
+    # as it sends the series' IMDb id outside the home
+    out["stremio_up_next"] = h.get("stremio_up_next") is True
     # the Loop look's files on this computer (read only: the bridge builds it, config.json cannot set it)
     out["loop"] = loop_files(LOOP_DIR)
     out["smart_idle"] = _smart_idle(h.get("smart_idle"))
     if "inputs" in h:
         out["inputs"] = _inputs(h.get("inputs"))
+    tl = _twitch_live(h.get("twitch_live"))
+    if tl:
+        out["twitch_live"] = tl
+    ae = _aerials(h.get("aerials"))
+    if ae:
+        out["aerials"] = ae
     return out
+
+
+def _aerials(a):
+    """Aerial backgrounds (home.aerials): a folder of video clips on the TV played as the background. None when off."""
+    if not isinstance(a, dict) or a.get("enabled") is False:
+        return None
+    folder = str(a.get("folder") or "").strip()
+    if not folder.startswith("/") or ".." in folder or len(folder) > 300:
+        return None
+    hour = lambda v, d: v if isinstance(v, int) and 0 <= v <= 23 else d
+    return {"enabled": True, "folder": folder,
+            # clips named Night or Aurora play from night_from until day_from (hours, the TV's own clock)
+            "night_from": hour(a.get("night_from"), 19), "day_from": hour(a.get("day_from"), 6),
+            "caption": a.get("caption") is not False, "dim": max(0.0, min(0.6, float(a.get("dim", 0.18)))),
+            # minutes on the home with no remote press before only the clip shows (0: never)
+            "saver_minutes": _int(a.get("saver_minutes"), 5, 0, 120)}
+
+
+def _twitch_live(t):
+    """Live now (home.twitch_live): the household's Twitch channels, checked. None when off.
+
+    Only what the page needs. The Twitch app key (TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in .env)
+    never goes in here: this goes to the page and /api/config, so apply.sh hands the key to the app
+    on its own ("twitch_b64", home-config.py --twitch), the way the Home Assistant token goes."""
+    if not isinstance(t, dict) or t.get("enabled") is False:
+        return None
+    login = re.compile(r"[a-z0-9_]{1,25}")
+    def names(v, most):
+        v = v if isinstance(v, list) else []
+        return [x for x in dict.fromkeys(str(n).strip().lower() for n in v) if login.fullmatch(x)][:most]
+    channels = names(t.get("channels"), 500)
+    if not channels:
+        return None
+    app = t.get("app") if isinstance(t.get("app"), str) and re.fullmatch(r"[A-Za-z0-9_.]{3,200}", t.get("app")) else "com.s0und.s0undtv"
+    return {"enabled": True, "channels": channels, "favourites": names(t.get("favourites"), 20), "app": app,
+            "max": _int(t.get("max"), 12, 1, 20)}
 
 
 def _inputs(raw_list):

@@ -82,7 +82,7 @@ object Handed {
 
 /** What to do with a start that carries settings or a link. Plain rules, so they are tested without a TV. */
 object StartRules {
-    val SETTINGS = listOf("bridge", "config_b64", "tv", "key", "ha_b64")
+    val SETTINGS = listOf("bridge", "config_b64", "tv", "key", "ha_b64", "twitch_b64")
     val LINK = listOf("account_link", "design_code")
 
     enum class Do { TAKE, ASK, DROP }

@@ -21,6 +21,8 @@ function setup({ OFFLINE = false, PREVIEW = false, ON_TV = false, ON_TV_ADB = fa
   };
   vm.createContext(context);
   vm.runInContext('var amI = 0, amItems = [], amApp = null, openingT = null;', context);
+  // the aerial backgrounds (home.aerials) are off here: leaving and staying do nothing
+  vm.runInContext('function aerialLeave() {} function aerialStay() {}', context);
   // tvLaunch: opening an app goes through it (it lets go of a design's video first, 0.13.10)
   for (const name of ['openAppMenu', 'bridgeCanStop', 'stopApp', 'doAppMenu', 'designVideo', 'videoOpening', 'tvLaunch']) vm.runInContext(pull(name), context);
   return { context, calls };

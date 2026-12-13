@@ -302,6 +302,25 @@ On a TV with an air mouse remote (or a USB mouse), the home turns its pointer on
 pointer moves over it: pointing at a tile moves the focus there and a click opens it, as OK does, on
 the dock, Keep watching and in Home settings. A TV that never sends a moving pointer stays arrows only.
 
+## The screensaver says "No videos or photos found"
+
+That message is from the TV's own screensaver app (Aerial Views, for one), not couch-tv. It starts after the TV's
+screensaver time with no key pressed while another app is in front (a paused stream, say). Android takes
+permissions back from apps it thinks are unused, and a screensaver never looks used, so one that plays videos from
+the TV's storage loses its access to them. Seen on an NVIDIA Shield (Android 11).
+
+`apply.sh` puts it right when aerial backgrounds (`home.aerials`) are set up: when your screensaver is an app you chose, it gives back storage access Android took away
+(only that) and tells Android not to take it again. By hand, with the screensaver's package (`adb shell settings get
+secure screensaver_components`, the part before the `/`):
+
+```sh
+adb shell pm grant <package> android.permission.READ_EXTERNAL_STORAGE
+adb shell appops set <package> AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore
+```
+
+To try the screensaver at once: `adb shell am start -n com.android.systemui/.Somnambulator`, then any key ends it.
+To undo the second line: `appops set <package> AUTO_REVOKE_PERMISSIONS_IF_UNUSED default`.
+
 ## A design code says "Could not reach the design server" (or "Check the TV is online")
 
 Getting a design needs no computer, no ADB and no debugging switch: the TV asks Couch TV Studio's

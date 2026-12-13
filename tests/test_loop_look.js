@@ -113,6 +113,8 @@ function part(from, to) {
   assert(a >= 0 && b > a, 'app.js has ' + from.trim());
   return source.slice(a, b);
 }
+// the Live now row (home.twitch_live) is not part of these tests (never reachable), and pictures keep their address
+vm.runInContext('function liveReach() { return false; } function artFor(u) { return u; }', context);
 vm.runInContext(part('  function lookSetting() {', '  function glassAmount()'), context);
 vm.runInContext(part('  // ---------------- the Loop look', '  // ---------------- the video background'), context);
 vm.runInContext(part('  var followPkg = null', '  // ---------------- custom cards'), context);
@@ -838,7 +840,7 @@ console.log('Loop look version tests passed.');
     $: (id) => (id === 'np' ? np : null),
     designHides: () => false, npButtons: () => [1, 2, 3], npReach: () => ctx.reach, hasQuick: () => ctx.quick > 0,
     quickVisible: () => Array(ctx.quick), peopleOn: () => ctx.people >= 2, toPeople: () => { ctx.zone = 'people'; ctx.pi = 0; },
-    isHead: () => false, paintFocus() {}, renderGrid() {}, gridKey: () => '',
+    isHead: () => false, paintFocus() {}, renderGrid() {}, gridKey: () => '', liveReach: () => false,
   };
   vm.createContext(ctx);
   vm.runInContext(part('  function nearestInRow(', '  // which app a grid tile is'), ctx);

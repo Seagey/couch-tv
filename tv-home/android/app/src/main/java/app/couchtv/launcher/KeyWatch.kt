@@ -33,6 +33,8 @@ class KeyWatch : AccessibilityService() {
         if (!isGear(event) && mapped != "gear") {
             val pkg = mapped ?: return false   // not ours: Android gets it as usual
             Log.i("couchtv-keywatch", "app key keyCode=${event.keyCode} scan=${event.scanCode} -> $pkg")
+            // `none`: the button does nothing at all (a Netflix button pressed by mistake, "KEYCODE_BUTTON_12:none" on a Shield)
+            if (pkg == "none") return true
             if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0) {
                 runCatching {
                     val i = packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: packageManager.getLaunchIntentForPackage(pkg)

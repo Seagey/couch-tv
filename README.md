@@ -317,6 +317,7 @@ gains a permission these tables do not explain.
 | `INTERNET` | On install | The home's own page: your bridge on the home network (option B), the weather, posters, the update check and the widgets you add |
 | `ACCESS_NETWORK_STATE` | On install | To tell whether the TV is online before it asks for anything |
 | `READ_TV_LISTINGS` | By `apply.sh` | Keep watching: reads Android's Watch Next list (what each app says you are part way through). Read only |
+| `READ_EXTERNAL_STORAGE` (Android 12 and older), `READ_MEDIA_VIDEO` (13 and newer) | By `apply.sh`, only when `config.json` has `home.aerials` | Aerial backgrounds: reads the video clips in the one folder you name (Apple's aerial screen savers, say) to play them behind the home. Read only. Android grants it for all the shared videos on the TV, not one folder; the home itself lists and opens only the files directly in the folder you name, no sub folders. A later `apply.sh` run without `aerials` takes it back |
 | `PACKAGE_USAGE_STATS` | Only with `SCREEN_TIME=1`, or when you switch Home on in the TV's Usage access screen | The Screen time widget: today's time in each app. Off unless you ask for it |
 | `SYSTEM_ALERT_WINDOW` | By `apply.sh`, only when `config.json` has a doorbell | The doorbell card over whatever is playing. The next `apply.sh` run without a doorbell takes it back |
 | `BLUETOOTH_CONNECT` | Android 12 and newer: only when you press OK on a Batteries widget and pick Allow on Android's question | The Batteries widget: the charge left in remotes and controllers paired with the TV. Only their names and levels, kept on the TV |
@@ -385,7 +386,7 @@ gains a permission these tables do not explain.
 **What the TV home talks to.** Your bridge or the on-TV app on your home network; Open-Meteo for
 the weather (and air quality, surf and place search when you use them); JustWatch for posters;
 Bing for the daily picture and FotMob for football scores (both only when you turn those on, in the Android TV app); YouTube's image host (`i.ytimg.com`) for the picture on a YouTube video card, named by that video's
-id, once the bridge has found the video (option B); GitHub for the update check (only with updates on); Home Assistant on your home network, if you set
+id, once the bridge has found the video (option B); GitHub for the update check (only with updates on); Cinemeta, Stremio's public catalogue, by a Stremio series' IMDb id, for its next episode (only with `home.stremio_up_next` on); Home Assistant on your home network, if you set
 it up; couch-tv Studio only once it is turned on (above); and, only while that widget is on the
 home, its own source (news feeds, ESPN for scores, Yahoo Finance for markets, OSRM for commute
 times, your own calendar address). The home's page rules allow any https address, because the

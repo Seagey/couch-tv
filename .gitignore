@@ -69,3 +69,4 @@ xcuserdata/
 
 # the ambient loops as rendered (tv-home/tools/loops/make-loops.mjs); copies go in tv-home/web/backgrounds/
 tv-home/tools/loops/out/
+.local/
