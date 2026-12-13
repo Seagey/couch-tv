@@ -227,6 +227,17 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Apps' picks (AppPicks.kt): the recommendation notifications Fire TV's own home reads, for Keep watching.
+             Does nothing until notification access is granted to it by hand or with APP_PICKS=1 sh apply.sh. -->
+        <service
+            android:name=".AppPicksListener"
+            android:exported="true"
+            android:label="@string/app_picks_listener"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <service
             android:name=".SpotifySessionAccess"
             android:exported="false"

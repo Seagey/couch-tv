@@ -47,6 +47,8 @@ done
 "$PY" "$T" shell "appops set app.couchtv.launcher WRITE_SETTINGS default" > /dev/null 2>&1 || true
 # Spotify notification access goes back
 "$PY" "$T" shell "cmd notification disallow_listener app.couchtv.launcher/app.couchtv.launcher.SpotifyMediaListener" > /dev/null 2>&1 || true
+# The apps' picks notification access goes back too, if APP_PICKS=1 granted it.
+"$PY" "$T" shell "cmd notification disallow_listener app.couchtv.launcher/app.couchtv.launcher.AppPicksListener" > /dev/null 2>&1 || true
 # And the Screen time widget's usage access, if SCREEN_TIME=1 granted it.
 "$PY" "$T" shell "appops set app.couchtv.launcher GET_USAGE_STATS default" > /dev/null 2>&1 || true
 # Switch off the Home button watch apply.sh switched on (any TV with a stock home), and leave any

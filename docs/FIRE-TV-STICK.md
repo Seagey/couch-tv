@@ -39,7 +39,10 @@ and nothing else. It shows only what the apps themselves put there. On Fire OS t
 to be Hotstar and not Netflix or Prime Video ([#183](https://github.com/Seagey/couch-tv/issues/183)):
 those apps may keep their "continue watching" for Amazon's home instead. That is not confirmed, and
 couch-tv has no other source for them without the bridge. With the bridge (option B), shows you
-start through couch-tv are remembered by the bridge itself.
+start through couch-tv are remembered by the bridge itself. Netflix and some other apps do post
+recommendations as notifications, which Amazon's home reads: give the home notification access
+(`APP_PICKS=1 sh tv-home/tools/apply.sh`, or the `adb shell cmd notification allow_listener` line in
+[CONFIG.md](CONFIG.md), "Apps' picks") and Keep watching adds them after the shows it already has.
 
 ## Install
 

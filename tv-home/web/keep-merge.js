@@ -5,6 +5,7 @@
 // on-TV app's watch_next_with_adb does (KeepMerge.kt, #392): one card per show, the newer wins (on a tie the
 // bridge's card stays), newest first. Rows from the apps the bridge leaves out of history (NOT_KEPT: YouTube,
 // Spotify, Twitch, Moonlight) stay out, and so do skip_watch_next's and the ones dismissed on this TV.
+// addPicks below adds the apps' notification picks after the cards, for a Fire TV.
 (function (root) {
   var LEFT_OUT = ["com.google.android.youtube.tv", "com.spotify.tv.android", "tv.twitch.android.app", "com.limelight"];
 
@@ -45,5 +46,21 @@
       .map(function (e) { return e.c; });
   }
 
-  root.KeepMerge = { merge: merge, LEFT_OUT: LEFT_OUT };
+  // The recommendation cards apps post as notifications (AppPicks.kt, #122, #183) fill what is left of the row
+  // after the real ones: a show already there (by its title) keeps its own card, whoever is newer, because
+  // that card knows where you stopped. Picks of the same title are one card, newest first.
+  function addPicks(cards, picks, max, skip, dismissed) {
+    var have = {};
+    cards.forEach(function (c) { have[norm(c.title)] = true; });
+    var extra = usable(picks, skip, dismissed).map(function (c, i) { return { c: c, at: whenOf(c), i: i }; })
+      .sort(function (a, b) { return (b.at - a.at) || (a.i - b.i); })
+      .filter(function (e) {
+        var k = norm(e.c.title);
+        if (!k || have[k]) return false;
+        return (have[k] = true);
+      });
+    return cards.concat(extra.map(function (e) { return e.c; })).slice(0, max);
+  }
+
+  root.KeepMerge = { merge: merge, addPicks: addPicks, LEFT_OUT: LEFT_OUT };
 })(window);

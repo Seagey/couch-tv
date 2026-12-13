@@ -38,6 +38,8 @@
 # nothing, switches nothing off and writes no files. Without TV_IP it prints the privacy list.
 # Screen time (opt in): SCREEN_TIME=1 lets the home read Android's usage numbers for couch-tv Studio's
 # Screen time widget (usage access). They stay on the TV. undo.sh takes it back.
+# Apps' picks (opt in): APP_PICKS=1 gives the home notification access to read the recommendation cards apps
+# post as notifications (Netflix on a Fire TV), for Keep watching. They stay on the TV. undo.sh takes it back.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -218,6 +220,10 @@ esac
 "$PY" "$T" shell "appops set app.couchtv.launcher ACCESS_RESTRICTED_SETTINGS allow" > /dev/null 2>&1 || true
 # Spotify local media session reading needs notification access (no accounts, local only).
 "$PY" "$T" shell "cmd notification allow_listener app.couchtv.launcher/app.couchtv.launcher.SpotifyMediaListener" > /dev/null 2>&1 || true
+# Keep watching's picks from the apps' recommendation notifications (Fire TV): only with APP_PICKS=1.
+if [ "${APP_PICKS:-}" = 1 ]; then
+  "$PY" "$T" shell "cmd notification allow_listener app.couchtv.launcher/app.couchtv.launcher.AppPicksListener" > /dev/null 2>&1 || true
+fi
 # couch-tv Studio's Screen time widget reads Android's usage numbers: only with SCREEN_TIME=1.
 # Without it nothing changes (a switch made in the TV's own Usage access screen stays as it is).
 if [ "${SCREEN_TIME:-}" = 1 ]; then
