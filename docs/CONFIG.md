@@ -165,6 +165,25 @@ out the same way. The phone's People sheet keeps these marks when it renames or 
   it is now (its episode and how far in): what you just watched comes first. OK opens the app's own
   link for it (Stremio picks up the episode). `skip_watch_next` and `watch_next_per_app` apply to
   them too.
+- **Apps' picks (Fire TV, off until you grant notification access).** Netflix and some other apps keep
+  nothing in Watch Next and post their recommendations as notifications instead, which Fire TV's own home
+  reads ([#122](https://github.com/Seagey/couch-tv/issues/122), [#183](https://github.com/Seagey/couch-tv/issues/183)).
+  With notification access given to Couch TV's apps' picks service, Keep watching adds those cards after
+  the real ones, with the notification's picture and text line, and OK opens the app through the
+  notification's own link. A show already in the row keeps its own card. Give the access once, from a
+  computer with the TV's ADB on:
+
+  ```sh
+  adb shell cmd notification allow_listener app.couchtv.launcher/app.couchtv.launcher.AppPicksListener
+  ```
+
+  or run `APP_PICKS=1 sh tv-home/tools/apply.sh` (`undo.sh` takes it back; Settings, Notifications, Notification
+  access lists it as "Couch TV apps' picks for Keep watching"). Without the access nothing is read and nothing
+  changes. Only notifications an app files as a recommendation are read (title, text, picture), nothing is
+  sent anywhere, and they are kept in memory only: the newest 10 per app, because Netflix takes a batch back
+  soon after posting it. A restart empties them until the apps post again. `skip_watch_next` and
+  `watch_next_per_app` apply, YouTube, Spotify, Twitch and Moonlight never show, a kids profile never gets
+  them, and Remove from Keep watching hides one on this TV. Not tried on a real Fire TV yet.
 - **Dismissing a show:** hold OK on any card in Keep watching to open the menu and choose **Remove from Keep watching**. The card animates away and is hidden on that TV across restarts. It only hides the card in couch-tv: the app's own Continue watching row is not changed, and a show hidden here still shows on the TV's own home.
 - **Two:** the pill switch at the top left.
 - **Three or more:** a round head icon with the person's initial. OK opens the list.

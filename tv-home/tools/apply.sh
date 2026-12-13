@@ -38,6 +38,11 @@
 # nothing, switches nothing off and writes no files. Without TV_IP it prints the privacy list.
 # Screen time (opt in): SCREEN_TIME=1 lets the home read Android's usage numbers for couch-tv Studio's
 # Screen time widget (usage access). They stay on the TV. undo.sh takes it back.
+# Apps' picks (opt in): APP_PICKS=1 gives the home notification access to read the recommendation cards apps
+# post as notifications (Netflix on a Fire TV), for Keep watching. They stay on the TV. undo.sh takes it back.
+# Pause Fire OS updates (opt in, Fire TV only): PAUSE_UPDATES=1 suspends Amazon's system update packages and stops
+# them running in the background, so an update cannot undo the home takeover. No security updates arrive
+# while paused. App updates through the Appstore keep working. Skipped quietly on any other TV. undo.sh takes it back.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -93,6 +98,7 @@ if [ "${PRIVACY:-0}" = 1 ]; then
 fi
 HOME_ACT=app.couchtv.launcher/.MainActivity
 WATCH=app.couchtv.launcher/.FireWatch
+OTA=com.amazon.device.software.ota
 RESOLVE="cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
 
 # Anything the TV may need at power on is refused, even when EXTRA_OFF or the privacy list names
@@ -176,6 +182,10 @@ if [ "$DRY" = 1 ]; then
   done
   LIST=/dev/null
   switch_off
+  if [ "${PAUSE_UPDATES:-}" = 1 ]; then
+    if echo "$present" | grep -qx "$OTA"; then echo "     would pause Fire OS updates (PAUSE_UPDATES=1)"
+    else echo "     PAUSE_UPDATES=1 skipped: no Fire OS update package on this TV"; fi
+  fi
   exit 0
 fi
 
@@ -218,6 +228,10 @@ esac
 "$PY" "$T" shell "appops set app.couchtv.launcher ACCESS_RESTRICTED_SETTINGS allow" > /dev/null 2>&1 || true
 # Spotify local media session reading needs notification access (no accounts, local only).
 "$PY" "$T" shell "cmd notification allow_listener app.couchtv.launcher/app.couchtv.launcher.SpotifyMediaListener" > /dev/null 2>&1 || true
+# Keep watching's picks from the apps' recommendation notifications (Fire TV): only with APP_PICKS=1.
+if [ "${APP_PICKS:-}" = 1 ]; then
+  "$PY" "$T" shell "cmd notification allow_listener app.couchtv.launcher/app.couchtv.launcher.AppPicksListener" > /dev/null 2>&1 || true
+fi
 # couch-tv Studio's Screen time widget reads Android's usage numbers: only with SCREEN_TIME=1.
 # Without it nothing changes (a switch made in the TV's own Usage access screen stays as it is).
 if [ "${SCREEN_TIME:-}" = 1 ]; then
@@ -239,6 +253,20 @@ done
 homes=$("$PY" "$T" shell "pm query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME" | grep / | sed 's|^ *||; s|/.*||' | sort -u)
 : > "$LIST"
 switch_off
+# Pause Fire OS updates: only with PAUSE_UPDATES=1, and only on a Fire TV (it has the Amazon update package).
+# Fire OS refuses pm disable-user on these, but suspending them and denying background runs holds across restarts.
+if [ "${PAUSE_UPDATES:-}" = 1 ]; then
+  paused=0
+  for p in $OTA $OTA.override; do
+    echo "$present" | grep -qx "$p" || continue
+    if "$PY" "$T" shell "pm suspend $p" 2>&1 | grep -q "suspended state: true"; then paused=$((paused + 1)); fi
+    "$PY" "$T" shell "cmd appops set $p RUN_ANY_IN_BACKGROUND ignore" > /dev/null 2>&1 || true
+    "$PY" "$T" shell "cmd appops set $p RUN_IN_BACKGROUND ignore" > /dev/null 2>&1 || true
+  done
+  if [ "$paused" -gt 0 ]; then echo "     Fire OS updates are paused (no security updates until you run undo.sh)"
+  elif echo "$present" | grep -qx "$OTA"; then echo "     PAUSE_UPDATES=1: Fire OS refused to suspend its update packages, so updates are NOT paused"
+  else echo "     PAUSE_UPDATES=1 skipped: no Fire OS update package on this TV"; fi
+fi
 
 echo "3/4  Making couch-tv the home and sending your settings"
 "$PY" "$T" shell "cmd package set-home-activity $HOME_ACT"

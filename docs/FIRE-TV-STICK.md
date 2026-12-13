@@ -39,7 +39,10 @@ and nothing else. It shows only what the apps themselves put there. On Fire OS t
 to be Hotstar and not Netflix or Prime Video ([#183](https://github.com/Seagey/couch-tv/issues/183)):
 those apps may keep their "continue watching" for Amazon's home instead. That is not confirmed, and
 couch-tv has no other source for them without the bridge. With the bridge (option B), shows you
-start through couch-tv are remembered by the bridge itself.
+start through couch-tv are remembered by the bridge itself. Netflix and some other apps do post
+recommendations as notifications, which Amazon's home reads: give the home notification access
+(`APP_PICKS=1 sh tv-home/tools/apply.sh`, or the `adb shell cmd notification allow_listener` line in
+[CONFIG.md](CONFIG.md), "Apps' picks") and Keep watching adds them after the shows it already has.
 
 ## Install
 
@@ -125,6 +128,36 @@ curl -X POST http://<stick-ip>:5400/api/pair -H 'Content-Type: application/json'
 - **The setup screen remembers which button had focus.** Count your D-pad presses from what is
   highlighted, not from the left: it is easy to press Forget phones by mistake.
 - **Weather defaults to Sydney** until you set a place in Home settings or through the API.
+
+## Pause Fire OS updates (optional)
+
+A Fire OS update can undo the home takeover or a tidy-up, and several of the Fire OS reports are
+version specific ([#300](https://github.com/Seagey/couch-tv/issues/300),
+[#374](https://github.com/Seagey/couch-tv/issues/374)). To stop the stick updating itself, run
+`apply.sh` with `PAUSE_UPDATES=1`:
+
+```sh
+PAUSE_UPDATES=1 TV_IP=<stick-ip> sh tv-home/tools/apply.sh
+```
+
+It suspends Amazon's two update packages (`com.amazon.device.software.ota` and
+`com.amazon.device.software.ota.override`) and stops them running in the background. Fire OS refuses
+`pm disable-user`, force-stop and uninstall on them, but allows this, and it holds across restarts.
+App updates through the Appstore keep working. Without `PAUSE_UPDATES=1` nothing changes, and on a
+TV that is not a Fire TV it is skipped and says so. If Fire OS refuses the suspend, `apply.sh` says updates are NOT paused.
+
+**The trade-off: while updates are paused the stick gets no Fire OS security updates.** Pause it
+only while you need the setup to hold, and run undo when you want updates back.
+
+To undo, run `sh tv-home/tools/undo.sh` (it also puts the home back), or only this part:
+
+```sh
+adb -s <stick-ip>:5555 shell pm unsuspend com.amazon.device.software.ota
+adb -s <stick-ip>:5555 shell pm unsuspend com.amazon.device.software.ota.override
+```
+
+and set `RUN_ANY_IN_BACKGROUND` and `RUN_IN_BACKGROUND` back to `default` for both with
+`adb shell cmd appops set <package> <op> default`. These are the commands we have used on our own Fire OS 8 sticks since early December 2026. The `apply.sh` path itself is covered by a stand-in test, not yet run on a stick.
 
 ## Undo
 

@@ -35,6 +35,9 @@ def shell(cmd, s):
         if p not in s["disabled"]:
             s["disabled"].append(p)
         return "Package %s new state: disabled-user\n" % p
+    if cmd.startswith(("pm suspend ", "pm unsuspend ")):
+        p = cmd.split()[-1]
+        return "Package %s new suspended state: %s\n" % (p, "true" if cmd.startswith("pm suspend") else "false")
     if cmd.startswith("pm enable "):
         p = cmd.split()[-1]
         if p in s["disabled"]:
