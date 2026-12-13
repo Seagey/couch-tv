@@ -132,6 +132,10 @@ class SamsungTV:
         self._visible_at = 0.0      # when it was last read (only read when something needs it)
         self._vol_task = None
         self._gone_since = None     # when the TV stopped answering, None while it answers
+        self._screen_port_seen = False  # no PowerState: port 9197 was open once, so its closing means standby
+        self._screen_port_misses = 0
+        self._last_dev = {}             # the last /api/v2/ "device" answer
+        self._went_off_at = None        # monotonic time the TV last stopped being "on"
         self.ids = {}               # Tizen id -> android-style package, for what is installed
         self._ids_checked = 0.0
         self._vol = {}
@@ -235,15 +239,53 @@ class SamsungTV:
             return await r.json(content_type=None)
 
     async def _read_device(self):
+        was = self.power
         try:
             j = await self._get_json("/api/v2/", timeout=2)
             dev = (j or {}).get("device") or {}
-            self.power = dev.get("PowerState") or "on"   # older TVs leave it out and only answer when on
+            self._last_dev = dev
             self.frame = str(dev.get("FrameTVSupport")).lower() == "true"
-            return True
+            ps = dev.get("PowerState")
+            if ps or self.frame:
+                self.power = ps or "on"
+            else:
+                # Older TVs leave PowerState out. A 2018 UN75NU8000 (Tizen 4.0) kept answering on 8001
+                # for about 2 minutes after being switched off, so it read as "on" all that time. Its
+                # UPnP port 9197 closed with the screen and opened with the picture. Only a TCP
+                # connect, no UPnP request (#53: timed volume reads blipped a TV's volume bar), and
+                # only once 9197 has been seen open, so a TV without it is still "on" whenever it
+                # answers. Two misses in a row (about 4 s) before standby: one slow connect while
+                # someone watches an HDMI input would otherwise look like a switch on.
+                if await self._screen_port_open():
+                    self._screen_port_seen, self._screen_port_misses, self.power = True, 0, "on"
+                else:
+                    self._screen_port_misses += 1
+                    if not self._screen_port_seen:
+                        self.power = "on"
+                    elif self.power == "on" and self._screen_port_misses < 2:
+                        pass   # one miss while on: keep "on" until the next read says the same
+                    else:
+                        self.power = "standby"   # also a TV back on the network before its picture
+            ok = True
         except Exception:
             self.power = None
+            ok = False
+        if was == "on" and self.power != "on":
+            self._went_off_at = time.monotonic()
+        return ok
+
+    async def _screen_port_open(self):
+        """Whether the TV's UPnP port (9197) takes a connection. Opened and closed, nothing sent."""
+        try:
+            _, w = await asyncio.wait_for(asyncio.open_connection(self.ip, 9197), timeout=1.5)
+        except Exception:
             return False
+        w.close()
+        try:
+            await w.wait_closed()
+        except Exception:
+            pass
+        return True
 
     async def _app_state(self, tizen_id):
         try:
