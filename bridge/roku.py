@@ -594,6 +594,9 @@ class RokuTV:
             front = await self.front_package()
             if front in packages:
                 return front
+            # an input opened by its id ("roku.tvinput.hdmi3") has no package: the id in front says it is up
+            if self.visible and INPUT.match(self.visible) and f"roku.{self.visible}" in packages:
+                return f"roku.{self.visible}"
             await asyncio.sleep(0.7)
         return None
 
