@@ -96,7 +96,7 @@ class MainActivity : Activity() {
     private var spotifyPush: ((org.json.JSONObject) -> Unit)? = null   // this activity's SpotifyMediaListener callback
     private var savedMusicVolume: Int? = null
     private val fotMobScores by lazy { FotMobScores(io) }
-    private val twitchLive by lazy { TwitchLive(Executors.newSingleThreadExecutor()) }
+    private val twitchLive by lazy { TwitchLive(Executors.newSingleThreadExecutor()) { TwitchKey.get(this) } }
     private val aerialServer by lazy { AerialServer(filesDir) { aerialFolder() } }
 
     /**
@@ -503,6 +503,7 @@ class MainActivity : Activity() {
         }
         e.apply()
         HomeAssistant.readExtras(this, i)   // smart home ("ha_b64"), kept apart from the page's settings
+        TwitchKey.readExtras(this, i)       // Live now's Twitch app key ("twitch_b64"), kept apart too
         AccountLink.readExtras(this, i)     // Couch TV Setup: "account_link" and "design_code", kept apart too
     }
 

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Live now (home.twitch_live): fill config.json with the Twitch channels you follow.
 
-Reads TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET from ~/.couchtv-twitch (or the environment), signs in
-once with Twitch's device code (you type a short code at twitch.tv/activate; read access to your
-follows only, user:read:follows), lists every channel you follow and writes home.twitch_live in
-config.json: the key, the channels, and the favourites given with --fav (pushed to the front when live).
-The sign in token is used once and never saved. Run it again to pick up new follows, then apply.sh.
+Reads TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET from .env (or the environment), signs in once with
+Twitch's device code (you type a short code at twitch.tv/activate; read access to your follows only,
+user:read:follows), lists every channel you follow and writes home.twitch_live in config.json: the
+channels, and the favourites given with --fav (pushed to the front when live). The key itself stays in
+.env and never goes in config.json: apply.sh hands it to the TV app on its own, and a key an older
+version wrote into config.json is taken out. The sign in token is used once and never saved. Run it
+again to pick up new follows, then apply.sh.
 
   .venv/bin/python scripts/twitch-follows.py --fav channelone,channeltwo
 """
@@ -32,17 +34,34 @@ CONFIG = os.environ.get("COUCH_CONFIG") or os.path.join(ROOT, "config.json")
 
 def creds():
     vals = {}
-    path = os.path.expanduser("~/.couchtv-twitch")
-    if os.path.isfile(path):
-        for line in open(path):
-            if "=" in line:
-                k, v = line.strip().split("=", 1)
-                vals[k] = v
+    # ~/.couchtv-twitch is where an older version kept them; .env (the one apply.sh reads) wins
+    for path in (os.path.expanduser("~/.couchtv-twitch"), os.path.join(ROOT, ".env")):
+        if os.path.isfile(path):
+            for line in open(path):
+                line = line.strip()
+                if "=" in line and not line.startswith("#"):
+                    k, v = line.split("=", 1)
+                    vals[k.strip()] = v.strip().strip("\"'")
     cid = os.environ.get("TWITCH_CLIENT_ID") or vals.get("TWITCH_CLIENT_ID", "")
     sec = os.environ.get("TWITCH_CLIENT_SECRET") or vals.get("TWITCH_CLIENT_SECRET", "")
     if not cid or not sec:
-        sys.exit("twitch-follows: put TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in ~/.couchtv-twitch")
+        sys.exit("twitch-follows: put TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in .env (see env.example)")
     return cid, sec
+
+
+def write_follows(cfg, logins, favs, app=None):
+    """Put the channels in cfg's home.twitch_live, keeping what else is set there. Never the key:
+    that stays in .env, and one an older version wrote here is taken out."""
+    home = cfg.setdefault("home", {})
+    tl = home.get("twitch_live") if isinstance(home.get("twitch_live"), dict) else {}
+    tl.pop("client_id", None)
+    tl.pop("client_secret", None)
+    tl["channels"] = logins
+    tl["favourites"] = favs
+    tl["app"] = app or tl.get("app") or "com.s0und.s0undtv"
+    tl.setdefault("max", 12)
+    home["twitch_live"] = tl
+    return cfg
 
 
 def post(url, data):
@@ -67,7 +86,7 @@ def helix(path, cid, token):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fav", default="", help="comma separated logins pushed to the front when live")
-    ap.add_argument("--app", default="com.s0und.s0undtv", help="the Twitch app OK opens")
+    ap.add_argument("--app", default=None, help="the Twitch app OK opens (S0undTV unless one is set already)")
     a = ap.parse_args()
     cid, sec = creds()
 
@@ -107,9 +126,7 @@ def main():
             logins.insert(0, f)
 
     cfg = json.load(open(CONFIG)) if os.path.isfile(CONFIG) else {}
-    home = cfg.setdefault("home", {})
-    home["twitch_live"] = {"client_id": cid, "client_secret": sec, "channels": logins,
-                           "favourites": favs, "app": a.app, "max": 12}
+    write_follows(cfg, logins, favs, a.app)
     tmp = CONFIG + ".tmp"
     with open(tmp, "w") as f:
         json.dump(cfg, f, indent=2)

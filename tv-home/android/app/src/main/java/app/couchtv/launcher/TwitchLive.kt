@@ -1,5 +1,7 @@
 package app.couchtv.launcher
 
+import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
@@ -11,10 +13,11 @@ import java.util.concurrent.Executor
 /**
  * Live now (home.twitch_live): which of the household's Twitch channels are streaming, read off the
  * WebView thread from Twitch's own Helix API with the household's own app key (client credentials).
- * The page asks with its settings; the answer is the last good one, refreshed at most every 90 seconds.
- * Nothing is kept on disk: the key stays in the home's settings, the app token only in memory.
+ * The page asks with its settings (the channels); the answer is the last good one, refreshed at most every
+ * 90 seconds. The page never holds the key: it comes from [TwitchKey], the app's own store, and the app
+ * token is only ever in memory.
  */
-internal class TwitchLive(private val worker: Executor) {
+internal class TwitchLive(private val worker: Executor, private val key: () -> Pair<String, String>?) {
     private var answer = """{"state":"loading","live":[]}"""
     private var busy = false
     private var nextAttempt = 0L
@@ -28,13 +31,20 @@ internal class TwitchLive(private val worker: Executor) {
 
     @Synchronized
     fun current(settings: String): String {
-        val now = SystemClock.elapsedRealtime()
+        val k = key() ?: return """{"state":"off","live":[]}"""   // no key from apply.sh: the row stays hidden
+        if (k.first != clientId || k.second != clientSecret) {
+            // a new key (apply.sh again): the token was made with the old one
+            clientId = k.first
+            clientSecret = k.second
+            token = ""; tokenUntil = 0L
+            nextAttempt = 0L
+        }
         if (settings != settingsKey) {
             if (!take(settings)) return """{"state":"off","live":[]}"""
             settingsKey = settings
             nextAttempt = 0L   // new settings: ask again at once
         }
-        if (!busy && now >= nextAttempt && clientId.isNotEmpty() && logins.isNotEmpty()) {
+        if (!busy && SystemClock.elapsedRealtime() >= nextAttempt && clientId.isNotEmpty() && logins.isNotEmpty()) {
             busy = true
             worker.execute(::refresh)
         }
@@ -44,10 +54,6 @@ internal class TwitchLive(private val worker: Executor) {
     private fun take(settings: String): Boolean {
         return try {
             val j = JSONObject(settings)
-            val id = j.optString("client_id").trim()
-            val secret = j.optString("client_secret").trim()
-            val ok = Regex("[A-Za-z0-9]{10,64}")
-            if (!ok.matches(id) || !ok.matches(secret)) return false
             val list = ArrayList<String>()
             val arr = j.optJSONArray("channels") ?: JSONArray()
             for (i in 0 until arr.length()) {
@@ -55,9 +61,6 @@ internal class TwitchLive(private val worker: Executor) {
                 if (Regex("[a-z0-9_]{1,25}").matches(name) && name !in list) list.add(name)
                 if (list.size >= 500) break
             }
-            if (id != clientId || secret != clientSecret) { token = ""; tokenUntil = 0L }
-            clientId = id
-            clientSecret = secret
             logins = list
             true
         } catch (_: Exception) {
@@ -181,4 +184,43 @@ internal class TwitchLive(private val worker: Executor) {
             c?.disconnect()
         }
     }
+}
+
+/**
+ * Live now's Twitch app key, kept in the app's own private store ("twitch"), apart from the page's
+ * settings. apply.sh sends it as the "twitch_b64" extra (home-config.py --twitch, from .env); "none",
+ * an empty value or one that does not check out takes the kept key away, and Live now answers "off".
+ */
+internal object TwitchKey {
+    private const val STORE = "twitch"
+    private val KEY = Regex("[A-Za-z0-9]{10,64}")
+
+    private fun store(ctx: Context) = ctx.applicationContext.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+
+    fun readExtras(ctx: Context, i: Intent) {
+        val v = i.getStringExtra("twitch_b64")?.trim() ?: return
+        val k = if (v.isEmpty() || v == "none") null else try {
+            parse(String(android.util.Base64.decode(v, android.util.Base64.DEFAULT), Charsets.UTF_8))
+        } catch (x: Exception) { null }
+        val e = store(ctx).edit()
+        if (k == null) e.remove("client_id").remove("client_secret")
+        else e.putString("client_id", k.first).putString("client_secret", k.second)
+        e.commit()
+    }
+
+    /** The kept key (client id to secret), or null when there is none. */
+    fun get(ctx: Context): Pair<String, String>? {
+        val sp = store(ctx)
+        val id = sp.getString("client_id", null) ?: return null
+        val secret = sp.getString("client_secret", null) ?: return null
+        return if (KEY.matches(id) && KEY.matches(secret)) id to secret else null
+    }
+
+    /** {"client_id","client_secret"} as home-config.py --twitch makes it, checked; null for anything else. */
+    internal fun parse(json: String): Pair<String, String>? = try {
+        val j = JSONObject(json)
+        val id = j.optString("client_id").trim()
+        val secret = j.optString("client_secret").trim()
+        if (KEY.matches(id) && KEY.matches(secret)) id to secret else null
+    } catch (x: Exception) { null }
 }
