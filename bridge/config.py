@@ -663,12 +663,12 @@ def _aerials(a):
 
 
 def _twitch_live(t):
-    """Live now (home.twitch_live): the household's own Twitch app key and channels, checked. None when off."""
+    """Live now (home.twitch_live): the household's Twitch channels, checked. None when off.
+
+    Only what the page needs. The Twitch app key (TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in .env)
+    never goes in here: this goes to the page and /api/config, so apply.sh hands the key to the app
+    on its own ("twitch_b64", home-config.py --twitch), the way the Home Assistant token goes."""
     if not isinstance(t, dict) or t.get("enabled") is False:
-        return None
-    key = re.compile(r"[A-Za-z0-9]{10,64}")
-    cid, secret = str(t.get("client_id") or "").strip(), str(t.get("client_secret") or "").strip()
-    if not key.fullmatch(cid) or not key.fullmatch(secret):
         return None
     login = re.compile(r"[a-z0-9_]{1,25}")
     def names(v, most):
@@ -678,8 +678,8 @@ def _twitch_live(t):
     if not channels:
         return None
     app = t.get("app") if isinstance(t.get("app"), str) and re.fullmatch(r"[A-Za-z0-9_.]{3,200}", t.get("app")) else "com.s0und.s0undtv"
-    return {"client_id": cid, "client_secret": secret, "channels": channels,
-            "favourites": names(t.get("favourites"), 20), "app": app, "max": _int(t.get("max"), 12, 1, 20)}
+    return {"enabled": True, "channels": channels, "favourites": names(t.get("favourites"), 20), "app": app,
+            "max": _int(t.get("max"), 12, 1, 20)}
 
 
 def _inputs(raw_list):

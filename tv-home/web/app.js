@@ -5617,7 +5617,8 @@
   function refreshLive() {
     var c = liveSettings();
     if (!c) { if (LIVE.length) { LIVE = []; renderLive(); } return; }
-    if (!LIVE_ARG) LIVE_ARG = JSON.stringify({ client_id: c.client_id || "", client_secret: c.client_secret || "", channels: Array.isArray(c.channels) ? c.channels : [] });
+    // only the channels: the Twitch app key never reaches the page, the app keeps it (TwitchKey, from apply.sh)
+    if (!LIVE_ARG) LIVE_ARG = JSON.stringify({ channels: Array.isArray(c.channels) ? c.channels : [] });
     if (typeof c.app === "string" && /^[A-Za-z0-9_.]{3,200}$/.test(c.app)) LIVE_APP = c.app;
     var res;
     try { res = JSON.parse(TV.twitchLive(LIVE_ARG)); } catch (e) { return; }

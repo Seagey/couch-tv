@@ -14,6 +14,13 @@ apply.sh to hand to the app on its own ("ha_b64"); the app keeps it apart from t
 token (from HOME_ASSISTANT_TOKEN in .env, else "token" in the section), so it is never printed
 to the screen by apply.sh and never written to a file. --check prints only what is set up, no
 token, and "doorbell" on its own line when there is a doorbell (apply.sh uses that).
+
+       .venv/bin/python tv-home/tools/home-config.py --twitch
+Live now's Twitch app key (home.twitch_live, docs/CONFIG.md), base64 encoded, for apply.sh to hand
+to the app on its own ("twitch_b64"), the same way: never in the page's settings. It holds the key
+(TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET from .env, else "client_id" and "client_secret" in an
+older home.twitch_live), so the same rules: never printed by apply.sh, never written to a file.
+Prints "none" when Live now is off or there is no key, which takes a kept key off the TV.
 """
 import base64
 import json
@@ -133,6 +140,26 @@ if "--ha" in sys.argv:
     else:
         print(base64.b64encode(json.dumps(ha, separators=(",", ":")).encode()).decode() if ha else "none")
     sys.exit(0)
+
+def twitch_key():
+    """{"client_id", "client_secret"} for Live now, or None when it is off or there is no key."""
+    t = (config.CONFIG.get("home") or {}).get("twitch_live")
+    if not config._twitch_live(t):   # no channels or switched off: no key on the TV either
+        return None
+    cid = (os.environ.get("TWITCH_CLIENT_ID") or str(t.get("client_id") or "")).strip()
+    secret = (os.environ.get("TWITCH_CLIENT_SECRET") or str(t.get("client_secret") or "")).strip()
+    if not re.fullmatch(r"[A-Za-z0-9]{10,64}", cid) or not re.fullmatch(r"[A-Za-z0-9]{10,64}", secret):
+        print("home-config: no Twitch app key (TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in .env), Live now stays off",
+              file=sys.stderr)
+        return None
+    return {"client_id": cid, "client_secret": secret}
+
+
+if "--twitch" in sys.argv:
+    tw = twitch_key()
+    print(base64.b64encode(json.dumps(tw, separators=(",", ":")).encode()).decode() if tw else "none")
+    sys.exit(0)
+
 
 async def bake_kids(people):
     """Kids mode with no computer (option A): look each shelf show up now, on this computer, and

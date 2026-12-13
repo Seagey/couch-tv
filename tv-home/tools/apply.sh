@@ -260,6 +260,9 @@ PAIRING_KEY=$("$PY" "$HERE/home-config.py" --key)
 # "none" (no section, or it is switched off) switches smart home off on the TV.
 HA64=$("$PY" "$HERE/home-config.py" --ha)
 SMART=$("$PY" "$HERE/home-config.py" --ha --check)
+# Live now (home.twitch_live): the Twitch app key from .env goes to the app on its own too, never into
+# the page's settings, and is never printed. "none" (no channels, or no key) takes a kept key off the TV.
+TW64=$("$PY" "$HERE/home-config.py" --twitch)
 echo "     $(echo "$SMART" | head -1)"
 # The doorbell card shows over other apps, which needs "display over other apps". Only granted
 # when a doorbell is set up; taken back if one was set up before and is not any more.
@@ -297,7 +300,7 @@ case "$SAVER" in
     done
     ;;
 esac
-SETS="--es bridge ${BRIDGE_URL:-none} --es config_b64 $CFG64 --es ha_b64 $HA64 ${TV_ID:+--es tv $TV_ID} --es key \"${PAIRING_KEY:-}\""
+SETS="--es bridge ${BRIDGE_URL:-none} --es config_b64 $CFG64 --es ha_b64 $HA64 --es twitch_b64 $TW64 ${TV_ID:+--es tv $TV_ID} --es key \"${PAIRING_KEY:-}\""
 # FromComputer only answers a computer over ADB (0.13.15). An older app has no such screen: then the old way.
 STARTED=$("$PY" "$T" shell "am force-stop app.couchtv.launcher; am start -n app.couchtv.launcher/.FromComputer $SETS" 2>&1) || true
 case "$STARTED" in

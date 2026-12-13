@@ -128,6 +128,14 @@ abstract class BundleTvWeb : DefaultTask() {
     private fun slug(s: Any?, fallback: String): String =
         Regex("[^a-z0-9]+").replace(s.toString().lowercase(), "-").trim('-').take(32).ifEmpty { fallback }
 
+    // an older home.twitch_live held the Twitch app key; it goes to the app on its own now (apply.sh,
+    // "twitch_b64"), so it is never baked into the page's copy
+    @Suppress("UNCHECKED_CAST")
+    private fun home(h: Map<String, Any?>): Map<String, Any?> {
+        val t = h["twitch_live"] as? Map<String, Any?> ?: return h
+        return h + ("twitch_live" to (t - "client_id" - "client_secret"))
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun publicConfig(file: File): Map<String, Any?> {
         val c = JsonSlurper().parse(file) as Map<String, Any?>
@@ -153,7 +161,7 @@ abstract class BundleTvWeb : DefaultTask() {
             // config.example.json's Sydney is only a sample: a build from it (the GitHub release) has no
             // place, so the home asks for the town (set from the phone page) instead of showing Sydney
             "weather" to (if (file.name == "config.example.json") null else c["weather"]),
-            "home" to (c["home"] ?: emptyMap<String, Any?>()),
+            "home" to home(c["home"] as? Map<String, Any?> ?: emptyMap()),
             "tvs" to tvs,
             "default_tv" to (c["default_tv"] ?: tvs.firstOrNull()?.get("id")),
             "ask" to mapOf("enabled" to false),
