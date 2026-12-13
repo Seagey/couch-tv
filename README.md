@@ -386,7 +386,7 @@ gains a permission these tables do not explain.
 **What the TV home talks to.** Your bridge or the on-TV app on your home network; Open-Meteo for
 the weather (and air quality, surf and place search when you use them); JustWatch for posters;
 Bing for the daily picture and FotMob for football scores (both only when you turn those on, in the Android TV app); YouTube's image host (`i.ytimg.com`) for the picture on a YouTube video card, named by that video's
-id, once the bridge has found the video (option B); GitHub for the update check (only with updates on); Cinemeta, Stremio's public catalogue, by a Stremio series' IMDb id, for its next episode (only with `home.stremio_up_next` on); Home Assistant on your home network, if you set
+id, once the bridge has found the video (option B); GitHub for the update check (only with updates on); Twitch (api.twitch.tv, id.twitch.tv and its image server) for the Live now row, only with `home.twitch_live` set up; Cinemeta, Stremio's public catalogue, by a Stremio series' IMDb id, for its next episode (only with `home.stremio_up_next` on); Home Assistant on your home network, if you set
 it up; couch-tv Studio only once it is turned on (above); and, only while that widget is on the
 home, its own source (news feeds, ESPN for scores, Yahoo Finance for markets, OSRM for commute
 times, your own calendar address). The home's page rules allow any https address, because the

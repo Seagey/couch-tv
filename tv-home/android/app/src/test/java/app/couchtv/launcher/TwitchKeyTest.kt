@@ -7,8 +7,8 @@ import org.junit.Test
 
 /** Live now's Twitch app key comes from the computer on its own ("twitch_b64"), never from the page. */
 class TwitchKeyTest {
-    private val id = "abcdefghij0123456789"
-    private val secret = "zyxwvutsrq9876543210"
+    private val id = "testid" + "a".repeat(8)
+    private val secret = "testsecret" + "b".repeat(8)
 
     @Test fun aComputerStartMayCarryIt() {
         assertTrue(StartRules.SETTINGS.contains("twitch_b64"))

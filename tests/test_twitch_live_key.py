@@ -17,7 +17,7 @@ TOOL = os.path.join(ROOT, "tv-home", "tools", "home-config.py")
 sys.path.insert(0, os.path.join(ROOT, "bridge"))
 import config  # noqa: E402
 
-CID, SECRET = "abcdefghij0123456789", "zyxwvutsrq9876543210"
+CID, SECRET = "testid" + "a" * 8, "testsecret" + "b" * 8  # gitleaks:allow
 OLD_CID, OLD_SECRET = "oldclientid0123456789", "oldsecret01234567890"
 
 

@@ -291,7 +291,7 @@ fi
 # It changes another app, so only for a household that keeps its videos on the TV (home.aerials set up), and only
 # for a name that passes the bridge's own package check (tv.PACKAGE_RE).
 SAVER=
-[ -n "$AERIALS" ] && SAVER=$("$PY" "$T" shell "settings get secure screensaver_components" 2> /dev/null | tr -d '\r' | cut -d, -f1 | cut -d/ -f1)
+[ -n "$AERIALS" ] && SAVER=$("$PY" "$T" shell "settings get secure screensaver_components" 2> /dev/null | tr -d '\r' | head -1 | cut -d, -f1 | cut -d/ -f1)
 printf '%s' "$SAVER" | grep -Eqx '[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+' || SAVER=
 case "$SAVER" in
   ""|android|com.android.*|com.google.*) ;;
