@@ -139,7 +139,7 @@ class MainActivity : Activity() {
         main.postDelayed({ CrashGuard.settled(this) }, CrashGuard.SETTLE_MS)
         // Lets a computer inspect the page over ADB (chrome://inspect). Only reachable with ADB access.
         // Right after power on the TV's WebView can still be getting ready: never crash over it.
-        runCatching { WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG) }
+        runCatching { WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG || BuildConfig.WEB_DEBUG) }
         CrashGuard.install(this)   // the WebView puts its own crash handler in front: ours goes first again
         root = FrameLayout(this).apply { setBackgroundColor(ground()) }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(ground()))
@@ -249,6 +249,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        aerialLayer?.setResumed(true)
         uncoverWhenDrawn()
         WakeMask.homeChanged()
         // the page's timers and script were paused while another app or the screensaver was in front
@@ -289,6 +290,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (SpotifyMediaListener.onStateChangedListener === spotifyPush) SpotifyMediaListener.onStateChangedListener = null
         spotifyPush = null
+        aerialLayer?.release(); aerialLayer = null
         runCatching { unregisterReceiver(packageChanged) }
         runCatching { contentResolver.unregisterContentObserver(watchNextChanged) }
         super.onDestroy()
@@ -297,6 +299,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        aerialLayer?.setResumed(false)
         wakeFrame = null
         try {
             val lp = window.attributes
@@ -654,10 +657,19 @@ class MainActivity : Activity() {
      */
     private class HomeWebView(context: Context) : WebView(context) {
         override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(View.VISIBLE) }
+
+        /* The Home button watch (KeyWatch, FireWatch) is an accessibility service, so Android asks every window for
+         * its accessibility tree and Chromium then keeps one for the whole page, rebuilt in every frame something
+         * changes (4 ms of the frame a key press draws, on a Shield). Nothing reads it unless a screen reader is on:
+         * with TalkBack (touch exploration) on, the page's tree is there as before. */
+        override fun getAccessibilityNodeProvider(): android.view.accessibility.AccessibilityNodeProvider? {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+            return if (am != null && am.isTouchExplorationEnabled) super.getAccessibilityNodeProvider() else null
+        }
     }
 
     private fun makeWebView(): WebView = HomeWebView(this).apply {
-        setBackgroundColor(ground())
+        setBackgroundColor(if (aerialLayer != null) Color.TRANSPARENT else ground())
         if (resumed) resumeTimers()   // a WebView made while the last one's pause is still in force (a renderer crash while covered)
         isFocusable = true
         isFocusableInTouchMode = true
@@ -930,6 +942,21 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- what the page can ask for
 
     inner class Native {
+        /** Whether the aerial clips can be played natively under the page (AerialLayer.kt). */
+        @JavascriptInterface
+        fun aerialNative(): Boolean = !aerialNativeOff && aerialFolder() != null && Build.VERSION.SDK_INT >= 26
+        @JavascriptInterface
+        fun aerialNativeStart(cfg: String) { main.post { startNativeAerials(cfg) } }
+        /** The page holds the native clip (a dark screen, the ambient clock) or lets it go on. */
+        @JavascriptInterface
+        fun aerialNativeHold(why: String, on: Boolean) { aerialLayer?.hold(why, on) }
+        /** The glass panels' outlines for the native frost: "x,y,w,h,r;..." in the page's device pixels. */
+        @JavascriptInterface
+        fun aerialFrost(rects: String) { aerialLayer?.frost(rects) }
+        @JavascriptInterface
+        fun aerialDebug(cmd: String): String = if (BuildConfig.WEB_DEBUG) aerialLayer?.debug(cmd) ?: "none" else ""
+        @JavascriptInterface
+        fun aerialFrostFade(to: Float, ms: Int) { aerialLayer?.frostFade(to, ms.toLong()) }
         @JavascriptInterface
         fun fotmobScores(): String = fotMobScores.current()
         /** Live now (home.twitch_live): which of the household's Twitch channels are streaming. */
@@ -2162,6 +2189,8 @@ class MainActivity : Activity() {
         return try {
             val raw = String(android.util.Base64.decode(token, android.util.Base64.URL_SAFE))
             if (raw !in watchNextArtSeen) return null
+            val disk = artDiskFile("$maxW/$raw")
+            artDiskGet(disk, raw)?.let { artSmall["$maxW/$token"] = it; return it }
             val u = android.net.Uri.parse(raw)
             val b = when (u.scheme) {
                 "http", "https" -> {
@@ -2172,8 +2201,32 @@ class MainActivity : Activity() {
                 "content", "android.resource" -> contentResolver.openInputStream(u)?.use { it.readBytes() }
                 else -> null
             } ?: return null
-            artShrunk(b, maxW).also { artSmall["$maxW/$token"] = it }
+            artShrunk(b, maxW).also { artSmall["$maxW/$token"] = it; artDiskPut(disk, it) }
         } catch (e: Exception) { null }
+    }
+
+    /* The shrunk pictures are kept on disk too (cacheDir/art, a day for a content address, a week for a web one).
+     * Only in memory, a home started afresh (after Android let it go for a big app, or a restart) fetched and
+     * shrank every card's picture again, six at once, while it drew its first frame: about 0.8 s of the four
+     * cores on a Shield, and the home a second later on screen. */
+    private val artDir by lazy { java.io.File(cacheDir, "art").apply { mkdirs() } }
+    private fun artDiskFile(key: String): java.io.File {
+        val h = java.security.MessageDigest.getInstance("SHA-1").digest(key.toByteArray())
+        return java.io.File(artDir, h.joinToString("") { "%02x".format(it) } + ".jpg")
+    }
+    private fun artDiskGet(f: java.io.File, raw: String): ByteArray? {
+        val maxAge = if (raw.startsWith("http")) 7 * 86_400_000L else 86_400_000L
+        if (!f.isFile || System.currentTimeMillis() - f.lastModified() > maxAge) return null
+        return runCatching { f.readBytes() }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+    private fun artDiskPut(f: java.io.File, b: ByteArray) {
+        runCatching {
+            val tmp = java.io.File(f.path + ".tmp")
+            tmp.writeBytes(b)
+            if (!tmp.renameTo(f)) tmp.delete()
+            val all = artDir.listFiles() ?: return@runCatching
+            if (all.size > 200) all.sortedBy { it.lastModified() }.take(all.size - 150).forEach { it.delete() }
+        }
     }
     // The cards' pictures as the page gets them (artShrunk), by token: a few dozen KB each
     private val artSmall = object : java.util.LinkedHashMap<String, ByteArray>(32, 0.75f, true) {
@@ -2229,6 +2282,38 @@ class MainActivity : Activity() {
     private fun ground(): Int = if (aerialFolder() != null) Color.BLACK else GROUND
 
     /** The folder of aerial clips from the settings apply.sh handed over (home.aerials.folder), or null when off. */
+    /** The aerial clips played natively under the page (AerialLayer.kt), once the page asks for them. */
+    @Volatile private var aerialLayer: AerialLayer? = null
+    @Volatile private var aerialNativeOff = false
+    private fun startNativeAerials(cfg: String) {
+        if (aerialNativeOff || isFinishing || isDestroyed) return
+        val folder = aerialFolder() ?: return
+        val layer = aerialLayer ?: AerialLayer(this, folder, object : AerialLayer.Listener {
+            override fun shown(name: String, title: String) {
+                main.post { js("window.tv && tv.aerialShown && tv.aerialShown(" + JSONObject.quote(name) + "," + JSONObject.quote(title) + ")") }
+            }
+            override fun failed(why: String) {
+                main.post { stopNativeAerials(); js("window.tv && tv.aerialNativeFailed && tv.aerialNativeFailed()") }
+            }
+        }).also { l ->
+            aerialLayer = l
+            root.addView(l.view, 0, FrameLayout.LayoutParams(MATCH_W, MATCH_W))
+            // the page is see-through over the clip
+            web?.setBackgroundColor(Color.TRANSPARENT)
+            root.setBackgroundColor(Color.TRANSPARENT)
+            l.setResumed(resumed)
+        }
+        layer.start(cfg)
+    }
+    private fun stopNativeAerials() {
+        aerialNativeOff = true
+        val l = aerialLayer ?: return
+        aerialLayer = null
+        l.release()
+        root.removeView(l.view)
+        web?.setBackgroundColor(ground()); root.setBackgroundColor(ground())
+    }
+
     private fun aerialFolder(): String? = try {
         val a = prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optJSONObject("aerials") }
         a?.takeIf { it.optBoolean("enabled", true) }?.optString("folder")?.takeIf { it.startsWith("/") && !it.contains("..") }
@@ -2533,6 +2618,18 @@ class MainActivity : Activity() {
     /** The app's square icon as a PNG, for the small badge on Keep watching tiles. */
     private fun iconImage(pkg: String): ByteArray? {
         icons[pkg]?.let { return it }
+        // kept on disk like the banners (by the app's update time): drawn and packed as a PNG afresh, every icon
+        // cost the first frame of a home started again tens of ms of a busy CPU
+        val version = try { packageManager.getPackageInfo(pkg, 0).lastUpdateTime } catch (e: Exception) { 0L }
+        val file = java.io.File(java.io.File(filesDir, "icons").apply { mkdirs() }, "$pkg-$version-v1.png")
+        if (file.length() > 0) runCatching { file.readBytes() }.getOrNull()?.let { icons[pkg] = it; return it }
+        return iconDrawn(pkg)?.also { b -> runCatching {
+            file.parentFile?.listFiles()?.filter { it.name.startsWith("$pkg-") && it.name != file.name }?.forEach { it.delete() }
+            val tmp = java.io.File(file.path + ".tmp"); tmp.writeBytes(b); if (!tmp.renameTo(file)) tmp.delete()
+        } }
+    }
+
+    private fun iconDrawn(pkg: String): ByteArray? {
         val ri = tvApps().firstOrNull { it.activityInfo.packageName == pkg }
         // At 256 px from the sharpest icon the app ships: at the TV's own xhdpi most icons are 96 px
         // and looked soft on a big 4K screen (issue #17).

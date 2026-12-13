@@ -90,6 +90,48 @@ The top costs, found by switching one thing off at a time:
 These are browser figures, not a TV's: no TV was measured for this release. To check yours, run
 `tv-home/tools/bench-tv.py` (above) before and after, with Lighter home on and off.
 
+## NVIDIA Shield, aerial backgrounds (perf/shield, Dec 2026)
+
+Measured on a 2019 NVIDIA Shield (Android 11, Tegra X1, 3 GB, 1080p, WebView 158) with 24 HEVC 1080p aerial
+clips, Night look, with the tools in `tv-home/tools/vremote/` ([README](../tv-home/tools/vremote/README.md)):
+a virtual remote that presses keys at logged times, and SurfaceFlinger's own record of what reached the screen.
+
+What changed, and why:
+
+1. **The clips play natively under the page** (`AerialLayer.kt`). A WebView `<video>` plus the page's own
+   frosted copy of it made the compositor redraw and blur the full screen on every video frame, and every
+   arrow press competed with that. Now a SurfaceView behind the transparent WebView plays the clip through
+   the hardware decoder into OpenGL, which also draws the frost from a quarter size blur. The page only sends
+   the glass rectangles when they move. The next clip is prepared before the fade, so the change has no
+   black gap.
+2. **Drawn at vsync, blur cached.** The aerial thread draws once per display frame through a Choreographer,
+   only when there is a new video frame or the glass moved, and reblurs only for a new frame.
+3. **No accessibility tree without a screen reader.** The WebView built Android's accessibility tree for the
+   whole page on every change (about 21 ms per trace). It is now built only while TalkBack (touch
+   exploration) is on: 2 ms.
+4. **App open and close animations** 300 ms instead of 450 ms.
+5. **Cold start.** The card art and app icons are kept on disk (art for 7 days, icons until the app updates),
+   so a restart does not fetch and shrink them again, and in native mode the page no longer lists the clip
+   folder itself (150 ms of synchronous bridge call at start).
+
+Results:
+
+| Measure | Result |
+|---|---|
+| Press to first new frame (median, 3 rounds of 18 presses) | 77 to 83 ms (p90 90 to 94), the same as with the clip not drawn at all (75 ms) |
+| Clip while the focus moves | steady 30 fps, no dropped frames |
+| Idle CPU, whole TV | about 20 to 22% (home 7 to 9, SurfaceFlinger 5, decoder 3, composer 4) |
+| Screen off | 0%, decoder stopped |
+| Home memory (PSS), in front / an app in front | 323 to 337 MB / 245 MB (about 28 MB more than before: the video buffers) |
+| Cold start to a fully drawn home | 2 to 3 s; all four cores busy (WebView and GPU start, image decoding, swap) |
+
+Two hours of a read-only check every 10 minutes (`soak.py`) overnight: no restart, no crash, memory flat,
+30 fps throughout. The rest of the 80 ms is the WebView's own pipeline (input, the key handler, the page's
+frame, the GPU draw), so a different language for the home would not change it; that is why it was not
+rewritten.
+
+Open: about 1 press in 40 shows one slow frame (80 to 430 ms) that traces did not explain.
+
 ## Reported by people using it
 
 Add a row by pasting your result in an issue, or in a pull request that adds the row here.

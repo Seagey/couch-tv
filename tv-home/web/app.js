@@ -565,7 +565,7 @@
     var d = new Date(), h = d.getHours(), m = d.getMinutes();
     var c24 = typeof CouchDesign !== "undefined" && CouchDesign.clock24 ? CouchDesign.clock24(CLOCK24) : CLOCK24;
     if (tEl) tEl.textContent = (c24 ? (h < 10 ? "0" : "") + h : (h % 12 || 12)) + ":" + (m < 10 ? "0" : "") + m;
-    if (pEl) pEl.textContent = AER.cur ? AER.cur.clip.title : "";
+    if (pEl) pEl.textContent = AER.native ? (AER.nativeTitle || "") : AER.cur ? AER.cur.clip.title : "";
     // four corners in turn, a step each minute: nothing stays on the same pixels
     tag.setAttribute("data-pos", String(SAVER.pos % 4));
   }
@@ -577,6 +577,7 @@
     SAVER.pos = Math.floor(Math.random() * 4);
     saverTag();
     document.documentElement.classList.add("aerial-saver");
+    if (AER.native) try { TV.aerialFrostFade(0, 2500); } catch (e) {}
     clearInterval(SAVER.shift);
     SAVER.shift = setInterval(function () { SAVER.pos++; saverTag(); }, 60000);
   }
@@ -584,6 +585,7 @@
     clearTimeout(SAVER.timer);
     clearInterval(SAVER.shift);
     SAVER.timer = SAVER.shift = null;
+    if (SAVER.active && AER.native) try { TV.aerialFrostFade(1, 0); } catch (e) {}
     SAVER.active = false;
     document.documentElement.classList.remove("aerial-saver");
     if (saverMinutes() > 0) SAVER.timer = setTimeout(saverOn, saverMinutes() * 60000);
@@ -2519,12 +2521,18 @@
     var c = aerialCfg();
     if (!c) return false;
     AER.cfg = c;
-    if (!AER.list) {
-      try { AER.list = JSON.parse(TV.aerials()) || []; } catch (e) { AER.list = []; }
-      // the app's own little server on this TV (AerialServer.kt), which the video player reads reliably
-      try { AER.base = TV.aerialBase ? TV.aerialBase() : ""; } catch (e) { AER.base = ""; }
+    // Played natively (below): Android reads the clip folder itself, on its own thread. Listing it here as well
+    // held the page's start for 150 ms on a Shield (24 clips on shared storage, the first look after a restart);
+    // a folder with no clips makes the native side fail, and the page then lists it for its own players.
+    if (AER.native == null) try { AER.native = !!(TV && TV.aerialNative && TV.aerialNative()); } catch (e) { AER.native = false; }
+    if (!AER.native) {
+      if (!AER.list) {
+        try { AER.list = JSON.parse(TV.aerials()) || []; } catch (e) { AER.list = []; }
+        // the app's own little server on this TV (AerialServer.kt), which the video player reads reliably
+        try { AER.base = TV.aerialBase ? TV.aerialBase() : ""; } catch (e) { AER.base = ""; }
+      }
+      if (!AER.list.length || !AER.base) return false;   // no clips, or the app's little server could not start: the photos stay
     }
-    if (!AER.list.length || !AER.base) return false;   // no clips, or the app's little server could not start: the photos stay
     var root = document.documentElement;
     // hold the plain night scene (centred clock, white date) under the clips
     if (!root.classList.contains("aerial-mode") && NIGHT && !LOOP) {
@@ -2533,6 +2541,16 @@
     }
     root.classList.add("aerial-mode");
     root.style.setProperty("--aerial-dim", String(typeof c.dim === "number" ? c.dim : 0.18));
+    // Played natively under the page (AerialLayer.kt): the page is see-through over the clip and only draws when
+    // something on it changes, instead of compositing the whole home for every frame of the clip (80% of a core on
+    // a Shield). The page sends the glass panels' outlines for the frost; Android fades, pauses and resumes the clip.
+    if (AER.native) {
+      root.classList.add("native-aerial", "has-video", "aerial-seen", "aerial-clip");
+      try { TV.aerialNativeStart(JSON.stringify({ night_from: c.night_from, day_from: c.day_from })); } catch (e) {}
+      if (!screenOffActive) try { TV.aerialNativeHold("dark", false); } catch (e) {}
+      frostStart();
+      return true;
+    }
     // back from an app: the clip that was playing goes on from where it stopped
     if (AER.cur && AER.cur.v.getAttribute("src")) { var p = AER.cur.v.play(); if (p && p.catch) p.catch(function () {}); frostStart(); return true; }
     if (AER.cur && AER.cur.resume) {
@@ -2575,6 +2593,8 @@
   }
   // the home went away: both players let go of the decoder, remembering where the clip was
   function aerialRelease(frameAt) {
+    // native: Android pauses the clip while the home is away; only a dark screen holds it here
+    if (AER.native) { if (screenOffActive) try { TV.aerialNativeHold("dark", true); } catch (e) {} return; }
     if (AER.resumeT) { clearTimeout(AER.resumeT); AER.resumeT = 0; }
     if (!AER.cur && !AER.next) return;
     // Back from an app the same clip goes on from AER.stillAt, the frame its still shows meanwhile, so the
@@ -2636,7 +2656,8 @@
     var f = $("aerial-frost"), root = document.documentElement;
     if (!f || !root.classList.contains("aerial-mode") || !root.classList.contains("has-video") || document.hidden) { FROST.raf = 0; return; }
     if (!FROST.els) { FROST.els = Array.prototype.slice.call(document.querySelectorAll(FROST_SEL)); FROST.radius = []; }
-    var p = "", W = innerWidth, H = innerHeight, cl = root.classList;
+    var p = "", W = innerWidth, H = innerHeight, cl = root.classList, dpr = window.devicePixelRatio || 1;
+    FROST.rects = [];
     // the states that fade the rows out (a menu, the gear, an app being moved): their cards go unfrosted
     var rowsOff = cl.contains("gearing") || cl.contains("apping") || cl.contains("lifting") || cl.contains("hinting") || cl.contains("dock-down");
     for (var i = 0; i < FROST.els.length; i++) {
@@ -2654,25 +2675,37 @@
       }
       if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > H || b.right < 0 || b.left > W) continue;
       if (FROST.radius[i] == null) FROST.radius[i] = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-      p += frostRect(b, FROST.radius[i]);
+      if (AER.native) FROST.rects.push(Math.round(b.left * dpr) + "," + Math.round(b.top * dpr) + "," + Math.round(b.width * dpr) + "," +
+        Math.round(b.height * dpr) + "," + Math.round(Math.min(FROST.radius[i], b.width / 2, b.height / 2) * dpr));
+      else p += frostRect(b, FROST.radius[i]);
     }
-    if (p !== FROST.last) { FROST.last = p; f.style.clipPath = p ? "path('" + p + "')" : "inset(100%)"; }
+    if (AER.native) p = FROST.rects.join(";");
+    if (p !== FROST.last) {
+      FROST.last = p;
+      if (AER.native) { try { TV.aerialFrost(p); } catch (e) {} }
+      else f.style.clipPath = p ? "path('" + p + "')" : "inset(100%)";
+    }
     FROST.raf = performance.now() < FROST.until ? requestAnimationFrame(frostTick) : 0;
   }
   // follow the panels for the next 0.7 s (a focus move, a slide, a fade): longer than any of their transitions
   function frostNudge(rebuilt) {
     if (rebuilt) FROST.els = null;
     FROST.until = performance.now() + 700;
-    if (!FROST.raf) FROST.raf = requestAnimationFrame(frostTick);
+    // The native glass starts measuring a frame later: measuring in the frame the key paints forced that
+    // frame's style and layout early and held the key's first frame back (the glass is a separate layer
+    // that keeps the last outline meanwhile, and the panels only start to move in that first frame).
+    if (!FROST.raf) FROST.raf = AER.native ? requestAnimationFrame(function () { FROST.raf = requestAnimationFrame(frostTick); }) : requestAnimationFrame(frostTick);
   }
   function frostStart() { frostNudge(true); }
   function frostStop() {
     if (FROST.raf) cancelAnimationFrame(FROST.raf);
     FROST.raf = 0; FROST.last = ""; FROST.els = null;
+    if (AER.native) try { TV.aerialFrost(""); } catch (e) {}
     var f = $("aerial-frost"); if (f) f.style.clipPath = "inset(100%)";
   }
 
   function aerialStop() {
+    if (AER.native) return;   // the native layer stops itself (and says so: tv.aerialNativeFailed)
     clearTimeout(AER.firstT); AER.firstT = 0;
     frostStop();
     AER.fading = false;
@@ -4778,6 +4811,12 @@
       ov.classList.remove("active");
     }
     sceneVideos(!idleAmbientActive);   // no clip decoding behind the ambient clock
+    // nor the native aerial clip: held once the black has faded in over it (0.8 s), back at once on waking
+    if (AER.native) {
+      clearTimeout(AER.ambientT);
+      if (idleAmbientActive) AER.ambientT = setTimeout(function () { if (idleAmbientActive) try { TV.aerialNativeHold("ambient", true); } catch (e) {} }, 900);
+      else try { TV.aerialNativeHold("ambient", false); } catch (e) {}
+    }
     designVideo("idle", idleAmbientActive);
     loopCover();   // nor the Loop look's
   }
@@ -4797,7 +4836,7 @@
   // moment before the page draws anew; with the clip still in it, it showed as flat grey (the clip's decoder
   // gone). If nothing opens, the clip goes on (aerialStay).
   function aerialLeave() {
-    if (!AER.cfg) return;
+    if (!AER.cfg || AER.native) return;
     // only the first clip's still on screen so far (aerialFirst): the copy laid over the home all the same
     if (!(AER.cur || AER.next)) {
       if (document.documentElement.classList.contains("aerial-still") && AER.still && TV && TV.aerialStill) try { TV.aerialStill(AER.still); TV.holdLaunch(120); } catch (e) {}
@@ -4842,6 +4881,7 @@
     aerialRelease(at);
   }
   function aerialStay() {
+    if (AER.native) return;
     AER.leaveGen++; AER.leaving = null;
     if (TV && TV.holdLaunch) try { TV.holdLaunch(0); } catch (e) {}
     if (TV && TV.leaveOnFrame) try { TV.leaveOnFrame("", 0); } catch (e) {}
@@ -11378,7 +11418,21 @@
   }
   // the native side calls these
   // Home on the remote also re-reads the lists, so an order arranged on the phone shows straight away
-  window.tv = { aerialFrameLeft: function (name, at) { aerialFrameLeft(name, at); }, back: function () { if (window.CouchAsk && window.CouchAsk.back && window.CouchAsk.back()) return; if (typeof CouchShare !== "undefined" && CouchShare.close()) return; if (typeof CouchDesign !== "undefined" && CouchDesign.back && CouchDesign.back()) return; if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
+  window.tv = { aerialFrameLeft: function (name, at) { aerialFrameLeft(name, at); },
+    // the native clip (AerialLayer.kt) is fading in
+    aerialShown: function (name, title) {
+      AER.nativeTitle = title;
+      if (!SAVER.timer && !SAVER.active) resetAerialSaver();
+      if (SAVER.active) saverTag();
+      aerialCaption(title);
+    },
+    // the native layer could not play: the page's own players take over
+    aerialNativeFailed: function () {
+      AER.native = false;
+      frostStop();
+      document.documentElement.classList.remove("native-aerial");
+      if (!document.hidden) startVideo();
+    }, back: function () { if (window.CouchAsk && window.CouchAsk.back && window.CouchAsk.back()) return; if (typeof CouchShare !== "undefined" && CouchShare.close()) return; if (typeof CouchDesign !== "undefined" && CouchDesign.back && CouchDesign.back()) return; if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
     home: function () { forgetFocus(); updFront(); if (zone === "welcome") return;   // the first-run welcome stays until it is answered
       if (zone === "makeit") { makeitClose(); return; }
       clipWake(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },

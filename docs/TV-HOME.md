@@ -367,6 +367,30 @@ Links straight to Apple's own server (`sylvan.apple.com`, the tvOS aerials) neve
 certificate from Apple's private authority, which Android and Chrome do not trust. Copies of the same
 aerials on other hosts, or saved on a computer at home, play fine as MOV (#27).
 
+## Aerial backgrounds
+
+`home.aerials` ([CONFIG.md](CONFIG.md)) plays the household's own video clips from one folder on the TV
+(Apple's aerial screen savers, say) in place of the photos: a shuffled run of the day clips by day and the
+night ones (a name with Night or Aurora) by night, each to its end, then a fade to the next. The folder is
+read again at each new shuffle, so clips copied in show up without a restart. `apply.sh` grants read
+access to video files only when this is set.
+
+**Played natively (Android 8 and newer).** The clips play under the page, not in it: a SurfaceView behind
+the transparent WebView, decoded by the TV's hardware straight to the GPU (`AerialLayer.kt`). The frosted
+glass behind the clock, the cards and the dock is drawn there too, in OpenGL, from a quarter size blur of
+the frame, and the page only says where the glass is. A WebView `<video>` with the frost drawn by the page
+cost the compositor every frame; natively, on an NVIDIA Shield, the press-to-frame time stays the same as
+with no clip and the clip itself keeps a steady 30 fps while the focus moves. If the native player fails,
+the page falls back to its own `<video>` on its own.
+
+- The clip stops while an app is in front and its player is let go after 30 s; back from the app, the
+  frame it stopped on shows at once and the clip plays on from there.
+- Screen off: the clip and the decoder stop, and nothing is drawn.
+- **Screensaver.** After `saver_minutes` (5) with no key, the rows and the dock fade away and only the
+  footage shows, with the time, so nothing stands still on an OLED. The first press only wakes the home.
+- The playing clip keeps the screen awake, as the video background does, so the TV's own sleep timer does
+  not run while the home is in front.
+
 ## Your own photos
 
 On a TV with a file picker, **Add photos from a USB drive or this TV** opens it and copies the photos
