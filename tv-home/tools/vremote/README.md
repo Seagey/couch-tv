@@ -14,6 +14,8 @@ ones that talk to the page (DevTools over ADB).
 | `trace.mjs` + `tracecut.py` | A Chromium trace while keys are pressed, and a per-press breakdown of it. |
 | `prof.mjs` | The page's JavaScript sampled while keys are pressed: time per function. |
 | `cdp.mjs` | Evaluates an expression in the page. |
+| `cold.sh` | Times cold starts (force stop, start, screen-recorded until the home stops changing). Waits 25 s between runs so the home's crash guard (two short-lived starts in 3 minutes hands over to the TV's own home for 5 minutes) is never tripped. |
+| `soak.py` | A read-only health check for a long run: the home's pid, whether it restarted or crashed, memory, the clip's frame rate, the Home button watch, CPU. Appends one JSON line per run; run it from a timer on another computer. |
 | `rec.sh` | Screen-records a vremote script and makes a contact sheet of the frames (every 100 ms). |
 
 Typical loop after a change: `deploy.sh -PwebDebug=true`, then `perf.py --rounds 3 --idle` and compare with the
