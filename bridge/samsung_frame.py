@@ -33,6 +33,11 @@ from tv import TVUnavailable
 
 HOOK_SETTLE = 15.0    # seconds the hook waits for the TV to say it is really on (a 2021 Frame took 9)
 HOOK_STEP = 1.0
+# A 2018 UN75NU8000 (Tizen 4.0, no PowerState), 11 Dec 2026: about 30 s after being switched off it
+# came back on the network and opened its screen port 9197 for a while, exactly like a switch on.
+# The hook then opened couch-tv, and opening an app over the network switched the screen back on.
+# So for this long after the TV goes off, "it came on" is not believed on a TV without PowerState.
+AFTER_OFF_GRACE = 90.0
 WAKE_GIVE_UP = 14.0   # seconds of wake packets before the phone is told to use the TV's remote
 MAC = re.compile(r"^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$")
 
@@ -72,16 +77,11 @@ class SamsungTV(samsung.SamsungTV):
             log.info("could not keep the TV's address for waking it: %s", e)
 
     async def _read_device(self):
-        try:
-            j = await self._get_json("/api/v2/", timeout=2)
-            dev = (j or {}).get("device") or {}
-            self.power = dev.get("PowerState") or "on"   # older TVs leave it out and only answer when on
-            self.frame = str(dev.get("FrameTVSupport")).lower() == "true"
-            self._learn_mac(dev)
-            return True
-        except Exception:
-            self.power = None
-            return False
+        # samsung.SamsungTV reads power (and, with no PowerState, the screen port); this adds the MAC
+        ok = await super()._read_device()
+        if ok:
+            self._learn_mac(self._last_dev)
+        return ok
 
     # ---------- the hook ----------
     def _really_on(self):
@@ -111,6 +111,10 @@ class SamsungTV(samsung.SamsungTV):
             return   # the art channel and the watcher both saw the same switch-on
         if time.monotonic() < self.quiet_until:
             self._note("TV came on, left alone (a command is running)")
+            return
+        if (self._screen_port_seen and self._went_off_at is not None
+                and time.monotonic() - self._went_off_at < AFTER_OFF_GRACE):
+            self._note("TV came back on the network just after it was switched off, left alone")
             return
         self._hook_busy = True
         try:
