@@ -173,6 +173,25 @@ class Run(unittest.TestCase):
             self.assertNotIn(p, self.undo_list())
             self.assertIn("leaving %s on: the TV may need it to start" % p, out)
 
+    def test_pause_updates_is_opt_in_fire_tv_only_and_undone(self):
+        ota = "com.amazon.device.software.ota"
+        def cmds(prefix):
+            return [c for c in self.read()["log"] if c.startswith(prefix)]
+        out = self.run_sh("apply.sh", PAUSE_UPDATES="1")  # not a Fire TV: skipped, and it says so
+        self.assertEqual(cmds("pm suspend"), [])
+        self.assertIn("skipped", out)
+        self.tv(present=[LAUNCHER, DREAM, ota, ota + ".override"])
+        self.run_sh("apply.sh")  # a Fire TV without the flag: nothing changes
+        self.assertEqual(cmds("pm suspend"), [])
+        out = self.run_sh("apply.sh", PAUSE_UPDATES="1")
+        self.assertEqual(cmds("pm suspend"), ["pm suspend " + ota, "pm suspend " + ota + ".override"])
+        self.assertEqual(len([c for c in cmds("cmd appops set com.amazon") if c.endswith(" ignore")]), 4)
+        self.assertEqual(cmds("pm disable-user --user 0 com.amazon"), [])
+        self.assertIn("no security updates", out)
+        self.run_sh("undo.sh")
+        self.assertEqual(cmds("pm unsuspend"), ["pm unsuspend " + ota, "pm unsuspend " + ota + ".override"])
+        self.assertEqual(len([c for c in cmds("cmd appops set com.amazon") if c.endswith(" default")]), 4)
+
     def test_dry_run_changes_nothing(self):
         out = self.run_sh("apply.sh", PRIVACY="1", DRY_RUN="1")
         log = self.read()["log"]

@@ -90,6 +90,9 @@ To remove only one app by hand, without the rest:
   said "Always allow" to. Delete them if nothing else on the computer uses ADB (Android Studio
   and Google's `adb` use the same files). "Revoke USB debugging authorisations" below forgets it
   on the TV's side.
+- **Paused Fire OS updates (Fire TV, if you used `PAUSE_UPDATES=1`).** `undo.sh` unsuspends Amazon's
+  update packages and lets them run in the background again (docs/FIRE-TV-STICK.md, "Pause Fire OS
+  updates").
 - **Smart home (if you set it up).** `undo.sh` takes back "display over other apps" (the doorbell
   card). In Home Assistant, delete the TV's long-lived access token (its user's profile, Security)
   or the whole TV user. Removing the app from the TV removes its copy of the token too.

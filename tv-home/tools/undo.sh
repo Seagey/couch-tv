@@ -41,6 +41,14 @@ for p in $PKGS; do
     "$PY" "$T" shell "pm enable $p"
   fi
 done
+# Fire OS updates run again, if PAUSE_UPDATES=1 paused them (a Fire TV only: other TVs do not have the package).
+for p in com.amazon.device.software.ota com.amazon.device.software.ota.override; do
+  if echo "$present" | grep -qx "$p"; then
+    "$PY" "$T" shell "pm unsuspend $p" > /dev/null 2>&1 || true
+    "$PY" "$T" shell "cmd appops set $p RUN_ANY_IN_BACKGROUND default" > /dev/null 2>&1 || true
+    "$PY" "$T" shell "cmd appops set $p RUN_IN_BACKGROUND default" > /dev/null 2>&1 || true
+  fi
+done
 # Smart home's doorbell card: take back "display over other apps" if apply.sh granted it.
 "$PY" "$T" shell "appops set app.couchtv.launcher SYSTEM_ALERT_WINDOW default" > /dev/null 2>&1 || true
 # The screensaver button's "modify system settings" grant goes back too.
