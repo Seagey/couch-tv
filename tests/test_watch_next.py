@@ -33,6 +33,12 @@ class TestWatchNextLogic(unittest.TestCase):
         self.assertIs(config._home({"watch_next_with_bridge": "yes"})["watch_next_with_bridge"], False)
         self.assertIs(config._home({"watch_next_with_bridge": True})["watch_next_with_bridge"], True)
 
+    def test_stremio_up_next_is_off_unless_asked_for(self):
+        """Up next asks Cinemeta for a series' episodes, so it is on only when config.json says true."""
+        self.assertIs(config._home({})["stremio_up_next"], False)
+        self.assertIs(config._home({"stremio_up_next": "yes"})["stremio_up_next"], False)
+        self.assertIs(config._home({"stremio_up_next": True})["stremio_up_next"], True)
+
     def test_skip_watch_next_default_empty_and_sanitization(self):
         """Verify skip_watch_next is empty by default, and sanitizes package names."""
         # Default is empty

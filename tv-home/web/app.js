@@ -10873,6 +10873,8 @@
   // opens that episode in Stremio (stremio:///detail/series/<imdb>/<imdb>:<s>:<e>, the stream list).
   // The episodes come from Cinemeta, Stremio's own public catalogue, by the card's IMDb id, kept for 12
   // hours; an episode not out yet is never offered, and after the last one out the card stays as it is.
+  // Off unless home.stremio_up_next is true: it is the home's only call to Cinemeta, so with it off
+  // nothing is asked and the cards stay as Stremio has them.
   var UPNEXT = { meta: {}, pending: {}, again: null };
   var UPNEXT_DONE = 0.9, UPNEXT_KEEP_MS = 12 * 3600 * 1000;
   function upNextMeta(imdb) {
@@ -10899,6 +10901,7 @@
     return m || null;
   }
   function upNext(list) {
+    if (HOME.stremio_up_next !== true) return list;
     return list.map(function (it) {
       var pkg = (it.app && it.app.package) || it.package || "";
       var m = /^ch:(tt\d{5,10})$/.exec(String(it.id || ""));
