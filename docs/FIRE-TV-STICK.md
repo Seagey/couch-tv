@@ -141,7 +141,7 @@ It suspends Amazon's two update packages (`com.amazon.device.software.ota` and
 `com.amazon.device.software.ota.override`) and stops them running in the background. Fire OS refuses
 `pm disable-user`, force-stop and uninstall on them, but allows this, and it holds across restarts.
 App updates through the Appstore keep working. Without `PAUSE_UPDATES=1` nothing changes, and on a
-TV that is not a Fire TV it is skipped.
+TV that is not a Fire TV it is skipped and says so. If Fire OS refuses the suspend, `apply.sh` says updates are NOT paused.
 
 **The trade-off: while updates are paused the stick gets no Fire OS security updates.** Pause it
 only while you need the setup to hold, and run undo when you want updates back.
@@ -153,8 +153,8 @@ adb -s <stick-ip>:5555 shell pm unsuspend com.amazon.device.software.ota
 adb -s <stick-ip>:5555 shell pm unsuspend com.amazon.device.software.ota.override
 ```
 
-and set `RUN_ANY_IN_BACKGROUND` and `RUN_IN_BACKGROUND` back to `allow` for both with
-`adb shell cmd appops set <package> <op> allow`. Tested on Fire OS 8 sticks.
+and set `RUN_ANY_IN_BACKGROUND` and `RUN_IN_BACKGROUND` back to `default` for both with
+`adb shell cmd appops set <package> <op> default`. These are the commands we have used on our own Fire OS 8 sticks since early December 2026. The `apply.sh` path itself is covered by a stand-in test, not yet run on a stick.
 
 ## Undo
 

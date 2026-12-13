@@ -177,8 +177,9 @@ class Run(unittest.TestCase):
         ota = "com.amazon.device.software.ota"
         def cmds(prefix):
             return [c for c in self.read()["log"] if c.startswith(prefix)]
-        self.run_sh("apply.sh", PAUSE_UPDATES="1")  # not a Fire TV: skipped quietly
+        out = self.run_sh("apply.sh", PAUSE_UPDATES="1")  # not a Fire TV: skipped, and it says so
         self.assertEqual(cmds("pm suspend"), [])
+        self.assertIn("skipped", out)
         self.tv(present=[LAUNCHER, DREAM, ota, ota + ".override"])
         self.run_sh("apply.sh")  # a Fire TV without the flag: nothing changes
         self.assertEqual(cmds("pm suspend"), [])
@@ -189,7 +190,7 @@ class Run(unittest.TestCase):
         self.assertIn("no security updates", out)
         self.run_sh("undo.sh")
         self.assertEqual(cmds("pm unsuspend"), ["pm unsuspend " + ota, "pm unsuspend " + ota + ".override"])
-        self.assertEqual(len([c for c in cmds("cmd appops set com.amazon") if c.endswith(" allow")]), 4)
+        self.assertEqual(len([c for c in cmds("cmd appops set com.amazon") if c.endswith(" default")]), 4)
 
     def test_dry_run_changes_nothing(self):
         out = self.run_sh("apply.sh", PRIVACY="1", DRY_RUN="1")

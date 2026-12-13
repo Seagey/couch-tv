@@ -45,8 +45,8 @@ done
 for p in com.amazon.device.software.ota com.amazon.device.software.ota.override; do
   if echo "$present" | grep -qx "$p"; then
     "$PY" "$T" shell "pm unsuspend $p" > /dev/null 2>&1 || true
-    "$PY" "$T" shell "cmd appops set $p RUN_ANY_IN_BACKGROUND allow" > /dev/null 2>&1 || true
-    "$PY" "$T" shell "cmd appops set $p RUN_IN_BACKGROUND allow" > /dev/null 2>&1 || true
+    "$PY" "$T" shell "cmd appops set $p RUN_ANY_IN_BACKGROUND default" > /dev/null 2>&1 || true
+    "$PY" "$T" shell "cmd appops set $p RUN_IN_BACKGROUND default" > /dev/null 2>&1 || true
   fi
 done
 # Smart home's doorbell card: take back "display over other apps" if apply.sh granted it.

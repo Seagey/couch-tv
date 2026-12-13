@@ -180,8 +180,9 @@ if [ "$DRY" = 1 ]; then
   done
   LIST=/dev/null
   switch_off
-  if [ "${PAUSE_UPDATES:-}" = 1 ] && echo "$present" | grep -qx "$OTA"; then
-    echo "     would pause Fire OS updates (PAUSE_UPDATES=1)"
+  if [ "${PAUSE_UPDATES:-}" = 1 ]; then
+    if echo "$present" | grep -qx "$OTA"; then echo "     would pause Fire OS updates (PAUSE_UPDATES=1)"
+    else echo "     PAUSE_UPDATES=1 skipped: no Fire OS update package on this TV"; fi
   fi
   exit 0
 fi
@@ -248,13 +249,17 @@ homes=$("$PY" "$T" shell "pm query-activities --brief -a android.intent.action.M
 switch_off
 # Pause Fire OS updates: only with PAUSE_UPDATES=1, and only on a Fire TV (it has the Amazon update package).
 # Fire OS refuses pm disable-user on these, but suspending them and denying background runs holds across restarts.
-if [ "${PAUSE_UPDATES:-}" = 1 ] && echo "$present" | grep -qx "$OTA"; then
+if [ "${PAUSE_UPDATES:-}" = 1 ]; then
+  paused=0
   for p in $OTA $OTA.override; do
-    "$PY" "$T" shell "pm suspend $p" > /dev/null 2>&1 || true
+    echo "$present" | grep -qx "$p" || continue
+    if "$PY" "$T" shell "pm suspend $p" 2>&1 | grep -q "suspended state: true"; then paused=$((paused + 1)); fi
     "$PY" "$T" shell "cmd appops set $p RUN_ANY_IN_BACKGROUND ignore" > /dev/null 2>&1 || true
     "$PY" "$T" shell "cmd appops set $p RUN_IN_BACKGROUND ignore" > /dev/null 2>&1 || true
   done
-  echo "     Fire OS updates are paused (no security updates until you run undo.sh)"
+  if [ "$paused" -gt 0 ]; then echo "     Fire OS updates are paused (no security updates until you run undo.sh)"
+  elif echo "$present" | grep -qx "$OTA"; then echo "     PAUSE_UPDATES=1: Fire OS refused to suspend its update packages, so updates are NOT paused"
+  else echo "     PAUSE_UPDATES=1 skipped: no Fire OS update package on this TV"; fi
 fi
 
 echo "3/4  Making couch-tv the home and sending your settings"

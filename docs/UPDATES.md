@@ -8,7 +8,7 @@ The newest release is **0.13.38**. The TV apps come from [the Releases page](htt
 
 ### 13 December 2026: pause Fire OS updates on a Fire TV (on main, in the next release)
 
-A Fire OS update can undo the home takeover or a tidy-up. `PAUSE_UPDATES=1 sh tv-home/tools/apply.sh` now suspends Amazon's two system update packages and stops them running in the background, which Fire OS allows and keeps across restarts. It is off unless you ask for it, does nothing on a TV that is not a Fire TV, and app updates through the Appstore keep working. While paused the stick gets no Fire OS security updates. `undo.sh` turns updates back on. Tested on Fire OS 8 sticks. See [FIRE-TV-STICK.md](FIRE-TV-STICK.md), "Pause Fire OS updates".
+A Fire OS update can undo the home takeover or a tidy-up. `PAUSE_UPDATES=1 sh tv-home/tools/apply.sh` now suspends Amazon's two system update packages and stops them running in the background, which Fire OS allows and keeps across restarts. It is off unless you ask for it, does nothing on a TV that is not a Fire TV, and app updates through the Appstore keep working. While paused the stick gets no Fire OS security updates. `undo.sh` turns updates back on. These are the commands we have used on our own Fire OS 8 sticks since early December 2026. The `apply.sh` path itself is covered by a stand-in test, not yet run on a stick. See [FIRE-TV-STICK.md](FIRE-TV-STICK.md), "Pause Fire OS updates".
 
 ### 9 December 2026: release 0.13.38, a simpler Couch TV Studio editor: one Clock, free sizing and layers, and a dock you can make taller
 
