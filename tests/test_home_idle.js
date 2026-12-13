@@ -18,8 +18,10 @@ function extractFunction(name) {
 
 // 1. the launcher pauses the WebView after telling the page, and resumes it before telling the page
 const onPause = kt.slice(kt.indexOf('override fun onPause()'), kt.indexOf('override fun dispatchKeyEvent'));
-assert(onPause.indexOf('tv.pause') < onPause.indexOf('if (pageReady) { web?.pauseTimers(); js("window.couchAway && couchAway(true)") }'), 'onPause tells the page before pausing its timers, then that it is away (away.js), and only once the page is up');
-assert(onPause.indexOf('web?.onPause()') < 0, 'the WebView itself is not paused (it would drop all it has drawn): the page is told instead');
+// with the aerial clips on the WebView is not paused (it would drop all it has drawn): the page is told instead (away.js)
+assert(onPause.indexOf('tv.pause') < onPause.indexOf('if (pageReady) {'), 'onPause tells the page before pausing its timers, and only once the page is up');
+assert(/if \(\(web as\? HomeWebView\)\?\.aerials == true\) \{ web\?\.pauseTimers\(\); js\("window\.couchAway && couchAway\(true\)"\) \}/.test(onPause), 'with the aerials on, the timers pause and the page is told it is away');
+assert(/else \{ web\?\.onPause\(\); web\?\.pauseTimers\(\) \}/.test(onPause), 'with the aerials off, the WebView is paused as before');
 assert(/if \(pageReady\) js\("window\.tv && tv\.resume\(\)"\)/.test(kt), 'every copy of the page is told the home is back, the saved one included');
 const onResume = kt.slice(kt.indexOf('override fun onResume()'), kt.indexOf('override fun onPause()'));
 assert(onResume.indexOf('web?.resumeTimers(); web?.onResume()') < onResume.indexOf('tv.resume()'), 'onResume resumes the timers before telling the page');
