@@ -109,9 +109,10 @@ internal class AerialLayer(private val context: Context, private val folder: Str
     private var progBlur = 0
     private var progFrost = 0
     private var quad: FloatBuffer? = null
-    // the quarter size copy and its blur (ping pong), and the held copy of a frame at full size
-    private val fbo = IntArray(3)
-    private val fboTex = IntArray(3)
+    // the quarter size copy and its blur (ping pong), the held copy of a frame at full size, and a spare for
+    // carrying the held copy over to a new screen size
+    private val fbo = IntArray(4)
+    private val fboTex = IntArray(4)
     private var smallW = 0
     private var smallH = 0
     private var heldW = 0
@@ -520,8 +521,8 @@ internal class AerialLayer(private val context: Context, private val folder: Str
         quad = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
             put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0)
         }
-        GLES20.glGenFramebuffers(3, fbo, 0)
-        GLES20.glGenTextures(3, fboTex, 0)
+        GLES20.glGenFramebuffers(4, fbo, 0)
+        GLES20.glGenTextures(4, fboTex, 0)
         true
     } catch (e: Throwable) {
         android.util.Log.w(TAG, "GL set up failed: $e")
@@ -554,8 +555,23 @@ internal class AerialLayer(private val context: Context, private val folder: Str
 
     private fun sizeTargets(w: Int, hh: Int) {
         val sw = (w / 4).coerceAtLeast(1); val sh = (hh / 4).coerceAtLeast(1)
-        if (sw != smallW || sh != smallH) { smallW = sw; smallH = sh; texTarget(0, sw, sh); texTarget(1, sw, sh) }
-        if (heldW == 0) { heldW = w; heldH = hh; texTarget(2, w, hh) }
+        if (sw != smallW || sh != smallH) { smallW = sw; smallH = sh; texTarget(0, sw, sh); texTarget(1, sw, sh); blurKey = Long.MIN_VALUE }   // new targets, nothing blurred in them yet
+        if (w == heldW && hh == heldH) return
+        if (heldValid) {
+            // the screen size changed with a frame held (the TV switching modes while an app was in front): the
+            // held frame is drawn into a target of the new size, so it still shows at once and the blur follows
+            texTarget(3, w, hh)
+            GLES20.glDisable(GLES20.GL_BLEND)
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo[3])
+            GLES20.glViewport(0, 0, w, hh)
+            drawSource(1f, live = false)
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            fbo[2] = fbo[3].also { fbo[3] = fbo[2] }
+            fboTex[2] = fboTex[3].also { fboTex[3] = fboTex[2] }
+            texTarget(3, 1, 1)   // the old size's memory goes back
+            blurKey = Long.MIN_VALUE
+        } else texTarget(2, w, hh)
+        heldW = w; heldH = hh
     }
 
     /** Copies the frame on screen at full size, for when the player has let go. */
