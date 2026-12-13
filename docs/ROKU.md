@@ -249,6 +249,13 @@ press, so turning the TV on from the phone also lands on couch-tv. `"open_on_pow
 `config.json` turns the hook off. `"leave_inputs": true` leaves an HDMI input alone (a console or a
 computer on it).
 
+Off means gone from the network for about 10 seconds (five reads in a row) or a `power-mode` other than
+`PowerOn`: a single missed read is more often the computer's own Wi-Fi than the TV. And after the computer
+running the bridge has slept (a gap of more than 30 seconds between reads), the bridge starts over: a TV
+it finds on then was on already, not just switched on. Without this, a MacBook with its lid closed opened
+couch-tv over whatever was on screen each time Power Nap woke it for a few seconds (seen on a real TCL
+Roku TV).
+
 Netflix titles open with the title's id in the launch (`contentId` and a `mediaType` of `series` or
 `movie`), YouTube videos with the video's id. Other apps just open.
 

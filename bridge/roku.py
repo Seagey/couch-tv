@@ -51,6 +51,11 @@ HOME_PACKAGE = "app.couchtv.launcher"
 # What power-mode says. Only PowerOn is documented (developer.roku.com, query/device-info); the other
 # values (Ready, DisplayOff, Headless) come from community write-ups, so anything but PowerOn counts as off.
 ON_MODE = "PowerOn"
+# The watcher reads the TV every 2 s. Out of reach this many reads in a row counts as off (deep standby
+# leaves the network); fewer is usually this computer's own Wi-Fi waking up. A longer gap between reads
+# than SLEPT_AFTER seconds means this computer slept.
+OFF_AFTER_MISSES = 5
+SLEPT_AFTER = 30
 
 # What is "in front" when no app is: Roku's home and screensavers have no id. Live TV and inputs on a
 # Roku TV are "tvinput.*". Neither list is checked on a real Roku.
@@ -355,8 +360,15 @@ class RokuTV:
 
     async def _watch(self):
         await self._resolve()
-        was_on, ticks = None, 0
+        was_on, ticks, missed, last = None, 0, 0, time.time()
         while True:
+            # The Mac sleeping stops this loop; a laptop with Power Nap wakes for a few seconds every few
+            # minutes with its Wi-Fi still coming back. What the TV did meanwhile is unknown, so a gap in
+            # the wall clock starts over: a TV found on after it was not "just switched on".
+            now = time.time()
+            if now - last > SLEPT_AFTER:
+                was_on, missed = None, 0
+            last = now
             try:
                 before = (self.connected, self.power, self.visible, dict(self.state["media_now"]))
                 try:
@@ -385,7 +397,13 @@ class RokuTV:
                 if on is not None:
                     was_on = on
                 elif not self.connected:
-                    was_on = False   # gone from the network counts as off
+                    # gone from the network counts as off, once it stays gone: a moment out of reach
+                    # is more often this computer's own Wi-Fi than the TV
+                    missed += 1
+                    if missed >= OFF_AFTER_MISSES:
+                        was_on = False
+                if self.connected:
+                    missed = 0
                 if (self.connected, self.power, self.visible, dict(self.state["media_now"])) != before:
                     self._changed()
             except asyncio.CancelledError:

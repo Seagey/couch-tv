@@ -290,6 +290,65 @@ class Hook(Base):
         await t._session.close()
 
 
+    async def watch_script(self, steps):
+        """Run the watcher one read per step. A step is (power, reachable, seconds since the last read)."""
+        self.s.active = ("", "Roku")
+        t = self.s.tv()
+        fired = []
+
+        async def hook():
+            fired.append(len(seen))
+
+        async def nothing():
+            pass
+
+        real_read = t._read_power
+
+        async def read():
+            power, reachable, _ = steps[len(seen)]
+            seen.append(1)
+            if not reachable:
+                raise roku.TVUnavailable("gone")
+            self.s.power = power
+            return await real_read()
+
+        clock = [1000.0]
+        seen = []
+        t._hook, t._resolve, t._read_power = hook, nothing, read
+        real_sleep = asyncio.sleep
+
+        async def sleep(_):
+            if len(seen) >= len(steps):
+                raise asyncio.CancelledError
+            clock[0] += steps[len(seen)][2]
+            await real_sleep(0)
+
+        with patch("asyncio.sleep", new=sleep), patch.object(roku.time, "time", new=lambda: clock[0]):
+            with self.assertRaises(asyncio.CancelledError):
+                await t._watch()
+        await t._session.close()
+        return fired
+
+    async def test_a_moment_out_of_reach_is_not_the_tv_switching_on(self):
+        # The Mac's Wi-Fi coming back after a short wake: one missed read, then the TV that was on all along.
+        fired = await self.watch_script([("PowerOn", True, 2), ("PowerOn", False, 2), ("PowerOn", True, 2)])
+        self.assertEqual(fired, [])
+
+    async def test_after_this_computer_slept_a_tv_found_on_was_not_just_switched_on(self):
+        # Off before the Mac slept; on (someone is watching the Roku home) at a Power Nap wake hours later.
+        fired = await self.watch_script([("Ready", True, 2), ("Ready", True, 2), ("PowerOn", True, 3600),
+                                         ("PowerOn", True, 2)])
+        self.assertEqual(fired, [])
+
+    async def test_a_tv_gone_from_the_network_for_a_while_and_back_on_fires_the_hook(self):
+        steps = [("PowerOn", True, 2)] + [("Ready", False, 2)] * roku.OFF_AFTER_MISSES + [("PowerOn", True, 2)]
+        self.assertEqual(await self.watch_script(steps), [len(steps)])
+
+    async def test_switched_on_while_this_computer_was_awake_still_fires_after_a_sleep(self):
+        fired = await self.watch_script([("PowerOn", True, 2), ("Ready", True, 3600), ("Ready", True, 2),
+                                         ("PowerOn", True, 2)])
+        self.assertEqual(fired, [4])
+
 class ServerEndpoints(Base):
     async def test_apps_endpoint_orders_and_gives_icons(self):
         class Req:
