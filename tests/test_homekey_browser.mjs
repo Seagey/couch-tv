@@ -163,7 +163,7 @@ async function focusRow(page, re) {
   ok(await fire.evaluate(() => !!document.querySelector(".sqr svg")), "and the QR code");
   await fire.close();
   const ok2 = await about("otherkey");
-  ok(/built on another computer, so it cannot take GitHub's version/.test(await rows(ok2)), "a try that stopped gives the real reason, as the other screens do");
+  ok(/built on another computer, so GitHub's version needs the computer steps/.test(await rows(ok2)), "a try that stopped gives the real reason, as the other screens do");
   await ok2.close();
   const ub = await about("updbusy");
   ok(/busy with an update right now\. Press again in a moment\./.test(await rows(ub)), "an update in the way is said on screen");
@@ -253,7 +253,7 @@ async function phone() {
   await ctx.close();
 }
 {
-  HK = hkState("ready", { error: "other_key", error_words: "This copy of Couch TV was built on another computer, so it cannot take GitHub's version. Use the computer steps." });
+  HK = hkState("ready", { error: "other_key", error_words: "This copy of Couch TV was built on another computer, so GitHub's version needs the computer steps." });
   const { ctx, page } = await phone();
   ok(/built on another computer/.test(await page.textContent("#hk-msg")), "a try that stopped says why");
   await ctx.close();

@@ -36,7 +36,7 @@ It needs the computer that stays on. Without one there is nothing on the TV to o
 |---|---|
 | couch-tv home, apps in your order, the remote's arrows and OK | In the TV's browser or a tile. Confirmed on a Hisense 55U7N |
 | Opens by itself when the TV is switched on | Yes, with the bridge running |
-| VIDAA's own Home button | **Still opens VIDAA's home** unless `keep_home: true` is set (opt in). Without it that cannot change without rooting the TV, and couch-tv never roots a TV. Press Home on the phone remote to get couch-tv back |
+| VIDAA's own Home button | **Still opens VIDAA's home** unless `keep_home: true` is set (opt in). Without it that stays so unless the TV is rooted, and couch-tv never roots a TV. Press Home on the phone remote to get couch-tv back |
 | A Couch TV tile on the app row | Only on firmware that still accepts it (below). Asked for once, from the phone, never by itself |
 | Phone remote: keys, volume up and down, mute, open an app | Works |
 | More than one TV on one phone remote | Yes: one bridge runs Google TVs, Samsungs, LGs, Rokus and VIDAA TVs together |
@@ -44,7 +44,7 @@ It needs the computer that stays on. Without one there is nothing on the TV to o
 | Turning the TV on from the phone | From standby: a power key. From fully off: only with Wake on LAN switched on in the TV's network settings |
 | Which app is in front, what is playing, a progress bar, screenshots | No. VIDAA does not tell the network any of it |
 | Volume level | No: up, down and mute only |
-| Typing from the phone | Not built yet |
+| Typing from the phone | Not built |
 | Keep watching | From couch-tv's own history only (what you started through couch-tv) |
 | Picture mode switch, ADB tools, switching the stock home off | No (Android only) |
 | Root | **Never.** couch-tv will not root a TV or walk you through it |
@@ -57,7 +57,7 @@ switched on. What an owner should know before investing an evening:
 
 - **The older TV Browser gives a page a mouse cursor only, never the D pad.** Its engine is a 2014 Firefox
   build, and the page sees mouse moves and clicks, no key presses. So you navigate by pointing and clicking.
-- **couch-tv's own settings and app management can't be reached from the couch.** The gear tile needs the D
+- **couch-tv's own settings and app management are reached from a computer or phone, not from the couch.** The gear tile needs the D
   pad, and the phone remote's Settings key opens the TV's settings, not couch-tv's. Change the look and the
   apps from a computer or phone instead.
 - **Loading is slow.** On switch on you see the browser's bookmark page first, then the dock, then the
@@ -66,7 +66,7 @@ switched on. What an owner should know before investing an evening:
   (with the `http://` in front, otherwise the browser searches for it). The reported sequence on switch on is
   Home (to leave live TV), open the TV Browser (app id 16), then OK on that bookmark. Firmware that refuses a
   page address (`launchapp` with a URL, a web app, the tile install) needs this route. There is no
-  `open_sequence` setting on main yet, so today it is a sequence a tester sends by hand.
+  `open_sequence` setting on main, so today it is a sequence a tester sends by hand.
 - **The Hisense Home button still opens VIDAA's home**, as everywhere on VIDAA.
 - **For the full couch-tv experience on a Hisense VIDAA, plug in a Google TV streamer** (for example the
   Google TV Streamer) on HDMI. VIDAA stays as a display and couch-tv runs natively on the streamer.
@@ -113,7 +113,7 @@ inside Hisense's own phone app. **couch-tv does not include it and never will**:
 to hand out. You take it from your own copy of the app, on your own computer:
 
 This step needs the Android app. Use an Android phone, or install RemoteNOW from Google Play in an Android
-emulator on your computer. There is no iPhone only path yet (thanks trentosc, #131).
+emulator on your computer. There is no iPhone only path (thanks trentosc, #131).
 
 1. Get the VIDAA app's installer (`.apk`). From your own Android phone, on a computer with Android's
    platform tools: `adb shell pm list packages | grep -i vidaa` finds the app's name, `adb shell pm path
@@ -264,7 +264,7 @@ on its own, as a website the Couch TV tile opens. What you keep and what you los
 |---|---|
 | Clock, scenes or your own photos, weather, Home settings | Yes. Settings are kept in the TV's own storage |
 | Now playing (Spotify) and **Play on TV** | Yes, on Vercel, with the Spotify functions below |
-| The dock opening apps | **No**: a page on a VIDAA TV cannot open other apps (see below). Use the remote's app keys or VIDAA's home |
+| The dock opening apps | **No**: a page on a VIDAA TV does not open other apps (see below). Use the remote's app keys or VIDAA's home |
 | couch-tv opening at power on, and Home bringing it back | **No**: that is the bridge's watch. See "One press back" below |
 | Phone remote, Keep watching, the assistant | No (they are the bridge) |
 
@@ -316,7 +316,7 @@ shows it without media buttons, since the TV's keys don't reach a phone.
 - Many VIDAA remotes have a favourite key (a heart with a plus, ♡+, next to VIDAA Channels on a 2025
   remote). Press and hold it, pick **Couch TV**, Save: one press then opens couch-tv from anywhere.
 - Settings, System, Advanced Settings, **Default Startup Page**: Last Accessed Source or Home. Whether
-  "Last Accessed Source" brings an app back at power on is not confirmed yet.
+  "Last Accessed Source" brings an app back at power on is for you to check.
 - Put the Couch TV tile first in VIDAA's app row (Edit at the end of the row).
 
 ### What a VIDAA TV's browser can do

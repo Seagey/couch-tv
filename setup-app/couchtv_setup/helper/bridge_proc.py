@@ -55,6 +55,105 @@ def run_mcp():
     return 0
 
 
+def port_state(port, timeout=1.0):
+    """What holds this port on this computer: "free" (nothing listens), "bridge" (a Couch TV bridge answers /api/health) or "other"."""
+    import json
+    import socket
+    import urllib.request
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout).close()
+    except OSError:
+        return "free"
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=timeout) as r:
+            data = json.loads(r.read(4000).decode("utf-8", "replace"))
+        if isinstance(data, dict) and "tv_connected" in data:
+            return "bridge"
+    except Exception:
+        pass
+    return "other"
+
+
+BRIDGE_ALREADY = ("A Couch TV bridge that is not the helper's already runs on this computer. The helper's own TVs are not served by it. "
+                  "Stop it to use the helper's TVs.")
+
+
+PID_FILE = "bridge.pid"
+
+
+def _alive_bridge_of_ours(pid):
+    """True when this pid is still a process of this program started with --bridge (POSIX; elsewhere never claimed)."""
+    if not isinstance(pid, int) or pid <= 1:
+        return False
+    if os.name == "nt":
+        # Windows has no ps: tasklist names the image of that pid, which must be this same program (the built app runs the bridge as itself)
+        try:
+            out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=10).stdout
+        except Exception:
+            return False
+        mine = os.path.basename(sys.executable).lower()
+        return bool(mine) and f'"{pid}"' in out and mine in out.lower()
+    if os.name != "posix":
+        return False
+    try:
+        out = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return False
+    return "--bridge" in out and ("couchtv_setup" in out or "couch-tv" in out.lower() or "couch" in out.lower())
+
+
+def kill_own_orphan(data_dir, kill=os.kill, alive=_alive_bridge_of_ours):
+    """The Helper that started last run may have left its own bridge child running (its pid is in bridge.pid). That one is ours: stop it
+    so a fresh one takes the port. True when one was stopped. A bridge that is not ours is never touched."""
+    try:
+        pid = int((Path(data_dir) / PID_FILE).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return False
+    if not alive(pid):
+        return False
+    try:
+        kill(pid, 15)
+        time.sleep(1.5)
+        return True
+    except OSError:
+        return False
+
+
+def choose_port(port, state=port_state, tries=20):
+    """Before the helper starts its own bridge: (port, how, words). "free": start it there. "bridge": a bridge (option B) already answers
+    there, so a second one is not started (words says so). "moved": something else held the port, so the next free one is used (words says
+    which). "busy": nothing free was found, the first port is kept and the supervisor retries."""
+    st = state(port)
+    if st == "free":
+        return port, "free", ""
+    if st == "bridge":
+        return port, "bridge", BRIDGE_ALREADY
+    for p in range(port + 1, min(65535, port + 1 + tries)):
+        if state(p) == "free":
+            return p, "moved", f"Port {port} is in use by another program, so the helper's bridge uses {p} this time."
+    return port, "busy", f"Port {port} is in use by another program."
+
+
+class ExternalBridge:
+    """Stands in for the Supervisor when a bridge the person already runs answers on the port: nothing is started or stopped."""
+    paused = False
+
+    def alive(self):
+        return True
+
+    def start(self):
+        pass
+
+    def pause(self):
+        pass
+
+    def resume(self):
+        pass
+
+    def stop(self):
+        pass
+
+
 def backoff(failures):
     return min(60, 2 ** max(1, failures))
 
@@ -83,6 +182,11 @@ class Supervisor:
             self.failures += 1 if self.started is not None else 0
         self.proc = self.popen(self.command, env=self.env, stdin=subprocess.DEVNULL)
         self.started = self.clock()
+        try:                                  # the child's pid: a Helper that dies leaves it, and the next start stops it (kill_own_orphan)
+            if self.env.get("COUCH_DATA"):
+                Path(self.env["COUCH_DATA"]).joinpath(PID_FILE).write_text(str(getattr(self.proc, "pid", "")), encoding="utf-8")
+        except Exception:
+            pass
 
     def _loop(self):
         while not self._stop.is_set():

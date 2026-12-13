@@ -5,7 +5,7 @@ tracking, ad and automatic content recognition (ACR) apps: the ones that report 
 including what comes in over HDMI. Privacy clean is an opt in step that does.
 
 **What it does:** it switches off known tracking and ad apps it can find on your TV, reversibly.
-It does not remove all tracking, and it cannot promise to: a lot of it lives in the TV's own system,
+It does not remove all tracking, and no tool can promise that: a lot of it lives in the TV's own system,
 in apps couch-tv must not touch, or on the maker's servers. Pair it with the menu switches below.
 
 ## Using it
@@ -80,11 +80,11 @@ run unless you set `KEEP_AMBIENT=1`, so it is not on this list.
 **TCL Google TV:** a TCL P69K (Android 12) ships Samba TV as `tv.samba.ssm.ui`, and it is on the list above. Other TCL models may differ.
 
 **Hisense (Google TV), Philips and onn:** no ACR or ad app made by these brands was found in a
-source we could check, so nothing brand specific is switched off on them yet. The Google apps above
+source we could check, so nothing brand specific is switched off on them. The Google apps above
 still are. Their tracking is switched off in the TV's menu (below). If you find one, open an issue
 with the package name and a source.
 
-## What it cannot do
+## What it leaves out
 
 - **Samsung (Tizen), LG (webOS), Hisense VIDAA, Roku, Vizio and Panasonic** are not Android: there are
   no apps for couch-tv to switch off. Use their menu switches below.
@@ -172,12 +172,13 @@ Privacy clean is about the TV's own apps. For couch-tv's own apps, the README ha
   [What Setup sends when you link](../setup-app/README.md#what-stays-on-your-computer), and for how long it is kept.
   The other way is your choice: if you keep names, small photos, your town or a guest Wi-Fi in a Couch TV
   Studio account (Your home) and send a design to one of your own TVs, that TV keeps a copy in Home settings,
-  marked From your account, and draws the photos. They are never part of the design or Share this home. Home
-  settings, People takes them off the TV; clearing them in your account takes them off at the next send.
+  marked From your account, and draws the photos. They are never part of the design or Share this home.
+  Clearing them in your account takes them off at the next send. Names you add on the phone page with no
+  account stay on the TV.
 - Weather: the home asks Open-Meteo for the weather of the town you set, with no account.
   Weather data by Open-Meteo.com (CC BY 4.0); the TV credits it under the forecast, air quality and
   surf it opens. Town search uses Open-Meteo's place search: location data based on GeoNames
-  (CC BY 4.0), credited under Home settings, Location.
+  (CC BY 4.0), credited beside the town search on the phone page.
 - Shabbat times (off unless switched on in Home settings, Weather): once an hour the home asks Hebcal
   for this week's candle lighting and havdalah, sending only the latitude and longitude of the town you
   set (rounded) and its time zone, with no account, cookies or referrer. Shabbat times by Hebcal.com

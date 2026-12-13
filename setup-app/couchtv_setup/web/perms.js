@@ -63,7 +63,7 @@
 
   function draw() {
     rows.textContent = "";
-    if (!state.installed) { rows.appendChild(el("p", "small", "Couch TV is not on this TV yet. Set it up first.")); return; }
+    if (!state.installed) { rows.appendChild(el("p", "small", "Set up Couch TV on this TV first.")); return; }
     state.switches.forEach(function (s) {
       var row = el("div", "tidy-row"), left = el("div");
       left.appendChild(el("h2", null, s.label));

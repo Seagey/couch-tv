@@ -4,7 +4,7 @@
 
 The TiVo OS path is new. It was worked out in November 2026 on one real TV, a **JVC LT-50VUQ3455** (TiVo
 OS, software V.2.85.2.0, Vestel chassis MB180), with its owner in front of the screen. What ran on that TV
-and what is still a guess are listed apart, below under "What is confirmed" and "What is unconfirmed", and
+and what is still a guess are listed apart, below under "What is confirmed" and "What to check on your TV", and
 in one place in `bridge/tivo.py`. If you have a TiVo OS TV, please run the first test below and
 [open an issue](https://github.com/Seagey/couch-tv/issues) with what it printed.
 
@@ -41,7 +41,7 @@ It needs the computer that stays on. Without one there is nothing on the TV to o
 | | TiVo OS (Vestel) |
 |---|---|
 | couch-tv home in the TV's browser | Yes. With the browser's "Always show menu bar" off, the page fills the whole screen (1920x1080) |
-| Opens by itself when the TV is switched on | Built, with the bridge running. Home on the phone remote opened couch-tv on the real TV; a real power on has not been watched yet |
+| Opens by itself when the TV is switched on | Built, with the bridge running. Home on the phone remote opened couch-tv on the real TV; watch a real power on on yours and tell us |
 | TiVo's own Home button | **Still opens TiVo's home.** Press Home on the phone remote to get couch-tv back |
 | Phone remote: arrows, OK, Back, volume up and down, open the browser | Yes. Volume, right, OK, yellow and the browser key ran on the real TV, the others are from the public key lists |
 | Volume level | **No.** The TV gives no level to read, so the phone's slider says to use up and down |
@@ -50,7 +50,7 @@ It needs the computer that stays on. Without one there is nothing on the TV to o
 | The remote's colour keys on couch-tv's page | **No.** They belong to the browser: yellow shows its bar, others change the zoom |
 | The TV's own remote on couch-tv's page | By pointing: the arrows move the browser's pointer, a tile under it takes the focus, and OK opens it. The home switches to this by itself on TiVo OS. The arrows never reach the page as keys |
 | "Put on Bluey" (find and play) | The app opens on its own page and the reply says to pick the show there. No deep link into a show is known on TiVo OS |
-| Turning the TV on from the phone | Not tried. The power key is built for a TV that still answers, Wake on LAN for one that does not |
+| Turning the TV on from the phone | Built, to check on your TV. The power key is built for a TV that still answers, Wake on LAN for one that does not |
 | Which app is in front, what is playing, screenshots | No. The TV does not tell the network any of it |
 | Typing from the phone | Partly. Signs and backspace arrive, digits go as number keys, letters are untried. The browser's own address field takes no digits at all |
 | Picture mode switch, ADB tools, switching the stock home off | No (Android only) |
@@ -188,7 +188,7 @@ All of it on the JVC LT-50VUQ3455 above, in November 2026:
   at a time. The driver first read that as "switched off and on again" and sent the hook into the middle
   of Netflix. It now counts the TV as off only after 30 seconds without any answer.
 
-## What is unconfirmed
+## What to check on your TV
 
 - **The hook on a real power on.** Whether port 56789 goes away when the TV is switched off (the hook needs
   that to notice it coming on), and how long the TV needs after power on before it takes the browser key.

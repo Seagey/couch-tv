@@ -81,7 +81,7 @@ object HomeKeyRules {
      */
     fun installScript(pkg: String, services: String?, tcl: Boolean, homeOn: Boolean, reopen: Boolean): String {
         val after = switchOnLines(pkg, services, tcl, homeOn).toMutableList()
-        if (reopen) after += "am start -n $pkg/.SetupActivity"
+        if (reopen) after += "am start -n $pkg/.SetupActivity --ez couchtv_own_open true"
         val tail = after.joinToString("; ") { "$it > /dev/null 2>&1" }
         val body = "pm install -r $TMP_APK > $TMP_LOG 2>&1; rm -f $TMP_APK; grep -qx Success $TMP_LOG && { $tail; }"
         // the body is in double quotes for the outer sh: it holds single quotes of its own
@@ -161,6 +161,12 @@ object HomeKeyRules {
         else -> "fail"
     }
 
+    /** Google's own homes: Google TV (launcherx), Android TV Home (tvlauncher) and the older Leanback launcher (Android TV 7 and 8). */
+    val GOOGLE_HOMES = listOf("com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.google.android.leanbacklauncher")
+
+    /** A Google home is installed, given a way to ask whether a package is. A maker's own home is not one. */
+    fun googleHome(installed: (String) -> Boolean): Boolean = GOOGLE_HOMES.any(installed)
+
     /** Whether this TV needs the watch for the Home button: Google TV, a Google home by name, or a Fire TV. */
     fun needed(googleHome: Boolean, fireTv: Boolean) = googleHome || fireTv
 
@@ -193,9 +199,9 @@ object HomeKeyRules {
 
     fun errorWords(error: String, fireTv: Boolean = false): String = when (error) {
         "" -> ""
-        "net" -> "Can't reach GitHub. Check the TV's Wi-Fi and try again."
+        "net" -> "Couch TV is not reaching GitHub. Check the TV's Wi-Fi and try again."
         "bad" -> "The download did not check out, so nothing was installed."
-        "other_key" -> "This copy of Couch TV was built on another computer, so it cannot take GitHub's version. Use the computer steps."
+        "other_key" -> "This copy of Couch TV was built on another computer, so GitHub's version needs the computer steps."
         "not_newer" -> "This TV has a newer Couch TV than the one on GitHub, so nothing was installed. Try again after the next release."
         "space" -> "Not installed: the TV is short of space. Free some space, then try again."
         "adb" -> "Couch TV lost its link to the TV, so nothing changed. Press Let the phone press keys, then try again."

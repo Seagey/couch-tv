@@ -11,7 +11,7 @@
 //      note; a smooth 30 Hz screen does not; a busy start up and a one off stutter while moving do not (two
 //      strikes); a second start that stutters does; an 8 GB TV is never measured.
 //  #203 Picking Classic in Look applies straight away, and Lighter home turning itself on never changes the look.
-//  The new words in all 16 languages.
+//  The new words in all 17 languages.
 // Needs Playwright (Chromium). Without it the test says so and passes:
 //   COUCHTV_PLAYWRIGHT=<a folder whose node_modules has playwright> node tests/test_look_switches_browser.mjs
 import { createRequire } from "node:module";
@@ -319,7 +319,7 @@ const box = (page, sel) => page.evaluate((s) => { const e = document.querySelect
   await page.close();
 }
 
-// ---- the new words in all 16 languages ----
+// ---- the new words in all 17 languages ----
 {
   const page = await home("&look=classic");
   const res = await page.evaluate(() => {
@@ -328,7 +328,7 @@ const box = (page, sel) => page.evaluate((s) => { const e = document.querySelect
     return window.I18N.langs.map((l) => ({ id: l.id, miss: keys.filter((k) => !S[l.id][k]), same: l.id === "en" ? [] : keys.filter((k) => S[l.id][k] === S.en[k] && !/^(Auto)$/.test(S.en[k])),
       holes: /\{home\}/.test(S[l.id].lighter_auto || "") && /\{look\}/.test(S[l.id].lighter_auto || ""), dashes: keys.filter((k) => /[–—]/.test(S[l.id][k] || "")) }));
   });
-  ok(res.length === 16, "16 languages");
+  ok(res.length === 17, "17 languages");   // es-419 (Latin American Spanish) came after the 16
   for (const r of res) ok(!r.miss.length && !r.same.length && r.holes && !r.dashes.length, r.id + ": every new string, translated, with {home} and {look}, no dashes " + JSON.stringify(r));
   await page.close();
   // and drawn: the held row in German and Hebrew

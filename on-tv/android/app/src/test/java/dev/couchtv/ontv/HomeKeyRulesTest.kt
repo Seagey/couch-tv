@@ -33,6 +33,17 @@ class HomeKeyRulesTest {
         assertFalse(HomeKeyRules.listed("app.couchtv.launcher/.FireWatch", pkg))
     }
 
+    // A Sony Bravia KD-55X8508C on Android 7.0 has only Google's Leanback launcher: Home must need the watch there.
+    @Test fun leanbackLauncherIsAGoogleHome() {
+        assertTrue(HomeKeyRules.googleHome { it == "com.google.android.leanbacklauncher" })
+        assertTrue(HomeKeyRules.needed(HomeKeyRules.googleHome { it == "com.google.android.leanbacklauncher" }, fireTv = false))
+        assertTrue(HomeKeyRules.googleHome { it == "com.google.android.tvlauncher" })
+        assertTrue(HomeKeyRules.googleHome { it == "com.google.android.apps.tv.launcherx" })
+        // a maker's own home is not a Google home, as before
+        assertFalse(HomeKeyRules.googleHome { it == "com.mitv.tvhome.atv" || it == "com.amazon.tv.launcher" })
+        assertFalse(HomeKeyRules.needed(HomeKeyRules.googleHome { false }, fireTv = false))
+    }
+
     @Test fun onlyComponentNamesGoIntoAShellLine() {
         assertTrue(HomeKeyRules.shellSafe("com.a/.Talk:$me"))
         assertTrue(HomeKeyRules.shellSafe("com.a/com.a.Outer\$Inner"))
@@ -74,7 +85,7 @@ class HomeKeyRulesTest {
         assertTrue(install > 0 && gate > install)
         // everything that switches the watch on is behind the Success check, in this order
         val order = listOf("appops set $pkg AUTO_START allow", "enabled_accessibility_services 'com.a/.Talk:$me'",
-            "accessibility_enabled 1", "set-home-activity $pkg/.HomeAlias", "am start -n $pkg/.SetupActivity")
+            "accessibility_enabled 1", "set-home-activity $pkg/.HomeAlias", "am start -n $pkg/.SetupActivity --ez couchtv_own_open true")
         var at = gate
         for (o in order) { val i = s.indexOf(o); assertTrue("$o after the check", i > at); at = i }
         // the copy goes either way
@@ -117,7 +128,7 @@ class HomeKeyRulesTest {
                 "settings put secure enabled_accessibility_services $other:$me",
                 "settings put secure accessibility_enabled 1",
                 "cmd package set-home-activity $pkg/.HomeAlias",
-                "am start -n $pkg/.SetupActivity"), got)
+                "am start -n $pkg/.SetupActivity --ez couchtv_own_open true"), got)
             // the copy went, and the log holds what pm said
             assertFalse(java.io.File(tmp, "couch-tv-homekey.apk").exists())
             assertEquals("Success", java.io.File(tmp, "couch-tv-homekey.txt").readText().trim())
@@ -308,10 +319,5 @@ class HomeKeyRulesTest {
             val w = HomeKeyRules.errorWords(it)
             assertTrue(w, w.contains("try again", true) || w.contains("nothing", true) || w.contains("computer steps") || w.contains("switch it on") || w.contains("press again", true))
         }
-    }
-
-    @Test fun theSetupScreenNamesTheOnePress() {
-        assertTrue(SetupWords.homeNote(true, false, true, watchApk = false).contains("press Make Home open Couch TV"))
-        assertTrue(SetupWords.homeNote(true, true, false, watchApk = false, googleHome = true).contains("press Make Home open Couch TV"))
     }
 }

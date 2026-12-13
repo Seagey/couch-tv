@@ -7,7 +7,7 @@ follows only, user:read:follows), lists every channel you follow and writes home
 config.json: the key, the channels, and the favourites given with --fav (pushed to the front when live).
 The sign in token is used once and never saved. Run it again to pick up new follows, then apply.sh.
 
-  .venv/bin/python scripts/twitch-follows.py --fav stableronaldo,jasontheween,lacy
+  .venv/bin/python scripts/twitch-follows.py --fav channelone,channeltwo
 """
 import argparse
 import json

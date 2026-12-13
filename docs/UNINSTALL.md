@@ -48,6 +48,7 @@ touch the TV, or it can undo your undo.
   `systemctl --user daemon-reload`. If you ran `loginctl enable-linger $USER` only for couch-tv,
   `loginctl disable-linger $USER` undoes it.
 - **Running in a terminal:** press Ctrl+C there.
+- **Running as the Home Assistant app:** stop and uninstall it there, as in [HOME-ASSISTANT.md](HOME-ASSISTANT.md#take-it-off).
 
 Options A and C have no bridge on a computer: go straight on.
 

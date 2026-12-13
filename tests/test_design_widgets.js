@@ -180,4 +180,21 @@ const asrc = fs.readFileSync(path.join(web, "ask.js"), "utf8");
 kinds.forEach((k) => ok(new RegExp("\\bR\\." + k + " = function").test(wsrc) || new RegExp("CW\\.define\\(\"" + k + "\", ").test(asrc), "a renderer for " + k));
 ok(/getAttribute\("data-empty"\)/.test(wsrc) && /function empty\(/.test(wsrc), "widgets with nothing to show say so in their own box");
 
+// on_home: a widget on the usual home (its clock, Keep watching and dock stay), not a widget home
+const wx = (extra) => Object.assign({ id: "wx", type: "widget", kind: "hourly", x: 48, y: 44, w: 540, h: 300 }, extra);
+ok(san(wx({ on_home: true }))[0].on_home === true, "on_home true is kept");
+ok(san(wx({ on_home: false }))[0].on_home === false, "on_home false is kept");
+ok(!("on_home" in san(wx({ on_home: "yes" }))[0]), "on_home that is not true or false is dropped");
+ok(!("on_home" in san(wx({}))[0]), "no on_home: none added, the design is a widget home as before");
+const stackOnHome = san({ id: "st", type: "widget", kind: "stack", on_home: true, items: [{ kind: "clock", on_home: true }] })[0];
+ok(stackOnHome.on_home === true && !("on_home" in stackOnHome.items[0]), "on_home is the stack's, not each widget's in it");
+// in front of the home it covers the home like a card: past 30% of the screen it goes behind the home
+const big = { w: 1920, h: 700, x: 0, y: 0 };
+ok(san(wx(Object.assign({ on_home: true }, big)))[0].layer === "back", "a big widget on the home goes behind it, so the apps stay on top");
+ok(!("layer" in san(wx(big))[0]), "a widget home's widget is the home itself: never moved behind");
+ok(!("layer" in san(wx({ on_home: true }))[0]), "a small widget on the home stays in front");
+// widget mode (the home's own parts hidden) only for widgets not marked on_home
+const dsrc = fs.readFileSync(path.join(web, "design.js"), "utf8");
+ok(/o\.type === "widget" && o\.hidden !== true && o\.on_home !== true/.test(dsrc), "widget mode leaves out widgets on the home");
+
 console.log("OK: " + n + " checks");

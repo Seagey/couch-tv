@@ -45,7 +45,7 @@ tagged as trademarked), except VTM GO. Uploaders are as Commons lists them.
 Credit for VTM GO (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/): logo "VTM Go logo 2024.svg" by Conor M98,
 logo of DPG Media, from Wikimedia Commons. Changed: one colour, cut to the logo.
 
-## Kept as the PNG picture (8 apps, no safe vector found)
+## Kept as the PNG picture (9 apps, no safe vector found)
 
 | Catalogue id | Why |
 |---|---|
@@ -56,6 +56,7 @@ logo of DPG Media, from Wikimedia Commons. Changed: one colour, cut to the logo.
 | 10play | same |
 | 7plus | Commons has File:7plus.svg but it is CC BY-SA 4.0 (share-alike); not used |
 | vrtmax | none found |
+| youtubemusic (YouTube Music) | no vector kept for the cards; the app's own square picture is used |
 | max (HBO Max) | simple-icons "hbomax" draws only the old "max" wordmark, not the stacked HBO max logo the app uses now |
 
 An app with no logo here keeps its square picture exactly as before. A designer or owner who holds an official

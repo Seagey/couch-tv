@@ -41,19 +41,46 @@ def check_url(url):
     return u
 
 
-def public_host(host, port=443, resolve=socket.getaddrinfo):
-    """True when every address the host has is out on the internet (not this house, not this computer)."""
+def public_addresses(host, port=443, resolve=socket.getaddrinfo):
+    """Validated public address records for host when every address is out on the internet, else None."""
     try:
         infos = resolve(host, port, proto=socket.IPPROTO_TCP)
     except OSError:
-        return False
+        return None
     if not infos:
-        return False
+        return None
+    out = []
     for info in infos:
-        ip = ipaddress.ip_address(info[4][0].split("%", 1)[0])
+        addr = info[4][0].split("%", 1)[0]
+        ip = ipaddress.ip_address(addr)
         if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
-            return False
-    return True
+            return None
+        out.append({"hostname": host, "host": addr, "port": port, "family": info[0],
+                    "proto": info[2], "flags": socket.AI_NUMERICHOST})
+    return out
+
+
+def public_host(host, port=443, resolve=socket.getaddrinfo):
+    """True when every address the host has is out on the internet (not this house, not this computer)."""
+    return public_addresses(host, port, resolve) is not None
+
+
+def _pinned_connector(pinned):
+    import aiohttp
+
+    class _PinnedResolver(aiohttp.abc.AbstractResolver):
+        async def resolve(self, host, port=0, family=socket.AF_UNSPEC):
+            rows = pinned.get((host, port)) or pinned.get((host, 443))
+            if not rows:
+                raise OSError("unpinned host")
+            if family != socket.AF_UNSPEC:
+                rows = [r for r in rows if r["family"] == family] or rows
+            return [dict(r, port=port or r["port"]) for r in rows]
+
+        async def close(self):
+            pass
+
+    return aiohttp.TCPConnector(resolver=_PinnedResolver())
 
 
 def is_calendar(text):
@@ -65,12 +92,20 @@ async def fetch(url, session=None, resolve=socket.getaddrinfo):
     import aiohttp
     at = check_url(url)
     own = session is None
-    s = session or aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=TIMEOUT), cookie_jar=aiohttp.DummyCookieJar())
+    pinned = {}
+    s = session or aiohttp.ClientSession(
+        connector=_pinned_connector(pinned),
+        timeout=aiohttp.ClientTimeout(total=TIMEOUT),
+        cookie_jar=aiohttp.DummyCookieJar(),
+    )
     try:
         for _ in range(4):
             p = urllib.parse.urlsplit(at)
-            if not public_host(p.hostname, p.port or 443, resolve):
+            port = p.port or 443
+            addrs = public_addresses(p.hostname, port, resolve)
+            if not addrs:
                 raise CalendarError("that address is not on the internet")
+            pinned[(p.hostname, port)] = addrs
             async with s.get(at, allow_redirects=False, headers={"Accept": "text/calendar, text/plain;q=0.5"}) as r:
                 if 300 <= r.status < 400:
                     loc = r.headers.get("Location")

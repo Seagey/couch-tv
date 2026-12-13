@@ -7,14 +7,15 @@ plugins {
 }
 
 android {
+    testOptions { unitTests.isIncludeAndroidResources = true }
     namespace = "app.couchtv.launcher"
     compileSdk = 34
     defaultConfig {
         applicationId = "app.couchtv.launcher"
         minSdk = 23          // Android 6.0 (older Mi TVs); Fire OS 6 (7.1) sticks install it too
         targetSdk = 34
-        versionCode = 34
-        versionName = "0.13.18"
+        versionCode = 54
+        versionName = "0.13.38"
         // Where the bridge might be: ./gradlew assembleRelease -PbridgeUrls=http://my-computer.local:5400
         // (comma separated, more than one is fine). The last one that answered is remembered on the TV.
         // Without it, apply.sh tells the app the address when it installs (the "bridge" extra), and
@@ -150,7 +151,7 @@ abstract class BundleTvWeb : DefaultTask() {
         return mapOf(
             "people" to people,
             // config.example.json's Sydney is only a sample: a build from it (the GitHub release) has no
-            // place, so the home asks for the town (Home settings, Location) instead of showing Sydney
+            // place, so the home asks for the town (set from the phone page) instead of showing Sydney
             "weather" to (if (file.name == "config.example.json") null else c["weather"]),
             "home" to (c["home"] ?: emptyMap<String, Any?>()),
             "tvs" to tvs,
@@ -172,6 +173,8 @@ dependencies {
     // The real org.json for the smart home tests (HaReadingsTest, HomeAssistantTest): android.jar only
     // has empty stand ins for it off a TV (public domain licence, test only, not in the app)
     testImplementation("org.json:json:20240303")
+    // SetupLinkTest, FireWatchDeclinedTest: Android's own classes on a computer (MIT), the same version as the on-TV app's tests
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
 val repoRoot = rootProject.projectDir.resolve("../..")

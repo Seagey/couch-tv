@@ -128,10 +128,10 @@ the rest from the bridge's API or the remote page in a browser.
   app allows it, and the phone says so. A near name is never opened in its place: an early version
   took the series "Bluey Fancy Restaurant", which the finder did not know, for the "Fancy Restaurant"
   episode of "Bluey" and opened the wrong show; that guessing is gone.
-- **Plex cannot be moved.** On the Streamer Plex does say what is playing, but the bridge has no link
+- **Moving a show leaves Plex out.** On the Streamer Plex does say what is playing, but the bridge has no link
   that opens a Plex title on the other TV (`bridge/apps.py` has Plex as "app only"), so only the app
   would open. On the Sony the bridge saw nothing playing in Plex at all.
-- **An app the bridge does not know** (not in `bridge/apps.py`) cannot be moved.
+- **An app the bridge does not know** (not in `bridge/apps.py`) is left out of a move.
 - **The first TV's saved spot is a backup only.** YouTube: the video is opened again with the time in
   the link. Any other app: the bridge can only jump inside it through the sync helper app of
   [SYNC.md](SYNC.md) (`dev.couchtv.sync`), if you have installed it on the other TV, and only if the
@@ -141,11 +141,11 @@ the rest from the bridge's API or the remote page in a browser.
 - **A show the app names differently is opened by the name couch-tv asked for.** Disney+, asked for the show "Bluey", plays the series "Bluey Fancy Restaurant"; asked for the film "Moana", it plays "Moana Sing-Along". The show finder knows neither of those names. When couch-tv itself opened the show on the first TV in the last three hours, the other TV is opened by that same name, and it only counts as moved if the other TV then names the same title itself; if it names another one, or none, it is paused there and the phone says so. A show like that started with the TV's own remote still opens the app's search. If you picked another show inside the app with the TV's remote after couch-tv opened one, the other TV may play the first one for a few seconds before it is paused.
 - **Disney+ and its Sing-Along films.** The show finder's one Disney+ link for the film "Tangled" (and for "Moana") is the page of "Tangled Sing-Along", which Disney+ keeps as a film of its own. Started with the TV's own remote, the plain film used to stop on the other TV as the wrong title. Now, when Disney+ comes up on another title, couch-tv opens that title's page, and if exactly one tile there carries the name of the film you were watching it presses that tile and then Play or Continue, and checks again what the TV says it plays. If the TV still gives the old title's name just after Play, or no name yet, couch-tv reads it again: four reads in all, about two seconds apart. Only then does it take the old name as the answer. So if Disney+ really started the old title again, it plays for ten seconds or more before it is paused; and if Disney+ takes longer than those four reads to give the new name, the right film is paused and said as the wrong one. Any other title is paused as soon as the TV names it. It presses nothing when it cannot be sure: no such tile among the ones on screen (four are), two of them, a button to pay or sign in on the page, or a screen it cannot read. Then it is paused and the phone says so, as before. This adds about 20 seconds to such a move and none to any other. Seen on a Sony Google TV; the button names are English, so a Disney+ set to another language stays as before.
 - **Kids mode:** a TV that is on a kids profile is not moved to another person without the parent PIN.
-  The phone remote does not ask for the PIN yet: change the person on that TV first.
-- **Samsung, LG, Roku, VIDAA, Philips, VIZIO, Panasonic, TiVo and Apple TV** cannot be either end: they
+  The phone remote does not ask for the PIN: change the person on that TV first.
+- **Samsung, LG, Roku, VIDAA, Philips, VIZIO, Panasonic, TiVo and Apple TV** are not an end of a move: they
   do not let the bridge read what is playing.
 - **Tested on two TVs only.** It is built for any number: the phone shows one Move button for each
   other Android or Google TV, and the bridge asks which TV when there are more than two and none is
   named. With three or more TVs that is covered by the unit tests only, not by real TVs.
 - One move at a time. One trigger for now: the phone remote. A button on the TV home and a remote key
-  may come later.
+  may follow.

@@ -264,7 +264,7 @@ def ensure(progress=lambda f, msg=None: None, src=None, run=run_default, runner=
         return {"how": "already", "dir": str(d), "version": m.get("version", "")}
     lock, pkg = srcd / "package-lock.json", srcd / "package.json"
     if not (lock.is_file() and pkg.is_file()):
-        raise TvError("This Couch TV Helper was built without Matter's package list, so Matter cannot be set up here. Get the newest one from the website.",
+        raise TvError("This Couch TV Helper was built without Matter's package list, so Matter needs a newer Helper. Get the newest one from the website.",
                       "matter_nolock")
     r = root()
     _private(r.parent)

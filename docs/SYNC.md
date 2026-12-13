@@ -56,7 +56,7 @@ Do not copy our delay numbers. They belong to our two TVs. Measure yours with `c
 - **YouTube and Netflix:** tested. Both let another app move their place in the show.
 - **Apple TV app, Disney+, Stan, Prime Video and anything else:** it depends on the app. An app can only be synced
   if it shows up as a media session that accepts seeking. `sync.py dry` tells you (it prints `seek=True`
-  or `seek=False`). If `seek=False`, it cannot be done with that app.
+  or `seek=False`). If `seek=False`, that app is left out.
 
 ## What does not work
 
@@ -150,7 +150,7 @@ else was changed. By hand: `pm uninstall dev.couchtv.sync` over ADB.
   not test this.
 - **Both TVs may ask a streaming account to play on two screens.** Some plans do not allow it.
 - **The helper answers anyone on your Wi-Fi who asks for its clock time** (a small UDP service on port
-  5417). It does nothing else for them: commands only come through ADB. A token for it is not built yet.
+  5417). It does nothing else for them: commands only come through ADB. A token for it is not built.
 - **After a TV restarts** the permission should stay. If `play` says the helper is not set up, run
   `sh sync/install.sh <tv address>` again.
 - The `sync`, `dry` and `firetest` commands are for testers. How it works inside, and every number, is in

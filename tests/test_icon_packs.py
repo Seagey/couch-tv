@@ -25,7 +25,8 @@ def icon_set_styles():
 
 class IconSet(unittest.TestCase):
     def test_every_style_in_the_sets_is_accepted(self):
-        self.assertEqual(sorted(config.ICON_SETS), sorted(icon_set_styles() + ["builtin"]))
+        # builtin and mac are drawn by app.js itself (mac: Settings and More apps only)
+        self.assertEqual(sorted(config.ICON_SETS), sorted(icon_set_styles() + ["builtin", "mac"]))
 
     def test_config_home(self):
         self.assertEqual(config._home({"icon_set": "solid"})["icon_set"], "solid")
@@ -48,3 +49,25 @@ class OwnIcons(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MacIconsAndShortMenu(unittest.TestCase):
+    """Icon style Mac (drawn by app.js) and Home settings, Look, Short Settings menu (home.gear_menu)."""
+
+    def test_mac_icon_set_kept(self):
+        self.assertEqual(config._home({"icon_set": "mac"})["icon_set"], "mac")
+        self.assertEqual(server.clean_settings({"icon_set": "mac"})["icon_set"], "mac")
+
+    def test_gear_menu_kept(self):
+        for v in ("short", "full"):
+            self.assertEqual(config._home({"gear_menu": v})["gear_menu"], v)
+            self.assertEqual(server.clean_settings({"gear_menu": v})["gear_menu"], v)
+        for v in ("long", "", True, None):
+            self.assertNotIn("gear_menu", config._home({"gear_menu": v}))
+            self.assertNotIn("gear_menu", server.clean_settings({"gear_menu": v}))
+
+    def test_labels_in_every_language(self):
+        src = open(os.path.join(ROOT, "tv-home", "web", "i18n.js"), encoding="utf-8").read()
+        n = src.count("icon_style_playful:")
+        self.assertEqual(src.count("icon_style_mac:"), n)
+        self.assertEqual(src.count("gear_short:"), n)

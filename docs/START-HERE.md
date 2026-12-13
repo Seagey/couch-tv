@@ -54,6 +54,11 @@ computer). Or use a Mac or Windows computer once:
 **Every day:** press **Home**, go to **Couch TV** in your apps row, press **OK**, then **Open the
 home**. After the optional steps, just press **Home**.
 
+**When you switch the TV on:** Couch TV opens when you switch the TV on. After a full restart Google TV may
+show first; Couch TV Setup on a computer that stays on opens Couch TV every time (open Couch TV Setup,
+pick your TV and tick **Keep this computer on**). If your TV asks, open **Settings** and set **Power-on behaviour**
+to **Google TV home screen**; Couch TV Setup opens that screen for you.
+
 **Optional: Home opens Couch TV, and updates are one button** (new in couch-tv 0.13.9)
 
 This lets Couch TV press keys for you. It needs **Wireless debugging**, which is on Android 11 or
@@ -71,8 +76,8 @@ newer.
 13. On the TV, open **Couch TV** and press **Make Home open Couch TV**. From now on, updates are one
     button too: **Home settings**, **Updates**, **Update to**.
 
-Make Home open Couch TV is new in 0.13.9 and has not yet been tried on a real Google TV. If it does
-not work on yours, the computer way above still does.
+Make Home open Couch TV is new in 0.13.9. If Home still opens Google TV on yours, Couch TV Setup on a
+computer does it: the computer way above.
 
 **Stuck?** Under **Let the phone press keys** on the phone, press **Check now** under **Can't
 connect?**. It says what is in the way and how to fix it. **Copy a report** copies a short note
@@ -121,8 +126,13 @@ You get couch-tv's home, with the Home button, and the phone remote.
       tick **Always allow** and press **Allow**.
 13. From now on, updates are one button: on the TV, **Home settings**, **Updates**, **Update to**.
 
+**When you switch the TV on:** Couch TV opens when you switch the TV on. After a full restart the TV may show
+its own home first; Couch TV Setup on a computer that stays on opens Couch TV every time (open Couch TV
+Setup, pick your TV and tick **Keep this computer on**). If your TV has a **Power on behaviour** setting, set it to
+**Home screen**; Couch TV Setup opens that screen for you.
+
 **Stuck?** Press **Check now** under **Can't connect?** on the phone, as in the Google TV guide. On
-a TV with a network cable, Wireless debugging will not switch on: use Network debugging, or put the
+a TV with a network cable, Wireless debugging does not switch on: use Network debugging, or put the
 TV on Wi-Fi.
 
 ## Samsung, with a computer
@@ -130,6 +140,10 @@ TV on Wi-Fi.
 You get couch-tv as an app on the Samsung, opened from the apps row. Samsung's Home button still
 opens Samsung's menu. You need a Mac or Windows computer for about 30 minutes, and a free Samsung
 account. The computer is only needed for the setup.
+
+**With a computer that stays on:** first put Couch TV on the TV (steps 1 to 8 below). Then open Couch TV Setup, pick
+your TV and press **Set up the helper**, instead of the bridge steps. The helper opens Couch TV every time the TV is
+switched on. The bridge steps in [SAMSUNG.md](SAMSUNG.md) are the by-hand way.
 
 1. On the computer, download **couch-tv-samsung-setup.zip** from
    [the Releases page](https://github.com/Seagey/couch-tv/releases/latest) and unzip it.
@@ -153,6 +167,9 @@ So Couch TV opens again when you switch the TV on (if it was the last app you us
 
 **Every day:** press **Home**, move to **Couch TV** in the row of apps, press **OK**.
 
+**When you switch the TV on:** a computer at home that stays on opens Couch TV every time (with Couch TV Setup's helper,
+or the bridge below). With no computer, Autorun Last App brings back the last app you used.
+
 **Get a design:** on the TV, open the gear (**Home settings**), then **Designs**, then **Get a design
 from your phone**. Scan the QR code with your phone, pick your design and press **Send to my TV**.
 Say yes to **Use this design?**.
@@ -163,5 +180,5 @@ computer's address, and that you restarted the TV by holding power. Then press *
 setup window (Windows: **Enter**) to check again. More in [SAMSUNG.md](SAMSUNG.md) and
 [the Samsung help](https://couchtv.joshuaseage.com/help/tv-samsung/).
 
-Opening by itself at every switch on, even when it was not the last app, and the phone remote need
-a computer that stays on at home (optional): see [SAMSUNG.md](SAMSUNG.md).
+Opening by itself at every switch on, even when it was not the last app, and the phone remote come
+with a computer that stays on at home (optional): see [SAMSUNG.md](SAMSUNG.md).

@@ -1,5 +1,5 @@
-// Smart home (optional): the air conditioning in each room and Home Assistant scenes, on one screen
-// opened from the Smart home tile in the dock. Only when config.json has a "home_assistant" section
+// Smart home (optional): the air conditioning in each room, Home Assistant scenes and scripts, and the
+// cameras' still pictures, on one screen opened from the Smart home tile in the dock. Only when config.json has a "home_assistant" section
 // (docs/CONFIG.md, Smart home); otherwise there is no tile and this file does nothing at all.
 //
 // The page never sees Home Assistant's address or token. It asks the launcher (window.TVHA,
@@ -8,15 +8,18 @@
 // for previews: ?mock=1&ha=1).
 //
 // On the screen: left and right move along a row, up and down between the rows. Each room has
-// four buttons: cooler, warmer, on or off, and the mode. A scene runs on OK. Back closes it.
-// While it is open the rooms are read again every 20 seconds; closed, nothing is asked.
+// four buttons: cooler, warmer, on or off, and the mode. A scene runs on OK. A camera shows a still
+// picture, new every 2 seconds, and OK shows it on the whole screen (left and right go to the next
+// camera, Back goes back). Back closes the screen. While it is open the rooms are read again every 20
+// seconds and the cameras' stills every 2; closed, nothing is asked. Stills only, never video.
 (function () {
   "use strict";
 
   var t = function (k, v) { return window.I18N ? window.I18N.t(k, v) : k; };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-  var SCENES_PER_LINE = 5, ROOMS_IN_VIEW = 4;
+  var SCENES_PER_LINE = 5, ROOMS_IN_VIEW = 4, CAMS_PER_LINE = 4;
+  var CAM_MS = 2000, CAM_SMALL = 480, CAM_BIG = 1280;
   var REFRESH_MS = 20000, ANSWER_MS = 15000, JOIN_MS = 700;
   var MODES = ["heat", "cool", "heat_cool", "auto", "dry", "fan_only"];
 
@@ -27,11 +30,13 @@
     power: '<svg viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7 6.6a7.5 7.5 0 1 0 10 0"/></svg>',
     mode: '<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg>',
     scene: '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.4 5 5.4.6-4 3.7 1.1 5.4L12 15.5l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>',
-    script: '<svg viewBox="0 0 24 24"><path d="M8 5.5l11 6.5-11 6.5z"/></svg>'
+    script: '<svg viewBox="0 0 24 24"><path d="M8 5.5l11 6.5-11 6.5z"/></svg>',
+    camera: '<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="13" height="11" rx="2.2"/><path d="M16 10.5l5-3v9l-5-3z"/></svg>'
   };
 
   var INFO = null;
-  var S = { open: false, rooms: null, down: false, row: 0, col: 0, msg: "", busy: {}, timer: null };
+  // cam: the camera shown on the whole screen (its place in info().cameras), or null for the grid
+  var S = { open: false, rooms: null, down: false, row: 0, col: 0, msg: "", busy: {}, timer: null, cam: null, camTimer: null };
 
   // the launcher (Google TV, Android TV, Fire TV), or on a TV whose home a computer runs (Samsung, LG,
   // Hisense, Philips, TiVo OS, Panasonic) that computer's bridge (useBridge below): the same asks
@@ -68,7 +73,7 @@
   function available() {
     if (!native() && !matterOn()) return false;
     var i = info();
-    return i.climate.length > 0 || i.scenes.length > 0;
+    return i.climate.length > 0 || i.scenes.length > 0 || i.cameras.length > 0;
   }
 
   // ---------------- asking the launcher ----------------
@@ -275,7 +280,7 @@
   }
   function canSet(room) { return room.ok && room.target != null; }
 
-  // the four buttons of every room, then the scenes: [[row 0 items], [row 1 items]]
+  // the four buttons of every room, then the scenes, then the cameras: [[row 0 items], [row 1 items]]
   function rows() {
     var out = [];
     var rooms = S.rooms || [];
@@ -287,8 +292,13 @@
     // the scenes, five to a line
     var sc = info().scenes.map(function (s, i) { return { scene: i }; });
     for (var k = 0; k < sc.length; k += SCENES_PER_LINE) out.push(sc.slice(k, k + SCENES_PER_LINE));
+    // the cameras, four to a line
+    var cm = info().cameras.map(function (c, i) { return { cam: i }; });
+    for (var m = 0; m < cm.length; m += CAMS_PER_LINE) out.push(cm.slice(m, m + CAMS_PER_LINE));
     return out;
   }
+  function roomRows() { return S.rooms && S.rooms.length ? 1 : 0; }
+  function sceneRows() { return Math.ceil(info().scenes.length / SCENES_PER_LINE); }
 
   function sent(room, r) {
     if (!r.ok) flash(t(r.error === "timeout" || r.error === "failed" ? "sh_failed" : "sh_refused"));
@@ -337,6 +347,50 @@
     });
   }
 
+  // ---------------- the cameras ----------------
+  // the still of each camera on the screen (or the one on the whole screen), again every 2 seconds
+  // while the screen is open and the TV's screen is on; each new picture goes into its own <img>,
+  // so the rest of the screen does not redraw
+  function camsShown() {
+    var c = info().cameras;
+    return S.cam != null ? (c[S.cam] ? [c[S.cam]] : []) : c;
+  }
+  function putStill(entity) {
+    var src = LIVE.stills[entity];
+    var img = [].filter.call(document.querySelectorAll("#smart img[data-cam]"), function (e) { return e.getAttribute("data-cam") === entity; })[0];
+    if (img && src) { if (img.getAttribute("src") !== src) img.setAttribute("src", src); }
+    else render();
+  }
+  function camTick() {
+    clearTimeout(S.camTimer);
+    if (!S.open || !info().cameras.length) return;
+    if (!document.hidden) {
+      var big = S.cam != null;
+      camsShown().forEach(function (c) {
+        still(c.entity, big ? CAM_BIG : CAM_SMALL).then(function (r) {
+          if (!S.open) return;
+          if (r.ok) putStill(c.entity);
+          else if (r.error !== "busy" && !LIVE.stills[c.entity]) { S.camFail = S.camFail || {}; if (!S.camFail[c.entity]) { S.camFail[c.entity] = true; render(); } }
+        });
+      });
+    }
+    S.camTimer = setTimeout(camTick, CAM_MS);
+  }
+  function openCam(i) {
+    if (!info().cameras[i]) return;
+    S.cam = i;
+    render();
+    camTick();
+  }
+  // Back on the whole screen picture goes back to the grid; true when it did
+  function back() {
+    if (!S.open || S.cam == null) return false;
+    S.cam = null;
+    render();
+    camTick();
+    return true;
+  }
+
   var flashTimer = null;
   function flash(text) {
     S.msg = text;
@@ -374,6 +428,22 @@
       '<div class="sh-ctl">' + btn("down", ICONS.minus, t("sh_cooler")) + btn("up", ICONS.plus, t("sh_warmer")) +
       btn("power", ICONS.power, off ? t("sh_turn_on") : t("sh_turn_off")) + btn("mode", ICONS.mode, t("sh_mode")) + "</div></div>";
   }
+  function camHTML(c, i) {
+    var row = roomRows() + sceneRows() + Math.floor(i / CAMS_PER_LINE);
+    var col = i % CAMS_PER_LINE, src = LIVE.stills[c.entity];
+    var failed = !src && S.camFail && S.camFail[c.entity];
+    return '<div class="sh-cam' + (focusAt(row, col) ? " focus" : "") + '" role="button"><div class="sh-pic">' +
+      (src ? '<img alt="" data-cam="' + esc(c.entity) + '" src="' + esc(src) + '">' : "<span>" + esc(t(failed ? "sh_cam_none" : "sh_cam_wait")) + "</span>") +
+      '</div><div class="sh-cam-name"><i>' + ICONS.camera + "</i><b>" + esc(c.name) + "</b></div></div>";
+  }
+  function bigCamHTML() {
+    var c = info().cameras[S.cam], src = c && LIVE.stills[c.entity];
+    if (!c) return "";
+    var failed = !src && S.camFail && S.camFail[c.entity];
+    return '<div class="sh-big"><div class="sh-big-pic">' +
+      (src ? '<img alt="" data-cam="' + esc(c.entity) + '" src="' + esc(src) + '">' : "<span>" + esc(t(failed ? "sh_cam_none" : "sh_cam_wait")) + "</span>") +
+      '</div><div class="sh-big-bar"><b>' + esc(c.name) + '</b><span>' + esc(t("sh_cam_hint")) + "</span></div></div>";
+  }
   function sceneHTML(sc, i) {
     var row = (S.rooms && S.rooms.length ? 1 : 0) + Math.floor(i / SCENES_PER_LINE);
     i = i % SCENES_PER_LINE;
@@ -383,6 +453,7 @@
   function render() {
     var el = $("smart");
     if (!el || !S.open) return;
+    if (S.cam != null && info().cameras[S.cam]) { el.innerHTML = bigCamHTML(); return; }
     var i = info(), html = '<h1 class="sh-title">' + esc(t("smart_home")) + "</h1>";
     if (i.climate.length) {
       html += '<h2 class="sh-head">' + esc(t("sh_climate")) + "</h2>";
@@ -394,15 +465,22 @@
         S.rooms.map(roomHTML).join("") + "</div></div>";
     }
     if (i.scenes.length) html += '<h2 class="sh-head">' + esc(t("sh_scenes")) + '</h2><div class="sh-scenes">' + i.scenes.map(sceneHTML).join("") + "</div>";
+    if (i.cameras.length) html += '<h2 class="sh-head">' + esc(t("sh_cameras")) + '</h2><div class="sh-cams">' + i.cameras.map(camHTML).join("") + "</div>";
     html += '<p class="sh-msg" id="sh-msg" aria-live="polite">' + esc(S.msg) + '</p><p class="sh-hint">' + esc(t("sh_hint")) + "</p>";
     el.innerHTML = html;
+    // rooms, scenes and cameras together can be taller than the TV: keep the focused one in view
+    var f = el.querySelector(".sh-cam.focus, .sh-scene.focus");
+    if (f && f.scrollIntoView) { try { f.scrollIntoView({ block: "nearest" }); } catch (e) { f.scrollIntoView(false); } }
+    else if (S.row === 0) el.scrollTop = 0;
   }
 
   // ---------------- keys (app.js hands them over while this screen is open) ----------------
   function centreOf(row, col) {
-    var rooms = S.rooms && S.rooms.length ? 1 : 0;
-    var els = document.querySelectorAll("#smart " + (row < rooms ? ".sh-b" : ".sh-scene"));
-    var e = els[row < rooms ? col : (row - rooms) * SCENES_PER_LINE + col];
+    var rooms = roomRows(), scenes = sceneRows(), sel, at;
+    if (row < rooms) { sel = ".sh-b"; at = col; }
+    else if (row < rooms + scenes) { sel = ".sh-scene"; at = (row - rooms) * SCENES_PER_LINE + col; }
+    else { sel = ".sh-cam"; at = (row - rooms - scenes) * CAMS_PER_LINE + col; }
+    var e = document.querySelectorAll("#smart " + sel)[at];
     if (!e) return 0;
     var b = e.getBoundingClientRect();
     return b.left + b.width / 2;
@@ -416,6 +494,12 @@
     return best;
   }
   function move(dx, dy) {
+    // a camera on the whole screen: left and right go to the one before or after
+    if (S.cam != null) {
+      var n = info().cameras.length;
+      if (dx && n > 1) { S.cam = (S.cam + dx + n) % n; render(); camTick(); }
+      return;
+    }
     var r = rows();
     if (!r.length) return;
     if (dx) S.col = Math.max(0, Math.min(r[S.row].length - 1, S.col + dx));
@@ -427,9 +511,11 @@
     render();
   }
   function ok() {
+    if (S.cam != null) return;
     var it = (rows()[S.row] || [])[S.col];
     if (!it) return;
     if (it.scene != null) { runScene(it.scene); return; }
+    if (it.cam != null) { openCam(it.cam); return; }
     var room = S.rooms[it.room];
     if (!room) return;
     if (it.k === "down") nudge(room, -1);
@@ -439,7 +525,7 @@
   }
 
   function open() {
-    S.open = true; S.row = 0; S.col = 0; S.msg = "";
+    S.open = true; S.row = 0; S.col = 0; S.msg = ""; S.cam = null; S.camFail = null;
     // the rooms as last read (or "checking" until the first answer), so the rows never jump
     if (!S.rooms) S.rooms = info().climate.map(function (c) { return { entity: c.entity, name: c.name, ok: false, loading: true }; });
     // land on the first room's warmer button, or the first scene
@@ -449,10 +535,13 @@
     render();
     load();
     later(REFRESH_MS);
+    camTick();
   }
   function close() {
     S.open = false;
+    S.cam = null;
     clearTimeout(S.timer);
+    clearTimeout(S.camTimer);
     $("smart").classList.remove("on");
     document.documentElement.classList.remove("smarting");
   }
@@ -645,7 +734,7 @@
     setRoom: setRoom, room: function () { return ROOM; }, roomAllows: roomAllows,
     phoneChanged: phoneChanged, onPhone: function (f) { if (typeof f === "function" && phoneWatchers.indexOf(f) < 0) phoneWatchers.push(f); },
     enabled: enabled, live: live, still: still, stillOk: stillOk,
-    available: available, open: open, close: close, move: move, ok: ok, paint: paint, reply: reply,
+    available: available, open: open, close: close, move: move, ok: ok, back: back, paint: paint, reply: reply,
     isOpen: function () { return S.open; }, icon: ICONS.home,
     // the rooms as they are now, for a design's aircon card (design.js): the same question the
     // screen asks, only the climate entities named in config.json

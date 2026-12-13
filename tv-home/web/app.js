@@ -35,7 +35,7 @@
   if (KEY) { try { localStorage.setItem("couchtv.key", KEY); } catch (e) {} }
   else { try { KEY = localStorage.getItem("couchtv.key") || ""; } catch (e) {} }
   // which TV this page is on (the launcher adds ?tv=<id> on any TV that is not the default); none = living room
-  var TV_ID = (Q.match(/[?&]tv=([a-z-]+)/) || [])[1] || "";
+  var TV_ID = (Q.match(/[?&]tv=([a-z0-9-]+)/) || [])[1] || "";
   // The launcher's saved copy of this page, opened when the computer is off (or when there is no
   // computer at all): scenes, clock, weather straight from Open-Meteo and the apps in the saved
   // order; nothing that needs the bridge.
@@ -47,6 +47,7 @@
   var CACHE_KEY = "tvhome.cache.v2";
   // Every word on screen comes from i18n.js, in the language picked in Home settings.
   var t = window.I18N ? window.I18N.t : function (k) { return k; };
+  var dg = window.I18N && window.I18N.digits ? window.I18N.digits : function (s) { return String(s == null ? "" : s); };
   var tBridge = window.I18N && window.I18N.tBridge ? window.I18N.tBridge : function (key, vars, fallback) {
     var said = key ? t(key, vars) : fallback;
     return !key || said === key ? fallback : said;
@@ -72,7 +73,7 @@
     else if (k === "kwretry" && window.kwArtRetry) window.kwArtRetry(n);   // a Keep watching picture is asked for again (#274)
     else if (k === "kwgone" && window.kwArtGone) window.kwArtGone(n);   // its app's banner did not come either: the title (g03)
   }, true);
-  // No place set yet (no config.json weather, nothing picked in Home settings, Location): no weather and
+  // No place set yet (no config.json weather, nothing set from the phone page or Couch TV Studio): no weather and
   // no made up town. The weather tiles ask for a town instead (widgets.js noWx), never a sample place.
   var WX_NONE = { lat: null, lon: null, place: "", timezone: "auto" };
   var WXCFG = WX_NONE;
@@ -80,10 +81,12 @@
   // The most personal photos this TV keeps (also MAX_PHOTOS in bridge/server.py and MainActivity.kt).
   var MAX_PHOTOS = 50;
   var ON_TV = false;   // served by the on-TV app (config "mode"), which can open the TV's own settings screens
+  var ON_TV_ADB = false;   // on the on-TV app: its own ADB link to the TV is connected (GET /api/adb), so Quit app and Restart app work (#308)
   // The look: ?theme= for a preview, then Home settings (or the Look button) on this TV, then home.look.
   // LOOP: the Loop look, laid out like Night (NIGHT stays true in it), see setLook()
-  var THEME = "night", NIGHT = true, OLED = false, LOOP = false, CLOCK24 = false;
+  var THEME = "night", NIGHT = true, OLED = false, LOOP = false, CHRISTMAS = false, CLOCK24 = false;
   var CLOCK_SECONDS = false, clockSecondsTimer = null;
+  var DIGITS = false;   // Arabic-Indic digits for the clock, date and widget numbers (home.digits "arab")
   // OLED burn-in protection: micro-shift (±2px) every 60 seconds in the OLED look. The Smart Idle
   // ambient clock uses wider steps (±4px) while it is on screen.
   var OLED_SHIFT_STEPS = [[0,0], [1,1], [-1,1], [2,-1], [-1,-1], [1,-2], [-2,0], [0,1]];
@@ -106,6 +109,7 @@
   // home.glass_amount and home.clock_style (#25, #29).
   var GLASS_AMT = 3, CLOCK_LIQUID = false;
   var SMART_IDLE = { enabled: false, home_idle_minutes: 15, home_action: "ambient_clock", paused_idle_minutes: 30, quiet_hours: { enabled: false, start: "23:00", end: "06:00", idle_minutes: 15 } };
+  var SMART_IDLE_CONFIG = null;
   var SMART_IDLE_HOME_STEPS = [0, 5, 10, 15, 30, 60];
   var SMART_IDLE_PAUSED_STEPS = [0, 10, 15, 20, 30, 45, 60];
   var SMART_IDLE_ACTIONS = ["ambient_clock", "screen_off", "tv_off"];
@@ -131,8 +135,10 @@
   var IDLE_PHOTO_STEPS = [0, 5, 10, 15, 30, 60];
   var IDLE_PHOTO_SECONDS = 0, idlePhotoTimer = null, idlePhotoActive = false;
   var WX_AMBIENT = true, WX_SUN_GRADE = true;
+  function wxAmbientOk(v) { return v === true || v === false || v === "snow" || v === "rain"; }
+  function wxFixed() { return WX_AMBIENT === "snow" || WX_AMBIENT === "rain"; }   // an effect that shows whatever the weather is
   // Now playing (#31), on unless switched off; the navigation sound: system, soft or off (#32)
-  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "people",
+  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "keep_watching",
     SPOTIFY = {
       enabled: false, show_card: true, controls: true, seek_seconds: 10, hide_idle: false,
       title_mode: "pingpong", show_app: true, align: "classic", mini_align: "classic", mini_art: "wide",
@@ -425,6 +431,12 @@
   var TUCKED_NAMES = /^(screen ?shar|live ?tv|usb|media ?cent|browser|device assistant)/i;
   // Both Android stores, under the same translated name.
   var RENAME = { "com.android.vending": "app_store", "com.amazon.venezia": "app_store" };
+  // The TV's own built-ins draw their own glyph here, never a picture: a TV that supplied no icon for them showed another app's
+  // logo (YouTube) on Live TV and App Store (1 Dec 2026). Any other app with no picture falls back to its name (face word).
+  var BUILTIN_GLYPH = { "com.mediatek.wwtv.tvcenter": "livetv", "com.android.vending": "store", "com.amazon.venezia": "store" };
+  function builtinFace(pkg) {
+    return pkg && BUILTIN_GLYPH[pkg] && ICONS[BUILTIN_GLYPH[pkg]] ? '<div class="face tool">' + ICONS[BUILTIN_GLYPH[pkg]] + "</div>" : "";
+  }
   // Never shown: home screens and system clutter, and Moonlight (a screen tile opens it).
   // A maker's own clutter (help apps, file browsers) is listed per house in config.json,
   // home.hide_packages, and added to this list in readConfig().
@@ -442,6 +454,7 @@
   var HOLD_MS = 600;    // how long OK is held to pick something up
 
   var ICONS = {
+    livetv: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="13" rx="2.5"/><path d="M9 2.5l3 2.5 3-2.5M8 21.5h8"/><circle cx="12" cy="11.5" r="2.2"/></svg>',
     screen: '<svg viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></svg>',
     moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
     picture: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" class="fill"/></svg>',
@@ -614,7 +627,7 @@
   // HOME-DETAILS-PAYLOAD.md). What the last pack left is kept on this TV (tvhome.home.account, page
   // storage and the launcher's own store); the people go into the same list Home settings, People keeps
   // (tvhome.people.list, handed to the bridge or the on-TV app like any change made here) and the town
-  // into Home settings, Location (ST.place). Photos stay only in tvhome.home.account: never sent to a
+  // into the TV's town (ST.place, set from the phone page). Photos stay only in tvhome.home.account: never sent to a
   // bridge, never in a design, never in Share this home.
   // The record (with the photos) goes in the launcher's private store when there is one (TVOS.keepPrivate,
   // left out of Android's backups, as the things typed at home are), else this page's own storage.
@@ -865,7 +878,7 @@
     (p.add || []).forEach(function (a) { fetchAccountPhoto(a.pid, a.url, a.taken); });
     return changed;
   }
-  // what mergeHome worked out, kept: the record (with the photos), the town in Location, the guest Wi-Fi in At home, and (pack v2) the
+  // what mergeHome worked out, kept: the record (with the photos), the home's town (from the phone, Studio or the account page), the guest Wi-Fi in At home, and (pack v2) the
   // details in At home, the account's photos and the keys. The people are the caller's (the list on screen changes differently at start and later).
   function keepHome(r) {
     var prevDetails = ACCOUNT && ACCOUNT.details || null;
@@ -1039,6 +1052,13 @@
       cfgDesign: CFG.design, got: GOT, preview: /[?&]designer=1\b/.test(Q) || (MOCK && /[?&]design=local\b/.test(Q)) }) :
       { on: false, design: null, fromCode: false };
     DESIGN_FROM_CODE = !!GATE.fromCode;
+    // the owner's own design (designer-gate.js, owner_config): it is on, so a kept "off", a design switched off
+    // with Back held and the Loop look (no design runs in Loop) do not hold it back
+    if (GATE.owner) {
+      if (typeof CouchDesigner !== "undefined" && kept(CouchDesigner.KEY) !== "on") keep(CouchDesigner.KEY, "on");
+      try { localStorage.removeItem("couchtv.design.off"); } catch (e) {}
+      if ((kept("tvhome.look") || "") === "loop") keep("tvhome.look", "night");
+    }
     CFG = Object.assign({}, CFG, { design: GATE.design || undefined });
     if (!GATE.design) delete CFG.design;
     HOME = CFG.home || {};
@@ -1056,6 +1076,7 @@
     IDLE_PHOTO_SECONDS = IDLE_PHOTO_STEPS.indexOf(savedIdle) >= 0 ? savedIdle :
       (IDLE_PHOTO_STEPS.indexOf(configuredIdle) >= 0 ? configuredIdle : 0);
     SMART_IDLE = normSmartIdle(ST.smart_idle || HOME.smart_idle);
+    SMART_IDLE_CONFIG = HOME.smart_idle ? normSmartIdle(HOME.smart_idle) : null;
     // the language: Home settings, then config.json, then the TV's own language if the home speaks it
     if (window.I18N) window.I18N.set(ST.lang || HOME.language || window.I18N.device());
     if (CFG.weather) WXCFG = CFG.weather;
@@ -1064,21 +1085,26 @@
     WX_SHOW = ST.wx_show !== false;
     WX_F = (ST.wx_unit || HOME.wx_unit) === "f";   // Home settings, else home.wx_unit in config.json
     WX_EVERY = [15, 30, 60].indexOf(ST.wx_every) >= 0 ? ST.wx_every : 30;
-    WX_AMBIENT = typeof ST.ambient_weather === "boolean" ? ST.ambient_weather : HOME.ambient_weather === true;   // off unless chosen
+    // off unless chosen: true follows the real weather, "snow" or "rain" shows that effect all the time (old designs only have true and false)
+    WX_AMBIENT = wxAmbientOk(ST.ambient_weather) ? ST.ambient_weather : wxAmbientOk(HOME.ambient_weather) ? HOME.ambient_weather : false;
     WX_SUN_GRADE = typeof ST.ambient_sun_grade === "boolean" ? ST.ambient_sun_grade : HOME.ambient_sun_grade === true;
     SHAB_ON = typeof ST.shabbat === "boolean" ? ST.shabbat : HOME.shabbat === true;   // Shabbat times: off unless chosen
     SHAB_LOOK = typeof ST.shabbat_look === "boolean" ? ST.shabbat_look : HOME.shabbat_look !== false;   // with the times, unless switched off
+    CHRISTMAS = typeof ST.christmas_look === "boolean" ? ST.christmas_look : HOME.christmas_look === true;   // seasonal Christmas theme: off unless chosen
     var mine = TV_ID || CFG.default_tv;
     TVCFG = (CFG.tvs || []).filter(function (t) { return t.id === mine; })[0] || (CFG.tvs || [])[0] || {};
     // no "quick" from an older bridge: the sleep timer, and the picture switch where the TV has one
     QUICK = (Array.isArray(ST.quick) ? ST.quick : TVCFG.quick || ["sleep", "picture"])
       .filter(function (q, i, a) { return QUICK_ALL.indexOf(q) >= 0 && a.indexOf(q) === i; });
+    if (GATE.owner && ST.look === "loop") ST.look = "night";
     THEME = (Q.match(/[?&]theme=([a-z]+)/) || [])[1] || lookSetting();
     if (THEME !== "classic" && THEME !== "oled" && THEME !== "loop") THEME = "night";
     // Couch TV Studio's own preview (?designer=1) is there to show a design, and no design runs in
     // the Loop look (start()), so the preview takes the Night look the designs are laid out for
     if (THEME === "loop" && GATE.preview) THEME = "night";
+    if (THEME === "loop" && GATE.owner) THEME = "night";   // the owner's own design runs in Night too
     setLook(THEME);
+    applyChristmasLook();
     GLASS = glassSetting();
     // not in the Loop look: its material is its own (app.css, the Loop section), and the Night glass rules
     // on html.glass outrank it (a slab behind the dock, a pill behind the date line, the glass tint on the
@@ -1101,7 +1127,7 @@
     // the song playing on this TV with no computer: Spotify when config.json asks (spotify_player), or any music app once the TV has
     // given Couch TV media session access (Couch TV Setup grants it from the computer; TV.musicAccess, lane D 28 Nov 2026)
     LOCAL_SPOTIFY = !!(OFFLINE && !STANDALONE && TV && TV.spotifyMusic && (HOME.spotify_player === true || musicAccess()));
-    document.documentElement.classList.toggle("spotify-row", LOCAL_SPOTIFY);
+    spotifyRow();
     // config.json's spotify block, with each key Home settings saved on top: one saved row (Card alignment, say)
     // never hides the rest of config.json's block, such as enabled
     var spRaw = {}, spSrc = [(CFG && CFG.spotify) || {}, ST.spotify || {}];
@@ -1120,7 +1146,7 @@
       scrub_bar: typeof spRaw.scrub_bar === "boolean" ? spRaw.scrub_bar : true,
       show_shuffle_repeat: typeof spRaw.show_shuffle_repeat === "boolean" ? spRaw.show_shuffle_repeat : true,
       adaptive_tint: typeof spRaw.adaptive_tint === "boolean" ? spRaw.adaptive_tint : true,
-      waveform: typeof spRaw.waveform === "boolean" ? spRaw.waveform : true,
+      waveform: typeof spRaw.waveform === "boolean" ? spRaw.waveform : HOME.waveform !== false,   // home.waveform (a design may carry it) is the default; the TV's own switch and spotify.waveform win
       card_style: ["compact", "mini"].indexOf(spRaw.card_style) >= 0 ? spRaw.card_style : "compact",
       show_up_next: typeof spRaw.show_up_next === "boolean" ? spRaw.show_up_next : true,
       show_jump_app: typeof spRaw.show_jump_app === "boolean" ? spRaw.show_jump_app : true,
@@ -1148,12 +1174,14 @@
     document.documentElement.classList.toggle("glass-icons", GLASS_ICONS);
     GLASS_AMT = glassAmount();
     CLOCK_LIQUID = (ST.clock_style || HOME.clock_style) === "liquid";
-    START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "people";
+    START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "keep_watching";   // main content first (emu-send 1128 finding 5); people stays a choice in Home settings
     glassClasses();
     // a link set in Home settings wins over home.video_url; one from config.json alone means on
     VIDEO_URL = typeof ST.video_url === "string" ? ST.video_url : typeof HOME.video_url === "string" ? HOME.video_url : "";
     VIDEO_ON = !!VIDEO_URL && (typeof ST.video === "boolean" ? ST.video : true) && !LOOP;   // the Loop look has its own clip
     ICON_SET = ICON_SETS.indexOf(ST.icon_set) >= 0 ? ST.icon_set : ICON_SETS.indexOf(HOME.icon_set) >= 0 ? HOME.icon_set : "builtin";
+    // Home settings, Look, Short Settings menu (home.gear_menu "short"): the gear menu only has Home settings and TV settings
+    GEAR_SHORT = (ST.gear_menu || HOME.gear_menu) === "short";
     GRID_COLS = NIGHT ? 12 : 8;
     DOCK_APPS = Math.max(1, Math.min(10, parseInt(HOME.dock_size, 10) || 10));
     DOCK_BANNERS = NIGHT && !LOOP && (typeof ST.dock_banners === "boolean" ? ST.dock_banners : HOME.dock_banners === true);
@@ -1162,6 +1190,8 @@
     if (smartOn()) DOCK_APPS = Math.min(DOCK_APPS, 9);   // the Smart home tile takes one place in the dock
     CLOCK24 = clock24();
     CLOCK_SECONDS = typeof ST.clock_seconds === "boolean" ? ST.clock_seconds : HOME.clock_seconds === true;
+    DIGITS = (ST.digits || HOME.digits) === "arab";
+    if (window.I18N && window.I18N.setDigits) window.I18N.setDigits(DIGITS);
     (Array.isArray(HOME.hide_packages) ? HOME.hide_packages : []).forEach(function (p) {
       if (typeof p === "string" && HIDDEN.indexOf(p) < 0) HIDDEN.push(p);
     });
@@ -1182,6 +1212,12 @@
     // people added, renamed or removed in Home settings with no bridge to keep them
     var lst = kept("tvhome.people.list");
     if (lst && Array.isArray(lst.people) && (lst.pending || ALONE)) people = lst.people;
+    // with no computer a kids profile is set up in config.json alone: it stays with its person however
+    // the names were changed on the phone (savePeopleList keeps names, not kids_mode)
+    if (ALONE) people = people.map(function (p) {
+      var c = (CFG.people || []).filter(function (x) { return x && p && x.id === p.id && x.kids_mode; })[0];
+      return c ? Object.assign({}, p, { kids_mode: c.kids_mode }) : p;
+    });
     setPeople(localPeopleOrder(people, OFFLINE));
     newApps = kept("tvhome.apps.new") || [];
   }
@@ -1205,6 +1241,33 @@
     root.classList.toggle("theme-loop", LOOP);
     if (document.body) document.body.classList.toggle("theme-loop", LOOP);
   }
+  function christmasDesignBg() { return !!(CFG && CFG.design && CFG.design.background); }
+  function renderChristmasDecor() {
+    var gar = $("christmas-garland");
+    if (gar && !gar.firstChild) {
+      var bulbs = [], colors = ["#ff6b5b", "#ffd479", "#5fd68d", "#ffe9b8", "#ff6b5b", "#ffd479", "#5fd68d"], count = 26;
+      for (var i = 1; i < count; i++) {
+        var frac = i / count, x = Math.round(40 + frac * 1840), y = Math.round(8 + Math.abs(Math.sin(frac * 6 * Math.PI)) * 14), c = colors[i % colors.length];
+        bulbs.push('<line x1="' + x + '" y1="' + y + '" x2="' + x + '" y2="' + (y + 5) + '" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>');
+        bulbs.push('<circle cx="' + x + '" cy="' + (y + 9) + '" r="10" fill="' + c + '" opacity="0.22"/>');
+        bulbs.push('<circle class="xg-bulb" cx="' + x + '" cy="' + (y + 9) + '" r="4.2" fill="' + c + '" color="' + c + '"/>');
+      }
+      gar.innerHTML = '<svg viewBox="0 0 1920 68" preserveAspectRatio="none" aria-hidden="true">' +
+        '<path d="M0,4 Q160,28 320,8 T640,8 T960,8 T1280,8 T1600,8 T1920,4" fill="none" stroke="rgba(220,235,220,0.22)" stroke-width="2"/>' +
+        bulbs.join("") + "</svg>";
+    }
+    var g = $("christmas-greet");
+    if (g) {
+      var star = g.querySelector(".xg-star"), words = g.querySelector(".xg-words");
+      if (star && !star.firstChild) star.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L14.4 8.6L21.5 9.2L16 13.7L17.8 20.6L12 16.8L6.2 20.6L8 13.7L2.5 9.2L9.6 8.6L12 2Z" fill="#ffd984" opacity="0.95"/></svg>';
+      if (words) words.textContent = t("christmas_greet");
+    }
+  }
+  function applyChristmasLook() {
+    var active = !!(CHRISTMAS && !OLED && !LOOP && !christmasDesignBg());
+    document.documentElement.classList.toggle("theme-christmas", active);
+    if (active) renderChristmasDecor();
+  }
   function glassAmount() {
     var n = parseInt(ST.glass_amount != null ? ST.glass_amount : HOME.glass_amount, 10);
     return n >= 1 && n <= 5 ? n : 3;
@@ -1222,9 +1285,14 @@
     if (LOOP) DOCK_MAC = false;   // the Loop dock has no wave
     DATE_BARS = HOME.date_bars === true;
     document.documentElement.classList.toggle("dock-mac", DOCK_MAC);
+    // Liquid glass dock (Home settings, Look; home.dock_glass "liquid"): the Mac dock's tray, name bubble and the quick
+    // buttons as clear glass, the scene bent at the tray's and bubble's rims (liquid-edge.js). Off unless chosen: the
+    // bending is costly on a slow TV (a Haier, 40 to 61 ms a frame along the dock).
+    DOCK_LIQUID = DOCK_MAC && (ST.dock_glass || HOME.dock_glass) === "liquid";
+    document.documentElement.classList.toggle("dock-liquid", DOCK_LIQUID);
     if (typeof magnify === "function") magnify();
   }
-  var DOCK_MAC = false;
+  var DOCK_MAC = false, DOCK_LIQUID = false;
   // Home settings, Look, Show the clock (g17; home.show_clock): off hides the time in every look, the big
   // scene clock in Night too, and the date moves up into its place. A design shows its own clock, so not there.
   var SHOW_CLOCK = true;
@@ -1420,6 +1488,14 @@
     return { html: window.APP_LOGOS.svg(id, word ? 2.75 : 1.75, word ? 7.5 : 6), word: word };
   }
 
+  // The same vector logo as a small mark on a card: a span of class `cls` holding the logo (white) within maxH x maxW rem, or the
+  // app's picture where the app has no vector logo (fix-1129: the Loop look's plate icon and corner badge, and Classic's badge).
+  function logoMark(pkg, cls, maxH, maxW, imgErr) {
+    var ic = pkg ? iconUrl(pkg) : null, id = pkg && window.COUCHTV_APP_LOGOS !== false && window.APP_LOGOS && window.CouchApps ? window.CouchApps.idOf(pkg) : null;
+    if (id && window.APP_LOGOS.has(id)) return '<span class="' + cls + ' vl">' + window.APP_LOGOS.svg(id, maxH, maxW) + "</span>";
+    return ic ? '<img class="' + cls + '" src="' + esc(ic) + '" alt="" data-err="' + imgErr + '">' : "";
+  }
+
   // ---------------- the photo, the clock and the big title ----------------
   // Free Creative Commons photos (backgrounds/CREDITS.md), in the order they rotate.
   var PHOTOS = [
@@ -1505,12 +1581,12 @@
   }
 
   // Open-Meteo gives Celsius; Fahrenheit is worked out here when Home settings asks for it.
-  function tempText(c) { return WX_F ? Math.round(c * 9 / 5 + 32) + "°F" : c + "°"; }
+  function tempText(c) { return dg(WX_F ? Math.round(c * 9 / 5 + 32) + "°F" : c + "°"); }
   function wxText(w) { var k = WMO_KEY[w.code]; return k ? t(k) : (w.text || ""); }
 
   // The town as the home draws it: only the place's own name, the part before the first comma
   // ("Ballarat", never "Ballarat, City of Ballarat, Victoria, Australia": a searched name that long ran to the right edge on
-  // a TCL, 23 Nov 2026). Home settings, Location keeps the full name, so two towns of one name can be told apart.
+  // a TCL, 23 Nov 2026). The town search keeps the full name, so two towns of one name can be told apart.
   function weatherPlace() {
     return String((WXCFG && WXCFG.place) || "").split(",")[0].trim();
   }
@@ -1521,7 +1597,7 @@
   var clockMinute = "";
   function secondsText(d) {
     var s = d.getSeconds();
-    return ":" + (s < 10 ? "0" : "") + s;
+    return dg(":" + (s < 10 ? "0" : "") + s);
   }
   function secondsMarkup(d) {
     return CLOCK_SECONDS ? '<span class="clock-seconds">' + secondsText(d) + "</span>" : "";
@@ -1556,7 +1632,7 @@
     var mm = (m < 10 ? "0" : "") + m;
     var CD = typeof CouchDesign !== "undefined" && CouchDesign.on() ? CouchDesign : null;
     var c24 = CD ? CD.clock24(CLOCK24) : CLOCK24;   // a design's clock format wins (design.js)
-    var hm = c24 ? (h < 10 ? "0" : "") + h + ":" + mm : (h % 12 || 12) + ":" + mm;
+    var hm = dg(c24 ? (h < 10 ? "0" : "") + h + ":" + mm : (h % 12 || 12) + ":" + mm);
     var clockText = hm + secondsMarkup(d) + (c24 ? "" : "<small>" + esc(h < 12 ? t("am") : t("pm")) + "</small>");
     $("time").innerHTML = clockText;
     var loc = window.I18N ? window.I18N.locale() : "en-AU";
@@ -1565,6 +1641,7 @@
     if (lang !== "ro") day = day.replace(",", "");
     day = day.charAt(0).toUpperCase() + day.slice(1);   // "lunes 27 de octubre" starts a line on screen
     if (CD) day = CD.day(d, day, loc);   // a design's date format (design.js)
+    day = dg(day);
     var w = NIGHT && WX_SHOW && data.weather && data.weather.temp != null ? data.weather : null;
     var place = w ? weatherPlace() : "";
     // a long town name ends in "..." (.wx-town, app.css), never pushing the line past the screen
@@ -1582,7 +1659,7 @@
         (place ? '<span class="wx-place">' + (DATE_BARS ? town(place) + bar : DOT + town(place) + DOT) + "</span>" : "") + wxIcon(w) + esc(tempText(w.temp)) +
         '<span class="ww">' + (DATE_BARS ? " " : DOT) + esc(wxText(w)) + "</span></span>" : "") +
         // no town yet (never a made up one): say once, in the weather's place, where to pick it
-        (!w && NIGHT && WX_SHOW && !CD && !wxPlaceSet() ? '<span class="wx wx-ask">' + bar + (DATE_BARS ? "" : DOT) + esc(t("wx_ask", { home: t("gear_home"), loc: t("sec_location") })) + "</span>" : "") + "</span>";
+        (!w && NIGHT && WX_SHOW && !CD && !wxPlaceSet() ? '<span class="wx wx-ask">' + bar + (DATE_BARS ? "" : DOT) + esc(t("wx_ask", { home: t("gear_home"), loc: t("sec_phone") })) + "</span>" : "") + "</span>";
     }
     var ic = $("idle-clock"), idate = $("idle-date"), iwx = $("idle-wx");
     if (ic) ic.innerHTML = clockText;
@@ -3274,16 +3351,23 @@
 
   // The ambient weather effects follow the settings: off unless chosen, never under Lighter home or
   // on an old engine (the slow boxes Lighter home is for), and not while an app or Settings is up.
+  // Rain and snow stop where the home goes dark or black: the ambient clock (Smart Idle), Screen off and the OLED look, and in the Loop look.
+  function ambientBlocked() { return LOOP || OLED || idleAmbientActive || screenOffActive; }
+  function reducedMotion() { try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } }
   function ambientSync() {
     var a = window.AmbientWeather;
     if (!a) return;
     a.setLighter(LIGHTER || OLD_ENGINE);
-    a.setEnabled(WX_AMBIENT && WX_SHOW && !LOOP);
+    a.setForce(wxFixed() ? WX_AMBIENT : null);
+    var wxOn = !!WX_AMBIENT && (WX_SHOW || wxFixed()) && !ambientBlocked();
+    a.setEnabled(wxOn);
+    var xmasSnow = !!(CHRISTMAS && !OLED && !LOOP && !christmasDesignBg() && !ambientBlocked() && !ambientOpen && !reducedMotion());
+    if (a.setChristmas) a.setChristmas(xmasSnow);
     a.setSunGradeEnabled(WX_SUN_GRADE && !LIGHTER && !OLD_ENGINE && !LOOP);
     // g01: the two full screen layers (the weather canvas and the lighting tint) only while one of them is in
     // use. Left in the page empty, they sat over the scenes and made the browser give the panels and tiles
     // above them layers of their own: 5.8 ms of main thread commit per arrow press at 6x CPU throttle, 0.8 without
-    document.documentElement.classList.toggle("amb-fx", ((WX_AMBIENT && WX_SHOW) || WX_SUN_GRADE) && !LIGHTER && !OLD_ENGINE && !LOOP);
+    document.documentElement.classList.toggle("amb-fx", (((wxOn) || WX_SUN_GRADE) || xmasSnow) && !LIGHTER && !OLD_ENGINE && !LOOP);
     updateAmbientWeather();
   }
 
@@ -3724,11 +3808,14 @@
   }
 
   function renderAmbientMusic() {
+    var wasActive = document.documentElement.classList.contains("ambient-active");
     var on = npVisible() && AMBIENT_MUSIC && ambientOpen;
     document.documentElement.classList.toggle("ambient-active", on);
     document.documentElement.classList.toggle("ambient-minimized", !ambientOpen);
+    if (CHRISTMAS && wasActive !== on) ambientSync();
     if (!npVisible() || !AMBIENT_MUSIC) {
       document.documentElement.classList.remove("ambient-active", "ambient-playing", "ambient-minimized");
+      if (CHRISTMAS && wasActive) ambientSync();
       return;
     }
     var playing = music.state === "playing";
@@ -3761,14 +3848,36 @@
       document.documentElement.style.setProperty("--ambient-glow-2", colors[1]);
     });
 
-    curProgress = music.position != null ? Number(music.position) : 0;
-    curDuration = music.duration != null ? Number(music.duration) : 0;
+    if (music.isSpotify) {
+      // the local card counts in milliseconds, from the last report on; this screen counts whole seconds
+      curProgress = Math.floor(getPlaybackPosition() / 1000);
+      curDuration = Math.floor((music.duration || 0) / 1000);
+    } else {
+      curProgress = music.position != null ? Number(music.position) : 0;
+      curDuration = music.duration != null ? Number(music.duration) : 0;
+    }
     updateProgressUI();
     renderAmbientControls();
   }
 
   function ambPress() {
     if (!music) return;
+    if (music.isSpotify) {
+      // the local card's own route: the TV's media session (TV.spotifyControl), or the bridge's Spotify control
+      if (ambI === 3) { jumpIntoMusicApp(); return; }
+      var act = ["previous", "play_pause", "next"][ambI];
+      if (!act) return;
+      if (act === "play_pause") {
+        music.state = music.state === "playing" ? "paused" : "playing";
+        music.lastUpdateLocal = Date.now();
+        renderAmbientMusic();
+        renderNp();
+      }
+      if (TV && TV.spotifyControl) TV.spotifyControl(act, 0);
+      else if (!OFFLINE) api("POST", "/api/spotify/control", { action: act, interval: SPOTIFY.seek_seconds }).catch(function (e) { note(e.message); });
+      setTimeout(refreshSpotify, act === "play_pause" ? 1200 : 600);
+      return;
+    }
     if (music.source === "spotify") {
       if (ambI === 1 && STANDALONE && window.CouchSpotify) window.CouchSpotify.playHere(note);
       else if (ambI === 3 && !STANDALONE) {
@@ -3852,13 +3961,25 @@
     else sec.style.removeProperty("--np-lift");
   }
 
+  // The TV's Spotify row layout (a smaller clock moved right, the row and the dock around the card) only
+  // while its card is on screen. Music access alone turns LOCAL_SPOTIFY on (Lane D), so with nothing
+  // playing the clock sat over the date and the row made room for a card that was not there (#361).
+  function spotifyRow() {
+    var np = $("np");
+    var root = document.documentElement, want = !!(LOCAL_SPOTIFY && np && np.classList.contains("on"));
+    if (root.classList.contains("spotify-row") === want) return;
+    root.classList.toggle("spotify-row", want);
+    fitDate();   // the date and the clock moved: check the top bar again
+  }
+
   function renderNp() {
     var el = $("np"), on = npVisible();
     el.classList.toggle("on", on);
+    spotifyRow();
     if (LOOP) $("shelf-section").classList.toggle("empty", !rowHasCards() && !CARDS.length);
     else if (NIGHT) {
       var anyone = rowHasCards();
-      $("shelf-section").classList.toggle("empty", !anyone && !on);
+      $("shelf-section").classList.toggle("empty", !anyone && !on && !CARDS.length);
       $("shelf-section").classList.toggle("kw-empty", !anyone);
       $("np-slot").classList.toggle("on", on);
       if (KW_ON && !data.shows.length && !CARDS.length) {   // renderShelf's empty line, never over custom cards
@@ -3978,6 +4099,8 @@
 
     var extraBtns = [];
     if (music.isSpotify) {
+      // first, so the narrow card in the Spotify row still has room for it
+      if (AMBIENT_MUSIC) extraBtns.push({ act: "expand", label: t("np_expand"), icon: ICONS.expand, sm: true });
       if (SPOTIFY.show_shuffle_repeat !== false) {
         if (music.can_shuffle) {
           var shufMode = music.shuffle || null;
@@ -4144,8 +4267,11 @@
     if (!s || !s.available || !s.title) {
       if (music && music.isSpotify) {
         music = null;
+        ambientOpen = false;
+        lastTrackKey = "";
         renderNp();
-        if (zone === "np") paintFocus();
+        renderAmbientMusic();
+        if (zone === "np" || zone === "ambient") { if (zone === "ambient") zone = "grid"; paintFocus(); }
       }
       return;
     }
@@ -4170,8 +4296,25 @@
       can_repeat: !!s.can_repeat,
       app: { name: s.app_name || (s.package && s.package.indexOf("spotify") >= 0 ? "Spotify" : t("np_head")), package: s.package || "com.spotify.tv.android" }
     };
+    // The music screen (home.ambient_music) opens for a new song here too, as it does for the bridge's music in
+    // refreshMusic(): only from the home itself, and only for a song that is playing, so a paused song left in
+    // Spotify does not take the screen when the home starts.
+    if (AMBIENT_MUSIC) {
+      var trackKey = (music.title || "") + " - " + (music.artist || "");
+      if (trackKey !== lastTrackKey) {
+        lastTrackKey = trackKey;
+        ambientDismissed = false;
+        if (music.state === "playing" && (zone === "grid" || zone === "shelf" || zone === "np") && !kidsOn()) {
+          ambientOpen = true;
+          zone = "ambient";
+          ambI = 1;
+          paintFocus();
+        }
+      }
+    }
     refreshAudioOutput(false);
     renderNp();
+    renderAmbientMusic();
     if (had !== !!music && zone === "np" && !music) paintFocus();
   }
 
@@ -4307,7 +4450,7 @@
       }
       renderNp();
       renderAmbientMusic();
-      if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("music", music ? [music.title, music.artist, music.state] : null);
+      if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("music", music ? [music.title, music.artist, music.state, music.art || null] : null);   // art comes a few seconds after the title (#402)
       if (had !== !!music && (zone === "np" || zone === "ambient") && !music) paintFocus();
     }, function () {
       if (music && !music.isSpotify) {
@@ -4346,6 +4489,15 @@
       var btn = currentNpBtns[npI];
       if (!btn) return;
       var act = btn.act;
+      if (act === "expand") {
+        ambientOpen = true;
+        ambientDismissed = false;
+        zone = "ambient";
+        ambI = 1;
+        paintFocus();
+        renderAmbientMusic();
+        return;
+      }
       if (act === "music_sleep") { toggleMusicSleep(); return; }
       if (act === "open_app") { jumpIntoMusicApp(); return; }
       if (act === "audio_output") {
@@ -4757,6 +4909,7 @@
       if (AER.cfg) startVideo();   // the aerials go on where they were
     }
     sceneVideos(!screenOffActive);
+    ambientSync();    // nor rain or snow on a black screen
     if (LOOP) { if (screenOffActive) loopPause(); else loopResume(); }
     designVideo("off", screenOffActive);
     resetIdlePhoto();
@@ -4817,6 +4970,7 @@
       if (idleAmbientActive) AER.ambientT = setTimeout(function () { if (idleAmbientActive) try { TV.aerialNativeHold("ambient", true); } catch (e) {} }, 900);
       else try { TV.aerialNativeHold("ambient", false); } catch (e) {}
     }
+    ambientSync();                     // nor rain or snow behind it
     designVideo("idle", idleAmbientActive);
     loopCover();   // nor the Loop look's
   }
@@ -5394,8 +5548,8 @@
         var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package, ic = pkg ? iconUrl(pkg) : null;
         // a picture that fails is asked for again (#274), through data-err as in the other looks, never inline onerror
         var inner = art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry">' +
-            (ic ? '<img class="lbadge" src="' + esc(ic) + '" alt="" data-err="remove">' : "")
-          : (ic ? '<img class="picon" src="' + esc(ic) + '" alt="" data-err="remove">' : "");
+            logoMark(pkg, "lbadge", 0.85, 1.05, "remove")
+          : logoMark(pkg, "picon", 1.7, 2.2, "remove");
         return '<div class="tile lcard"><div class="lthumb' + (art ? "" : " plate") + '">' + inner +
           (it.progress ? '<span class="lbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "") +
           "</div><b>" + esc(it.title) + "</b><i>" + esc(loopSub(it)) + "</i></div>";
@@ -5425,7 +5579,7 @@
     track.innerHTML = data.shows.map(function (it) {
       var art = slim(it.backdrop || it.poster);
       var pkg = it.app && it.app.package;
-      var badge = pkg && iconUrl(pkg) ? '<span class="badge"><img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="parent"></span>' : "";
+      var vlogo = logoMark(pkg, "badge", 1.6, 2.3, "parent"), badge = vlogo.indexOf("<span") === 0 ? vlogo : pkg && iconUrl(pkg) ? '<span class="badge"><img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="parent"></span>' : "";
       var bar = it.progress ? '<span class="bar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "";
       return '<div class="tile show"><div class="face">' +
         (art ? '<img src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '" data-title="' + esc(it.title) + '">' : '<span class="no-art">' + esc(it.title) + "</span>") +
@@ -5724,8 +5878,43 @@
 
   // ---------------- apps ----------------
   function tucked(a) {
-    return TUCKED.indexOf(a.package) >= 0 || TUCKED_NAMES.test(a.name || "");
+    return TUCKED.indexOf(a.package) >= 0 || TUCKED_NAMES.test(a.appName || a.name || "");   // by the app's own name, not one you gave it
   }
+  // Your own name and icon for an app tile (#320), from the hold-OK menu: Home settings keeps them by package,
+  // ST.app_tiles = { "<package>": { name: "PS5", icon: "ps5" } }, so the bridge and the phone keep them with the
+  // rest. The icon is one of the input tiles' drawn icons, not a picture address: typing a URL with a TV remote
+  // is hard, and the home loads tile pictures only from the app itself or the TV's icon route (inputFace).
+  var TILE_ICONS = ["ps5", "xbox", "switch", "hdmi"];
+  var TILE_ICON_NAMES = { ps5: "PlayStation", xbox: "Xbox", switch: "Nintendo Switch", hdmi: "HDMI" };
+  function tileOwn(pkg) {
+    var all = ST.app_tiles, o = all && typeof all === "object" && !Array.isArray(all) && pkg ? all[pkg] : null;
+    return o && typeof o === "object" && !Array.isArray(o) ? o : null;
+  }
+  // The app as the home shows it: a renamed one keeps its own name in appName, so this can run again on the
+  // same list. An app with nothing of your own is left as it is.
+  function withTile(a) {
+    var o = tileOwn(a.package);
+    if (!o && !a.appName && !a.tileIcon) return a;
+    var base = a.appName || a.name, out = Object.assign({}, a, { name: base });
+    delete out.appName; delete out.tileIcon;
+    if (o && typeof o.name === "string" && cleanName(o.name)) { out.name = cleanName(o.name); out.appName = base; }
+    if (o && TILE_ICONS.indexOf(o.icon) >= 0) out.tileIcon = o.icon;
+    return out;
+  }
+  // patch: { name } or { icon }; "" or null puts back the app's own
+  function setTile(pkg, patch) {
+    var all = ST.app_tiles && typeof ST.app_tiles === "object" && !Array.isArray(ST.app_tiles) ? Object.assign({}, ST.app_tiles) : {};
+    var o = Object.assign({}, tileOwn(pkg) || {}, patch);
+    if (!o.name) delete o.name;
+    if (TILE_ICONS.indexOf(o.icon) < 0) delete o.icon;
+    if (Object.keys(o).length) all[pkg] = o; else delete all[pkg];
+    if (Object.keys(all).length) ST.app_tiles = all; else delete ST.app_tiles;
+    data.apps = sortApps(data.apps);
+    saveSettings();
+    renderGrid();
+  }
+  // The face of an app tile with an icon you picked: drawn like an input tile's
+  function tileFace(it) { return '<div class="face tool input-ic ic-' + esc(it.tileIcon) + '">' + ICONS[it.tileIcon] + "</div>"; }
   function isNew(pkg) { return newApps.indexOf(pkg) >= 0; }
   // The TV's apps less the ones hidden in Home settings (they come back from the Apps list there).
   function shownApps() { return data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) < 0; }); }
@@ -5934,7 +6123,8 @@
   var amI = 0, amItems = [], amApp = null;
   function openAppMenu(a) {
     amApp = a; amI = 0;
-    amItems = [{ act: "move", label: t("ctx_move") }, { act: "hide", label: t("ctx_hide") }];
+    amItems = [{ act: "move", label: t("ctx_move") }, { act: "hide", label: t("ctx_hide") },
+      { act: "rename", label: t("ctx_rename") }, { act: "icon", label: t("ctx_icon") }];
     // Restart and Quit sit above Uninstall. They need the computer's bridge: it force stops the app over ADB.
     // The TV's own call for it only asks Android, which ignores it for most apps (tried on an Android 11
     // projector), so with no bridge the items are left out rather than offered and doing nothing.
@@ -5947,7 +6137,8 @@
   function renderAppMenu() {
     var pop = $("app-pop");
     pop.innerHTML = amItems.map(function (it, i) {
-      return '<div class="grow' + (i === amI ? " focus" : "") + '" role="menuitem"><span><b>' + esc(it.label) + "</b></span></div>";
+      var glyph = it.glyph ? "<i>" + ICONS[it.glyph] + "</i>" : it.img ? '<i><img src="' + esc(it.img) + '" alt=""></i>' : "";
+      return '<div class="grow' + (i === amI ? " focus" : "") + '" role="menuitem">' + glyph + "<span><b>" + esc(it.label) + "</b></span></div>";
     }).join("");
     pop.classList.add("on");
     document.documentElement.classList.add("apping");
@@ -5968,8 +6159,9 @@
   // Quit app / Restart app: the bridge force stops the app (restart also opens it again on what was playing).
   // Restart says what it is doing at once, since it takes a few seconds; Quit says so when it is done.
   function bridgeCanStop(a) {
-    // the on-TV app has no /api/quit-app or /api/restart-app, so it must not offer them (#308)
-    return !OFFLINE && !PREVIEW && !ON_TV && a.package && a.package !== "app.couchtv.launcher" && data.bridge !== false;
+    // the on-TV app force stops over its own ADB link (#308), so it offers them only while that link is connected
+    if (ON_TV) return !OFFLINE && !PREVIEW && ON_TV_ADB && !!a.package && a.package !== "app.couchtv.launcher";
+    return !OFFLINE && !PREVIEW && a.package && a.package !== "app.couchtv.launcher" && data.bridge !== false;
   }
   function stopApp(a, path, body, doneKey, failKey, early) {
     if (early) flash(t(doneKey, { name: a.name }));
@@ -6003,11 +6195,39 @@
       flash(t("ctx_hidden"));
       return;
     }
+    if (it.act === "rename") { renameTile(a); return; }
+    if (it.act === "icon") { openIconMenu(a); return; }
+    if (it.act === "tile-icon") { setTile(a.package, { icon: it.icon }); paintFocus(); flash(t("saved")); return; }
     if (it.act === "quit") { stopApp(a, "/api/quit-app", { package: a.package }, "ctx_quit_done", "ctx_quit_failed"); paintFocus(); return; }
     if (it.act === "restart") { stopApp(a, "/api/restart-app", { app: a.package }, "ctx_restarting", "ctx_restart_failed", true); paintFocus(); return; }
     if (it.act === "uninstall") { try { TV.uninstall(a.package); } catch (e) {} paintFocus(); return; }
     if (it.act === "info") { try { TV.appInfo(a.package); } catch (e) {} paintFocus(); return; }
     paintFocus();
+  }
+  // Change icon: the same small menu lists the icons, the app's own first, with the one in use picked
+  function openIconMenu(a) {
+    amApp = a;
+    amItems = [{ act: "tile-icon", icon: "", label: t("tile_icon_own"), img: iconUrl(a.package) }].concat(TILE_ICONS.map(function (k) {
+      return { act: "tile-icon", icon: k, label: TILE_ICON_NAMES[k], glyph: k };
+    }));
+    amI = Math.max(0, TILE_ICONS.indexOf(a.tileIcon) + 1);
+    zone = "appmenu";
+    renderAppMenu();
+  }
+  // Rename: the typing box people are renamed with, which lives in Home settings, on this app's row in
+  // Remote and apps. OK with nothing typed puts back the app's own name.
+  function renameTile(a) {
+    var pkg = a.package, own = a.appName || a.name;
+    openSettings();
+    var i = secIndex("remote");
+    if (i >= 0) SET.sec = i;
+    SET.col = "rows"; SET.keyFocus = "app:" + pkg;
+    startTyping({ label: t("tile_rename_type", { name: own }), value: a.name, submit: function (v) {
+      var name = cleanName(String(v).replace(/[\x00-\x1f\x7f]/g, " ")).trim();   // the bridge keeps it as it is (clean_app_tiles)
+      setTile(pkg, { name: name === own ? "" : name });
+      SET.keyFocus = "app:" + pkg;
+      SET.msg = t("saved");
+    } });
   }
 
   // ---------------- hold-OK shelf menu (Watch Next dismissal) ----------------
@@ -6218,10 +6438,17 @@
   // g24 (icon packs, asked for by two people): the home's own tiles (Settings, More apps, Inputs,
   // Screens) drawn in one of couch-tv's icon sets (icon-sets.js), from home.icon_set or Home settings,
   // Look, Icon style. Your own app icons are tv-home/tools/app-icons.sh (since 0.13, docs/TV-HOME.md).
-  var ICON_SETS = ["builtin", "line", "solid", "duotone", "tile", "glass", "playful"], ICON_SET = "builtin";
+  // "mac": drawn here, not from icon-sets.js: Settings as a Mac style gear on silver and More apps as a Launchpad style
+  // grid on graphite (both original drawings in that style); Inputs and Screens keep the standard glyphs.
+  var ICON_SETS = ["builtin", "line", "solid", "duotone", "tile", "glass", "playful", "mac"], ICON_SET = "builtin";
   var SET_CONCEPT = { gear: "settings", more: "apps", input: "input", screen: "tv" };
+  var MAC_TILE = {
+    gear: '<svg class="gmac" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gmA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#76767e"/><stop offset="1" stop-color="#2b2b30"/></linearGradient><linearGradient id="gmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4e4e9"/><stop offset="1" stop-color="#8e8e96"/></linearGradient><linearGradient id="gmS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d5d65"/><stop offset="1" stop-color="#34343a"/></linearGradient></defs><path d="M90.50 50.00 L93.98 51.38 L93.83 53.83 L90.22 54.80 L89.88 57.03 L93.07 59.00 L92.50 61.39 L88.77 61.71 L88.06 63.85 L90.85 66.34 L89.88 68.60 L86.15 68.26 L85.07 70.25 L87.40 73.19 L86.04 75.24 L82.43 74.26 L81.02 76.03 L82.80 79.33 L81.11 81.11 L77.72 79.52 L76.03 81.02 L77.21 84.58 L75.24 86.04 L72.18 83.89 L70.25 85.07 L70.79 88.78 L68.60 89.88 L65.95 87.22 L63.85 88.06 L63.74 91.80 L61.39 92.50 L59.25 89.43 L57.03 89.88 L56.28 93.55 L53.83 93.83 L52.26 90.44 L50.00 90.50 L48.62 93.98 L46.17 93.83 L45.20 90.22 L42.97 89.88 L41.00 93.07 L38.61 92.50 L38.29 88.77 L36.15 88.06 L33.66 90.85 L31.40 89.88 L31.74 86.15 L29.75 85.07 L26.81 87.40 L24.76 86.04 L25.74 82.43 L23.97 81.02 L20.67 82.80 L18.89 81.11 L20.48 77.72 L18.98 76.03 L15.42 77.21 L13.96 75.24 L16.11 72.18 L14.93 70.25 L11.22 70.79 L10.12 68.60 L12.78 65.95 L11.94 63.85 L8.20 63.74 L7.50 61.39 L10.57 59.25 L10.12 57.03 L6.45 56.28 L6.17 53.83 L9.56 52.26 L9.50 50.00 L6.02 48.62 L6.17 46.17 L9.78 45.20 L10.12 42.97 L6.93 41.00 L7.50 38.61 L11.23 38.29 L11.94 36.15 L9.15 33.66 L10.12 31.40 L13.85 31.74 L14.93 29.75 L12.60 26.81 L13.96 24.76 L17.57 25.74 L18.98 23.97 L17.20 20.67 L18.89 18.89 L22.28 20.48 L23.97 18.98 L22.79 15.42 L24.76 13.96 L27.82 16.11 L29.75 14.93 L29.21 11.22 L31.40 10.12 L34.05 12.78 L36.15 11.94 L36.26 8.20 L38.61 7.50 L40.75 10.57 L42.97 10.12 L43.72 6.45 L46.17 6.17 L47.74 9.56 L50.00 9.50 L51.38 6.02 L53.83 6.17 L54.80 9.78 L57.03 10.12 L59.00 6.93 L61.39 7.50 L61.71 11.23 L63.85 11.94 L66.34 9.15 L68.60 10.12 L68.26 13.85 L70.25 14.93 L73.19 12.60 L75.24 13.96 L74.26 17.57 L76.03 18.98 L79.33 17.20 L81.11 18.89 L79.52 22.28 L81.02 23.97 L84.58 22.79 L86.04 24.76 L83.89 27.82 L85.07 29.75 L88.78 29.21 L89.88 31.40 L87.22 34.05 L88.06 36.15 L91.80 36.26 L92.50 38.61 L89.43 40.75 L89.88 42.97 L93.55 43.72 L93.83 46.17 L90.44 47.74Z" fill="url(#gmA)" stroke="none"/><circle cx="50" cy="50" r="35" fill="url(#gmB)" stroke="none"/><circle cx="50" cy="50" r="27.5" fill="#3a3a40" stroke="none"/><circle cx="50" cy="50" r="25.5" fill="url(#gmB)" stroke="none"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(0 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(60 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(120 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(180 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(240 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(300 50 50)" fill="url(#gmS)"/><circle cx="50" cy="50" r="7.5" fill="url(#gmA)" stroke="none"/><circle cx="50" cy="50" r="3" fill="#cfcfd5" stroke="none"/></svg>',
+    more: '<svg class="gmac" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mm0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#e5484d"/></linearGradient><linearGradient id="mm1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb056"/><stop offset="1" stop-color="#f28a1f"/></linearGradient><linearGradient id="mm2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd95a"/><stop offset="1" stop-color="#f2c01f"/></linearGradient><linearGradient id="mm3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc8c"/><stop offset="1" stop-color="#30b45a"/></linearGradient><linearGradient id="mm4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd4d8"/><stop offset="1" stop-color="#1fa9b8"/></linearGradient><linearGradient id="mm5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#2477f0"/></linearGradient><linearGradient id="mm6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f8cff"/><stop offset="1" stop-color="#5b55e6"/></linearGradient><linearGradient id="mm7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c58bff"/><stop offset="1" stop-color="#9a4fe8"/></linearGradient><linearGradient id="mm8" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8cc6"/><stop offset="1" stop-color="#e8559e"/></linearGradient></defs><rect x="10.0" y="10.0" width="22" height="22" rx="6" fill="url(#mm0)" stroke="none"/><rect x="39.0" y="10.0" width="22" height="22" rx="6" fill="url(#mm1)" stroke="none"/><rect x="68.0" y="10.0" width="22" height="22" rx="6" fill="url(#mm2)" stroke="none"/><rect x="10.0" y="39.0" width="22" height="22" rx="6" fill="url(#mm3)" stroke="none"/><rect x="39.0" y="39.0" width="22" height="22" rx="6" fill="url(#mm4)" stroke="none"/><rect x="68.0" y="39.0" width="22" height="22" rx="6" fill="url(#mm5)" stroke="none"/><rect x="10.0" y="68.0" width="22" height="22" rx="6" fill="url(#mm6)" stroke="none"/><rect x="39.0" y="68.0" width="22" height="22" rx="6" fill="url(#mm7)" stroke="none"/><rect x="68.0" y="68.0" width="22" height="22" rx="6" fill="url(#mm8)" stroke="none"/></svg>'
+  };
   function toolFace(name) {
-    var T = window.TVIcons, svg = ICON_SET !== "builtin" && T && T.svg ? T.svg(ICON_SET, SET_CONCEPT[name], 0) : "";
+    if (ICON_SET === "mac" && MAC_TILE[name]) return '<div class="face tool iset-mac t-' + name + '">' + MAC_TILE[name] + "</div>";
+    var T = window.TVIcons, svg = ICON_SET !== "builtin" && ICON_SET !== "mac" && T && T.svg ? T.svg(ICON_SET, SET_CONCEPT[name], 0) : "";
     if (!svg) return '<div class="face tool">' + ICONS[name] + "</div>";
     var full = ICON_SET === "tile" || ICON_SET === "glass" || ICON_SET === "playful";
     return '<div class="face tool iset iset-' + ICON_SET + (full ? " iset-full" : "") + '">' + svg + "</div>";
@@ -6236,10 +6463,13 @@
     else if (it.kind === "gear") face = toolFace("gear");
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
+    else if (it.tileIcon) face = tileFace(it);
+    else if (builtinFace(it.package)) face = builtinFace(it.package);
     else if (DOCK_BANNERS && it.banner) face = '<div class="face banner"><img src="' + esc(it.banner) + '" alt="" decoding="async" data-err="word" data-name="' + esc(it.name) + '"></div>';
     else if (iconUrl(it.package)) face = '<div class="face"><img src="' + esc(iconUrl(it.package)) + '" alt="" decoding="async" data-err="word" data-name="' + esc(it.name) + '"></div>';
     else face = '<div class="face word">' + esc(it.name) + "</div>";
-    var cls = "tile app dock-ic" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "") + (lift && it.package === lift.pkg ? " lifted" : "");
+    var ic = it.kind === "input" ? it.icon || "hdmi" : it.tileIcon;
+    var cls = "tile app dock-ic" + (ic ? " input-ic ic-" + esc(ic) : "") + (lift && it.package === lift.pkg ? " lifted" : "");
     // the name sits in a span: with the Mac-style dock it is a small bubble above the icon (app.css)
     return '<div class="' + cls + '" data-pkg="' + esc(it.package || it.kind || "") + '">' + face + dotHTML(it) + '<div class="label"><span>' + esc(it.name) + "</span></div></div>";
   }
@@ -6288,10 +6518,13 @@
     else if (it.kind === "gear") face = toolFace("gear");
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
+    else if (it.tileIcon) face = tileFace(it);
+    else if (builtinFace(it.package)) face = builtinFace(it.package);
     else if (it.banner) face = '<div class="face"><img src="' + esc(it.banner) + '" alt="" decoding="async"></div>';
     else if (iconUrl(it.package)) face = '<div class="face icon" style="background:' + esc(it.colour || "#2a2a30") + '"><img src="' + esc(iconUrl(it.package)) + '" alt=""></div>';
     else face = '<div class="face word" style="background:' + esc(it.colour || "#2a2a30") + '">' + esc(it.name) + "</div>";
-    var cls = "tile app" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "");
+    var ic = it.kind === "input" ? it.icon || "hdmi" : it.tileIcon;
+    var cls = "tile app" + (ic ? " input-ic ic-" + esc(ic) : "");
     return '<div class="' + cls + '">' + face + dotHTML(it) + '<div class="label">' + esc(it.name) + "</div></div>";
   }
   // The small blue dot: an app not opened yet, or (on the gear tile) a new couch-tv release.
@@ -7057,7 +7290,7 @@
       return;
     }
     if (zone === "settings") { setBack(); return; }
-    if (zone === "smart") { closeSmart(); paintFocus(); return; }
+    if (zone === "smart") { if (window.smartHome.back && window.smartHome.back()) return; closeSmart(); paintFocus(); return; }
     if (zone === "remind") { window.Reminders.back(); return; }
     if (zone === "gear") { closeGear(); paintFocus(); return; }
     if (zone === "appmenu") { closeAppMenu(); paintFocus(); return; }
@@ -7202,7 +7435,7 @@
   function closeSmart() { window.smartHome.close(); zone = "grid"; }
 
   // ---------------- the gear tile's menu: Home settings, the TV's own settings, and quick controls ----------------
-  var gi = 0;
+  var gi = 0, GEAR_SHORT = false;
   // Home settings and TV settings always; then, where the TV or the on-TV app can do it (#200), Wi-Fi,
   // Bluetooth and Screen off. They open the same screens and do the same thing as their quick buttons,
   // so the Settings key reaches them even when the quick row is off. Nothing is toggled from here:
@@ -7212,7 +7445,7 @@
       { ic: ICONS.sliders, ti: t("gear_home"), sub: updReady() ? t("upd_gear", { v: UPD.latest, c: UPD.current || "" }) : t("gear_home_sub"), act: openSettings },
       { ic: ICONS.gear, ti: t("gear_tv"), sub: t("gear_tv_sub"), act: openTvSettings }
     ];
-    if (nativeSettingsScreen() || (ON_TV && !OFFLINE)) {
+    if (!GEAR_SHORT && (nativeSettingsScreen() || (ON_TV && !OFFLINE))) {
       items.push({ ic: ICONS.network, ti: t("network"), sub: t("net_sub"), act: function () { closeGear(); paintFocus(); openSettingsScreen("network"); } });
       items.push({ ic: ICONS.bluetooth, ti: t("bluetooth"), sub: t("bt_sub"), act: function () { closeGear(); paintFocus(); openSettingsScreen("bluetooth"); } });
     }
@@ -7221,7 +7454,7 @@
     if (TV && TV.openPhoneRemote) {
       items.push({ ic: ICONS.phone, ti: t("gear_phone"), sub: t("gear_phone_sub"), act: function () { closeGear(); paintFocus(); try { TV.openPhoneRemote(); } catch (e) {} } });
     }
-    items.push({ ic: ICONS.screen_off, ti: t("screen_off"), sub: "", act: function () { closeGear(); paintFocus(); toggleScreenOff(true); } });
+    if (!GEAR_SHORT) items.push({ ic: ICONS.screen_off, ti: t("screen_off"), sub: "", act: function () { closeGear(); paintFocus(); toggleScreenOff(true); } });
     return items;
   }
   function openGear() {
@@ -7283,7 +7516,8 @@
   // also on the computer (/api/settings), so the phone and the TV agree.
   var ST_KEY = "tvhome.settings";
   // Slimmed 27 Nov 2026 (mockup 3): four sections and More. People, photos, town, Wi-Fi and the linking
-  // codes are the account's job now, so Location and People are gone from the TV. SECS is what More opens
+  // codes are the account's job now, so Location and People are gone from the TV (with no computer, names
+  // can still be changed on the phone's page, no account: phonePeopleEdit). SECS is what More opens
   // (football and updates are spliced in before the last one, About, below).
   var PRIMARY = [["phone", "bolt"], ["picture", "look"], ["remote", "apps"], ["thistv", "screen"], ["more", "chevron"]];
   var SECS = [["language", "globe"], ["weather", "cloud"], ["designer", "designer"], ["about", "info"]];
@@ -7447,6 +7681,7 @@
   // Closing starts the page again when anything changed, so the look, scenes and words all agree.
   function closeSettings() {
     stopInbox();   // Get a design from your phone asks the store only while its screen is open
+    stopAccountLink();   // so does Link this TV to your account
     if (SET.typing) stopTyping();
     if (SET.lift) dropRow();
     $("settings").classList.remove("on");
@@ -7529,8 +7764,8 @@
       inputTile: false,                                       // the Inputs tile never shows with a design (inputsTileItem)
       inputs: !!p.dock,                                       // pinned input tiles: in the design's dock (design.js dock), not in its app widgets
       wxNumbers: wx,
-      location: wx || has(PLACE_USE) || WX_AMBIENT || WX_SUN_GRADE,
-      weather: wx || WX_AMBIENT || WX_SUN_GRADE,
+      location: wx || has(PLACE_USE) || WX_AMBIENT === true || WX_SUN_GRADE,
+      weather: wx || !!WX_AMBIENT || WX_SUN_GRADE,   // the Weather section shows for any rain and snow pick, always snow too (its location line is only for the real weather)
       apps: !!p.dock,
       people: !!(p.people || has(PEOPLE_USE)),
       quick: !!(p.quick || has(["quick"])),
@@ -7549,7 +7784,7 @@
     return secsNow().map(function (sc) { return sc[0]; }).indexOf(id);
   }
   // the row keys each rule hides (a heading goes when nothing under it is left)
-  var ROW_RULE = { "keep-photo": "scenes", "keep-photo-pick": "scenes", "photos-count-look": "scenes", "sun-sync": "scenes", "scene-secs": "scenes",
+  var ROW_RULE = { "christmas-look": "lookPick", "keep-photo": "scenes", "keep-photo-pick": "scenes", "photos-count-look": "scenes", "sun-sync": "scenes", "scene-secs": "scenes",
     clock: "clock", "clock-seconds": "clock", "clock-style": "clockStyle", glass: "glass", "glass-amount": "glass", "glass-note": "glass",
     "moving-tiles": "dockLook", "dock-mac": "dockLook", "glass-icons": "dockLook", "glass-focus": "dockLook",
     "keep-watching": "keepWatching", "shelf-follows-app": "shelfFollow", "start-focus": "startFocus", "idle-photo-seconds": "startFocus", "input-tile": "inputTile",
@@ -7594,7 +7829,8 @@
     }
     // the line that says so, at the top of the first section and of Couch TV Studio
     var first = secsNow()[0] && secsNow()[0][0];
-    if (id === first || id === "designer") rows = designBanner().concat(rows);
+    // a linked TV: Get my new design stays the first row, above the banner's own buttons (emu-send 1128 finding 5), so Settings, Right, OK asks for the design
+    if (id === first || id === "designer") { var ib = rows.length && /^top-inbox-now$/.test(rows[0].key || "") ? rows.shift() : null; rows = (ib ? [ib] : []).concat(designBanner(), rows); }
     return rows;
   }
 
@@ -7623,16 +7859,27 @@
   function setupPhoneRows() {
     var rows = [];
     if (inboxCan()) rows.push(inboxRow("top-inbox-now"));
-    rows.push(info("phone-note", t("set_phone2_head"), "", t("set_phone2_sub")));
+    // no code is drawn where phoneQr() draws none (phoneLinkFn null, or no QR maker): then say where to go, never "scan the code"
+    var noCode = !phoneLinkFn() || !window.TVQR;
+    rows.push(info("phone-note", t("set_phone2_head"), "", t(noCode ? "set_phone2_sub_nocode" : "set_phone2_sub")));
     return rows;
+  }
+  // How the home is running (Home settings, This TV, Running). With no home computer, but a computer with Couch TV Setup looking
+  // after this TV (the TV's couchtv_helper_seen is fresh), it says that computer opens Couch TV at switch on.
+  function runWord() {
+    var run = ALONE || ON_TV ? "run_alone" : OFFLINE ? "run_off" : data.bridge === false ? "run_quiet" : "run_bridge";
+    if (run === "run_alone") { try { if (TV && TV.helperSeen && TV.helperSeen()) run = "run_helper"; } catch (e) {} }
+    return run;
   }
   // This TV: its name from the account when it has one, the version, and how it is running.
   function thisTvRows() {
     var ver = "";
     try { ver = TV && TV.version ? TV.version() : ""; } catch (e) {}
-    var run = ALONE || ON_TV ? "run_alone" : OFFLINE ? "run_off" : data.bridge === false ? "run_quiet" : "run_bridge";
+    var run = runWord();
     var rows = [];
     if (thisTvName()) rows.push(info("tv-name", "Name", thisTvName()));
+    // Open Couch TV when the TV comes on: here at the top of This TV, not under More, Help and reset (emulator round 3, bug 6)
+    rows = rows.concat(wakeRows());
     rows.push(info("ver", t("about_version"), ver || t("about_web")));
     rows.push(info("run", t("about_running"), t(run)));
     // what the account sent (names, photos, town, guest Wi-Fi) is changed in the account; this takes it off the TV
@@ -7797,8 +8044,10 @@
         else updateAmbientWeather();
         clock();
       } },
-      { kind: "toggle", key: "wx-ambient", label: t("wx_ambient"), sub: t("wx_ambient_sub"), value: WX_AMBIENT ? t("on") : t("off"), act: function () {
-        WX_AMBIENT = !WX_AMBIENT; ST.ambient_weather = WX_AMBIENT; saveSettings();
+      { kind: "cycle", key: "wx-ambient", label: t("wx_ambient"), sub: LIGHTER ? t("wx_ambient_off_lighter") : OLD_ENGINE ? t("wx_ambient_off_engine") : OLED || LOOP ? t("wx_ambient_off_look") : t("wx_ambient_sub"),
+        value: WX_AMBIENT === "snow" ? t("wx_ambient_snow") : WX_AMBIENT === "rain" ? t("wx_ambient_rain") : WX_AMBIENT ? t("wx_ambient_real") : t("off"), act: function () {
+        WX_AMBIENT = !WX_AMBIENT ? true : WX_AMBIENT === true ? "snow" : WX_AMBIENT === "snow" ? "rain" : false;   // Off, Match the real weather, Always snow, Always rain
+        ST.ambient_weather = WX_AMBIENT; saveSettings();
         ambientSync();
       } },
       { kind: "toggle", key: "wx-sun-grade", label: t("wx_sun_grade"), sub: t("wx_sun_grade_sub"), value: WX_SUN_GRADE ? t("on") : t("off"), act: function () {
@@ -7928,7 +8177,7 @@
       rows.push(info("inbox-gone", b.state === "error" ? (b.msg || "Could not reach Couch TV Studio.") : "That code ran out."));
       rows.push({ kind: "action", key: "inbox-new", label: "Show a new code", act: openPhoneInbox });
     }
-    rows.push({ kind: "action", key: "inbox-type", label: "Type the code on the TV instead", sub: "If your phone can't scan the code", act: function () {
+    rows.push({ kind: "action", key: "inbox-type", label: "Type the code on the TV instead", sub: "If your phone does not scan the code", act: function () {
       stopInbox(); SET.sub = null; SET.keyFocus = "design-get"; typeDesignCode("");
     } });
     return rows;
@@ -8018,9 +8267,11 @@
     return 0;
   }
   function inboxCan() {
-    return !(MOCK || PREVIEW || /[?&]designer=1\b/.test(Q)) && TV && typeof TV.accountInbox === "function" &&
+    return !(MOCK || PREVIEW || /[?&]designer=1\b/.test(Q)) && (TV && typeof TV.accountInbox === "function" || !!webLink()) &&
       typeof CouchDesignCode !== "undefined" && CouchDesignCode.readInboxAnswer && CouchDesignCode.linked();
   }
+  // a Samsung, LG or other web TV keeps its own link (account-link.js); null where the launcher keeps it (Android)
+  function webLink() { var W = window.CouchAccountLink; return W && W.can && W.can() ? W : null; }
   // the timer for the weekly look; it stops while the home is away (tv.pause), and "next" keeps when it is due
   function inboxLater(secs) {
     clearTimeout(ACCT_INBOX.timer);
@@ -8042,15 +8293,21 @@
     var away = !seen || seen > now || now - seen >= CouchDesignCode.INBOX_AWAY * 1000;
     var due = !!inboxTime("next") && now >= inboxTime("next");
     inboxTime("seen", now);
-    var go = why === "now" || why === "card" || why === "week" || due || ((why === "open" || why === "front") && away);
+    var go = why === "now" || why === "card" || why === "setup" || why === "week" || due || ((why === "open" || why === "front") && away);
     if (!go || now < inboxTime("wait")) { inboxArm(); return false; }
     inboxTime("last", now);
     inboxTime("next", now + CouchDesignCode.INBOX_WEEK * 1000);   // until the answer says otherwise
     // a send kept from a fetch that failed: get that first, without asking Studio again
     var held = inboxPending();
     if (held) { ACCT_INBOX.shown = ACCT_INBOX.manual; ACCT_INBOX.manual = false; takeAccountDesign(held); inboxArm(); return true; }
-    var asked = false;
-    try { asked = TV.accountInbox() !== false; } catch (e) { asked = false; }
+    var asked = false, W = TV && typeof TV.accountInbox === "function" ? null : webLink();
+    if (W) {
+      // the answer comes back in the launcher's shape, so it is taken the same way
+      asked = true;
+      W.inbox().then(function (a) { accountInbox(a); }, function () { accountInbox({ state: "error" }); });
+    } else {
+      try { asked = TV.accountInbox() !== false; } catch (e) { asked = false; }
+    }
     inboxArm();
     return asked;
   }
@@ -8168,7 +8425,13 @@
     var u = CouchDesignCode.undoHeld && CouchDesignCode.undoHeld();
     if (u) rows.push({ kind: "action", key: "dz-undo", label: "Undo the new design", sub: "Puts back what this TV had before " +
       (u.title ? "“" + u.title + "”" : "the design") + " came from your account", act: undoAccountDesign });
-    if (!CouchDesignCode.linked()) return;
+    if (!CouchDesignCode.linked()) {
+      // a Samsung, LG or other web TV links itself: a code on the TV, Allow on the phone (account-link.js)
+      // (a ?mock preview shows it only with a local site to link to: ?linkstore=http://127.0.0.1:<port>)
+      if (webLink() && !(PREVIEW || /[?&]designer=1\b/.test(Q)) && (!MOCK || /[?&]linkstore=/.test(Q))) rows.push({ kind: "nav", key: "dz-link", label: "Link this TV to your account",
+        sub: "Designs you send from Couch TV Studio come straight here, with your home details. No code to type.", act: openAccountLink });
+      return;
+    }
     if (inboxCan()) rows.push(inboxRow("dz-inbox-now"));
     var asking = UNLINK_ASK && Date.now() - UNLINK_ASK < 15000;
     rows.push({ kind: "action", key: "dz-unlink", label: asking ? "Press OK again to unlink" : "Unlink this TV from your account",
@@ -8181,6 +8444,88 @@
         inboxStop();
         SET.msg = "This TV is no longer linked to your account."; SET.keyFocus = "dz-share";
       } });
+  }
+  // ---- Link this TV to your account, from the TV (Samsung, LG and the other web TVs; account-link.js) ----
+  // The TV shows a short code big and a QR code of Couch TV Studio's Allow page. The person scans it, checks the code
+  // matches and presses Yes, link it. While this screen is open, and only then, the TV asks every few seconds whether
+  // that happened. Then it is linked: the home details that ride with the account's design code are taken (the design
+  // on this TV stays), and a design waiting in the account's inbox comes as it does on any linked TV.
+  var ALINK = null;   // { state: "opening" | "waiting" | "linking" | "done" | "gone" | "error", s, timer, misses, msg, name }
+  function alinkShown() { return zone === "settings" && !!SET.sub && SET.sub.id === "account-link"; }
+  function stopAccountLink() { if (ALINK && ALINK.timer) clearTimeout(ALINK.timer); ALINK = null; }
+  function openAccountLink() {
+    var W = webLink();
+    if (!W) return;
+    stopAccountLink();
+    SET.sub = { id: "account-link", back: "dz-link", crumb: "Designs", title: function () { return "Link this TV to your account"; }, rows: alinkRows };
+    SET.col = "rows"; SET.keyFocus = "al-new"; SET.ri = 0; SET.msg = "";
+    var mine = ALINK = { state: "opening", misses: 0 };
+    renderSettings();
+    W.start().then(function (s) {
+      if (ALINK !== mine) return;
+      mine.state = "waiting"; mine.s = s;
+      if (alinkShown()) renderSettings();
+      alinkNext(mine);
+    }, function (e) {
+      if (ALINK !== mine) return;
+      mine.state = "error";
+      mine.msg = e && e.kind === "slow" ? "Too many tries. Wait a few minutes, then try again." : e && e.kind === "offline" ?
+        "Could not reach Couch TV Studio. Check the TV is online, then try again." : "Couch TV Studio is busy. Try again in a few minutes.";
+      if (alinkShown()) renderSettings();
+    });
+  }
+  function alinkNext(mine) { clearTimeout(mine.timer); mine.timer = setTimeout(function () { alinkLook(mine); }, mine.s.every); }
+  function alinkLook(mine) {
+    if (ALINK !== mine) return;
+    if (!alinkShown()) { stopAccountLink(); return; }   // the screen was closed: stop asking
+    var W = webLink();
+    if (!W) return;
+    W.poll(mine.s).then(function (r) {
+      // linked: whatever the screen is doing now, the TV takes it
+      if (r.state === "linked") { accountLinkedHere(r); if (ALINK === mine) { mine.state = "done"; mine.name = r.name; if (alinkShown()) { SET.keyFocus = "al-close"; renderSettings(); } } return; }
+      if (ALINK !== mine) return;
+      if (r.state === "waiting" || (r.state === "offline" && ++mine.misses < 5)) { if (r.state === "waiting") mine.misses = 0; alinkNext(mine); return; }
+      mine.state = r.state === "denied" ? "gone" : "error";
+      mine.msg = r.state === "full" ? "Your account already has the most TVs it can keep. Remove one on the website, then try again." :
+        r.state === "offline" ? "Could not reach Couch TV Studio. Check the TV is online, then try again." : "That did not work. Try again.";
+      if (alinkShown()) { SET.keyFocus = "al-new"; renderSettings(); }
+    });
+  }
+  // the link is kept (account-link.js): the home details come with the account's design code, then the inbox is asked
+  function accountLinkedHere(r) {
+    ACCT_INBOX.stopped = false;
+    // a failure is said in the console (only its kind: never the code or the link), for a test with the page's console
+    var home = r.code ? CouchDesignCode.get(r.code, true).then(function () { return true; }, function (e) {
+      try { console.warn("account link: home details not taken (" + ((e && e.kind) || "error") + ")"); } catch (x) {}
+      return false;
+    }) : Promise.resolve(false);
+    if (!r.code) try { console.warn("account link: no design code came with the link"); } catch (x) {}
+    home.then(function (took) {
+      ACCT_INBOX.manual = false;
+      inboxAsk("setup");
+      // the pack is applied as the home starts (takeAccountHome): at once, or when Home settings closes
+      if (took) { if (zone === "settings") SET.dirty = true; else restart(); }
+    });
+  }
+  function alinkRows() {
+    var b = ALINK || { state: "gone" }, rows = [];
+    if (b.state === "waiting" && b.s) {
+      rows.push({ kind: "code", key: "al-code", label: b.s.code, sub: "The code your phone shows must match this one" });
+      rows.push({ kind: "qr", key: "al-qr", link: b.s.page, label: "Scan this with your phone's camera",
+        sub: "Sign in to Couch TV Studio, check the code matches, then press Yes, link it." });
+      rows.push(info("al-wait", "Press Allow on your phone", "", "Or open " + b.s.verify.replace(/^https?:\/\//, "") + " on any phone or computer and type the code. It works for 10 minutes, while this screen is open."));
+    } else if (b.state === "opening") {
+      rows.push(info("al-opening", "Making a code..."));
+    } else if (b.state === "done") {
+      rows.push(info("al-done", "Linked", "", "This TV is linked to your Couch TV Studio account" + (b.name ? " as " + b.name : "") +
+        ". Designs you send to it come straight here. The design on it now stays."));
+      rows.push({ kind: "action", key: "al-close", label: "Done", act: function () { stopAccountLink(); SET.sub = null; SET.keyFocus = "dz-unlink"; } });
+      return rows;
+    } else {
+      rows.push(info("al-gone", b.state === "error" ? (b.msg || "That did not work.") : "That code ran out, or No was pressed."));
+    }
+    rows.push({ kind: "action", key: "al-new", label: b.state === "waiting" ? "Show a new code" : "Try again", act: openAccountLink });
+    return rows;
   }
   // ---- Designs (designer-gate.js, Couch TV Studio designs): opt in, and one step back to the standard home ----
   // English only for now, like the rows above (needs i18n). The section's name is the product's.
@@ -8269,9 +8614,9 @@
     var arr = arrangeItems();
     return {
       scenes: SCENES.map(function (x) { return x.id; }), builtIn: BUILT_IN.map(function (x) { return x.id; }),
-      scene_seconds: SCENE_MS / 1000, clock24: CLOCK24, clock_style: CLOCK_LIQUID ? "liquid" : undefined,
-      glass: GLASS, glass_icons: GLASS_ICONS, glass_amount: GLASS_AMT, ambient_weather: WX_AMBIENT, ambient_sun_grade: WX_SUN_GRADE,
-      lighter: LIGHTER, keep_watching: KW_ON, input_tile: INPUT_TILE, now_playing: NP_ON, dock_size: DOCK_APPS, dock_style: DOCK_MAC ? "mac" : "classic", moving_tiles: MOVING,
+      scene_seconds: SCENE_MS / 1000, clock24: CLOCK24, clock_style: CLOCK_LIQUID ? "liquid" : undefined, digits: DIGITS ? "arab" : undefined,
+      glass: GLASS, glass_icons: GLASS_ICONS, glass_amount: GLASS_AMT, ambient_weather: WX_AMBIENT, ambient_sun_grade: WX_SUN_GRADE, christmas_look: CHRISTMAS,
+      lighter: LIGHTER, keep_watching: KW_ON, input_tile: INPUT_TILE, now_playing: NP_ON, dock_size: DOCK_APPS, dock_style: DOCK_MAC ? "mac" : "classic", dock_glass: DOCK_LIQUID ? "liquid" : "frosted", moving_tiles: MOVING,
       dock: arr.items.slice(0, arr.line).filter(function (it) { return !it.kind || it.kind === "app"; }).map(function (it) { return it.package; }),
       design: CFG.design && typeof CouchDesign !== "undefined" && CouchDesign.on() ? CFG.design : null
     };
@@ -8348,6 +8693,10 @@
         ST.keep_photo_pick = photoKey(cl[photo]); saveSettings(); showPhoto();
       } });
     }
+    rows.push({ kind: "toggle", key: "christmas-look", label: t("christmas_look"), sub: t("christmas_look_sub"), value: CHRISTMAS ? t("on") : t("off"), act: function () {
+      CHRISTMAS = !CHRISTMAS; ST.christmas_look = CHRISTMAS; saveSettings();
+      applyChristmasLook(); ambientSync();
+    } });
     rows.push(head(t("scenes_head")));
     rows.push(info("photos-count-look", photoCountText()));
     st.order.forEach(function (id) {
@@ -8378,6 +8727,13 @@
       CLOCK_SECONDS = !CLOCK_SECONDS; ST.clock_seconds = CLOCK_SECONDS; saveSettings();
       glassShown = ""; clock(); syncClockSeconds();
     } });
+    rows.push({ kind: "cycle", key: "digits", label: t("digits"), value: DIGITS ? t("digits_arab") : t("digits_latin"), act: function () {
+      DIGITS = !DIGITS; ST.digits = DIGITS ? "arab" : "latin";
+      if (window.I18N && window.I18N.setDigits) window.I18N.setDigits(DIGITS);
+      saveSettings(); glassShown = ""; clock();
+      if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("digits", DIGITS);
+      if (SHAB_ON) refreshShabbat();
+    } });
     // g30: the 4K copies of the built-in pictures. Auto: on a screen drawn at 4K. Always: also on a 4K TV that
     // draws its interface at 1080 (#191). Off: the 1080 copies, for a 4K TV that stutters (four times the memory)
     var hr = hiResSetting();
@@ -8402,29 +8758,56 @@
         SMART_IDLE.enabled = !SMART_IDLE.enabled;
         ST.smart_idle = SMART_IDLE; saveSettings(); resetSmartIdle(); renderSettings();
       } });
+    var homeIdleOverridden = SMART_IDLE_CONFIG && SMART_IDLE_CONFIG.home_idle_minutes !== SMART_IDLE.home_idle_minutes;
     rows.push({ kind: "cycle", key: "smart-idle-home", label: t("smart_idle_home"),
+      sub: homeIdleOverridden ? t("smart_idle_config_ignored") : undefined,
       value: SMART_IDLE.home_idle_minutes ? t("n_min", { n: SMART_IDLE.home_idle_minutes }) : t("off"), act: function () {
         var i = SMART_IDLE_HOME_STEPS.indexOf(SMART_IDLE.home_idle_minutes);
         SMART_IDLE.home_idle_minutes = SMART_IDLE_HOME_STEPS[(i + 1) % SMART_IDLE_HOME_STEPS.length];
         ST.smart_idle = SMART_IDLE; saveSettings(); resetSmartIdle(); renderSettings();
       } });
+    if (homeIdleOverridden) {
+      rows.push({ kind: "action", key: "smart-idle-home-reset", label: t("smart_idle_reset_config"),
+        sub: t("smart_idle_reset_config_sub"), act: function () {
+          SMART_IDLE.home_idle_minutes = SMART_IDLE_CONFIG.home_idle_minutes;
+          ST.smart_idle = SMART_IDLE; saveSettings(); resetSmartIdle(); renderSettings();
+        } });
+    }
     rows.push({ kind: "cycle", key: "smart-idle-action", label: t("smart_idle_action"),
       value: t("smart_idle_act_" + SMART_IDLE.home_action), act: function () {
         var i = SMART_IDLE_ACTIONS.indexOf(SMART_IDLE.home_action);
         SMART_IDLE.home_action = SMART_IDLE_ACTIONS[(i + 1) % SMART_IDLE_ACTIONS.length];
         ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
       } });
-    rows.push({ kind: "cycle", key: "smart-idle-paused", label: t("smart_idle_paused"), sub: t("smart_idle_paused_sub"),
+    var pausedIdleOverridden = SMART_IDLE_CONFIG && SMART_IDLE_CONFIG.paused_idle_minutes !== SMART_IDLE.paused_idle_minutes;
+    var pausedIdleSub = t("smart_idle_paused_sub") + (pausedIdleOverridden ? ", " + t("smart_idle_config_ignored") : "");
+    rows.push({ kind: "cycle", key: "smart-idle-paused", label: t("smart_idle_paused"), sub: pausedIdleSub,
       value: SMART_IDLE.paused_idle_minutes ? t("n_min", { n: SMART_IDLE.paused_idle_minutes }) : t("off"), act: function () {
         var i = SMART_IDLE_PAUSED_STEPS.indexOf(SMART_IDLE.paused_idle_minutes);
         SMART_IDLE.paused_idle_minutes = SMART_IDLE_PAUSED_STEPS[(i + 1) % SMART_IDLE_PAUSED_STEPS.length];
         ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
       } });
-    rows.push({ kind: "toggle", key: "smart-idle-quiet", label: t("smart_idle_quiet"), sub: t("smart_idle_quiet_sub"),
+    if (pausedIdleOverridden) {
+      rows.push({ kind: "action", key: "smart-idle-paused-reset", label: t("smart_idle_reset_config"),
+        sub: t("smart_idle_reset_config_sub"), act: function () {
+          SMART_IDLE.paused_idle_minutes = SMART_IDLE_CONFIG.paused_idle_minutes;
+          ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
+        } });
+    }
+    var quietOverridden = SMART_IDLE_CONFIG && SMART_IDLE_CONFIG.quiet_hours.enabled !== SMART_IDLE.quiet_hours.enabled;
+    var quietSub = t("smart_idle_quiet_sub") + (quietOverridden ? ", " + t("smart_idle_config_ignored") : "");
+    rows.push({ kind: "toggle", key: "smart-idle-quiet", label: t("smart_idle_quiet"), sub: quietSub,
       value: SMART_IDLE.quiet_hours.enabled ? t("on") : t("off"), act: function () {
         SMART_IDLE.quiet_hours.enabled = !SMART_IDLE.quiet_hours.enabled;
         ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
       } });
+    if (quietOverridden) {
+      rows.push({ kind: "action", key: "smart-idle-quiet-reset", label: t("smart_idle_reset_config"),
+        sub: t("smart_idle_reset_config_sub"), act: function () {
+          SMART_IDLE.quiet_hours.enabled = SMART_IDLE_CONFIG.quiet_hours.enabled;
+          ST.smart_idle = SMART_IDLE; saveSettings(); renderSettings();
+        } });
+    }
     rows.push(head(t("soundscape")));
     var curSound = window.Soundscape ? window.Soundscape.current() : SOUND_TYPE;
     rows.push({
@@ -8469,6 +8852,10 @@
     if (NIGHT && !LOOP) rows.push(heldByLighter({ kind: "toggle", key: "dock-mac", label: t("dock_mac"), value: DOCK_MAC ? t("on") : t("off"), act: function () {
       ST.dock = DOCK_MAC ? "classic" : "mac"; saveSettings(); movingTiles();
     } }, function () { ST.dock = "mac"; }));
+    // the Mac dock in liquid glass (only with the Mac dock: it is that dock's tray and bubble)
+    if (NIGHT && !LOOP && DOCK_MAC) rows.push(heldByLighter({ kind: "toggle", key: "dock-liquid", label: t("dock_liquid"), value: DOCK_LIQUID ? t("on") : t("off"), act: function () {
+      ST.dock_glass = DOCK_LIQUID ? "frosted" : "liquid"; saveSettings(); movingTiles();
+    } }, function () { ST.dock_glass = "liquid"; }));
     // a slow box (#58): no blur, no soft shadows, a still photo and smaller pictures, all in one switch
     // the whole Keep watching row, heading and all (home.keep_watching): off closes the gap and stops fetching it
     rows.push({ kind: "toggle", key: "keep-watching", label: t("keep_show"), value: KW_ON ? t("on") : t("off"), act: function () {
@@ -8502,6 +8889,9 @@
     rows.push({ kind: "toggle", key: "lighter", label: t("lighter"), value: LIGHTER ? t("on") : t("off"), act: function () { setLighter(!LIGHTER); } });
     rows.push({ kind: "toggle", key: "icon-style", label: t("icon_style"), value: t("icon_style_" + ICON_SET), sub: t("icon_style_sub"), act: function () {
       ICON_SET = ICON_SETS[(ICON_SETS.indexOf(ICON_SET) + 1) % ICON_SETS.length]; ST.icon_set = ICON_SET; saveSettings(); renderGrid();
+    } });
+    rows.push({ kind: "toggle", key: "gear-short", label: t("gear_short"), value: GEAR_SHORT ? t("on") : t("off"), act: function () {
+      GEAR_SHORT = !GEAR_SHORT; ST.gear_menu = GEAR_SHORT ? "short" : "full"; saveSettings();
     } });
     rows.push({ kind: "toggle", key: "glass-icons", label: t("glass_icons"), value: GLASS_ICONS ? t("on") : t("off"), act: function () {
       GLASS_ICONS = !GLASS_ICONS; ST.glass_icons = GLASS_ICONS; saveSettings();
@@ -8950,7 +9340,7 @@
     var hidden = data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) >= 0; });
     if (!arr.items.length && !hidden.length) return [info("apps-none", t("apps_none"))];
     var row = function (it, where) {
-      return { kind: "item", key: "app:" + it.package, label: it.name, value: t(where), icon: it.package,
+      return { kind: "item", key: "app:" + it.package, label: it.name, value: t(where), icon: it.package, glyph: it.tileIcon,
         act: function () { cycleApp(it.package); },
         move: where === "app_hidden" ? null : function (d) { moveAppRow(it.package, d); } };
     };
@@ -9142,7 +9532,7 @@
     try { ver = TV && TV.version ? TV.version() : ""; } catch (e) {}
     // the on-TV app (couch-tv-ontv.apk, put on with just a phone) serves this page from the TV itself:
     // there is no computer, so it never says "With the computer" (a TCL beginner test, 19 Nov 2026)
-    var run = ALONE || ON_TV ? "run_alone" : OFFLINE ? "run_off" : data.bridge === false ? "run_quiet" : "run_bridge";
+    var run = runWord();
     var hs = homeState(), homeRows = [];
     if (hs === "ask") homeRows.push({ kind: "action", key: "make-home", label: t("home_row"), sub: t("home_row_sub"), act: requestHome });
     else if (hs === "google_tv") homeRows.push(info("make-home", t("home_row"), "", t("home_google_tv")));
@@ -9719,6 +10109,26 @@
     if (e === "other_key" || e === "not_newer" || e === "space" || e === "adb" || e === "slow") return t("hk_err_" + e);
     return t("hk_err");
   }
+  // "When you switch the TV on" (what this TV will really do, from the app's WakeRules) and the on/off row for
+  // Open Couch TV when the TV comes on. Only with the launcher behind the page; English words from the app.
+  function wakeRows() {
+    var line = "";
+    try { if (TV && TV.switchOnLine) line = String(TV.switchOnLine()); } catch (e) {}
+    if (!line) return [];
+    var rows = [info("wake-line", "When you switch the TV on", "", line.replace(/^When you switch the TV on: /, ""))];
+    var on = true;
+    try { on = !!TV.wakeOn(); } catch (e) {}
+    rows.push({ kind: "toggle", key: "wake-on", label: "Open Couch TV when the TV comes on", value: on ? t("on") : t("off"), act: function () {
+      try { TV.setWakeOn(!on); } catch (e) {}
+    } });
+    // Keep debugging on (KeepDebugging.kt): only where a computer granted the app the switch; English words from the app.
+    var dk = "";
+    try { if (TV.debugKeep) dk = String(TV.debugKeep()); } catch (e) {}
+    if (dk) rows.push({ kind: "toggle", key: "debug-keep", label: "Keep debugging on", value: dk === "on" ? t("on") : t("off"), act: function () {
+      try { TV.setDebugKeep(dk !== "on"); } catch (e) {}
+    } });
+    return rows;
+  }
   function hkRows() {
     var h = hkRead(), v = h && h.view;
     if (!v || v === "hidden") return [];
@@ -9739,7 +10149,10 @@
       if (p.file) try { if (TV && TV.removePhoto) TV.removePhoto(p.file); } catch (e) {}
       idbForget(p);
     });
-    ST = Array.isArray(ST.hidden_apps) ? { hidden_apps: ST.hidden_apps } : {};
+    var apps = {};   // the apps' own settings stay: which are hidden, and their names and icons
+    if (Array.isArray(ST.hidden_apps)) apps.hidden_apps = ST.hidden_apps;
+    if (ST.app_tiles && typeof ST.app_tiles === "object") apps.app_tiles = ST.app_tiles;
+    ST = apps;
     keep("tvhome.look", null);
     if (window.I18N) window.I18N.set(HOME.language || window.I18N.device());
     saveSettings();
@@ -9926,6 +10339,7 @@
     var cls = "srow k-" + r.kind + (f ? " focus" : "") + (lifted ? " lifted" : "") + (r.danger ? " danger" : "");
     var lead = "";
     if (r.avatar) lead = avatarHTML(r.avatar);
+    else if (r.glyph && ICONS[r.glyph]) lead = '<span class="sicon none">' + ICONS[r.glyph] + "</span>";   // an app with an icon you picked (#320)
     // a logo that fails becomes the first letter in the same box, so the label never slides over (an
     // LG OLED65CX answered no icon for Hulu or Fandango at Home, and those rows jumped on every redraw)
     else if (r.icon && iconUrl(r.icon)) lead = '<img class="sicon" src="' + esc(iconUrl(r.icon)) + '" alt="" data-err="sletter" data-n="' +
@@ -10322,6 +10736,7 @@
     if (kidsOn()) { okReset(); if (window.KidsMode.key(e)) e.preventDefault(); return; }
     if (idlePhotoInput(e)) return;
     if (typingKey(e)) return;   // typing a place or a name: the keys belong to the text box
+    if (zone === "remind" && window.Reminders && window.Reminders.typingKey(e)) return;   // typing a reminder (#407)
     if (isOk(e)) {
       e.preventDefault();
       // a held key repeating: Android's long press. The hold happens now (an ADB long press sends the
@@ -10407,7 +10822,7 @@
       i = APP_LAST.indexOf(p);
       return i >= 0 ? 2000 + i : 1000;
     };
-    return list.filter(function (a) { return HIDDEN.indexOf(a.package) < 0; })
+    return list.filter(function (a) { return HIDDEN.indexOf(a.package) < 0; }).map(withTile)
       .sort(function (a, b) { return rank(a.package) - rank(b.package) || a.name.localeCompare(b.name); });
   }
 
@@ -10579,6 +10994,13 @@
               var sig = pkg + "|" + (it.title || "");
               return dismissed.indexOf(id) === -1 && dismissed.indexOf(sig) === -1;
             });
+            // home.watch_next_with_bridge (#404): this TV's Watch Next rows join in (keep-merge.js), never for a kids profile
+            var kid = !!(window.KidsMode && window.KidsMode.isKid && window.KidsMode.isKid(p)) || !!p.kid;
+            if (HOME.watch_next_with_bridge === true && !kid && TV && TV.watchNext && window.KeepMerge) {
+              var wn = [];
+              try { wn = JSON.parse(TV.watchNext()) || []; } catch (e) {}
+              items = window.KeepMerge.merge(items, wn, KEEP_MAX, HOME.skip_watch_next || [], dismissed);
+            }
             data.showsBy[p.id] = items.slice(0, KEEP_MAX);
             // that person's YouTube videos, shown under the YouTube tile alone (home.shelf_follows_app)
             data.videosBy[p.id] = (j.videos || []).filter(function (it) {
@@ -10604,7 +11026,9 @@
       // kids mode: the shelves as the phone left them (kids.js)
       window.KidsMode ? window.KidsMode.refresh() : Promise.resolve(),
       // the guest's name, if the phone remote changed it
-      guestSync()
+      guestSync(),
+      // the on-TV app's own ADB link: Quit app and Restart app need it
+      ON_TV && !OFFLINE ? api("GET", "/api/adb", null, 6000).then(function (j) { ON_TV_ADB = !!(j && j.connected); }, function () { ON_TV_ADB = false; }) : Promise.resolve()
     ];
     return Promise.all(jobs.map(function (p) { return p.then(function () { return true; }, function () { return false; }); }))
       .then(function (ok) {
@@ -10705,7 +11129,7 @@
     }, function (e) {
       CAL.busy = false;
       var why = String((e && e.message) || "");
-      CAL.err = /blocked/.test(why) ? "This TV cannot read that calendar by itself. It needs the Couch TV app on this TV or a home computer." : /http 40[134]/.test(why) ? "The calendar said no. Check the link is the private address and still works." : "The calendar did not answer. Couch TV tries again soon.";
+      CAL.err = /blocked/.test(why) ? "This TV reads that calendar with the Couch TV app on this TV or a home computer." : /http 40[134]/.test(why) ? "The calendar said no. Check the link is the private address and still works." : "The calendar did not answer. Couch TV tries again soon.";
       CAL.at = Date.now() - CAL_MS + 2 * 60000;   // try again in two minutes
       ahChanged();
       if (zone === "settings") renderSettings();
@@ -10741,7 +11165,7 @@
     }, function (e) {
       STAY.busy = false;
       var why = String((e && e.message) || "");
-      STAY.err = /blocked/.test(why) ? "This TV cannot read that calendar by itself. It needs the Couch TV app on this TV or a home computer." : /http 40[134]/.test(why) ? "The calendar said no. Check the link is the private address and still works." : "The calendar did not answer. Couch TV tries again soon.";
+      STAY.err = /blocked/.test(why) ? "This TV reads that calendar with the Couch TV app on this TV or a home computer." : /http 40[134]/.test(why) ? "The calendar said no. Check the link is the private address and still works." : "The calendar did not answer. Couch TV tries again soon.";
       STAY.at = Date.now() - CAL_MS + 2 * 60000;
       ahChanged();
       if (zone === "settings") renderSettings();
@@ -11068,7 +11492,7 @@
     // screen time
     rows.push(head("Screen time"));
     var s = screenNow(), goal = (r.screen || {}).goal || 0;
-    rows.push(info("ah-screen", "Today", s.ok ? CouchAtHome.hm(s.minutes) : "", s.ok ? "Time in apps on this TV today." : s.why === "access" ? "This TV has not allowed Couch TV to read screen time yet." : s.why === "tv" ? "This TV does not share screen time: it needs a Google TV, Android TV or Fire TV." : s.why === "ontv" ? "Screen time needs Couch TV set up once from a computer, with the free Setup app. The app put on with just a phone cannot read it." : "Needs the Couch TV home app 0.13.2 or newer: Home settings, Updates."));
+    rows.push(info("ah-screen", "Today", s.ok ? CouchAtHome.hm(s.minutes) : "", s.ok ? "Time in apps on this TV today." : s.why === "access" ? "This TV has not allowed Couch TV to read screen time yet." : s.why === "tv" ? "This TV does not share screen time: it needs a Google TV, Android TV or Fire TV." : s.why === "ontv" ? "Screen time needs Couch TV set up once from a computer, with the free Setup app. The app put on from a phone needs that Setup step to read it." : "Needs the Couch TV home app 0.13.2 or newer: Home settings, Updates."));
     rows.push({ kind: "cycle", key: "ah-goal", label: "Daily goal", value: goal ? CouchAtHome.hm(goal) : t("off"), act: function () {
       ahEdit(function (x) { var g = CouchAtHome.GOALS, i = g.indexOf((x.screen || {}).goal || 0); x.screen = { goal: g[(i + 1) % g.length] }; });
     } });
@@ -11219,7 +11643,7 @@
     token: "Home Assistant did not accept that key. Make a new one and paste all of it.",
     unreachable: "The TV could not reach Home Assistant at that address. Check it is on and on the same Wi-Fi. If homeassistant.local does not work, use its number address from Home Assistant: Settings, System, Network.",
     not_ha: "Something answered at that address, but it is not Home Assistant. Check the address and the port (usually 8123).",
-    refused: "This copy of the home cannot set up smart home.", bridge: "The home computer did not answer. Check Couch TV is running on it.",
+    refused: "This copy of the home needs a newer Couch TV to set up smart home.", bridge: "The home computer did not answer. Check Couch TV is running on it.",
     timeout: "That took too long. Try again.", check: "Connect first, then pick what shows.", picks: "That could not be kept. Pick again." };
   function shPicksFrom(st) { return HP().fromStatus(st); }
   function shSection(p) { return HP().section(p); }
@@ -11457,6 +11881,9 @@
     phoneLink: function () { PHONE_QR.url = ""; phoneQr(); if (typeof CouchDesign !== "undefined" && CouchDesign.nav && CouchDesign.nav.phoneAgain) CouchDesign.nav.phoneAgain(); },
     // also the on-TV app's HomeActivity.refresh() after a phone or setup save, with the home already in front
     // and never paused: that redraws, but only a resume after tv.pause() is the home coming to the front
+    // Couch TV Setup, over ADB: a design was sent from the website and waits in the account's inbox. Look now (never earlier than a
+    // 429's wait says, which inboxAsk keeps), then the usual take: it goes on at once with Undo, no question.
+    checkInboxNow: function () { try { ACCT_INBOX.manual = false; inboxAsk("setup"); } catch (e) {} },
     resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); },
     // an app is in front: the video background stops until the home is back
     // (and a design's video background lets go of the TV's decoder, which the app may need)
@@ -11480,8 +11907,8 @@
     // the Connect 10 pool's readings, or an action's answer (AccountLink.kt pool), lane C
     accountPool: function (raw) { poolAnswer(raw); },
     // words typed on the phone remote (Type on the TV) when the TV app cannot press keys (the on-TV app
-    // with no ADB): they go into the typing box Home settings has open, at the cursor. False: no box open.
-    typeText: function (s) { return typeIn(s); },
+    // with no ADB): they go into the typing box Home settings or Reminders has open, at the cursor. False: no box open.
+    typeText: function (s) { return typeIn(s) || (zone === "remind" && !!window.Reminders && window.Reminders.typeIn(s)); },
     // At home from the phone's Home settings page (the on-TV app's /setup), handed in by the app
     atHomeRead: function () { return atHomeView(); },
     atHomeEdit: function (e) { return atHomeEdit(e); },
@@ -11490,8 +11917,9 @@
     phonePage: function (op, arg) { return phonePageOp(op, arg); } };
   function phonePageOp(op, arg) {
     var later = function () { setTimeout(function () { if (zone !== "settings") restart(); else { SET.dirty = true; renderSettings(); } }, 300); };
-    if (op === "read") return { ok: true, settings: ST, people: NOBODY ? [] : PEOPLE.map(function (p) { return { id: p.id, name: p.name }; }),
+    if (op === "read") return { ok: true, settings: ST, people: phonePeopleView(),
       weather: WXCFG && WXCFG.place ? { place: WXCFG.place } : null };
+    if (op === "people") return phonePeopleEdit(arg);
     if (op === "patch") {
       var pl = arg && arg.place;
       if (pl === null) delete ST.place;
@@ -11517,6 +11945,78 @@
     if (op === "guest") { guestSet(String(arg || "")); return { ok: true, guest: { name: CouchAtHome.guestFull(String(arg || "")) } }; }
     if (op === "code") { if (window.CouchPhonePage) window.CouchPhonePage.showCode(String(arg || ""), 180); return { ok: true }; }
     return { ok: false, error: "unknown" };
+  }
+
+  // ---------------- who watches, changed on the phone's page with no computer (PhoneServer.kt, /api/people) ----------------
+  // No account needed. A person from a Couch TV account is changed in the account: the next send would
+  // undo a change made here.
+  function accountsOwn(p) { return typeof CouchDesignCode !== "undefined" && !!CouchDesignCode.fromAccount && CouchDesignCode.fromAccount(p); }
+  function phonePeopleView() {
+    return NOBODY ? [] : PEOPLE.map(function (p) {
+      var o = { id: p.id, name: p.name };
+      if (accountsOwn(p)) o.account = true;
+      if (p.kids_mode) o.kids_mode = true;
+      return o;
+    });
+  }
+  // One change at a time, made to the list as this TV has it now, so a phone showing an old list never
+  // writes over anyone. Everything else a person carries (colour, kid, guest, kids_mode) stays with them.
+  function phonePeopleEdit(a) {
+    a = a || {};
+    var list = NOBODY ? [] : PEOPLE.map(function (p) { return Object.assign({}, p); });
+    var no = function (msg) { return { ok: false, error: msg }; };
+    var done = function () { return { ok: true, people: phonePeopleView() }; };
+    var i = list.map(function (p) { return p.id; }).indexOf(String(a.id || "")), p = list[i];
+    var name = cleanName(String(a.name || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " "));
+    var taken = function () {
+      var low = name.toLowerCase();
+      return list.some(function (x) { return x !== p && String(x.name).toLowerCase() === low; });
+    };
+    if (a.op === "add") {
+      p = null;
+      if (!name) return no("Type a name first.");
+      if (list.length >= 12) return no("Twelve people is the most.");
+      if (taken()) return no("There is already someone called " + name + ".");
+      list.push({ id: newPersonId(name, list), name: name });
+    } else if (a.op === "rename" || a.op === "remove" || a.op === "move") {
+      if (!p) return no("That person is not on the TV any more.");
+      if (a.op === "move") {
+        var j = i + (a.by === -1 ? -1 : a.by === 1 ? 1 : 0);
+        if (j === i || j < 0 || j >= list.length) return done();
+        list[i] = list[j]; list[j] = p;
+      } else {
+        if (accountsOwn(p)) return no("That name comes from your Couch TV account. Change it there.");
+        if (a.op === "rename") {
+          if (!name) return no("Type a name first.");
+          if (name === p.name) return done();
+          if (taken()) return no("There is already someone called " + name + ".");
+          p.name = name;
+        } else {
+          if (p.kids_mode) return no("Kids mode is set up for " + p.name + ", so they stay on this TV.");
+          if (list.length < 2) return no("Keep at least one person. You can rename them instead.");
+          list.splice(i, 1);
+        }
+      }
+    } else return no("unknown");
+    phonePeopleKeep(list);
+    return done();
+  }
+  // Kept and drawn at once, with no restart, so the next change from the phone finds the page ready.
+  function phonePeopleKeep(list) {
+    // with no computer Keep watching is Android's own list, the same for everyone: someone new has it too
+    var shared = OFFLINE ? data.showsBy[PEOPLE[0].id] : null, was = who, dirty = SET.dirty;
+    if (zone === "pmenu") closePop();
+    setPeople(list);
+    if (shared) PEOPLE.forEach(function (p) { data.showsBy[p.id] = shared; });
+    if (who !== was) s = 0;
+    savePeopleList();
+    if (zone !== "settings") SET.dirty = dirty;
+    pi = whoIndex();
+    if (zone === "people" && !peopleOn()) zone = "grid";
+    if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("people", PEOPLE.map(function (p) { return [p.id, p.name]; }));
+    kidSync();
+    if (zone === "settings") renderSettings();
+    else if (zone === "grid" || zone === "shelf" || zone === "people" || zone === "quick") paintFocus();
   }
 
   // ---------------- the web widgets (widget-web.js): headlines, scores, markets, the commute ----------------
@@ -11608,7 +12108,7 @@
   }
   function webChanged() { clearTimeout(webTimer); webTimer = setTimeout(function () { if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("web"); }, 150); }
   // The commute's two places, never in a design or on couch-tv servers (a widget's own ride Home settings to the bridge or the TV app; the 0.13.8 one stays on the TV): from
-  // the town set in Location (or config.json's weather place), to the place picked in Home settings,
+  // the home's town (set from the phone, Studio or the account page, or config.json's weather place), to the place picked in Home settings,
   // Couch TV Studio, Commute. Both are towns or suburbs from the place search, about a kilometre wide.
   // w: one Commute widget (the web loader asks for each: widget-web.js places(w)); none: the first one
   function commutePlaces(w) {
@@ -12081,7 +12581,7 @@
     rows.push(info("w-kept", "Kept in this TV's Home settings (and the home computer, if this TV has one). Never in a design, never sent to Couch TV."));
     return rows;
   }
-  // a place setting: the town search (the same one as Location), kept in Home settings (the TV, and the computer at home or the TV app), never in a design or on couch-tv servers
+  // a place setting: the town search (the same Open-Meteo search the phone page uses), kept in Home settings (the TV, and the computer at home or the TV app), never in a design or on couch-tv servers
   var WPLACE = { key: "", q: "", list: null, busy: false, err: false }, wgeoTimer = null, wgeoTicket = 0;
   function placeRows(w, s, rows) {
     var own = cleanPlace(wsOf(w.key)[s.key]) || (w.kind === "commute" && s.key === "to" ? cleanPlace(kept("tvhome.commute")) : null), pk = w.key + ":" + s.key, g = WPLACE.key === pk ? WPLACE : { key: pk, q: "", list: null, busy: false, err: false };
@@ -12102,6 +12602,7 @@
         WPLACE.list = null; WPLACE.q = "";
       } });
     });
+    rows.push(info("loc-credit", t("loc_credit")));
     if (own) rows.push({ kind: "action", key: "wp-town:" + s.key, label: s.key === "to" ? "Forget where you drive to" : "Use your home's town instead", act: function () { wsSet(w.key, s.key, null); if (w.kind === "commute" && s.key === "to") { keep("tvhome.commute", null); webChanged(); } SET.msg = s.key === "to" ? "Forgotten." : w.name + " uses your home's town again."; } });
   }
   function findWidgetPlace(key, q, go) {
@@ -12392,6 +12893,8 @@
     makeitSchedule(MAKEIT_CALM);   // the Make it yours card, if it was due and never showed
     setupDesign();           // Couch TV Setup's design code, if it brought one: no typing
     accountNewNotice();      // a design the account just sent: say so once, with where Undo is
+    // Couch TV Setup asked for a look while the page was starting (a cold start): do it now that the page is ready
+    try { if (typeof TV !== "undefined" && TV && TV.checkInboxPending && TV.checkInboxPending()) window.tv.checkInboxNow(); } catch (e) {}
     inboxAsk("open");        // the account's TV inbox, when this TV is linked (after 30 minutes away, or due)
     // Home settings gets an Updates section, before About, where the launcher can update itself
     if (updRead() && UPD.supported) SECS.splice(SECS.length - 1, 0, ["updates", "download"]);

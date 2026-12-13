@@ -139,6 +139,12 @@ def check_home(pack):
                 out["town"] = {"name": name, "lat": lat, "lon": lon}
         except (KeyError, TypeError, ValueError):
             pass
+    cals = pack.get("calendars")
+    if isinstance(cals, list):   # names only (the Connect everything screen); a link is never kept
+        names = [re.sub(r"[\x00-\x1f\x7f<>]", "", str(c.get("name") if isinstance(c, dict) else c or "")).strip()[:40] for c in cals[:8]]
+        out["calendars"] = [n for n in names if n]
+        if isinstance(pack.get("calendar_events"), int) and 0 <= pack["calendar_events"] <= 100000:
+            out["calendar_events"] = pack["calendar_events"]
     if pack["v"] == 1 and "wifi" in pack:
         w = pack["wifi"]
         if w is None:
@@ -221,7 +227,7 @@ def call(path, body, token=None, timeout=15):
         raise TvError("Could not reach your Couch TV account. Check the internet and try again.", "studio_down") from e
 
 
-OLD_SITE = "The website is not ready for this Setup yet. Try again later."
+OLD_SITE = "The website is not ready for this Setup. Try again later."
 
 
 def clean_account(acct):

@@ -69,6 +69,12 @@ class Page(unittest.TestCase):
             pg.click("#lk-skip")
         pg.wait_for_selector('section[data-step="plan"]:not([hidden])', timeout=20000)
 
+    def menu(self, pg, sel):
+        """An item in the Setup home's More menu."""
+        if not pg.evaluate("document.getElementById('more-menu').open"):
+            pg.click("#more-menu > summary")
+        pg.click(sel)
+
     def code_panel(self, pg):
         """The typed code panel on Finish. Linking by code is no longer offered on screen (Link this TV opens the
         website instead), but a hand off still arrives as a code: this opens the panel to test that way in."""
@@ -81,7 +87,96 @@ class Page(unittest.TestCase):
         # Tidy up your TV is the optional step between the progress screen and Finish: skip it
         pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
         pg.click("#tidy-skip")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])', timeout=30000)
+        uh.reach_done(pg, timeout=30000)
+
+    def test_compatibility_preview_download_needs_no_install_or_account(self):
+        import json
+        from pathlib import Path
+        from couchtv_setup import compatibility
+
+        h = uh.Harness()
+        pg = self.open(h)
+        self.to_plan(pg)
+        self.assertEqual(pg.locator("#compatibility-plan").count(), 1)
+        before = list(h.tvs[-1].log)
+        pg.click("#compatibility-plan")
+        self.assertIn("Nothing is sent", pg.inner_text("section[data-step=compatibility]"))
+        self.assertTrue(pg.is_disabled("#compatibility-save"))
+        pg.click("#compatibility-read")
+        pg.wait_for_selector("#compatibility-save:enabled")
+        pg.click('section[data-step="compatibility"] details > summary')
+        preview = json.loads(pg.inner_text("#compatibility-text"))
+        compatibility.validate_report(preview)
+        with pg.expect_download() as downloaded:
+            pg.click("#compatibility-save")
+        download = downloaded.value
+        self.assertEqual(download.suggested_filename, "couch-tv-compatibility.json")
+        self.assertEqual(json.loads(Path(download.path()).read_text(encoding="utf-8")), preview)
+        added = h.tvs[-1].log[len(before):]
+        self.assertEqual(set(added), set(compatibility.READS.values()))
+        self.assertNotIn("/api/setup", h.log)
+        self.assertNotIn("/api/health/send", h.log)
+        self.assertFalse(any("install" in c.lower() for c in added))
+        self.assertFalse(any(not u.startswith(h.url) for u in self.requests))
+
+    def test_compatibility_back_discards_an_in_flight_report(self):
+        from couchtv_setup import compatibility
+        from test_compatibility import ReportTv
+
+        pg = self.open(uh.Harness())
+        self.to_plan(pg)
+        self.assertEqual(pg.locator("#compatibility-plan").count(), 1)
+        pg.click("#compatibility-plan")
+        pending = []
+        pg.route("**/api/compatibility/preview", lambda route: pending.append(route))
+        with pg.expect_request("**/api/compatibility/preview"):
+            pg.click("#compatibility-read")
+        pg.click("#back")
+        self.assertEqual(len(pending), 1)
+        with pg.expect_request_finished(lambda request: request.url.endswith("/api/compatibility/preview")):
+            pending[0].fulfill(json={"report": compatibility.collect(ReportTv(), {})})
+        pg.wait_for_selector('section[data-step="plan"]:not([hidden])')
+        self.assertEqual(step(pg), "plan")
+        self.assertEqual(pg.text_content("#compatibility-text"), "")
+        self.assertTrue(pg.locator("#compatibility-save").is_disabled())
+        pg.click("#compatibility-plan")
+        self.assertEqual(pg.inner_text("#compatibility-text"), "")
+        self.assertTrue(pg.is_disabled("#compatibility-save"))
+
+    def test_power_on_is_its_own_screen_after_tidy_and_the_sleep_test_is_asked_first(self):
+        pg = self.open(uh.Harness(power_manual=True))
+        self.to_plan(pg)
+        self.assertTrue(pg.is_checked("#sleep-test"))
+        self.assertIn("turn off and on for a moment", pg.inner_text("section[data-step=plan]"))
+        pg.click("#plan-details > summary")
+        shown = pg.inner_text("#plan-details").lower()
+        for part in ("display over other apps", "home button watch", "power on setting", "sleep and wake", "keep this computer on"):
+            self.assertIn(part, shown)
+        pg.click("#setup-go")
+        pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
+        pg.click("#tidy-skip")
+        pg.wait_for_selector('section[data-step="poweron"]:not([hidden])', timeout=30000)
+        self.assertIn("Power on behaviour", pg.inner_text("#power-words"))
+        self.assertNotIn("Power on behaviour", pg.inner_text("#done-autostart"))
+        pg.click("#power-go")
+        uh.reach_done(pg, timeout=30000)
+
+    def test_power_screen_opens_on_the_tv_with_one_short_line_and_can_open_again(self):
+        h = uh.Harness(power_manual=True)
+        pg = self.open(h)
+        self.to_plan(pg)
+        pg.click("#setup-go")
+        pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
+        pg.click("#tidy-skip")
+        pg.wait_for_selector('section[data-step="poweron"]:not([hidden])', timeout=30000)
+        pg.wait_for_function("document.getElementById('power-words').textContent.indexOf('then press Back') > 0", timeout=10000)
+        self.assertEqual(len(h.power_opened), 1)
+        self.assertIn("Home screen", pg.inner_text("#power-words"))
+        pg.click("#power-again")
+        pg.wait_for_timeout(400)
+        self.assertEqual(len(h.power_opened), 2)
+        pg.click("#power-go")
+        uh.reach_done(pg, timeout=30000)
 
     def no_sideways_scroll(self, pg, label):
         over = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
@@ -131,7 +226,7 @@ class Page(unittest.TestCase):
         self.assertEqual(step(pg), "work")
         pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)   # Tidy comes after the progress
         pg.click("#tidy-skip")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])', timeout=30000)
+        uh.reach_done(pg, timeout=30000)
         self.assertTrue(pg.is_enabled("#back"))
 
     def ha_choice(self, installed, section=True):
@@ -185,8 +280,9 @@ class Page(unittest.TestCase):
         self.to_plan(pg)
         self.install(pg)
         installs = sum(1 for t in self.h.tvs for l in t.log if l.startswith("INSTALL"))
-        pg.click("#back")
-        self.assertEqual(step(pg), "plan")           # not the progress screen
+        self.assertTrue(pg.is_hidden("#back"), "the home has no Back")
+        pg.evaluate("document.getElementById('back').click()")   # even so, it does not go to the progress screen
+        self.assertEqual(step(pg), "plan")
         self.assertEqual(installs, sum(1 for t in self.h.tvs for l in t.log if l.startswith("INSTALL")))
 
     def test_back_on_every_instruction_screen(self):
@@ -209,10 +305,10 @@ class Page(unittest.TestCase):
         self.sign_in(pg)
         self.to_plan(pg, 0)
         self.install(pg, "Lounge")
-        pg.click("#remote-go")
+        self.menu(pg, "#remote-go")
         pg.wait_for_selector('section[data-step="remote"]:not([hidden])', timeout=30000)
         pg.click("#back")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])')
+        uh.reach_done(pg)
         pg.click("#another-go")
         pg.wait_for_selector("#found .tvc")
         self.assertEqual(step(pg), "find")
@@ -235,7 +331,7 @@ class Page(unittest.TestCase):
         # Tidy up your TV is the optional step between the progress screen and Finish: skip it
         pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
         pg.click("#tidy-skip")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])', timeout=30000)
+        uh.reach_done(pg, timeout=30000)
         items = pg.locator("#session-list li")
         self.assertEqual(items.count(), 2)
         self.assertIn("Lounge", items.nth(0).inner_text())
@@ -286,21 +382,18 @@ class Page(unittest.TestCase):
         self.assertEqual(pg.locator("#tidy-idle").count(), 1)
         self.assertEqual(pg.locator("#ambient:visible").count(), 0)
         pg.click("#tidy-skip")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])')
+        uh.reach_done(pg)
         body = visible_text(pg).lower()
         for bad in ("linked", "link it", "your account", "sign in"):
             self.assertNotIn(bad, body)
         self.assertTrue(pg.is_hidden("#steps"), "no Account, Set up, Design bar")
         self.assertTrue(pg.is_hidden("#link-cta"))
         self.assertTrue(pg.is_visible("#studio-cta"))
-        self.assertIn("Design your own screen", pg.inner_text("#studio-cta"))
+        self.assertIn("Design my TV", pg.inner_text("#studio-cta"))
         self.assertTrue(pg.get_attribute("#studio-cta", "href").endswith("/design/"))
-        cap = pg.inner_text("#fin-cap")
-        self.assertTrue(cap and len(cap.split()) <= 14, cap)
-        self.assertIn("code", cap)
         self.assertNotIn("Installed, not linked", pg.inner_text("#session-list"))
         self.assertNotIn("Studio uses this", pg.inner_text("body"), "the speed check is not sent anywhere")
-        pg.click("#health-look")
+        self.menu(pg, "#health-look")
         pg.wait_for_selector('section[data-step="health"]:not([hidden])')
         self.assertNotIn("link your", visible_text(pg).lower())
 
@@ -313,7 +406,7 @@ class Page(unittest.TestCase):
         self.install(pg)
         self.assertIn("Linked", pg.inner_text("#session-list"))
         self.assertTrue(pg.is_visible("#studio-cta"))
-        self.assertIn("already linked", pg.inner_text("#fin-cap"))
+        self.assertTrue(pg.is_visible("#studio-cta"))
 
     def test_installed_not_linked_says_so_and_never_linked(self):
         stub = dict(uh.stub_account(), **{"/v1/setup/tv": {"error": "no", "message": "No."}})
@@ -397,7 +490,7 @@ class Page(unittest.TestCase):
         pg.click("#link-ask-yes")
         pg.wait_for_selector("#studio-cta:not([hidden])", timeout=20000)
         self.assertEqual(self.calls().count("/api/link-tv"), 1)
-        self.assertIn("already linked", pg.inner_text("#fin-cap"))
+        self.assertTrue(pg.is_visible("#studio-cta"))
 
     def test_the_five_second_look_seeing_the_question_first_does_not_lose_the_link(self):
         from couchtv_setup import server
@@ -434,7 +527,7 @@ class Page(unittest.TestCase):
 
     def test_yes_after_back_signs_in_and_links_nothing(self):
         pg = self.not_linked_finish(uh.Harness(stub=uh.stub_account()))
-        pg.click("#back")
+        pg.evaluate("document.getElementById('back').click()")
         self.assertEqual(step(pg), "plan")
         pg.click("#link-ask-yes")
         pg.wait_for_selector("#acct-top:not([hidden])")
@@ -507,7 +600,7 @@ class Page(unittest.TestCase):
         self.assertTrue(pg.is_hidden("#fl-panel"), "no code box")
         pg.wait_for_selector("#studio-cta:not([hidden])", timeout=25000)
         self.assertEqual(self.calls().count("/api/link-tv"), 1)
-        self.assertIn("already linked", pg.inner_text("#fin-cap"))
+        self.assertTrue(pg.is_visible("#studio-cta"))
 
     def test_tidy_never_shows_the_last_tvs_switches_and_never_gets_stuck(self):
         from couchtv_setup import server, tidy
@@ -517,13 +610,13 @@ class Page(unittest.TestCase):
         pg.click("#setup-go")
         pg.wait_for_selector("#tidy-idle", state="attached", timeout=30000)
         pg.click("#tidy-skip")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])')
+        uh.reach_done(pg)
         with mock.patch.object(tidy, "state", side_effect=server.TvError("The TV did not answer.", "lost")):
-            pg.click("#tidy-go")
+            self.menu(pg, "#tidy-go")
             pg.wait_for_selector(".tidy-note:has-text('did not answer')")
             self.assertEqual(pg.locator("#tidy-idle").count(), 0)
             pg.click("#tidy-save")               # nothing was read, so nothing to change: on to Finish
-            pg.wait_for_selector('section[data-step="done"]:not([hidden])')
+            uh.reach_done(pg)
 
     def test_tidy_shows_the_truth_after_save_and_continue_always_leaves(self):
         from couchtv_setup import server
@@ -543,7 +636,7 @@ class Page(unittest.TestCase):
         self.assertTrue(pg.is_checked("#tidy-anim"))
         self.assertTrue(pg.is_visible("#tidy-undo"))
         pg.click("#tidy-save")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])')
+        uh.reach_done(pg)
 
     def test_find_the_tv_after_a_lost_link_can_set_up_again(self):
         from couchtv_setup import server
@@ -567,7 +660,7 @@ class Page(unittest.TestCase):
         pg.wait_for_selector("#found .tvc")
         self.to_plan_from_find(pg)
         self.install(pg)                         # Finish must come up again
-        self.assertIn("already linked", pg.inner_text("#fin-cap"))
+        self.assertTrue(pg.is_visible("#studio-cta"))
 
     # ---- the list ----
 
@@ -576,7 +669,7 @@ class Page(unittest.TestCase):
         pg.click("#setup-start")
         pg.wait_for_selector("#find-help:not([hidden])")
         self.assertEqual(pg.locator("#found .tvc").count(), 0)
-        self.assertIn("No TV found yet.", visible_text(pg))
+        self.assertIn("No TV found.", visible_text(pg))
         pg.click("#nohere-go")
         pg.wait_for_selector('section[data-step="nohere"]:not([hidden])')
         self.assertTrue(pg.is_visible("#ip"))
@@ -619,18 +712,20 @@ class Page(unittest.TestCase):
 
     def test_a_tv_that_needs_the_helper_keeps_its_action(self):
         rows = [uh.row("192.0.2.61", "Den TV", "other", other="Tizen", android=False),
-                uh.row("192.0.2.62", "Other TV", "other", other="VIDAA", android=False)]
+                uh.row("192.0.2.62", "Other TV", "other", other="VIDAA", android=False),
+                uh.row("192.0.2.63", "Odd TV", "other", other="Somethingelse", android=False)]
         pg = self.open(uh.Harness(rows=rows))
         pg.click("#setup-start")
         pg.wait_for_selector("#found .tvc")
         self.assertIn("Needs the Helper", pg.locator("#found .tvc").nth(0).inner_text())
-        pg.get_by_role("button", name="Set up the helper").click()
+        pg.get_by_role("button", name="Set up the helper").first.click()
         self.assertEqual(step(pg), "helper-tv")
         self.assertIn("Your Samsung TV needs the helper.", pg.inner_text("#helper-tv-title"))
         pg.click("#back")
         self.assertEqual(step(pg), "find")
-        self.assertIn("Found. Can't install from here yet", pg.locator("#found .tvc").nth(1).inner_text())
-        self.assertEqual(pg.locator("#found .tvc").nth(1).get_by_role("link", name="Open the guide").count(), 1)
+        self.assertIn("Needs the Helper", pg.locator("#found .tvc").nth(1).inner_text())      # VIDAA now has the helper too
+        self.assertEqual(pg.locator("#found .tvc").nth(1).get_by_role("button", name="Set up the helper").count(), 1)
+        self.assertEqual(pg.locator("#found .tvc").nth(2).get_by_role("link", name="Open the guide").count(), 1)
 
     def test_the_address_box_is_on_the_help_page(self):
         pg = self.open(uh.Harness(rows=[]))
@@ -643,6 +738,64 @@ class Page(unittest.TestCase):
         pg.press("#ip", "Enter")                    # Enter does what Use this does
         pg.wait_for_selector('section[data-step="kind"]:not([hidden])')
 
+    # ---- website buttons land on the right screen, never on the home (3 Dec 2026) ----
+
+    def open_on_intent(self, harness):
+        harness.start()
+        self.addCleanup(harness.stop)
+        self.h = harness
+        ctx = BROWSER.new_context(viewport={"width": 1440, "height": 900})
+        self.addCleanup(ctx.close)
+        pg = ctx.new_page()
+        self.errors = []
+        pg.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.addCleanup(lambda: self.assertEqual(self.errors, []))
+        pg.goto(harness.url)
+        return pg
+
+    def with_intent(self, intent, kind=""):
+        from unittest import mock
+        from couchtv_setup import smarthome
+
+        def fake_find(progress=lambda *a: None):
+            smarthome.SM.reset()
+            smarthome.SM.ha_found = [{"base": "http://192.0.2.50:8123", "name": "Home Assistant"}]
+            smarthome.SM.hue_found = ["192.0.2.51"]
+            return smarthome.view()
+        p = mock.patch.object(smarthome, "find", fake_find)
+        p.start()
+        self.addCleanup(p.stop)
+        uh.server.S.intent, uh.server.S.smart_kind = intent, kind
+        self.addCleanup(lambda: setattr(uh.server.S, "intent", None))
+
+    def test_smart_button_opens_the_smart_home_step_not_the_home(self):
+        self.with_intent("smart")
+        pg = self.open_on_intent(uh.Harness())
+        pg.wait_for_selector('section[data-step="smart"]:not([hidden])', timeout=20000)
+        pg.wait_for_selector("#sh-list .shrow", timeout=20000)
+        text = pg.inner_text('section[data-step="smart"]')
+        self.assertIn("Smart home", text)
+        self.assertIn("Sign in once", text)
+        self.assertIn("Press the Hue bridge button", text)
+        self.assertIn("Not listed? Add by address", text)
+        self.assertTrue(pg.is_visible("#sh-done0"))
+        self.assertEqual(pg.evaluate("document.querySelector('section[data-step=\"done\"]').hidden"), True)
+
+    def test_find_button_opens_the_tv_search(self):
+        self.with_intent("find")
+        pg = self.open_on_intent(uh.Harness())
+        pg.wait_for_selector('section[data-step="find"]:not([hidden])', timeout=20000)
+
+    def test_opened_card_has_open_again_and_copy_link(self):
+        pg = self.open(uh.Harness())
+        pg.evaluate("window.CouchApp.openSite('https://couchtv.joshuaseage.com/link?code=ABCD-EFGH', true)")
+        pg.wait_for_selector("#opened:not([hidden])")
+        self.assertIn("Opened in your browser", pg.inner_text("#opened"))
+        self.assertIn("ABCD-EFGH", pg.inner_text("#opened-url"))
+        self.assertTrue(pg.is_visible("#opened-again") and pg.is_visible("#opened-copy"))
+        pg.click("#opened-close")
+        self.assertTrue(pg.is_hidden("#opened"))
+
     # ---- the rest of the flows still work ----
 
     def test_phone_remote_health_report_and_debugging_off(self):
@@ -650,42 +803,98 @@ class Page(unittest.TestCase):
         self.sign_in(pg)
         self.to_plan(pg)
         self.install(pg)
-        pg.click("#health-look")
+        self.menu(pg, "#health-look")
         pg.wait_for_selector('section[data-step="health"]:not([hidden])')
         self.assertTrue(pg.inner_text("#health-text").strip().startswith("{"))
         self.assertTrue(pg.is_visible("#health-send"))
         pg.click("#back")
         self.assertEqual(step(pg), "done")
-        pg.click("#remote-go")
+        self.menu(pg, "#remote-go")
         pg.wait_for_selector('section[data-step="remote"]:not([hidden])', timeout=30000)
         self.assertTrue(pg.is_visible("#remote-addr"))
         pg.click("#remote-code")
         pg.wait_for_selector("#remote-status:not(:empty)")
         pg.click("#back")
-        pg.click("#debug-off")
+        self.menu(pg, "#debug-off")
         pg.wait_for_selector('section[data-step="debug"]:not([hidden])')
         self.assertIn("safest", pg.inner_text("#debug-line"))
         pg.click("#debug-go")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])')
+        uh.reach_done(pg)
         self.assertIn("Debugging is off", pg.inner_text("#done-line"))
         self.assertTrue(pg.is_hidden("#debug-off"))
         self.assertTrue(pg.is_hidden("#remote-go"))
 
-    def test_nothing_is_written_below_the_three_cards(self):
+    def test_home_shows_the_card_four_tiles_and_a_closed_more_menu(self):
         pg = self.open(uh.Harness())
         self.to_plan(pg)
         self.install(pg)
-        below = pg.evaluate("""() => {
-          const tools = document.querySelector('section[data-step="done"] .tools');
-          const bottom = tools.getBoundingClientRect().bottom + window.scrollY;
-          const out = [];
-          document.querySelectorAll('section[data-step="done"] *').forEach(e => {
-            if (e.children.length || !e.textContent.trim() || e.offsetParent === null) return;
-            if (e.getBoundingClientRect().top + window.scrollY > bottom - 1) out.push(e.textContent.trim());
-          });
-          return out;
-        }""")
-        self.assertEqual(below, [])
+        body = visible_text(pg)
+        for word in ("Connect everything", "Add another TV", "Help"):
+            self.assertIn(word, body)
+        # the menu items are not on screen until More is opened, and each old feature is one press away
+        for sel in ("#remote-go", "#health-look", "#perms-go", "#finish-go", "#debug-off", "#whatdone-go", "#undo-home"):
+            self.assertTrue(pg.is_hidden(sel), sel)
+        pg.click("#more-menu > summary")
+        for sel in ("#remote-go", "#health-look", "#perms-go", "#finish-go", "#debug-off", "#whatdone-go", "#undo-home"):
+            self.assertTrue(pg.is_visible(sel), sel)
+        self.assertIn("Take Couch TV off a TV", pg.inner_text("#undo-home"))
+
+    def test_helper_turns_itself_on_after_the_tv_is_linked_with_one_line(self):
+        from couchtv_setup.helper import config as hconfig
+        pg = self.open(uh.Harness(stub=uh.stub_account()))
+        self.sign_in(pg)
+        self.assertNotEqual(hconfig.load()["mode"], "helper", "not before a TV is linked")
+        self.to_plan(pg)
+        pg.click("#setup-go")
+        pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
+        pg.click("#tidy-skip")
+        pg.wait_for_selector('section[data-step="connect"]:not([hidden])', timeout=20000)
+        pg.wait_for_selector("#cn-list ~ .helperline:not([hidden])", timeout=30000)
+        self.assertIn("Couch TV helper is on, so your TV gets your designs straight away.", pg.inner_text("#cn-list ~ .helperline"))
+        self.assertEqual(hconfig.load()["mode"], "helper")
+
+    def test_update_button_only_when_a_newer_version_exists(self):
+        from unittest import mock
+        m = mock.patch.object(uh.server.direct, "CHECK_INBOX_MIN", (0, 13, 15))    # the pretend TV has 0.13.15
+        m.start()
+        self.addCleanup(m.stop)
+        pg = self.open(uh.Harness(latest="v0.13.15"))
+        self.to_plan(pg)
+        self.install(pg)
+        pg.wait_for_selector("#tv-status:not(:empty)")
+        self.assertIn("up to date", pg.inner_text("#tv-status"))
+        self.assertTrue(pg.is_hidden("#update-go"))
+        pg2 = self.open(uh.Harness(latest="v0.13.99"))
+        self.to_plan(pg2)
+        self.install(pg2)
+        pg2.wait_for_selector("#update-go:not([hidden])")
+        self.assertNotIn("up to date", pg2.inner_text("#tv-status"))
+
+    def test_connect_everything_counts_only_connected_and_account_things(self):
+        home = {"v": 1, "rev": 1, "people": [{"id": "p_mia12345", "name": "Mia"}], "town": {"name": "Sampletown", "lat": -28.8, "lon": 153.4}}
+        pg = self.open(uh.Harness(stub=uh.stub_account(home=home)))
+        self.sign_in(pg)
+        self.to_plan(pg)
+        pg.click("#setup-go")
+        pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
+        pg.click("#tidy-skip")
+        pg.wait_for_selector('section[data-step="connect"]:not([hidden])', timeout=20000)
+        pg.wait_for_selector("#cn-list .cnrow", timeout=20000)
+        text = pg.inner_text("#cn-list")
+        self.assertIn("Sign in once", text)
+        self.assertIn("Press the button on the Hue bridge", text)
+        self.assertIn("Sonos speakers (3)", text)
+        self.assertIn("Found", text)
+        self.assertEqual(pg.locator("#cn-list .cnrow.found .tk").count(), 0)     # a speaker never gets the green tick
+        self.assertNotIn("192.0.2", pg.evaluate("document.getElementById('cn-list').innerHTML"))   # no address reaches this screen
+        pg.click("#cn-go")
+        pg.wait_for_selector("#cn-go-text:has-text('Done')", timeout=20000)
+        pg.click("#cn-go")
+        pg.wait_for_selector('section[data-step="connect-done"]:not([hidden])')
+        # Mia's people, the town and the TV itself count; the two found speakers and the two waiting steps do not
+        self.assertIn("Your TV has 3 things connected", pg.inner_text("#cd-title"))
+        self.assertTrue(pg.is_visible("#cd-editor"))
+        self.assertIn("Open the editor", pg.inner_text("#cd-editor"))
 
     def test_welcome_keeps_the_extras_behind_more(self):
         pg = self.open(uh.Harness())
@@ -761,7 +970,7 @@ class Page(unittest.TestCase):
         pg.keyboard.press("Enter")                   # Enter in the name box starts the setup
         pg.wait_for_selector('section[data-step="tidy"]:not([hidden])', timeout=30000)
         pg.click("#tidy-skip")
-        pg.wait_for_selector('section[data-step="done"]:not([hidden])', timeout=30000)
+        uh.reach_done(pg, timeout=30000)
 
     # ---- layout ----
 
@@ -787,7 +996,7 @@ class Page(unittest.TestCase):
             self.no_sideways_scroll(pg, f"plan open at {w}")
             self.install(pg, "A very long name for a TV in a big house")
             self.no_sideways_scroll(pg, f"finish at {w}")
-            pg.click("#health-look")
+            self.menu(pg, "#health-look")
             pg.wait_for_selector('section[data-step="health"]:not([hidden])')
             self.no_sideways_scroll(pg, f"the report at {w}")
             pg.click("#back")

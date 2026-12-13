@@ -121,6 +121,48 @@ class FetchTests(unittest.TestCase):
         with self.assertRaises(agenda.CalendarError):
             run(agenda.fetch("https://cal.example.com/0", s, PUBLIC))
 
+    def test_pinned_connector_prevents_dns_rebinding(self):
+        async def go():
+            pinned = {}
+            conn = agenda._pinned_connector(pinned)
+            try:
+                addrs = agenda.public_addresses("cal.example.com", 443, PUBLIC)
+                self.assertEqual(len(addrs), 1)
+                pinned[("cal.example.com", 443)] = addrs
+                got = await conn._resolver.resolve("cal.example.com", 443)
+                self.assertEqual([g["host"] for g in got], ["93.184.216.34"])
+                with self.assertRaises(OSError):
+                    await conn._resolver.resolve("unpinned.example.com", 443)
+            finally:
+                await conn.close()
+        run(go())
+
+    def test_fetch_connects_only_to_the_checked_address(self):
+        # The check sees a public address; the computer's own lookup, asked again by aiohttp, would now
+        # say loopback (DNS rebinding). The connect is caught before any packet leaves, and it must be
+        # to the checked address, never the second answer.
+        from unittest import mock
+        import aiohappyeyeballs
+        tried, calls = [], []
+
+        def checked(host, port, proto=0):
+            calls.append(host)
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+        def rebound(host, port, *a, **kw):
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
+
+        async def caught(addr_infos, *a, **kw):
+            tried.extend(ai[4][0] for ai in addr_infos)
+            raise OSError("caught before connecting")
+
+        with mock.patch.object(socket, "getaddrinfo", rebound), \
+                mock.patch.object(aiohappyeyeballs, "start_connection", caught):
+            with self.assertRaises(agenda.CalendarError):
+                run(agenda.fetch("https://rebind.example.com/cal.ics", resolve=checked))
+        self.assertEqual(calls, ["rebind.example.com"])
+        self.assertEqual(tried, ["93.184.216.34"])
+
 
 class ServerTests(unittest.TestCase):
     def test_the_route_and_nothing_kept(self):

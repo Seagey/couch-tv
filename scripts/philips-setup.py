@@ -54,7 +54,7 @@ async def main(a):
         elif not t.paired:
             if not t._secret():
                 print("Pairing needs a key that belongs to Philips: the TV only accepts a remote that signs its PIN with it.")
-                print("couch-tv cannot provide that key. If you have it from your own copy of Philips's TV Remote app, "
+                print("couch-tv does not include that key. If you have it from your own copy of Philips's TV Remote app, "
                       "save it with scripts/philips-secret.py and run this again.")
                 print("Nothing was changed on the TV.")
                 return 0

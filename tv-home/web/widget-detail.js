@@ -111,9 +111,9 @@
       var cd = C.card ? C.card(kind, false) : { line: "", sub: "" };
       var plat = window.COUCH_STANDALONE ? "vidaa" : window.COUCH_WEBOS || window.COUCH_TIZEN ? "web" : window.TVOS ? "android" : "web";
       var st = C.steps ? C.steps(kind, plat) : [];
-      // "Not possible on this TV: only ... share it" is the editor's and the phone's line, not a step: the TV itself names no other
+      // "Shows on Google TV, Android TV and Fire TV: only ... share it" is the editor's and the phone's line, not a step: the TV itself names no other
       // kind of TV (tests/test_widget_setup_tv_browser.mjs), so it shows its one line as before
-      if (!st.length || /^Not possible on this TV/.test(String(st[0]))) {
+      if (!st.length || /^(Shows on Google TV, Android TV and Fire TV|Designs show on )/.test(String(st[0]))) {
         S.body.appendChild(E("div", "cwd-col cwd-grow cwd-center", "", [E("div", "cwd-mid", "text-align:center;max-width:1300px", [cd.line]),
           cd.sub ? E("div", "cwd-small", "margin-top:16px;text-align:center;max-width:1300px", [cd.sub]) : null]));
         return;
@@ -345,7 +345,7 @@
   };
   // From your AI (ask.js): the last message in full, and how to connect an agent (docs/AI-AGENT.md)
   B.agent = function (o, env) {
-    var A = window.CouchAsk, m = env.demo ? { from: "Claude", text: "Your new autumn design is on its way. Press OK on the TV when it asks." } : A && A.message();
+    var A = window.CouchAsk, m = env.demo ? { from: "Claude", text: "Your new design is on its way. Press OK on the TV when it asks." } : A && A.message();
     // Show each message and Show who sent it, as on the widget: an older message waits quietly here too
     var keep = kit().setting(o, env, "keep"), who = kit().setting(o, env, "who");
     if (m && !env.demo && ((keep === "hour" && m.at && Date.now() - m.at > 3600000) || (keep === "day" && m.at && Date.now() - m.at > 86400000))) m = null;
@@ -568,7 +568,7 @@
 
   // aircon: every room, its temperature, power, mode and fan
   B.aircon = function (o, env) {
-    var demo = !!env.demo, rooms = JSON.parse(JSON.stringify(kit().roomsOf(env)));
+    var demo = !!env.demo, rooms = JSON.parse(JSON.stringify(kit().roomsOf(env, o)));
     if (!rooms.length) return B.setup(o, env);
     var ent = kit().setting(o, env, "entity"), sel = Math.max(0, rooms.map(function (r) { return r.entity; }).indexOf(ent)), joinT = null;
     S.body.appendChild(head("aircon", "Aircon", "", "#0a84ff"));
@@ -593,11 +593,12 @@
       S.stops = [];
       while (main.firstChild) main.removeChild(main.firstChild);
       while (side.firstChild) side.removeChild(side.firstChild);
-      var r = rooms[sel], on = kit().roomOn(r), col = on ? kit().MODE_COL[r.state] || "#64d2ff" : "rgba(255,255,255,.3)";
+      var tint = kit().acTint ? kit().acTint(o, env) : null, mcol = function (z) { return tint || kit().MODE_COL[z.state] || "#64d2ff"; };
+      var r = rooms[sel], on = kit().roomOn(r), col = on ? mcol(r) : "rgba(255,255,255,.3)";
       var nOn = rooms.filter(kit().roomOn).length;
       S.subEl.textContent = nOn + " of " + rooms.length + (rooms.length === 1 ? " room on" : " rooms on");
       var canSet = r.ok !== false && r.target != null;
-      var dialBox = kit().dial(400, canSet ? r.target : (kit().roomUnit(r) === "f" ? 72 : 22), r.current != null ? Math.round(r.current * 10) / 10 : null, r, env);
+      var dialBox = kit().dial(400, canSet ? r.target : (kit().roomUnit(r) === "f" ? 72 : 22), r.current != null ? Math.round(r.current * 10) / 10 : null, r, env, tint);
       if (!on) dialBox.style.opacity = "0.5";
       main.appendChild(E("div", "cwd-row", "", [E("div", "cwd-col cwd-grow", "min-width:0", [E("div", "cwd-big cwd-ell", "", [r.name]), E("div", "cwd-mid", "color:" + (on ? col : "rgba(255,255,255,.6)"), [r.ok === false ? "Not answering" : on ? kit().roomMode(r) + (r.action === "cooling" ? ", cooling" : r.action === "heating" ? ", heating" : "") : "Off"])]),
         F(btn("power", on ? "On" : "Off", on ? "cwd-on" : ""), function () {
@@ -620,7 +621,7 @@
       side.appendChild(E("div", "cwd-grid", "", rooms.slice(0, 9).map(function (z, i) {
         var zo = kit().roomOn(z);
         return F(E("div", "cwd-room" + (i === sel ? " sel" : "") + (zo ? " on" : ""), "width:" + rw + "px;height:" + (big ? 116 : 136) + "px", [E("div", "cwd-row", "justify-content:space-between", [E("span", "cwd-mid cwd-ell", "min-width:0", [z.name]), E("span", "cwd-big", "font-size:" + (big ? 40 : 48) + "px;margin-left:10px", [kit().tdeg(z.current, z, env)])]),
-          E("div", "cwd-small cwd-ell", "color:" + (zo ? kit().MODE_COL[z.state] || "#64d2ff" : "rgba(255,255,255,.6)"), [z.ok === false ? "Not answering" : zo ? tl("{mode} to {temp}", { mode: wl(kit().roomMode(z)), temp: kit().tdeg(z.target, z, env) }) : "Off"])]), function () { sel = i; draw(); }, "Room " + z.name);
+          E("div", "cwd-small cwd-ell", "color:" + (zo ? mcol(z) : "rgba(255,255,255,.6)"), [z.ok === false ? "Not answering" : zo ? tl("{mode} to {temp}", { mode: wl(kit().roomMode(z)), temp: kit().tdeg(z.target, z, env) }) : "Off"])]), function () { sel = i; draw(); }, "Room " + z.name);
       })));
       var modes = (r.modes || []).filter(function (x) { return x !== "off"; });
       if (modes.length) {
@@ -721,12 +722,12 @@
   // Camera and doorbell: a still, a new one every two seconds while this is open (never video).
   // The doorbell shows the picture this TV kept from the last ring first, then the door now.
   B.camera = function (o, env) {
-    var H = kit().ha, ha = H.haOf(env), info = ha.info || {}, demo = !!env.demo, door = o.kind === "doorbell";
+    var H = kit().ha, ha = H.haOf(env, o), info = ha.info || {}, demo = !!env.demo, door = o.kind === "doorbell";
     if (!demo && (door ? !info.doorbell : !(info.cameras && info.cameras.length))) return B.setup(o, env);
     S.full = true;
     S.panel.classList.add("cwd-photos");
     var bell = ha.bell, ring = !demo && door && ha.ring && bell && bell.kept ? ha.ring : null;
-    var cams = door ? [{ entity: "doorbell", name: kit().devName(o, env, null, bell && bell.name, "Doorbell") }] : (demo ? [{ entity: "camera.backyard", name: op(o).label || "Backyard" }, { entity: "camera.driveway", name: "Driveway" }] : info.cameras);
+    var cams = door ? [{ entity: "doorbell", name: kit().devName(o, env, null, bell && bell.name, "Doorbell") }] : (demo ? (info.cameras && info.cameras.some(function (c) { return c.entity !== "camera.backyard"; }) ? info.cameras : [{ entity: "camera.backyard", name: op(o).label || "Backyard" }, { entity: "camera.driveway", name: "Driveway" }]) : info.cameras);
     var want = kit().setting(o, env, "cam"), sel = Math.max(0, cams.map(function (c) { return c.entity; }).indexOf(want));
     // the camera this widget shows goes by its own heading (the same as the widget's); the rest by their names
     if (!door && !demo && cams[sel] && cams[sel].entity === want) { cams = cams.slice(); var c0 = {}; for (var ck in cams[sel]) c0[ck] = cams[sel][ck]; c0.name = kit().devName(o, env, "cam", c0.name, "Camera"); cams[sel] = c0; }
@@ -740,11 +741,11 @@
     var picture = function () {
       var c = cams[sel];
       nameEl.textContent = c.name || "Camera";
-      if (demo) { img.style.backgroundImage = kit().cssImg(door ? kit().bgImg("grose-valley") : kit().demoImg(sel ? "camp" : "dog")); subEl.textContent = door ? "Last ring today, 2:14pm. The picture from the ring" : "A new still every 2 seconds"; return; }
+      if (demo) { img.style.backgroundImage = kit().cssImg(door ? kit().bgImg("grose-valley") : kit().demoImg(sel ? "camp" : "dog")); subEl.textContent = door ? "Last ring today, 2:14pm. The picture from the ring" : ""; return; }
       if (showRing && ring) { img.style.backgroundImage = kit().cssImg(ring.src); subEl.textContent = bellWords() + ". The picture from the ring"; return; }
       var last = (ha.stills || {})[c.entity];
       if (last) img.style.backgroundImage = kit().cssImg(last);
-      subEl.textContent = (door ? bellWords() + ". " : "") + (last ? "A new still every 2 seconds" : "Getting a picture");
+      subEl.textContent = (door ? bellWords() + (last ? "" : ". ") : "") + (last ? "" : "Getting a picture");
     };
     var chips = function () {
       while (row.firstChild) row.removeChild(row.firstChild);
@@ -878,7 +879,7 @@
       if (say) msg(say);
       S.api.ha(action, s.entity, value).then(function (r) {
         if (!S) return;
-        if (!r || !r.ok) msg(r && r.error === "refused" ? s.name + " cannot do that from the TV" : "Home Assistant did not answer. Try again.");
+        if (!r || !r.ok) msg(r && r.error === "refused" ? s.name + " does not take that command from the TV" : "Home Assistant did not answer. Try again.");
         setTimeout(reread, 1500);
       });
     };
@@ -936,7 +937,7 @@
             else if (ap.active) apSend("stop", {}, "Letting the speakers go");
           }, s.name + " in the group") : F(btn(s.state === "playing" ? "pause" : "play", "", "cwd-round cwd-sm"), function () {
             if (!ok) return msg(s.name + " is not answering");
-            if (s.can_pause === false) return msg(s.name + " cannot play or pause from the TV");
+            if (s.can_pause === false) return msg(s.name + " does not play or pause from the TV");
             s.state = s.state === "playing" ? "paused" : "playing"; draw();
             send("playpause", s, "", s.name + (s.state === "playing" ? " playing" : " paused"));
           }, s.name + " play or pause")]));

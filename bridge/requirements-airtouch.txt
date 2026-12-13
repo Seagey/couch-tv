@@ -1,0 +1,2 @@
+# AirTouch 5 air conditioner (bridge/direct.py)
+airtouch5py==0.5.0

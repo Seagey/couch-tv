@@ -528,6 +528,14 @@ html.who-gentle.scene-fog .mood:not(.dark) .mood-hi { text-shadow: 0 0 0.5rem rg
 .rem-cal .rem-d.past { opacity: 0.3; }
 .rem-cal .rem-d.today { box-shadow: inset 0 0 0 0.125rem currentColor; }
 .rem-cal .rem-d.sel { background: #0a84ff; color: #fff; }
+/* typing a reminder (#407): the box sits under the row that opened it */
+.rem-type { margin: 0.5rem 0 0.75rem; padding: 0.875rem 1.5rem 1rem; border-radius: 1.25rem; background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 0.1875rem #fff; }
+.rem-type-label { display: block; margin-bottom: 0.25rem; font-size: 1.3125rem; line-height: 1.75rem; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.rem-type input { width: 100%; border: 0; outline: 0; background: transparent; color: #fff; font: inherit; font-size: 1.75rem; line-height: 2.5rem; font-weight: 600; caret-color: #0a84ff; }
+.rem-again { margin: 0.5rem 0 0; }
+.rem-again .rem-btn { font-size: 1.25rem; line-height: 1.75rem; padding: 0.5rem 1.25rem; }
+.rem-erow.focus .rem-again .rem-btn { background: rgba(21, 18, 26, 0.08); }
+.rem-erow.focus .rem-again .rem-btn.focus { background: #0a84ff; color: #fff; }
 .rem-due { text-align: center; }
 .rem-due .rem-save { justify-content: center; }
 .rem-bell { display: inline-flex; align-items: center; justify-content: center; width: 5rem; height: 5rem; margin-bottom: 0.75rem; border-radius: 50%; background: rgba(255, 179, 64, 0.22); color: #ffb340; }
@@ -809,6 +817,7 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 }
 .grow + .grow { margin-top: 0.25rem; }
 .grow i { display: flex; flex: none; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 1rem; background: rgba(255, 255, 255, 0.12); }
+.grow i img { width: 100%; height: 100%; border-radius: 1rem; object-fit: cover; }   /* Change icon: the app's own */
 .grow svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .grow b { display: block; font-size: 1.6875rem; line-height: 2.125rem; font-weight: 620; }
 .grow small { display: block; font-size: 1.1875rem; line-height: 1.5rem; color: rgba(255, 255, 255, 0.62); }
@@ -994,8 +1003,35 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 .sh-scene.focus i { background: rgba(0, 0, 0, 0.07); }
 .sh-msg { min-height: 2rem; margin: auto 0 0 0.25rem; font-size: 1.4375rem; line-height: 2rem; font-weight: 550; color: #8fd3ff; }
 .sh-hint { margin: 0.25rem 0 0 0.25rem; font-size: 1.25rem; line-height: 1.75rem; color: rgba(255, 255, 255, 0.5); }
+/* the cameras: a still picture each, four to a line (the same width as five scenes), new every 2 seconds.
+   With rooms, scenes and cameras together the screen can be taller than the TV: the focused one is
+   scrolled into view (smarthome.js render). */
+.smart { overflow-y: hidden; }
+.smart > * { flex-shrink: 0; }
+.sh-cams { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.sh-scenes + .sh-head { margin-top: 1.75rem; }
+.sh-cam {
+  flex: 0 0 26.25rem; scroll-margin: 2rem 0; border-radius: 1.5rem; overflow: hidden; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.92);
+  transition: transform 200ms var(--ease), background 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+.sh-pic { position: relative; height: 14.75rem; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; }
+.sh-pic img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.sh-pic span, .sh-big-pic span { font-size: 1.375rem; line-height: 1.875rem; color: rgba(255, 255, 255, 0.55); }
+.sh-cam-name { display: flex; align-items: center; gap: 0.75rem; height: 4rem; padding: 0 1.25rem; }
+.sh-cam-name i { display: flex; }
+.sh-cam-name svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sh-cam-name b { min-width: 0; font-size: 1.625rem; line-height: 2.125rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-cam.focus { background: #fff; color: #111; transform: scale(1.06); box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.45); }
+/* one camera on the whole screen (OK on a camera; Back goes back) */
+.sh-big { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; background: #000; }
+.sh-big-pic { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; }
+.sh-big-pic img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
+.sh-big-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: baseline; gap: 1.5rem; padding: 2rem var(--safe-x) var(--safe-y);
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); }
+.sh-big-bar b { font-size: 2.25rem; line-height: 2.875rem; font-weight: 650; }
+.sh-big-bar span { font-size: 1.375rem; line-height: 1.875rem; color: rgba(255, 255, 255, 0.65); }
 @media (prefers-reduced-motion: reduce) {
-  .sh-b, .sh-scene, .sh-room, .sh-rooms, .sh-dial .arc { transition: none; }
+  .sh-b, .sh-scene, .sh-room, .sh-rooms, .sh-dial .arc, .sh-cam { transition: none; }
 }
 
 /* ================= the video background (Home settings, Look; home.video_url) =================
@@ -1224,6 +1260,9 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 .no-flex-gap .sh-b > * + * { margin-left: 0.5rem; }
 .no-flex-gap .sh-scene > * + * { margin-left: 1rem; }
 .no-flex-gap .sh-scenes { margin: 0 -1.25rem -1.25rem 0; }
+.no-flex-gap .sh-cam-name > * + * { margin-left: 0.75rem; }
+.no-flex-gap .sh-cams { margin: 0 -1.25rem -1.25rem 0; }
+.no-flex-gap .sh-cam { margin: 0 1.25rem 1.25rem 0; }
 .no-flex-gap .sh-scene { margin: 0 1.25rem 1.25rem 0; }
 
 /* ================= Older WebViews: no CSS grid (#59) =================
@@ -1405,7 +1444,6 @@ html.lighter .np-title-spacer {
 .theme-night:not(.no-flex-gap) .np-slot.on + .shelf-clip { padding-left: 1.25rem; margin-left: -1.25rem; }
 .theme-night .np { width: 38rem; margin: 0; padding: 1rem; border-radius: 1.875rem; }
 .theme-night .np-art { width: 5.9375rem; height: 5.9375rem; border-radius: 1rem; }
-html.spotify-row.theme-night .gclock { font-size: 19rem; top: 7rem; }
 html.spotify-row.theme-night .np-slot.on { position: absolute; left: 0; top: -23rem; z-index: 2; }
 html.spotify-row.theme-night .np { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 1rem; width: 19rem; height: 19rem; box-sizing: border-box; padding: 1.25rem; isolation: isolate; }
 html.spotify-row.theme-night .np:not(.on) { display: none; }
@@ -1417,7 +1455,14 @@ html.spotify-row.theme-night .nb { width: 3.75rem; height: 3.75rem; background: 
 html.spotify-row.theme-night .nb svg { width: 1.75rem; height: 1.75rem; }
 html.spotify-row.theme-night .np-slot.on + .shelf-clip { padding-left: 1.5rem; margin-left: -1.5rem; }
 html.spotify-row.theme-night .shelf { top: 40.25rem; left: 39.75rem; right: 3.1rem; }
-html.spotify-row.theme-night .gclock { font-size: 13.6rem; top: 5rem; left: 23rem; right: 1.16rem; }
+/* Card alignment (Centre, Centre of dock) cannot centre this layout: the card is placed from the row's left
+   edge, so a centred row put the card off screen, most of all with nothing in Keep watching (#419). */
+html.spotify-row.spotify-align-center.theme-night .shelf,
+html.spotify-row.spotify-align-dock-center.theme-night .shelf { left: 39.75rem; right: 3.1rem; width: auto !important; max-width: none; transform: none; padding: 0; }
+html.spotify-row.spotify-align-dock-center.theme-night .shelf-head,
+html.spotify-row.spotify-align-dock-center.theme-night .shelf-row { justify-content: flex-start; }
+/* The scene's clock keeps its own place and size beside the music card: the card sits at the bottom left, so
+   nothing up there needs the room. Moving it (left: 23rem; top: 5rem) put it over the date line. */
 html.cd.spotify-row.theme-night #scenes .gclock { font-size: 21.25rem; }
 html.spotify-row.theme-night .np-slot.on { top: 3.25rem; left: -36.65rem; }
 html.spotify-row.theme-night .np { width: 13.95rem; height: 13.95rem; padding: .6rem; gap: .4rem; border-radius: 1.5rem; }
@@ -1431,6 +1476,9 @@ html.spotify-row.theme-night:not(.expanded) .apps { left: 3.1rem; right: 3.1rem;
 html.spotify-row.theme-night:not(.expanded) .grid { display: flex; justify-content: space-evenly; width: 100%; box-sizing: border-box; gap: 0.75rem; padding: 0.9rem 1rem; border-radius: 1.5rem; }
 html.spotify-row.theme-night:not(.expanded) .app { width: 5.05rem; height: 5.05rem; flex: none; }
 html.spotify-row.theme-night .shelf-clip { max-width: none; }
+/* the clock has moved up and aside: the date goes with it, in one place above it, in every scene (#361) */
+html.spotify-row.theme-night .date { top: 2rem; left: 23rem; right: 1.16rem; }
+[dir="rtl"].spotify-row.theme-night.scene-fog .date { text-align: right; }
 #football-scores { display: none; }
 html.theme-night #football-scores.focus { outline: .3rem solid white; outline-offset: .2rem; }
 html.theme-night #football-scores.on { display: flex; position: fixed; z-index: 5; top: 43.5rem; left: 18.425rem; right: auto; width: 19.95rem; height: 13.95rem; box-sizing: border-box; flex-direction: column; overflow: hidden; padding: 1rem; border-radius: 1.5rem; background: rgba(14,18,24,.65); color: white; text-shadow: 0 1px 3px rgba(0,0,0,.8); box-shadow: 0 0.5rem 2rem rgba(0,0,0,.22); }
@@ -2322,6 +2370,17 @@ html.idle-photo .apps {
   pointer-events: none;
   transition: opacity 400ms ease, visibility 0s linear 400ms;
 }
+/* A song on the music card: the card stays beside the beats while Keep watching and the dock fade, so the
+   faded home still says what is playing */
+html.idle-photo.spotify-row .shelf,
+html.idle-photo.spotify-row .np.on { opacity: 1; visibility: visible; }
+html.idle-photo.spotify-row .shelf-head,
+html.idle-photo.spotify-row .shelf-clip {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 400ms ease, visibility 0s linear 400ms;
+}
 
 /* ================= Kids mode (kids.js): one shelf of big posters, behind a parent PIN =================
    Drawn over everything. Flexbox and margins only (no gap), so an old TV WebView lays it out too. */
@@ -2573,7 +2632,7 @@ html.dock-mac.theme-night .grid {
   transition-duration: 240ms; transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 html.dock-mac.theme-night .app .label {
-  top: auto; bottom: calc(100% + 0.35rem); left: 50%; right: auto; width: max-content; max-width: 13rem;
+  top: auto; bottom: calc(100% - 0.15rem); left: 50%; right: auto; width: max-content; max-width: 13rem;
   overflow: visible; font-size: 0.95rem; line-height: 1.2rem; font-weight: 500; color: rgba(255, 255, 255, 0.95);
   transform: translateX(-50%) translateY(0.3rem); transition: opacity 200ms var(--ease), transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -2582,14 +2641,18 @@ html.dock-mac.theme-night .app .label span,
 html.dock-mac.theme-night .app .label::after {
   background: rgba(38, 40, 48, 0.55); -webkit-backdrop-filter: blur(1rem) saturate(170%); backdrop-filter: blur(1rem) saturate(170%);
 }
+/* The bubble and its point are one shape: one clip, one fill and one blur. As two pieces (the point was the label's
+   ::after) each blurred the scene on its own and the bubble's outline ran across the join, so a seam showed on a TV.
+   The point is part of the span's bottom padding; its outline is span::before, an even-odd ring of the same shape. */
 html.dock-mac.theme-night .app .label span {
-  display: block; padding: 0.25rem 0.7rem; border-radius: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  box-shadow: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.22), inset 0 0.0625rem 0 rgba(255, 255, 255, 0.35), 0 0.4rem 1rem rgba(0, 0, 0, 0.25);
+  position: relative; display: block; padding: 0.25rem 0.7rem 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  -webkit-clip-path: polygon(0 0.75rem, 0.026rem 0.556rem, 0.1rem 0.375rem, 0.22rem 0.22rem, 0.375rem 0.1rem, 0.556rem 0.026rem, 0.75rem 0, calc(100% - 0.75rem) 0, calc(100% - 0.556rem) 0.026rem, calc(100% - 0.375rem) 0.1rem, calc(100% - 0.22rem) 0.22rem, calc(100% - 0.1rem) 0.375rem, calc(100% - 0.026rem) 0.556rem, 100% 0.75rem, 100% calc(100% - 1.25rem), calc(100% - 0.026rem) calc(100% - 1.056rem), calc(100% - 0.1rem) calc(100% - 0.875rem), calc(100% - 0.22rem) calc(100% - 0.72rem), calc(100% - 0.375rem) calc(100% - 0.6rem), calc(100% - 0.556rem) calc(100% - 0.526rem), calc(100% - 0.75rem) calc(100% - 0.5rem), calc(50% + 0.7rem) calc(100% - 0.5rem), calc(50% + 0.612rem) calc(100% - 0.481rem), calc(50% + 0.525rem) calc(100% - 0.427rem), calc(50% + 0.438rem) calc(100% - 0.346rem), calc(50% + 0.35rem) calc(100% - 0.25rem), calc(50% + 0.262rem) calc(100% - 0.154rem), calc(50% + 0.175rem) calc(100% - 0.073rem), calc(50% + 0.087rem) calc(100% - 0.019rem), calc(50% + 0.0rem) 100%, calc(50% - 0.087rem) calc(100% - 0.019rem), calc(50% - 0.175rem) calc(100% - 0.073rem), calc(50% - 0.262rem) calc(100% - 0.154rem), calc(50% - 0.35rem) calc(100% - 0.25rem), calc(50% - 0.438rem) calc(100% - 0.346rem), calc(50% - 0.525rem) calc(100% - 0.427rem), calc(50% - 0.612rem) calc(100% - 0.481rem), calc(50% - 0.7rem) calc(100% - 0.5rem), 0.75rem calc(100% - 0.5rem), 0.556rem calc(100% - 0.526rem), 0.375rem calc(100% - 0.6rem), 0.22rem calc(100% - 0.72rem), 0.1rem calc(100% - 0.875rem), 0.026rem calc(100% - 1.056rem), 0 calc(100% - 1.25rem)); clip-path: polygon(0 0.75rem, 0.026rem 0.556rem, 0.1rem 0.375rem, 0.22rem 0.22rem, 0.375rem 0.1rem, 0.556rem 0.026rem, 0.75rem 0, calc(100% - 0.75rem) 0, calc(100% - 0.556rem) 0.026rem, calc(100% - 0.375rem) 0.1rem, calc(100% - 0.22rem) 0.22rem, calc(100% - 0.1rem) 0.375rem, calc(100% - 0.026rem) 0.556rem, 100% 0.75rem, 100% calc(100% - 1.25rem), calc(100% - 0.026rem) calc(100% - 1.056rem), calc(100% - 0.1rem) calc(100% - 0.875rem), calc(100% - 0.22rem) calc(100% - 0.72rem), calc(100% - 0.375rem) calc(100% - 0.6rem), calc(100% - 0.556rem) calc(100% - 0.526rem), calc(100% - 0.75rem) calc(100% - 0.5rem), calc(50% + 0.7rem) calc(100% - 0.5rem), calc(50% + 0.612rem) calc(100% - 0.481rem), calc(50% + 0.525rem) calc(100% - 0.427rem), calc(50% + 0.438rem) calc(100% - 0.346rem), calc(50% + 0.35rem) calc(100% - 0.25rem), calc(50% + 0.262rem) calc(100% - 0.154rem), calc(50% + 0.175rem) calc(100% - 0.073rem), calc(50% + 0.087rem) calc(100% - 0.019rem), calc(50% + 0.0rem) 100%, calc(50% - 0.087rem) calc(100% - 0.019rem), calc(50% - 0.175rem) calc(100% - 0.073rem), calc(50% - 0.262rem) calc(100% - 0.154rem), calc(50% - 0.35rem) calc(100% - 0.25rem), calc(50% - 0.438rem) calc(100% - 0.346rem), calc(50% - 0.525rem) calc(100% - 0.427rem), calc(50% - 0.612rem) calc(100% - 0.481rem), calc(50% - 0.7rem) calc(100% - 0.5rem), 0.75rem calc(100% - 0.5rem), 0.556rem calc(100% - 0.526rem), 0.375rem calc(100% - 0.6rem), 0.22rem calc(100% - 0.72rem), 0.1rem calc(100% - 0.875rem), 0.026rem calc(100% - 1.056rem), 0 calc(100% - 1.25rem));
 }
-html.dock-mac.theme-night .app .label::after {
-  content: ""; position: absolute; left: 50%; top: 100%; width: 1rem; height: 0.5rem; margin-left: -0.5rem;
-  -webkit-clip-path: polygon(0 0, 100% 0, 50% 100%); clip-path: polygon(0 0, 100% 0, 50% 100%);
+html.dock-mac.theme-night .app .label span::before {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: rgba(255, 255, 255, 0.22);
+  -webkit-clip-path: polygon(evenodd, 0.000rem 0.750rem, 0.026rem 0.556rem, 0.100rem 0.375rem, 0.220rem 0.220rem, 0.375rem 0.100rem, 0.556rem 0.026rem, 0.750rem 0.000rem, calc(100% - 0.750rem) 0.000rem, calc(100% - 0.556rem) 0.026rem, calc(100% - 0.375rem) 0.100rem, calc(100% - 0.220rem) 0.220rem, calc(100% - 0.100rem) 0.375rem, calc(100% - 0.026rem) 0.556rem, calc(100% - 0.000rem) 0.750rem, calc(100% - 0.000rem) calc(100% - 1.250rem), calc(100% - 0.026rem) calc(100% - 1.056rem), calc(100% - 0.100rem) calc(100% - 0.875rem), calc(100% - 0.220rem) calc(100% - 0.720rem), calc(100% - 0.375rem) calc(100% - 0.600rem), calc(100% - 0.556rem) calc(100% - 0.526rem), calc(100% - 0.750rem) calc(100% - 0.500rem), calc(50% + 0.700rem) calc(100% - 0.500rem), calc(50% + 0.612rem) calc(100% - 0.481rem), calc(50% + 0.525rem) calc(100% - 0.427rem), calc(50% + 0.438rem) calc(100% - 0.346rem), calc(50% + 0.350rem) calc(100% - 0.250rem), calc(50% + 0.262rem) calc(100% - 0.154rem), calc(50% + 0.175rem) calc(100% - 0.073rem), calc(50% + 0.087rem) calc(100% - 0.019rem), calc(50% + 0.000rem) calc(100% - 0.000rem), calc(50% - 0.087rem) calc(100% - 0.019rem), calc(50% - 0.175rem) calc(100% - 0.073rem), calc(50% - 0.262rem) calc(100% - 0.154rem), calc(50% - 0.350rem) calc(100% - 0.250rem), calc(50% - 0.438rem) calc(100% - 0.346rem), calc(50% - 0.525rem) calc(100% - 0.427rem), calc(50% - 0.612rem) calc(100% - 0.481rem), calc(50% - 0.700rem) calc(100% - 0.500rem), 0.750rem calc(100% - 0.500rem), 0.556rem calc(100% - 0.526rem), 0.375rem calc(100% - 0.600rem), 0.220rem calc(100% - 0.720rem), 0.100rem calc(100% - 0.875rem), 0.026rem calc(100% - 1.056rem), 0.000rem calc(100% - 1.250rem), 0.000rem 0.750rem, calc(0.07rem + 0.000rem) 0.750rem, calc(0.07rem + 0.023rem) 0.574rem, calc(0.07rem + 0.091rem) 0.410rem, calc(0.07rem + 0.199rem) 0.269rem, calc(0.07rem + 0.340rem) 0.161rem, calc(0.07rem + 0.504rem) 0.093rem, calc(0.07rem + 0.680rem) 0.070rem, calc(100% - 0.750rem) 0.070rem, calc(100% - 0.574rem) 0.093rem, calc(100% - 0.410rem) 0.161rem, calc(100% - 0.269rem) 0.269rem, calc(100% - 0.161rem) 0.410rem, calc(100% - 0.093rem) 0.574rem, calc(100% - 0.070rem) 0.750rem, calc(100% - 0.070rem) calc(100% - 1.250rem), calc(100% - 0.093rem) calc(100% - 1.074rem), calc(100% - 0.161rem) calc(100% - 0.910rem), calc(100% - 0.269rem) calc(100% - 0.769rem), calc(100% - 0.410rem) calc(100% - 0.661rem), calc(100% - 0.574rem) calc(100% - 0.593rem), calc(100% - 0.750rem) calc(100% - 0.570rem), calc(50% + 0.630rem) calc(100% - 0.570rem), calc(50% + 0.551rem) calc(100% - 0.553rem), calc(50% + 0.472rem) calc(100% - 0.503rem), calc(50% + 0.394rem) calc(100% - 0.429rem), calc(50% + 0.315rem) calc(100% - 0.341rem), calc(50% + 0.236rem) calc(100% - 0.253rem), calc(50% + 0.157rem) calc(100% - 0.179rem), calc(50% + 0.079rem) calc(100% - 0.129rem), calc(50% + 0.000rem) calc(100% - 0.112rem), calc(50% - 0.079rem) calc(100% - 0.129rem), calc(50% - 0.157rem) calc(100% - 0.179rem), calc(50% - 0.236rem) calc(100% - 0.253rem), calc(50% - 0.315rem) calc(100% - 0.341rem), calc(50% - 0.394rem) calc(100% - 0.429rem), calc(50% - 0.472rem) calc(100% - 0.503rem), calc(50% - 0.551rem) calc(100% - 0.553rem), calc(50% - 0.630rem) calc(100% - 0.570rem), calc(0.07rem + 0.680rem) calc(100% - 0.570rem), calc(0.07rem + 0.504rem) calc(100% - 0.593rem), calc(0.07rem + 0.340rem) calc(100% - 0.661rem), calc(0.07rem + 0.199rem) calc(100% - 0.769rem), calc(0.07rem + 0.091rem) calc(100% - 0.910rem), calc(0.07rem + 0.023rem) calc(100% - 1.074rem), calc(0.07rem + 0.000rem) calc(100% - 1.250rem), calc(0.07rem + 0.000rem) 0.750rem); clip-path: polygon(evenodd, 0.000rem 0.750rem, 0.026rem 0.556rem, 0.100rem 0.375rem, 0.220rem 0.220rem, 0.375rem 0.100rem, 0.556rem 0.026rem, 0.750rem 0.000rem, calc(100% - 0.750rem) 0.000rem, calc(100% - 0.556rem) 0.026rem, calc(100% - 0.375rem) 0.100rem, calc(100% - 0.220rem) 0.220rem, calc(100% - 0.100rem) 0.375rem, calc(100% - 0.026rem) 0.556rem, calc(100% - 0.000rem) 0.750rem, calc(100% - 0.000rem) calc(100% - 1.250rem), calc(100% - 0.026rem) calc(100% - 1.056rem), calc(100% - 0.100rem) calc(100% - 0.875rem), calc(100% - 0.220rem) calc(100% - 0.720rem), calc(100% - 0.375rem) calc(100% - 0.600rem), calc(100% - 0.556rem) calc(100% - 0.526rem), calc(100% - 0.750rem) calc(100% - 0.500rem), calc(50% + 0.700rem) calc(100% - 0.500rem), calc(50% + 0.612rem) calc(100% - 0.481rem), calc(50% + 0.525rem) calc(100% - 0.427rem), calc(50% + 0.438rem) calc(100% - 0.346rem), calc(50% + 0.350rem) calc(100% - 0.250rem), calc(50% + 0.262rem) calc(100% - 0.154rem), calc(50% + 0.175rem) calc(100% - 0.073rem), calc(50% + 0.087rem) calc(100% - 0.019rem), calc(50% + 0.000rem) calc(100% - 0.000rem), calc(50% - 0.087rem) calc(100% - 0.019rem), calc(50% - 0.175rem) calc(100% - 0.073rem), calc(50% - 0.262rem) calc(100% - 0.154rem), calc(50% - 0.350rem) calc(100% - 0.250rem), calc(50% - 0.438rem) calc(100% - 0.346rem), calc(50% - 0.525rem) calc(100% - 0.427rem), calc(50% - 0.612rem) calc(100% - 0.481rem), calc(50% - 0.700rem) calc(100% - 0.500rem), 0.750rem calc(100% - 0.500rem), 0.556rem calc(100% - 0.526rem), 0.375rem calc(100% - 0.600rem), 0.220rem calc(100% - 0.720rem), 0.100rem calc(100% - 0.875rem), 0.026rem calc(100% - 1.056rem), 0.000rem calc(100% - 1.250rem), 0.000rem 0.750rem, calc(0.07rem + 0.000rem) 0.750rem, calc(0.07rem + 0.023rem) 0.574rem, calc(0.07rem + 0.091rem) 0.410rem, calc(0.07rem + 0.199rem) 0.269rem, calc(0.07rem + 0.340rem) 0.161rem, calc(0.07rem + 0.504rem) 0.093rem, calc(0.07rem + 0.680rem) 0.070rem, calc(100% - 0.750rem) 0.070rem, calc(100% - 0.574rem) 0.093rem, calc(100% - 0.410rem) 0.161rem, calc(100% - 0.269rem) 0.269rem, calc(100% - 0.161rem) 0.410rem, calc(100% - 0.093rem) 0.574rem, calc(100% - 0.070rem) 0.750rem, calc(100% - 0.070rem) calc(100% - 1.250rem), calc(100% - 0.093rem) calc(100% - 1.074rem), calc(100% - 0.161rem) calc(100% - 0.910rem), calc(100% - 0.269rem) calc(100% - 0.769rem), calc(100% - 0.410rem) calc(100% - 0.661rem), calc(100% - 0.574rem) calc(100% - 0.593rem), calc(100% - 0.750rem) calc(100% - 0.570rem), calc(50% + 0.630rem) calc(100% - 0.570rem), calc(50% + 0.551rem) calc(100% - 0.553rem), calc(50% + 0.472rem) calc(100% - 0.503rem), calc(50% + 0.394rem) calc(100% - 0.429rem), calc(50% + 0.315rem) calc(100% - 0.341rem), calc(50% + 0.236rem) calc(100% - 0.253rem), calc(50% + 0.157rem) calc(100% - 0.179rem), calc(50% + 0.079rem) calc(100% - 0.129rem), calc(50% + 0.000rem) calc(100% - 0.112rem), calc(50% - 0.079rem) calc(100% - 0.129rem), calc(50% - 0.157rem) calc(100% - 0.179rem), calc(50% - 0.236rem) calc(100% - 0.253rem), calc(50% - 0.315rem) calc(100% - 0.341rem), calc(50% - 0.394rem) calc(100% - 0.429rem), calc(50% - 0.472rem) calc(100% - 0.503rem), calc(50% - 0.551rem) calc(100% - 0.553rem), calc(50% - 0.630rem) calc(100% - 0.570rem), calc(0.07rem + 0.680rem) calc(100% - 0.570rem), calc(0.07rem + 0.504rem) calc(100% - 0.593rem), calc(0.07rem + 0.340rem) calc(100% - 0.661rem), calc(0.07rem + 0.199rem) calc(100% - 0.769rem), calc(0.07rem + 0.091rem) calc(100% - 0.910rem), calc(0.07rem + 0.023rem) calc(100% - 1.074rem), calc(0.07rem + 0.000rem) calc(100% - 1.250rem), calc(0.07rem + 0.000rem) 0.750rem);
 }
+html.dock-mac.theme-night .app .label::after { content: none; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html.dock-mac.theme-night .app .label span, html.dock-mac.theme-night .app .label::after { background: rgba(38, 40, 48, 0.9); }
 }
@@ -3192,3 +3255,128 @@ html.theme-night:not(.kw-poster) .shelf-row .shelf-clip { padding-left: 1.3rem; 
    the scrim, the panels' own tint and everything on top. */
 html.native-aerial, html.native-aerial body { background: transparent !important; }
 html.native-aerial .bgvid, html.native-aerial .aerial-poster, html.native-aerial .aerial-frost { display: none !important; }
+/* fix-1129: sharp vector logos (app-logos.js) on Classic's badge, and the Loop look's corner badge and plate icon, in place of the small PNG */
+.show .badge.vl { display: flex; align-items: center; justify-content: center; background: rgba(18, 18, 24, 0.86); }
+.show .badge.vl .alogo, .lcard .vl .alogo { display: block; flex: none; color: #fff; }
+.lcard .lbadge.vl { display: flex; align-items: center; justify-content: center; background: rgba(18, 18, 24, 0.86); object-fit: initial; }
+.lcard .picon.vl { display: flex; align-items: center; justify-content: center; width: auto; height: auto; border-radius: 0; }
+
+/* ---------------- Christmas theme (home.christmas_look, Home settings, Look): off by default ----------------
+   Warm evergreen & hearth vignette, subtle top-edge fairy-light garland, "Merry Christmas" greeting,
+   and evergreen-tinted glass with champagne-gold accents. Nothing applies unless html.theme-christmas
+   is set, and OLED Cinema, Loop, Lighter home, old WebViews and reduced-motion stay clean. */
+.christmas-glow, .christmas-garland, .christmas-greet { display: none; }
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .christmas-glow {
+  display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 108%, rgba(180, 42, 34, 0.34), rgba(135, 32, 24, 0.14) 50%, transparent 78%),
+    radial-gradient(ellipse 65% 40% at 15% 10%, rgba(16, 72, 46, 0.28), transparent 70%),
+    radial-gradient(ellipse 65% 40% at 85% 10%, rgba(16, 72, 46, 0.28), transparent 70%),
+    linear-gradient(180deg, rgba(8, 28, 22, 0.28) 0%, rgba(18, 12, 16, 0.10) 45%, rgba(28, 10, 12, 0.42) 100%);
+}
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .christmas-garland {
+  display: block; position: fixed; top: 0; left: 0; right: 0; height: 4.5rem; z-index: 2; pointer-events: none; overflow: visible;
+}
+html.theme-christmas .christmas-garland svg { width: 100%; height: 100%; display: block; }
+html.theme-christmas .christmas-garland .xg-bulb { filter: drop-shadow(0 0 6px currentColor); animation: xg-twinkle 4.2s ease-in-out infinite; }
+html.theme-christmas .christmas-garland .xg-bulb:nth-of-type(3n) { animation-delay: -1.4s; animation-duration: 5.1s; }
+html.theme-christmas .christmas-garland .xg-bulb:nth-of-type(3n+1) { animation-delay: -2.7s; animation-duration: 3.8s; }
+@keyframes xg-twinkle { 0%, 100% { opacity: 0.96; } 50% { opacity: 0.62; } }
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .christmas-greet {
+  display: inline-flex; align-items: center; gap: 0.65rem; margin-top: 0.75rem;
+  font-size: 1.75rem; line-height: 2.125rem; font-weight: 560; letter-spacing: 0.01em;
+  color: #ffe8b8; text-shadow: 0 0 1.25rem rgba(255, 185, 80, 0.45), 0 1px 3px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+html.theme-christmas .christmas-greet .xg-star { display: inline-flex; width: 1.65rem; height: 1.65rem; flex: none; }
+html.theme-christmas .christmas-greet .xg-star svg { width: 100%; height: 100%; display: block; }
+html.theme-night.theme-christmas .christmas-greet {
+  position: fixed; left: 0; right: 0; top: 2.35rem; margin: 0; justify-content: center; z-index: 2;
+}
+html.shabbat-mode .christmas-greet,
+html.setting .christmas-garland, html.setting .christmas-greet,
+html.expanded .christmas-garland, html.expanded .christmas-greet,
+html.ambient-active:not(.ambient-minimized) .christmas-garland,
+html.ambient-active:not(.ambient-minimized) .christmas-greet { display: none !important; }
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .date { color: #fff4df; }
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .date .wx { color: rgba(255, 240, 210, 0.82); }
+html.theme-night.theme-christmas .gclock .rim { -webkit-text-stroke-color: rgba(255, 226, 175, 0.62); }
+html.theme-night.theme-christmas .ncard,
+html.theme-night.theme-christmas .people,
+html.theme-night.theme-christmas .qbtn,
+html.theme-night.theme-christmas .grid {
+  background: rgba(22, 34, 28, 0.44);
+  box-shadow: inset 0 0 0 0.0625rem rgba(255, 215, 150, 0.24), inset 0 0.0625rem 0 rgba(255, 232, 185, 0.18), 0 1.5rem 3.75rem rgba(0, 0, 0, 0.34);
+}
+html.theme-night.theme-christmas .ncard.focus,
+html.theme-night.theme-christmas .app.focus .face,
+html.theme-night.theme-christmas .person.focus,
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .tile.focus .face,
+html.theme-christmas:not(.theme-oled):not(.theme-loop) .app.focus .face {
+  box-shadow: 0 0 0 0.1875rem #ffe5b4, 0 0 1.5rem rgba(255, 200, 110, 0.42), 0 1.25rem 2.5rem rgba(0, 0, 0, 0.48);
+}
+/* Lighter home, old WebViews and reduced motion: no animations, drop-shadows or live blur */
+html.lighter.theme-christmas .christmas-garland .xg-bulb,
+html.old-engine.theme-christmas .christmas-garland .xg-bulb { animation: none; filter: none; }
+html.lighter.theme-christmas .ncard,
+html.lighter.theme-christmas .people,
+html.lighter.theme-christmas .qbtn,
+html.lighter.theme-christmas .grid,
+html.old-engine.theme-christmas .ncard,
+html.old-engine.theme-christmas .people,
+html.old-engine.theme-christmas .qbtn,
+html.old-engine.theme-christmas .grid {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 0 0 0 0.0625rem rgba(255, 215, 150, 0.22);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-christmas .christmas-garland .xg-bulb { animation: none; }
+}
+
+/* ================= Clean start (home-in.js) =================
+   While a slow TV starts, the page stays black (index.html sets html.home-wait before anything is drawn) until the home
+   is ready to look at: the dock has its tiles and the scene showing has its photo decoded. Then it fades in once, instead
+   of an empty page, "Keep watching" alone and a half drawn frame. It always shows within 6 seconds. */
+html.home-wait, html.home-wait body { background: #000 !important; }
+html.home-wait body > * { visibility: hidden; }
+html.home-in body { animation: home-in 450ms ease-out both; }
+@keyframes home-in { from { opacity: 0; } to { opacity: 1; } }
+/* ================= Liquid glass dock (Home settings, Look; home.dock_glass "liquid") =================
+   With the Mac-style dock: the tray, the name bubble and the quick buttons are clear glass with a thin even rim and no
+   glare, and (liquid-edge.js, html.lq-edge) the scene behind the tray and the bubble bends at their rims. The tray keeps
+   no blur where the tray's blur is off (home.dock_blur false); the bubble is small, so it keeps its blur there. */
+html.dock-liquid.dock-mac:not(.lighter).theme-night .app .label span {
+  background: rgba(40, 42, 50, 0.38) !important;
+  -webkit-backdrop-filter: blur(0.9rem) saturate(185%) brightness(1.05) !important; backdrop-filter: blur(0.9rem) saturate(185%) brightness(1.05) !important;
+  text-shadow: 0 0.0625rem 0.2rem rgba(0, 0, 0, 0.45);
+}
+html.dock-liquid.dock-mac:not(.lighter):not(.glass-icons).theme-night .grid {
+  background: rgba(34, 36, 44, 0.24);
+  box-shadow: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.24), 0 1.25rem 3rem rgba(0, 0, 0, 0.22);
+}
+html.dock-noblur.dock-liquid.dock-mac:not(.lighter):not(.glass-icons).theme-night .grid { background: rgba(34, 36, 44, 0.36) !important; }
+/* the quick buttons clear like the liquid clock: no blur, the sharp scene through them, a faint tint and a bright rim */
+html.dock-liquid:not(.lighter).theme-night .qbtn:not(.focus) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.7), 0 0.5rem 1.25rem rgba(0, 0, 0, 0.18) !important;
+}
+/* the bend (liquid-edge.js): the tray unblurred, the bubble with a lighter blur so its bent rim still shows */
+html.lq-edge.dock-liquid.dock-mac:not(.lighter):not(.glass-icons).theme-night .grid {
+  -webkit-backdrop-filter: url(#lq-dock) saturate(150%) !important; backdrop-filter: url(#lq-dock) saturate(150%) !important;
+}
+html.lq-edge.dock-liquid.dock-mac:not(.lighter).theme-night .app.focus .label span {
+  -webkit-backdrop-filter: url(#lq-bub) blur(0.45rem) saturate(185%) !important; backdrop-filter: url(#lq-bub) blur(0.45rem) saturate(185%) !important;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.dock-liquid.dock-mac:not(.lighter).theme-night .app .label span { background: rgba(38, 40, 48, 0.9) !important; }
+}
+/* Icon style Mac (home.icon_set "mac", app.js MAC_TILE): Settings a Mac style gear on silver, More apps a Launchpad style
+   grid on graphite. Coloured tiles in every look, like any app icon. */
+.app .face.tool.iset-mac { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: inset 0 0.0625rem 0 rgba(255, 255, 255, 0.3), inset 0 -0.0625rem 0 rgba(0, 0, 0, 0.18), 0 0.5rem 1.25rem rgba(0, 0, 0, 0.3); }
+.app .face.tool.iset-mac.t-gear { background: linear-gradient(180deg, #f4f4f7 0%, #d2d2d8 55%, #b4b4bc 100%) !important; }
+.app .face.tool.iset-mac.t-more { background: linear-gradient(180deg, #4a4a52 0%, #2c2c32 55%, #1c1c21 100%) !important; }
+.app .face.tool.iset-mac svg { display: block; stroke: none; fill: none; }
+.app .face.tool.iset-mac.t-gear svg { width: 84%; height: 84%; }
+.app .face.tool.iset-mac.t-more svg { width: 74%; height: 74%; }
+

@@ -65,6 +65,26 @@ class WakeMaskTest {
         assertEquals(AWAKE, decideWakeMask(off, SCREEN_ON))
     }
 
+    // #370, a TCL C805 after a night in standby (times in ms after the wake at 10:04:03.36):
+    // couch-tv came forward at 3_160 and drew by 3_630, the Google TV home came back at 3_790,
+    // and couch-tv came back for good at 5_640.
+    @Test fun maskWaitsForCouchTvToStayInFront() {
+        // drawn, past the settle, but in front for only 470 ms: still covered
+        assertEquals(AWAKE, decideWakeMask(AWAKE, CHECK, sinceWake = 3_630, ready = true, frontFor = 470))
+        // the Google home came forward again: not ready, so still covered whatever the time
+        assertEquals(AWAKE, decideWakeMask(AWAKE, CHECK, sinceWake = 4_790, ready = false, frontFor = 1_000))
+        // couch-tv back at 5_640: under the stable time when the 6 s cap arrives, which lifts the mask over it
+        assertEquals(AWAKE, decideWakeMask(AWAKE, CHECK, sinceWake = 5_900, ready = true, frontFor = 260))
+        assertEquals(IDLE, decideWakeMask(AWAKE, CHECK, sinceWake = 6_000, ready = true, frontFor = 360))
+    }
+
+    @Test fun couchTvThatStaysInFrontRevealsAfterStableTime() {
+        assertEquals(AWAKE, decideWakeMask(AWAKE, CHECK, sinceWake = 2_000, ready = true, frontFor = WAKE_STABLE_MS - 1))
+        assertEquals(FADING, decideWakeMask(AWAKE, CHECK, sinceWake = 2_000, ready = true, frontFor = WAKE_STABLE_MS))
+        // in front from the wake: the settle time is the later of the two
+        assertEquals(FADING, decideWakeMask(AWAKE, CHECK, sinceWake = 1_500, ready = true, frontFor = 1_500))
+    }
+
     @Test
     fun armsOnlyOverCouchTvOrGoogleTvHome() {
         val home = "app.couchtv.launcher"

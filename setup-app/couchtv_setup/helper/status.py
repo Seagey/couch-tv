@@ -18,7 +18,7 @@ def snapshot(cfg, known, sup, autostart=False, knock=knock):
     for t in hconfig.bridge_tvs(known, cfg):
         kind = t.get("kind") or ("fire" if t.get("adb_only") else "android")
         port = hconfig.TV_PORTS.get(kind) or hconfig.TV_PORTS["android"]
-        tvs.append({"name": t["name"], "kind": kind, "ready": bool(knock(t["ip"], port)) if t["ip"] != "SET_YOUR_TV_IP" else False})
+        tvs.append({"name": t["name"], "ip": t["ip"], "kind": kind, "ready": bool(knock(t["ip"], port)) if t["ip"] != "SET_YOUR_TV_IP" else False})
     paused = bool(getattr(sup, "paused", False))
     running = bool(sup.alive()) and knock("127.0.0.1", cfg["port"], 0.5)
     return {"running": running, "paused": paused, "port": cfg["port"], "tvs": tvs, "autostart": bool(autostart)}

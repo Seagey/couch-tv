@@ -9,7 +9,7 @@
   var Q = location.search;
   if (!/[?&]vega=1\b/.test(Q)) return;
   var API = decodeURIComponent((Q.match(/[?&]api=([^&]+)/) || [])[1] || "");
-  var TV_ID = (Q.match(/[?&]tv=([a-z-]+)/) || [])[1] || "";
+  var TV_ID = (Q.match(/[?&]tv=([a-z0-9-]+)/) || [])[1] || "";
   var KEY = decodeURIComponent((Q.match(/[?&]key=([^&]+)/) || [])[1] || "");
   if (!KEY) { try { KEY = localStorage.getItem("couchtv.key") || ""; } catch (e) {} }
   var after = 0;

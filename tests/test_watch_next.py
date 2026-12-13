@@ -27,6 +27,12 @@ class TestWatchNextLogic(unittest.TestCase):
         self.assertIn("watch_next_per_app", home)
         self.assertEqual(home["watch_next_per_app"], 5)
 
+    def test_watch_next_with_bridge_is_off_unless_asked_for(self):
+        """#404: the rows join the bridge's Keep watching only when config.json says true."""
+        self.assertIs(config._home({})["watch_next_with_bridge"], False)
+        self.assertIs(config._home({"watch_next_with_bridge": "yes"})["watch_next_with_bridge"], False)
+        self.assertIs(config._home({"watch_next_with_bridge": True})["watch_next_with_bridge"], True)
+
     def test_skip_watch_next_default_empty_and_sanitization(self):
         """Verify skip_watch_next is empty by default, and sanitizes package names."""
         # Default is empty

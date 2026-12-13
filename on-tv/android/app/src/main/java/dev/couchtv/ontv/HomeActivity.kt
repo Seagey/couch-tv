@@ -52,6 +52,7 @@ class HomeActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         App.startService(this)
+        runCatching { WakeReturn.noteStart(this, intent) }   // a start the person made is told apart from our own reopen
         Auth.onPin(pinListener)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         CookieManager.getInstance().setCookie(base, "couchtv_token=${Auth.internalToken}; path=/")
@@ -174,6 +175,7 @@ class HomeActivity : Activity() {
     @Volatile private var front = false
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        runCatching { WakeReturn.noteStart(this, i) }
         js("window.tv && tv.home()")
     }
 
@@ -263,6 +265,8 @@ class HomeActivity : Activity() {
         /** A Keep watching card from Android's Watch Next rows (#122): the page opens it here, as the TV home app does. */
         @JavascriptInterface fun openWatchNext(id: String): Boolean = runCatching { WatchNext.open(id) }.getOrDefault(false)
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        /** Home settings, This TV, Running: is a computer with Couch TV Setup looking after this TV right now (couchtv_helper_seen is fresh) and the TV's own switch On? With the switch Off nothing opens Couch TV, so the row must not say it does. */
+        @JavascriptInterface fun helperSeen(): Boolean = runCatching { WakeReturn.helperFresh(this@HomeActivity) && WakeReturn.enabled(this@HomeActivity) }.getOrDefault(false)
         /** Total memory in MB (0 if unknown), sent with a design fetch only (design-code.js, TvReport.kt). */
         @JavascriptInterface fun memoryMb(): Int = TvReport.memoryMb(this@HomeActivity)
         /** The kind of TV (platform, sdk, memMb, res, model) as JSON, sent with a design fetch only (TvReport.profileJson). */

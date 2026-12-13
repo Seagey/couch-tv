@@ -43,14 +43,14 @@ All free, none of it paid for by couch-tv:
 - An **Amazon Developer account**. Amazon's Developer Mode page lists it as a prerequisite and describes
   signing in; it does not mention a fee. Creating a developer account is free as far as we know (not on
   the Vega pages themselves, so check when you sign up).
-- A **Mac or Linux computer** to build with. Amazon says Windows and WSL are not supported.
+- A **Mac or Linux computer** to build with. Amazon's Vega tools run on Mac and Linux, not Windows or WSL.
 - **Amazon's Vega tools** (Vega CLI, SDK, Visual Studio Code). The docs we read do not state a price.
 - A **USB cable** from the computer to the stick, once, to switch on network access. Amazon's TCP/IP page
   starts "connect the device by USB", and press reports say USB is the only sideloading route.
 - Your own **bridge** (option B) with `"kind": "vega"` in `config.json`.
 
 You do **not** need to publish anything to the Amazon Appstore. (If you wanted to, Amazon documents a
-submission process and review. We have not tried it, and a free home dashboard may or may not pass review.)
+submission process and review. A free home dashboard may or may not pass review.)
 
 ## Set it up
 
@@ -117,7 +117,7 @@ submission process and review. We have not tried it, and a free home dashboard m
 - Amazon's DIAL page says nothing on whether a sideloaded app survives updates; one AFTVnews author reported
   sideloaded Vega apps eventually stopped launching. If yours does, rebuild and reinstall.
 
-**Not possible, as far as we found:** replacing or sitting in front of Amazon's home, an app starting at
+**Amazon keeps these to itself, as far as we found:** replacing or sitting in front of Amazon's home, an app starting at
 boot on its own, a phone or computer pressing keys on the stick over the network, Android apps (`.apk`),
 and any free route that skips the developer account. Amazon's own Fire TV phone app has no published
 protocol on Vega that we found.

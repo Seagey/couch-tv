@@ -73,7 +73,7 @@ try {
   let page = await open("", null);
   let rows = await lookRows(page);
   ok(/Now playing/.test(rows), "browser: Look has its Now playing rows");
-  ok(!/Spotify integration/.test(rows), "browser: no Spotify rows where the card cannot work");
+  ok(!/Music session integration/.test(rows), "browser: no Spotify rows where the card cannot work");
   ok(!/only supported on Android/.test(rows), "browser: no row saying it is not supported either");
   // App name, Long titles and Card alignment shape every app's Now playing card: under Now playing everywhere
   ok(/App name/.test(rows) && /Long titles/.test(rows) && /Card alignment/.test(rows), "browser: App name, Long titles and Card alignment under Now playing");
@@ -86,7 +86,7 @@ try {
   // 2. the TV home app with a computer at home, no access yet: the rows, and no adb line
   page = await open("", { perm: false });
   rows = await lookRows(page);
-  ok(/Spotify integration/.test(rows), "app + computer: the Spotify rows show");
+  ok(/Music session integration/.test(rows), "app + computer: the Spotify rows show");
   ok(/Notification access required/.test(rows), "app + computer: says access is needed");
   ok(!/adb shell/.test(rows), "app + computer: no adb line, the computer gives the access");
   ok(/Long titles/.test(rows), "app + computer, Spotify off: Long titles still there");
@@ -102,7 +102,7 @@ try {
   // 3. the TV home app with no computer at home: the adb line is the way to give it
   page = await open("&offline=1", { perm: false });
   rows = await lookRows(page);
-  ok(/Spotify integration/.test(rows), "app alone: the Spotify rows show");
+  ok(/Music session integration/.test(rows), "app alone: the Spotify rows show");
   ok(/adb shell cmd notification allow_listener/.test(rows), "app alone: the adb line shows");
   await page.close();
 

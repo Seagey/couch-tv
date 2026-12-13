@@ -209,7 +209,7 @@ async function about(page) {
   await page.keyboard.press("Enter"); await page.waitForTimeout(400);
   const up = await page.evaluate(() => document.getElementById("set-rows").textContent);
   ok(await page.evaluate(() => document.getElementById("set-head").textContent) === "Update Couch TV", "OK opens the Update couch-tv page");
-  ok(/Downloader/.test(up) && /8180170/.test(up) && /cannot install an update by itself/.test(up), "it gives the Downloader steps and code (" + up.slice(0, 240) + ")");
+  ok(/Downloader/.test(up) && /8180170/.test(up) && /Put the new version on the same way as before/.test(up), "it gives the Downloader steps and code (" + up.slice(0, 240) + ")");
   ok(!/Update to 0\.4/.test(up), "and no Update to button that could not work");
   // a TCL, 20 Nov 2026: the page opened scrolled to its first button and step 1 was off the top,
   // with no way up. Step 1 can be seen, by opening at the top or by Up scrolling to it.

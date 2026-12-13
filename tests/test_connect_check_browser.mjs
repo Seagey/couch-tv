@@ -95,7 +95,7 @@ try {
   const W = await page.evaluate(() => window.ConnectCheck.words);
   let s = await state(page);
   ok(checks >= 1 && s.code === "ok" && s.head === W.ok.en && s.fix === "", "the check runs by itself once paired: " + JSON.stringify(s));
-  ok(s.title === "Can't connect?" && s.check === "Check now" && s.copy === "Copy a report", "the title and both buttons in plain words");
+  ok(s.title === "Not connecting?" && s.check === "Check now" && s.copy === "Copy a report", "the title and both buttons in plain words");
   // the box sits in Let the phone press keys, under its message line
   ok(await page.evaluate(() => document.getElementById("adb-msg").nextElementSibling.id === "cc"), "the check sits under Let the phone press keys");
   for (const code of KT_CODES.filter((c) => c !== "ok")) {

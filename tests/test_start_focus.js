@@ -8,10 +8,10 @@ const appJs = fs.readFileSync(path.join(web, 'app.js'), 'utf8');
 const i18n = fs.readFileSync(path.join(web, 'i18n.js'), 'utf8');
 
 // 1. Setting declaration and config reading
-assert(/START_FOCUS = "people"/.test(appJs), 'default START_FOCUS is people, as before the setting existed');
+assert(/START_FOCUS = "keep_watching"/.test(appJs), 'default START_FOCUS is the main content (keep watching, else the apps); people stays a choice');
 assert(
-  /START_FOCUS = \["people", "apps", "keep_watching"\]\.indexOf\(ST\.start_focus \|\| HOME\.start_focus\) >= 0 \? \(ST\.start_focus \|\| HOME\.start_focus\) : "people"/.test(appJs),
-  'readConfig respects ST.start_focus, HOME.start_focus, or defaults to people'
+  /START_FOCUS = \["people", "apps", "keep_watching"\]\.indexOf\(ST\.start_focus \|\| HOME\.start_focus\) >= 0 \? \(ST\.start_focus \|\| HOME\.start_focus\) : "keep_watching"/.test(appJs),
+  'readConfig respects ST.start_focus, HOME.start_focus, or defaults to the main content'
 );
 
 // 2. Home settings cycle row
@@ -99,5 +99,9 @@ keys.forEach(k => {
   const count = (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length;
   assert.strictEqual(count, 17, `${k} must exist in all 17 languages (found ${count})`);
 });
+
+// emu-send 1128 finding 5: in TV Settings "Get my new design" stays above the design banner's own buttons ("Show only what this design uses")
+const ibAt = appJs.indexOf('rows = (ib ? [ib] : []).concat(designBanner(), rows);');
+assert(ibAt > 0 && appJs.lastIndexOf('/^top-inbox-now$/.test(rows[0].key', ibAt) > 0, 'Get my new design comes before Show only what this design uses');
 
 console.log('All start_focus tests passed successfully.');

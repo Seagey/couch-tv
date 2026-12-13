@@ -24,12 +24,29 @@ import java.util.concurrent.TimeUnit
  */
 class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
     private val assets = ctx.assets
+    private val peerIp = ThreadLocal<String?>()
+
+    override fun createClientHandler(finalAccept: java.net.Socket, inputStream: InputStream): ClientHandler {
+        // the socket's own address, written the way NanoHTTPD writes it (any loopback is "127.0.0.1"), so
+        // ConnectCheck, refreshHomeAfter and the pairing locks see the same text as before
+        val addr = finalAccept.inetAddress?.let { if (it.isLoopbackAddress || it.isAnyLocalAddress) "127.0.0.1" else it.hostAddress }
+        return object : ClientHandler(inputStream, finalAccept) {
+            override fun run() {
+                peerIp.set(addr)
+                try { super.run() } finally { peerIp.remove() }
+            }
+        }
+    }
+
+    private fun realPeerIp(s: IHTTPSession): String? = peerIp.get() ?: s.remoteIpAddress
 
     override fun useGzipWhenAccepted(r: Response) = false   // gzip would hold back server-sent events
 
     override fun serve(session: IHTTPSession): Response {
-        if (session.uri.startsWith("/api/ws") && session.headers["upgrade"]?.lowercase() == "websocket" && !authed(session))
-            return json(401, err("pair this phone first"))
+        if (session.uri.startsWith("/api/ws") && session.headers["upgrade"]?.lowercase() == "websocket") {
+            if (!isOwnHost(session) || !isSameOrigin(session)) return json(403, err("forbidden"))
+            if (!authed(session)) return json(401, err("pair this phone first"))
+        }
         return super.serve(session)
     }
 
@@ -37,6 +54,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
 
     override fun serveHttp(s: IHTTPSession): Response = try {
         val uri = s.uri
+        if (!isOwnHost(s)) throw ApiError(403, "forbidden host")
+        if (!isSameOrigin(s)) throw ApiError(403, "forbidden origin")
         when {
             uri.startsWith("/api/") -> api(s)
             uri == "/ha" || uri.startsWith("/ha/") -> haPhone(s)
@@ -64,8 +83,31 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         s.headers["authorization"]?.let { if (it.startsWith("Bearer ", true)) return it.substring(7).trim() }
         s.headers["x-couch-token"]?.let { return it }
         s.parameters["token"]?.firstOrNull()?.let { return it }
-        s.headers["cookie"]?.split(';')?.map { it.trim() }?.firstOrNull { it.startsWith("couchtv_token=") }?.let { return it.substringAfter('=') }
+        // The TV's own home page (HomeActivity) has no other way to send its token: its WebView holds it as
+        // this cookie for 127.0.0.1. Taken only from this TV itself; a phone's page never has the cookie (shim.js).
+        if (realPeerIp(s) == "127.0.0.1")
+            s.headers["cookie"]?.split(';')?.map { it.trim() }?.firstOrNull { it.startsWith("couchtv_token=") }?.let { return it.substringAfter('=') }
         return null
+    }
+
+    private fun isOwnHost(s: IHTTPSession): Boolean {
+        val h = s.headers["host"]?.trim()?.lowercase() ?: return false
+        val name = if (h.startsWith("[")) h.substringAfter('[').substringBefore(']') else h.substringBeforeLast(':').takeIf { h.count { it == ':' } == 1 } ?: h
+        if (name == "localhost" || name == "::1") return true
+        // a name on the home network (mDNS, the router's own names): nobody outside the home can own one,
+        // so a page on the internet cannot rebind it (the same list as AskWire)
+        if (name.endsWith(".local") || name.endsWith(".lan") || name.endsWith(".home.arpa")) return true
+        val ip4 = Regex("(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})").matchEntire(name)?.groupValues?.drop(1)?.all { it.toInt() <= 255 } == true
+        val ip6 = h.startsWith("[") && name.isNotEmpty() && name.all { it.isDigit() || it in 'a'..'f' || it == ':' || it == '.' }
+        return ip4 || ip6 || name == App.lanAddress()?.lowercase()
+    }
+
+    private fun isSameOrigin(s: IHTTPSession): Boolean {
+        val o = s.headers["origin"]?.trim()?.lowercase() ?: return true
+        if (!o.startsWith("http://") && !o.startsWith("https://")) return false
+        val hostHdr = s.headers["host"]?.trim()?.lowercase() ?: return false
+        val originAuthority = o.substringAfter("://").substringBefore('/')
+        return originAuthority == hostHdr
     }
 
     private fun authed(s: IHTTPSession) = Auth.valid(tokenOf(s))
@@ -76,8 +118,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
      * the page already has them, and refreshing it from its own save would only repeat work.
      */
     private fun refreshHomeAfter(s: IHTTPSession) {
-        // The socket's own address: a "remote-addr" header sent by the client replaces NanoHTTPD's.
-        val from = s.remoteIpAddress ?: return
+        val from = realPeerIp(s) ?: return
         if (from != "127.0.0.1" && from != "::1" && !from.startsWith("0:0:0:0:0:0:0:1")) HomeActivity.refresh()
     }
 
@@ -114,6 +155,10 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         // on a kept-alive connection (seen in testing after a 401).
         bodies[s] = readBody(s)
         if (m == Method.OPTIONS) return newFixedLengthResponse(Response.Status.NO_CONTENT, "text/plain", "")
+        if (m == Method.POST && path != "/api/pair/start" &&
+            s.headers["content-type"]?.substringBefore(';')?.trim()?.lowercase() != "application/json") {
+            throw ApiError(415, "send JSON (Content-Type: application/json)")
+        }
         // open endpoints
         when (path) {
             "/api/health" -> {
@@ -129,7 +174,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             // code a QR on the TV or someone typing is using.
             "/api/pair/start" -> {
                 if (m != Method.POST) throw ApiError(405, "POST only")
-                pairLocked(s.remoteIpAddress)?.let { return it }
+                pairLocked(realPeerIp(s))?.let { return it }
                 Auth.pinForQr(minLeft = 90)   // someone is about to type it: at least 90 s to do so
                 App.showPin()
                 return json(200, ok().put("digits", 6).put("expires_in", Auth.pinSecondsLeft()).put("note", "The code is on the TV now."))
@@ -137,10 +182,10 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             "/api/pair" -> {
                 if (m != Method.POST) throw ApiError(405, "POST only")
                 val b = body(s)
-                pairLocked(s.remoteIpAddress)?.let { return it }
+                pairLocked(realPeerIp(s))?.let { return it }
                 Thread.sleep(400)   // slows guessing a little more
-                val token = Auth.pair(b.optString("pin"), b.optString("name").ifEmpty { null }, s.remoteIpAddress)
-                    ?: return pairLocked(s.remoteIpAddress) ?: json(401, err(if (Auth.currentPin() == null) "That code has expired. Ask the TV for a new one." else "That code is not right. Check the TV."))
+                val token = Auth.pair(b.optString("pin"), b.optString("name").ifEmpty { null }, realPeerIp(s))
+                    ?: return pairLocked(realPeerIp(s)) ?: json(401, err(if (Auth.currentPin() == null) "That code has expired. Ask the TV for a new one." else "That code is not right. Check the TV."))
                 Now.push()
                 return json(200, ok().put("token", token))
             }
@@ -178,6 +223,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                 json(200, ok().put("apps", arr))
             }
             "POST /api/launch" -> launch(body(s).optString("app"))
+            "POST /api/quit-app" -> quitApp(body(s))
+            "POST /api/restart-app" -> restartApp(body(s))
             "GET /api/find" -> {
                 val title = q("title")?.trim().orEmpty().ifEmpty { throw ApiError(400, "title is required") }
                 val (best, others) = Finder.find(title, q("type"))
@@ -245,7 +292,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                 // Kids mode: moving this TV away from a kids profile needs the parent PIN (docs/CONFIG.md)
                 val was = Now.who
                 if (was != next && Kids.isKid(was)) {
-                    val addr = s.remoteIpAddress ?: ""
+                    val addr = realPeerIp(s) ?: ""
                     if (Kids.lockedOut(addr)) throw ApiError(429, "Too many wrong PINs. Wait a few minutes and try again.")
                     if (!Kids.verify(was, b.optString("pin"))) { Kids.wrongPin(addr); throw ApiError(403, "The parent PIN is needed for that.") }
                 }
@@ -259,7 +306,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                 json(200, ok().put("kids", Kids.list()).put("people", list))
             }
             "POST /api/kids" -> {
-                val r = Kids.change(body(s), s.remoteIpAddress ?: "")
+                val r = Kids.change(body(s), realPeerIp(s) ?: "")
                 if (r != null) json(r.first, err(r.second)) else { Now.push(); refreshHomeAfter(s); json(200, ok().put("kids", Kids.list())) }
             }
             "GET /api/sleep" -> json(200, ok().put("ends", Now.sleepEnds?.let { Now.iso(it) } ?: JSONObject.NULL))
@@ -330,7 +377,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             // ---- on-TV extras ----
             "GET /api/adb" -> json(200, ok(JSONObject(Adb.status())))
             // "Can't connect?" on the phone page: the one thing in the way, and a private report (ConnectCheck)
-            "GET /api/adb/check" -> json(200, ok(JSONObject(ConnectCheck.run(ctx, s.remoteIpAddress))))
+            "GET /api/adb/check" -> json(200, ok(JSONObject(ConnectCheck.run(ctx, realPeerIp(s)))))
             "POST /api/adb/connect" -> { val tls = body(s).optString("route") == "tls"; if (tls) Adb.disconnect(); Thread { runCatching { Adb.ensure(interactive = true, preferTls = tls) }.onFailure { Log.w(TAG, "adb connect", it) }; Now.push() }.start(); json(200, ok(JSONObject(Adb.status()))) }
             "POST /api/adb/pair" -> {
                 val b = body(s)
@@ -356,7 +403,9 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             // Step-by-step handshake with every packet logged (tag couchtv.adb, "diag:"). See AdbDiag.
             "POST /api/adb/diag" -> {
                 val b = body(s)
-                AdbDiag.start(b.optString("host").ifEmpty { "127.0.0.1" }, b.optInt("port", 5555), b.optInt("wait", 90).coerceIn(5, 300))
+                val host = b.optString("host").trim().ifEmpty { "127.0.0.1" }
+                if (host !in setOf("127.0.0.1", "localhost", "::1")) throw ApiError(400, "diag host must be loopback")
+                AdbDiag.start(host, b.optInt("port", 5555), b.optInt("wait", 90).coerceIn(5, 300))
                 json(200, ok().put("note", "started; read GET /api/adb/diag or logcat -s couchtv.adb"))
             }
             "GET /api/adb/diag" -> json(200, ok().put("running", AdbDiag.running).put("lines", JSONArray(AdbDiag.lines)))
@@ -382,7 +431,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                     if (now - lastHomeChange < 2_000) throw ApiError(429, "too soon: wait a moment and try again")
                     lastHomeChange = now
                     App.setHomeEnabled(App.instance, on)
-                    Log.i(TAG, "use as home screen switched ${if (on) "on" else "off"} over the API from ${s.remoteIpAddress}")
+                    Log.i(TAG, "use as home screen switched ${if (on) "on" else "off"} over the API from ${realPeerIp(s)}")
                 }
                 FireHome.poke()
                 json(200, homeState())
@@ -436,6 +485,45 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         }
     }
 
+    // Quit app / Restart app (#308): force stop over the app's own ADB link. Same shapes and refusals as the
+    // bridge (AppStopRules). Returns the package and the name to show; throws before anything is touched.
+    private fun stopTarget(b: JSONObject): Pair<String, String> {
+        val raw = b.optString("package").ifEmpty { b.optString("app") }.ifEmpty { b.optString("name") }.trim()
+        if (raw.isEmpty()) throw ApiError(400, "package is required")
+        val app = Apps.BY_ID[raw] ?: Apps.BY_PACKAGE[raw]
+        val pkg = if (AppStopRules.validName(raw)) raw else app?.pkg ?: throw ApiError(400, "that is not an app name Couch TV trusts")
+        val name = app?.name ?: pkg
+        when (AppStopRules.check(pkg)) {
+            AppStopRules.Verdict.INVALID -> throw ApiError(400, "that is not an app name Couch TV trusts")
+            AppStopRules.Verdict.PROTECTED -> throw ApiError(403, "$name is part of how the TV works, so it stays")
+            AppStopRules.Verdict.OK -> {}
+        }
+        if (!Adb.connected) throw ApiError(503, "Couch TV's link to the TV is not connected, so it cannot close apps.")
+        return pkg to name
+    }
+
+    private fun forceStop(pkg: String) {
+        val cmd = AppStopRules.forceStopCommand(pkg) ?: throw ApiError(400, "that is not an app name Couch TV trusts")
+        try { Adb.shell(cmd, 15_000) } catch (e: Exception) { Log.w(TAG, "force-stop", e); throw ApiError(502, "The TV did not answer, so the app was not closed.") }
+    }
+
+    private fun quitApp(b: JSONObject): Response {
+        val (pkg, name) = stopTarget(b)
+        forceStop(pkg)
+        Now.push()
+        return json(200, ok().put("quit", name).put("package", pkg).put("note", "Closed $name."))
+    }
+
+    private fun restartApp(b: JSONObject): Response {
+        val (pkg, name) = stopTarget(b)
+        if (!Tv.hasPackage(pkg)) throw ApiError(404, "$name is not installed on the TV")
+        forceStop(pkg)
+        Thread.sleep(1500)
+        Tv.launchPackage(pkg)
+        Now.push()
+        return json(200, ok().put("restarted", name).put("resumed", JSONObject.NULL).put("started", JSONObject.NULL).put("note", "Restarted $name."))
+    }
+
     private fun launch(target: String): Response {
         if (target.isEmpty()) throw ApiError(400, "app is required")
         if ("://" in target || target.startsWith("intent:")) {
@@ -466,9 +554,9 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
 
     private fun power(state: String): Response {
         when (state) {
-            "on" -> if (!Tv.powerOn()) throw ApiError(503, "The TV app cannot wake a sleeping TV. Turn it on with its own remote.")
+            "on" -> if (!Tv.powerOn()) throw ApiError(503, "Turn the TV on with its remote. With Couch TV Setup on a computer that stays on, the phone turns the TV on too.")
             "off" -> if (Tv.isOn) Tv.powerOff()
-            "toggle" -> if (Tv.isOn) Tv.powerOff() else if (!Tv.powerOn()) throw ApiError(503, "The TV app cannot wake a sleeping TV.")
+            "toggle" -> if (Tv.isOn) Tv.powerOff() else if (!Tv.powerOn()) throw ApiError(503, "Turn the TV on with its remote. With Couch TV Setup on a computer that stays on, the phone turns the TV on too.")
             else -> throw ApiError(400, "state must be on, off or toggle")
         }
         Now.push()
@@ -533,6 +621,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         .put("phones", Auth.phoneCount()).put("port", Store.port).put("adb", JSONObject(Adb.status()))
         .put("skip_watch_next", JSONArray(Store.skipWatchNext().sorted())).put("watch_next_per_app", Store.watchNextPerApp())
         .put("watch_next", JSONObject().put("granted", WatchNext.granted()).put("listed", WatchNext.listed()))
+        .put("watch_next_with_adb", Store.bool("watch_next_with_adb"))
         // Xiaomi only: Couch TV in PatchWall's place (FireHome); the setup page shows the switch when xiaomi is true
         .put("xiaomi", FireHome.isXiaomi).put("patchwall_replace", Store.bool("patchwall_replace")).put("watch", WatchService.connected)
         .put("watch_apk", BuildConfig.BUILD_TYPE == "watch" || Variant.play)   // only couch-tv-ontv-watch.apk has the Home button watch
@@ -596,7 +685,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         }
         // The phone's Home settings page changes only the keys it names (null takes one out), so a
         // town picked on the phone never undoes a look picked on the TV. Same keys and shapes as the
-        // home's own Home settings (app.js ST); "place" is the home's Location, {name, area, lat, lon, timezone}.
+        // home's own Home settings (app.js ST); "place" is the home's town (set from the phone page, Studio or the account page), {name, area, lat, lon, timezone}.
         b.optJSONObject("settings_patch")?.let { p ->
             val keys = p.keys().asSequence().toList()
             keys.forEach { k -> if (k !in PATCH_KEYS) throw ApiError(400, "$k is not changed from the phone") }
@@ -661,6 +750,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             (0 until minOf(arr.length(), 100)).map { arr.optString(it).trim() }.filter { Store.PACKAGE.matches(it) }.distinct().forEach { clean.put(it) }
             Store.putStr("skip_watch_next", clean.toString())
         }
+        // #392: list the rows as cards on a TV whose own ADB works too, merged with the history (off by default)
+        if (b.has("watch_next_with_adb")) Store.putBool("watch_next_with_adb", b.optBoolean("watch_next_with_adb"))
         if (b.has("watch_next_per_app")) Store.putStr("watch_next_per_app", b.optInt("watch_next_per_app", 5).coerceIn(1, 20).toString())
     }
 

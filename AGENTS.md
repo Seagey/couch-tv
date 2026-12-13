@@ -12,6 +12,11 @@ Nothing on the TV changes before step 3 is a yes: no pairing, no "Allow USB debu
 nothing installed, nothing switched off. Never ask for streaming passwords: they sign in to
 Netflix and the rest themselves, on the TV.
 
+**couch-tv is already on the TV and one thing does not work** (a design code, the phone remote, the
+Home button)? Do not start steps 1 to 4. Go to [When couch-tv is already on the TV](#when-couch-tv-is-already-on-the-tv)
+below: it has the known causes and **when to stop**. Read [When to stop](#when-to-stop) before you
+retry anything.
+
 **Allowed before the yes** (they change nothing on the TV and install nothing outside the repo
 folder): checking versions, creating the Python virtual environment inside the repo folder
 (`.venv`) with the packages in `bridge/requirements.txt`, `scripts/find-tvs.py`, and
@@ -26,7 +31,7 @@ home (the person came without a computer, or `apply.sh` could not run), on a pla
 newer the app asks Android itself: it offers "Make couch-tv your home screen?" the first time it
 opens, and Home settings, About repeats it. The on-TV app does the same from its first setup step, **Make Couch
 TV your home** (the Make it my home button), except on a TV with Google's Android TV Home
-(`com.google.android.tvlauncher`) where Couch TV cannot yet press keys: there, switching the home on put Google's
+(`com.google.android.tvlauncher`, or the older Leanback launcher `com.google.android.leanbacklauncher` on Android TV 7 and 8) where Couch TV first needs to be allowed to press keys: there, switching the home on put Google's
 home in front and the setup screen could not come back (a TCL on Android TV 11, 23 Nov 2026), and Home kept
 opening Google's home by name anyway, so step 1 says so in one line, with More help behind it: let Couch TV press
 keys (Settings, Phone remote, Set it up), then press **Make Home open Couch TV** (on-tv/README.md). A TV that had no
@@ -58,21 +63,20 @@ The steps in docs/SETUP.md are numbered 1 to 6. Option A uses steps 1, 2 and 6. 
    Android 7.1.
 3. Note what else the computer has: macOS or Linux, and Node 20.19+ or 22.12+ (option B, and a build of the
    option C app). A build also needs JDK 21 and the Android SDK (platform 34), installed only
-   after the yes (step 3). If a JDK is needed, do **not** use `brew install --cask temurin@21` or `sudo`: they ask for a password the agent
-   cannot type. Download the Temurin 21 `.tar.gz` from Adoptium
+   after the yes (step 3). If a JDK is needed, do **not** use `brew install --cask temurin@21` or `sudo`: they ask for a password that only a person can type. Download the Temurin 21 `.tar.gz` from Adoptium
    (`https://api.adoptium.net/v3/binary/latest/21/ga/<mac or linux>/<aarch64 or x64>/jdk/hotspot/normal/eclipse`)
    into `build/jdk` inside the repo (git ignores `build/`), unpack it there and set `JAVA_HOME`
    to it (on macOS the `Contents/Home` folder inside). The Android SDK command line tools unpack
    into a folder the same way, no password needed.
-4. Windows is not supported for the bridge (option B); it can still install the app if Python is
+4. The bridge (option B) needs a Mac or Linux computer. A Windows computer can still install the app if Python is
    there.
 5. **Mac: Local Network permission.** macOS asks once per program before it may talk to devices
    at home ("allow ... to find devices on your local network"). Tell them to say **Allow** for
    Terminal or for the app you run in. A program new to the Mac, such as Google's `adb` just
-   downloaded, can be blocked without any prompt, and then cannot reach the TV although Python
-   can. So use the repo's pure-Python tools for everything (`tv-home/tools/tvadb.py`,
+   downloaded, can be blocked without any prompt, and then does not reach the TV although Python
+   does. So use the repo's pure-Python tools for everything (`tv-home/tools/tvadb.py`,
    `on-tv/scripts/real-tv.py`, `scripts/check-tv.py`): they run inside the Python that is already
-   allowed. Use Google's `adb` only for the one-off Wireless debugging pairing, and if it cannot
+   allowed. Use Google's `adb` only for the one-off Wireless debugging pairing, and if it does not
    reach the TV, ask them to switch on that app under System Settings, Privacy and Security, Local
    Network.
 
@@ -133,19 +137,21 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
 - **Google TV or Android TV** (Sony, TCL, Hisense Google TV, Philips, Xiaomi, Chromecast with
   Google TV, Google TV Streamer, Nvidia Shield, Onn): supported.
 - **Fire TV on Fire OS** (Fire OS 6, 7 or 8: Stick 4K 1st gen and newer, Stick 4K Max, Cube): partly.
-  Fire OS 6 (Android 7.1) needs a release newer than 0.3, and port 5555 network debugging. Say what will not work before going on: Amazon's
+  Fire OS 6 (Android 7.1) needs a release newer than 0.3, and port 5555 network debugging. Say what to expect before going on: Amazon's
   home still flashes up before couch-tv's comes back, and the on-TV app needs three one-off ADB grants
   (on-tv/README.md, "Fire TV (Fire OS)"). On current Fire OS (6.7.1.1, 7.6.6.9, 8.1.0.3 and newer), option C's
-  phone remote cannot press keys or type, because Fire OS blocks an app from using the TV's own
-  ADB; option B can, so if they want the full phone remote on a Fire TV, recommend B. **Option B on a
+  phone remote presses no keys and types nothing on its own, because Fire OS blocks an app from using the TV's own
+  ADB; option B (a computer left on at home) does both, so if they want the full phone remote on a Fire TV, recommend B. **Option B on a
   Fire TV needs `"adb_only": true` on that TV in `config.json`** (docs/CONFIG.md, The TVs): Fire OS has
-  no Android TV Remote protocol, so `pair_tv.py`'s code pairing cannot work there; with the flag the
+  no Android TV Remote protocol, so `pair_tv.py`'s code pairing is not the route there; with the flag the
   bridge drives the TV over ADB alone and `pair_tv.py <tv id>` only does the ADB check (the TV's "Allow
   USB debugging?" is the pairing). Skip docs/SETUP.md step 3's code pairing for such a TV.
-  After `apply.sh` on a Fire TV, check `settings get secure enabled_accessibility_services` still lists
+  After `apply.sh` on a Fire TV (Fire OS 7 and 8), check `settings get secure enabled_accessibility_services` still lists
   `app.couchtv.launcher/.FireWatch` and `accessibility_enabled` is 1: on a Cube (Fire OS 7.7) both were
   cleared a few seconds after the run, twice; `apply.sh` now re-checks, and writing them again holds
-  (docs/TROUBLESHOOTING.md, "Fire TV: Home still opens Amazon's home right after apply.sh").
+  (docs/TROUBLESHOOTING.md, "Fire TV: Home still opens Amazon's home right after apply.sh"). On Fire OS 6
+  (confirmed on an AFTMM with Android 7.1.2), the accessibility watcher did not hold, so option C
+  (`couch-tv-ontv-watch.apk`) with the three grants is the one that brings Home back.
 - **Samsung (Tizen):** do not say no. Offer the Samsung path in
   [docs/SAMSUNG.md](docs/SAMSUNG.md), with its honest limits, in plain words: "couch-tv goes on
   your Samsung as an app, and a computer at home that stays on opens it every time the TV is
@@ -159,7 +165,7 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
   way to get everything. If they choose Samsung, follow docs/SAMSUNG.md for steps 2 to 4 (most
   questions in step 2 still apply; skip picture mode, apply.sh and ADB).
 - **LG (webOS):** do not say no. Offer the LG path in [docs/LG.md](docs/LG.md) the way you offer
-  the Samsung one, and say first, plainly, how little it has been tried: "There is an LG version
+  the Samsung one, and say first, plainly, how few real TVs it has run on: "There is an LG version
   of couch-tv. It was built from LG's own documentation and has run on thirteen real LGs so far (from
   a 2018/2019 model on webOS 4.10 to a 2025 OLED on webOS 11.2), so on other LG models some of it may still need fixing. Like the Samsung one, it goes on your LG as an app, and a computer at home that
   stays on opens it every time the TV is switched on. It is not a true home screen: the remote's
@@ -174,29 +180,29 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
   them to open an issue on GitHub saying how it went, and write down for them what worked and what
   did not.
 - **Roku (TV or box):** do not say no. Offer the Roku path in [docs/ROKU.md](docs/ROKU.md) the way you offer
-  the LG one, and say first, and plainly, how little it has been tried: "There is a Roku version of
-  couch-tv. It was built from Roku's own documentation and tested against a pretend Roku on a computer and
-  a BrightScript simulator, and it has **not been run on a real Roku yet**, so you may be the first and
-  something may need fixing. Roku channels are not web pages, so the home is drawn again as a channel: the
+  the LG one, and say first, and plainly, how few real TVs it has run on: "There is a Roku version of
+  couch-tv. It was built from Roku's own documentation, tested against a pretend Roku on a computer and
+  a BrightScript simulator, and the channel has run on two real Roku TVs. The bridge path and the power on hook: tell us how they go. Roku channels are not web pages, so the home is drawn again as a channel: the
   scenes with the clock in them, the date and weather, your people, Keep watching and your apps. Like the
   Samsung and LG ones it goes on as an app, and a computer at home that stays on opens it every time the TV
   is switched on. It is not a true home screen: the remote's Home button still opens Roku's home. It needs
   Roku's Developer Mode (a password you make up on the Roku, no account), and newer Roku OS also limits
   remote control until Settings, System, Advanced system settings, Control by mobile apps, Network
   access is set to Permissive or Enabled. The phone remote works. Netflix opens the show and YouTube the
-  video (the deep links are untested); other apps open on their own page, and you press Play. There is no
+  video (the deep links come from community notes and a Home Assistant example; tell us how they go); other apps open on their own page, and you press Play. There is no
   'what is playing' title and no screenshots. A Roku holds one sideloaded channel, so installing another
   replaces couch-tv." Without a computer that stays on, only the channel itself is possible: it shows the
   clock, the date and the Roku's own apps. Also offer the Google TV box as the way to get everything. If
   they choose Roku, follow docs/ROKU.md for steps 2 to 4 (most questions in step 2 still apply; skip
-  picture mode, apply.sh, ADB and the quick buttons). The ids and deep links in its table are unverified:
-  if one does not open, find the Roku's real id with `query/apps` and say what you found. Afterwards ask
+  picture mode, apply.sh, ADB and the quick buttons). The ids and deep links in its table come from community notes, the Home Assistant example and Roku's channel store:
+  check each one, and if one does not open, find the Roku's real id with `query/apps` and say what you found. Afterwards ask
   them to open an issue on GitHub saying how it went, and write down for them what worked and what did not.
 - **Computer at home paths: Hisense VIDAA, Philips (Titan OS and Saphi), Fire TV on Vega OS, VIZIO, Panasonic.** Each
   is a supported path. Do not say no. What they share, and what you say plainly every time:
   they need **a computer at home that stays on** (without one, nothing on these paths works), and **the
   maker's own Home button still opens the maker's own home**; couch-tv opens itself on top, it does not
-  replace that home. None of them has run on a real TV yet, so ask them to open an issue on GitHub
+  replace that home. What has run on a real TV: VIDAA on a real Hisense, the VIZIO home on one set, TiVo OS on one JVC. Panasonic, Philips Saphi
+  and Fire TV on Vega OS are built from the maker's documentation: tell us how it goes. Ask them to open an issue on GitHub
   afterwards with what the read only check printed, and write down for them what worked and what did not.
   Also offer the Google TV box as the way to get everything. The checks below only read, but they still
   wait for the yes in step 3, and anything that shows a PIN or opens a page on the TV waits for it too.
@@ -204,7 +210,7 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
   couch-tv. There is nothing to install on the TV: a computer at home that stays on opens
   couch-tv's home in the TV's own browser every time the TV is switched on (on older firmware it may also
   go on the app row as a tile). It is not a true home screen: the remote's Home button still opens VIDAA's
-  home, and that cannot change without rooting the TV, which couch-tv never does. The phone remote works:
+  home, and that stays so unless the TV is rooted, which couch-tv never does. The phone remote works:
   keys, volume up and down, Home, opening apps. Apps open on their own page and you pick the show. There is
   no 'what is playing', no volume level, no typing from the phone and no screenshots. You type a PIN the TV
   shows once. Newer TVs (2024 on, most Australian Hisense TVs bought in 2025 or 2026) also need a
@@ -213,15 +219,15 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
   stays on**, VIDAA is the exception to "nothing works": offer the standalone home (docs/VIDAA.md, "No
   computer: a standalone home"): the home as a website the Couch TV tile opens, with the clock, scenes or
   photos, weather and Home settings, and on Vercel a Spotify Now playing card with Play on TV. Say plainly
-  what it lacks: the dock can't open apps (VIDAA lets no page do that), couch-tv doesn't open at power on
-  and Home doesn't bring it back (the remote's ♡+ key can be set to open it), and there is no phone remote.
+  what it has: a dock that shows your apps and opens none (VIDAA lets no page open apps), a page opened from the tile
+  or the remote's ♡+ key (set that key to open it) rather than at power on or by Home, and no phone remote.
   A computer is still needed once, to point the tile at the site. Run
   `scripts/vidaa-check.py <tv address>` first, and never suggest or walk them through rooting the TV.
 - **Philips on Titan OS** (no Google button, a home of "Lifestyle" rows; mostly Europe): offer the remote now
-  and do not promise the home yet. "There is a Philips Titan OS version of couch-tv. The **phone
+  and do not promise the home. "There is a Philips Titan OS version of couch-tv. The **phone
   remote works now**: power, keys, volume, inputs, opening the TV's apps, and the assistant on top of those.
-  couch-tv's own home **needs a Titan app** to open on the TV: a couch-tv app in Titan's store, or Titan's
-  DevView developer app with a developer account. Neither is there yet, so for now the home stays Philips's.
+  couch-tv's own home **needs a Titan app** to open on the TV, from Titan's store or a Titan developer account
+  (Titan's DevView app). Until then the phone remote works and the home stays Philips's.
   You type a PIN the TV shows once, and pairing needs a key from Philips's own TV Remote app that you save
   on this computer yourself; couch-tv does not include it." Follow
   [docs/PHILIPS-TITAN.md](docs/PHILIPS-TITAN.md): run `scripts/philips-check.py <tv address>` first
@@ -275,9 +281,7 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
   opens it whenever the Apple TV wakes. Apple's own Home button still opens Apple's home: Apple lets no app
   replace it. Couch TV goes on the Apple TV free, from a Mac with Xcode and your own Apple ID, but Apple
   makes that run out after 7 days, so the Mac at home has to stay on and reinstall it each week (a script
-  does it, twice a week to be safe), or you pay Apple US$99 a year for a one time install. Typing from the
-  phone, what is playing and a volume level are not available." Neither part has run on a real Apple TV
-  yet, so ask them to open an issue afterwards with what `scripts/appletv-check.py` printed and how Couch
+  does it, twice a week to be safe), or you pay Apple US$99 a year for a one time install. On the Apple TV, type with its own on-screen keyboard; what is playing and a volume level are left out. Built and checked in Apple's tvOS Simulator. Tell us how it goes on your Apple TV." Ask them to open an issue afterwards with what `scripts/appletv-check.py` printed and how Couch
   TV went. Run `scripts/appletv-check.py` (read only) before the yes, pair only after it. Couch TV needs a
   Mac: without one, offer the remote only. Signing in to Xcode is theirs to do (never ask for the Apple ID
   password), and their team id goes only in `tvos/Config/Signing.mine.xcconfig`, which git ignores.
@@ -321,7 +325,12 @@ the right answer. Explain it like this, then ask which they want:
 > computer at home), which costs a little per question. On newer Google
 > TVs you may have to type a pairing code from the TV's settings again after the TV restarts."
 
-Then: "Do you have a computer that is always on at home?" If yes, B is the best tested. If no,
+Then: "Do you have a computer that is always on at home?" If yes, B is the strongest. On Google TV and Android TV, B opens
+Couch TV when the TV is switched on once `"open_on_power_on": true` is set on that TV in `config.json`
+([docs/CONFIG.md](docs/CONFIG.md), The TVs), with the same safe rule as Couch TV Setup's Helper: only over the TV's own home, never over an input or an app. It needs the
+ADB link, which a Google TV on Android 12 or newer closes after a full restart (it then leaves the TV alone and asks for no new
+"Allow USB debugging?"). It also follows the TV's own switch, Home settings, This TV, **Open Couch TV when the TV comes on**.
+If no,
 recommend C (A if they only want the home screen). Write the choice down; the rest of the questions depend on it.
 
 ### 2.2 People (profiles)
@@ -329,7 +338,16 @@ recommend C (A if they only want the home screen). Write the choice down; the re
 - "Who watches this TV? Give me a name for each person, the way you want it on screen."
   One person: no switcher. Two: a switch at the top left. Three or more: a round head icon at the
   top left that opens a list.
-- "What order should the names go in?" (They can change it later from the phone or the TV remote.)
+- "What order should the names go in?" (They can change it any time from the phone or the TV remote.)
+- Photos in the people circles (only if they ask): they come from a free couch-tv Studio account
+  (release 0.13.13 or newer). They sign in themselves at
+  [couchtv.joshuaseage.com/account](https://couchtv.joshuaseage.com/account#home), choose **Add a
+  person**, tap the circle by the name and pick a JPEG, PNG or WebP. Then they link the TV to the
+  account, check it is switched on for their home details, and send it a design from Studio with
+  **Send my home details** ticked. With three or more people the top circle shows the selected
+  person's photo; with two the top shows names and the photos are in the people list. Sending a
+  photo from the phone setup page with no account is not built
+  ([issue #380](https://github.com/Seagey/couch-tv/issues/380)).
 - Option B: "When Netflix, Stan or another app asks who's watching, which profile is yours?" Ask
   each person for every name they use across their apps (it is often different per app), and which
   profile to fall back on if theirs is not there. They go in `app_profiles` and
@@ -346,12 +364,12 @@ recommend C (A if they only want the home screen). Write the choice down; the re
   limits plainly: inside Netflix or another app the child can browse that app, so set up the app's own
   kids profile too; and the PIN keeps a child out, it is not a password. Option A: `apply.sh` looks
   the shows up while it installs, so run it again after changing them. Option C: there is no
-  `config.json`, so they turn it on later from the phone (TV, Kids mode) or the TV's setup page. Apple TV: it works
+  `config.json`, so they turn it on from the phone (TV, Kids mode) or the TV's setup page. Apple TV: it works
   in Couch TV with the bridge; say that the Apple TV's own TV button still opens Apple's home, and walk them through
-  Apple's Restrictions and each app's kids profile ([docs/APPLE-TV.md](docs/APPLE-TV.md#kids-mode)). Roku: not yet.
+  Apple's Restrictions and each app's kids profile ([docs/APPLE-TV.md](docs/APPLE-TV.md#kids-mode)). Roku: use each app's own kids profile.
 - Option B, optional: "Do you want to bring in your past Netflix or YouTube history so 'keep
   watching' and suggestions start smart?" If yes, walk them through
-  [bridge/IMPORT.md](bridge/IMPORT.md) later. They download their own files. You never sign in to
+  [bridge/IMPORT.md](bridge/IMPORT.md) when they are ready. They download their own files. You never sign in to
   their accounts.
 
 ### 2.3 How the home looks
@@ -388,7 +406,7 @@ recommend C (A if they only want the home screen). Write the choice down; the re
 - "Any apps you never use that I should tuck away behind More apps?" A maker's own clutter (help
   apps, file browsers) can be hidden completely with `home.hide_packages`.
 - Tell them: new apps come from the **App Store** tile (in More apps, and it can be moved onto the home) and turn up on the home by
-  themselves. They can rearrange later from the phone, or with the TV remote (hold OK on an app).
+  themselves. They can rearrange from the phone at any time, or with the TV remote (hold OK on an app).
 
 ### 2.5 Quick settings
 
@@ -413,7 +431,7 @@ have an input screen. Leave the rest off.
 - Tell them plainly: **by default with option B there is no password, so anyone on the Wi-Fi can use the
   remote and the assistant, kids and visitors included.** To require a password, set `bridge.pairing_key` in
   `config.json` (12 to 128 letters, digits, `-` or `_`; the bridge refuses a shorter one at start, so pick a long enough one first time): the phone remote pairs once by typing it (or opening a `?pair=<key>` link). Suggest a guest
-  Wi-Fi network for visitors (most routers have one) so they cannot reach it. Option C asks for a PIN shown on the TV
+  Wi-Fi network for visitors (most routers have one) so visitors stay off it. Option C asks for a PIN shown on the TV
   the first time.
 
 ### 2.7 Extras (option B)
@@ -430,7 +448,7 @@ have an input screen. Leave the rest off.
 ### 2.8 The TV address
 
 Ask them to give the TV a fixed address in their router ("DHCP reservation") so it never changes.
-If they cannot, the setup still works but may need the new address later.
+If they skip it, the setup still works, and the new address is entered if the TV's address changes.
 
 ### 2.9 Smart home (optional, options A and B)
 
@@ -446,7 +464,7 @@ If they say yes to the air conditioning or the doorbell card:
    > the TV. You make a separate Home Assistant user just for the TV, and a long-lived access token
    > for that user: it is like a password that only lets the TV in, and you can delete it any time.
    > And I need the names Home Assistant uses for each thing, which look like `climate.bedroom` or
-   > `camera.front_door`. It all stays off unless you say yes, and taking it out later is one
+   > `camera.front_door`. It all stays off unless you say yes, and taking it out is one
    > change and one re-run."
 2. **Air conditioning:** "Which rooms?" Their `climate.*` entity names, up to 8, and the name to
    show for each.
@@ -459,7 +477,7 @@ If they say yes to the air conditioning or the doorbell card:
    because you want the doorbell, and the undo switches it off." There is no live video and no
    sound.
 4. **Then always ask: "Are there any other smart home devices you want on the TV?"** Map what they
-   say to what couch-tv can do, and say plainly what it cannot:
+   say to what couch-tv can do, and say plainly what is left out:
    - A "movie night" mood, a "good night" routine: a **scene or script tile**. If they have no
      scene for it yet, they make one in Home Assistant (Settings, Automations and scenes) and give
      you its `scene.*` or `script.*` name. Up to 10 tiles.
@@ -471,7 +489,7 @@ If they say yes to the air conditioning or the doorbell card:
    - The pool, a rain gauge, humidity: `sensors` (up to 8 `sensor.*`). Solar or the power meter:
      `energy` (one `sensor.*` for today's kWh or the power in W, and a battery if they have one).
      Speakers: `speakers` (up to 6 `media_player.*`). Each is for a design's widget of that name.
-   - Locks, alarms, garage doors: **not supported, on purpose** (nothing that opens the house from
+   - Locks, alarms, garage doors: **left out on purpose** (nothing that opens the house from
      a TV remote). Say so.
    - Anything that is not in Home Assistant yet (Tuya or Smart Life, Google Nest, Alexa devices, a
      brand's own app): it shows once it is added to Home Assistant. The phone page from the TV's Smart
@@ -483,7 +501,7 @@ If they say yes to the air conditioning or the doorbell card:
      (Node.js 22.13 or newer; [docs/MATTER.md](docs/MATTER.md)). Locks, alarms and garage doors are
      refused, the same rule. A Thread device also needs a Thread hub at home (a Nest hub, an Apple TV
      or HomePod, a SmartThings hub). Say plainly that sharing from the real Google Home and Apple Home
-     apps has not been tried yet: it was tested with virtual devices shared the same way.
+     apps has been checked with virtual devices shared the same way, so ask them to tell us how it goes on theirs.
    - They can also do all of this with no computer, no `config.json` and no token: Home settings,
      Designs, Smart home shows a QR code; their phone signs in on Home Assistant's own page and ticks
      what shows. On Samsung, LG and the other web TVs the bridge serves the same phone page. Tell them
@@ -519,12 +537,18 @@ exactly what changes:
   TV always has them when it starts; a small Home button watch (an accessibility service that only looks at which
   window came forward; it declares the screen reading capability only because some TVs send events to nothing else, and never reads the screen) puts couch-tv on top when the TV opens its own home, which may flash up for
   a moment. Nothing is deleted.
+  - **Couch TV opens when the TV is switched on (Android TV and Google TV).** Couch TV Setup turns on the Home button
+    watch and the permissions over Wi-Fi, then turns the TV off and on once to check. If the TV keeps its own **Power on
+    behaviour** setting, Setup opens the TV's Settings for them: on Google TV they pick **Power-on behaviour**, then
+    **Google TV home screen** (other TVs use their own words, usually Power on behaviour, then Home screen). After a full restart
+    Google TV may show its own home first; Couch TV Setup on a computer that stays on opens Couch TV every time. It never
+    covers an HDMI input, live TV or an app. Tell them in the plan.
   - **Privacy clean (opt in):** only if they ask, `PRIVACY=1` adds the apps in
     `tv-home/tools/privacy-list.txt` that the TV has (ACR, ad and telemetry apps) to the switch off
     set, through the same safety check. Run it with `DRY_RUN=1` first and show them the list. Never
     tell them it removes all tracking; point them to docs/PRIVACY.md for the menu switches. Never add
     a launcher, setup, remote, voice, Bluetooth, CEC, keyboard or TV provider package to that list.
-  - **Never switch off the Google TV home (`launcherx`, `tvlauncher`) or the setup app
+  - **Never switch off the Google TV home (`launcherx`, `tvlauncher`, `leanbacklauncher`) or the setup app
     (`setupwraith`), by hand or through `EXTRA_OFF`.** couch-tv 0.10 and older did, and a Sony
     Bravia Google TV then looped at every restart (docs/TROUBLESHOOTING.md, "If your TV loops after a restart").
     `apply.sh` refuses them and anything else the TV may need to start.
@@ -535,8 +559,8 @@ exactly what changes:
     (`TclPlaceholderInput.kt`, manifest `android:enabled="false"`) that `App.onCreate` switches on
     only when `Build.MANUFACTURER` or `Build.BRAND` is TCL, so no other TV lists a new input. TCL is
     reported to let any app that provides a TV input start at boot (the Haven launcher's trick; its
-    source was not found, so this was written from the Android docs, nothing copied). **Unconfirmed
-    on a real TCL until the reporter tests it.** The app must be opened once after installing so the
+    source was not found, so this was written from the Android docs, nothing copied). **To check
+    on a real TCL with the reporter's test.** The app must be opened once after installing so the
     switch is made (Android keeps it across reboots). Not changed: FireWatch and KeyWatch are not
     marked `directBootAware`, because FireWatch reads CrashGuard's SharedPreferences (credential
     encrypted storage) on every window event, which is not available before unlock. **Confirmed on
@@ -580,7 +604,7 @@ Ask: "Ready for me to set it up? You can undo all of it." Wait for a clear yes.
    - **Google TV, Android 12 or newer:** **Settings, System, About** and **Settings, System,
      Developer options**.
    - Say "Google TV home" only if the home it reports is `com.google.android.apps.tv.launcherx`.
-     Otherwise (for example `com.google.android.tvlauncher`, or a maker's own home) call it **the
+     Otherwise (for example `com.google.android.tvlauncher`, `com.google.android.leanbacklauncher`, or a maker's own home) call it **the
      TV's own home screen**.
 4. **Allow every computer and app before `apply.sh`.** Seen on one Google TV (Android 14) set up
    by an older couch-tv: with the Google TV home and the setup app switched off, the TV stopped
@@ -593,7 +617,7 @@ Ask: "Ready for me to set it up? You can undo all of it." Wait for a clear yes.
    with `tvadb.py`, which falls back to a slower copy by itself if the TV stalls; let it finish.
    If it ends with "this computer can no longer reach it", ask them to check the TV is on and on
    the Wi-Fi, then run the same `apply.sh` command again.
-   - **Pairing (option B, docs/SETUP.md step 3):** you cannot type into `pair_tv.py`. Run
+   - **Pairing (option B, docs/SETUP.md step 3):** `pair_tv.py` takes no typing from you. Run
      `.venv/bin/python bridge/pair_tv.py <tv id>` in the background, ask them to read you the code
      on the TV, then run `.venv/bin/python bridge/pair_tv.py <tv id> --code <code>`. It prints
      `ok: ... is paired` and exits 0, or says the TV refused the code (then start again: each
@@ -607,21 +631,109 @@ Ask: "Ready for me to set it up? You can undo all of it." Wait for a clear yes.
      (`bridge/examples/couch-tv-bridge.plist.example`). Seen on a real Mac.
 6. Check, with them watching the TV: press Home (the new home shows), open two apps, the sleep
    timer, the profile switch, and for B and C one press on the phone remote.
-7. Hand over in plain words: how to rearrange apps (phone, or hold OK on the TV), how to add apps
+7. **Power on behaviour (Android TV and Google TV).** Run Couch TV Setup (or `apply.sh`) so the watch and the permissions
+   are on, then check with one off and on of the TV. If Setup says the TV keeps the setting to itself, it opens the TV's Settings:
+   ask them to pick **Power-on behaviour**, then **Google TV home screen** on Google TV (on other TVs, Power on behaviour, then
+   Home screen). The home's own switch is Home settings, This TV, **Open Couch TV when the TV comes on** (leave it On). Option B:
+   set `"open_on_power_on": true` on that TV in `config.json` if the bridge computer stays on, so the bridge opens Couch TV
+   when the TV comes on (docs/CONFIG.md).
+8. **Fix it for me.** If Couch TV did not open after the TV came on, the TV shows **Let's make Couch TV open every time**.
+   With a computer running Couch TV Setup on, they press **Fix it for me** and the computer repairs it in about 10 seconds;
+   without one, the card shows short steps. Tell them it is there.
+9. **A computer left on (the sure way, for every TV).** If the TV does not let an app open at switch on, or Google TV shows
+   first after a restart: **option A or C:** tell them to open Couch TV Setup, pick the TV and tick **Keep this computer on**
+   on the last screen. The Helper sees the TV come on and opens Couch TV in a few seconds, and leaves an input or an app alone.
+   **Option B:** the bridge's `open_on_power_on` (step 7) does this. Do not also turn on Setup's Helper on the same computer:
+   both use port 5400.
+10. Hand over in plain words: how to rearrange apps (phone, or hold OK on the TV), how to add apps
    (App Store tile), how to change profiles, where the undo is, and for option A that a Google TV
    update may need `apply.sh` once more. Options A and B: if they said yes to update news, a new
    couch-tv release shows up as a dot on the gear tile within a week. Either way, Home settings,
    Updates checks for one and installs it (Android asks first, and once asks to let Home install
    apps), and the weekly look can be switched on or off there.
 
+## Home Assistant app (option B, when they have Home Assistant OS)
+
+If, in 2.1, they say they run Home Assistant on its own computer (Home Assistant OS or Supervised: a
+Green, Yellow, a Raspberry Pi, a mini PC), offer that computer as the "computer that stays on" for
+option B: the bridge runs there as the **Couch TV** app ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md)),
+and nothing else has to stay on. It works for Google TV and Android TV (an NVIDIA Shield has been
+tried); a Fire TV should work and has not been tried; Samsung, LG, Roku and the other app-on-the-TV
+brands are not in it yet. Without the App store (Home Assistant Core or Container), use docs/DOCKER.md.
+
+- **Before the yes:** only ask. Their Home Assistant's address (a number address is best), and whether
+  they can open the app's config folder (File editor, Samba or VS Code). Do not install or start
+  anything in their Home Assistant: adding the repository, installing the app and starting it are
+  theirs to do, from the Home Assistant screens, after the yes. Say what the plan adds: the
+  app, a pairing key (on by default, made by the app), and that each TV is still set up once from
+  this computer.
+- **After the yes:** step 4 as usual, with `bridge.host` set to the Home Assistant address and no
+  `bridge.pairing_key` in `config.json` (the app refuses to start if both are set; its Pairing key
+  option or the key it prints in its Log tab is the one). Pair here, copy `config.json`,
+  `bridge/data/` and `~/.android/adbkey` into the app's config folder as the guide says, and run
+  `apply.sh` with `BRIDGE_KEY=<the key> BRIDGE_URL=http://<home assistant address>:5400`. Ask them to
+  read you the key from the app's Log tab; keep it out of chat logs and issues like any other key.
+- Home Assistant's MCP integration and "Ask through a conversation agent" are the guide's optional
+  extras. Offer them, never switch them on for them, and tell them anyone who can reach Home
+  Assistant's MCP integration can use the TV tools (the app leaves "turn the TV off" out by default).
+
 ## Two TVs in sync (only if they ask)
 
 If someone asks for two TVs to play the same show together, read [docs/SYNC.md](docs/SYNC.md) and
-follow it, including its section for you. Say how little it has been
-tried, and say that Samsung, LG, VIDAA, VIZIO, Panasonic and Roku cannot do it (a Google TV box or Fire TV stick
-plugged in fixes that). It needs the same read back and the same clear yes as everything else
+follow it, including its section for you. Say how few real runs it has
+had, and say that two TVs in sync need Android TV at both ends: Samsung, LG, VIDAA, VIZIO, Panasonic and Roku are not that (a Google TV box or Fire TV stick
+plugged in is). It needs the same read back and the same clear yes as everything else
 before it touches a TV: `sync/install.sh` changes each TV, and `calibrate` and `play` make both TVs
 pause, jump and play. `sync.py dry` only reads and is fine before the yes.
+
+## When couch-tv is already on the TV
+
+First ask, and write down, three facts: the TV's model, its **exact** Android version (the TV's
+Settings, About, or Settings, Device Preferences, About; "7.0" and "7.1.2" are different answers), and
+the Couch TV version (Home settings, About). Then find their problem below.
+
+**A design code (or Get a design from your phone, or a design sent from the account) says "Could not
+reach the design server", "Could not reach Couch TV Studio" or "Check the TV is online".** Getting a
+design needs no computer, no ADB, no Developer options, no pairing and no debugging of any kind: the TV
+asks the design server over https and that is all. So do **not** run `find-tvs.py`, `check-tv.py`,
+`apply.sh` or `adb` for it, and do not look for Wireless debugging. Go down this list and stop at the
+first that fits ([docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md#a-design-code-says-could-not-reach-the-design-server-or-check-the-tv-is-online)):
+1. **Android 7.0 with Couch TV 0.13.24 or older:** the known cause. Android 7.0 does not trust the
+   design server's certificate authority (Let's Encrypt), and nothing set on the TV changes that. The
+   fix is a Couch TV newer than 0.13.24. Look at [the Releases page](https://github.com/Seagey/couch-tv/releases):
+   if there is one, install its `couch-tv-home.apk` (or `couch-tv-ontv.apk` for the on-TV app) **from a
+   computer or a USB stick**, because the TV's own Updates do not download it on Android 7.0 (GitHub's
+   download server uses Let's Encrypt too). From a computer that is ADB: on a TV older than Android 11,
+   switch on USB debugging (Developer options) and check port 5555 with `check-tv.py <tv address>`
+   (many TVs open it with USB debugging alone); then `adb install -r`. If 5555 stays closed, use the USB
+   stick. If there is no release newer than 0.13.24 yet, say so plainly and **stop**: there is nothing
+   to do on this TV until there is.
+2. **The TV's clock is wrong** (the year or the date): a wrong date breaks every secure connection. They
+   set the date and time in the TV's settings and try again.
+3. **The message names an HTTP number** (Couch TV newer than 0.13.24 does): the server's side. Try again
+   in a while; if it stays, report it.
+4. Anything else: report it (below) and stop.
+
+**Android 10 or older has no Wireless debugging.** It came in Android 11. On an older TV never ask them
+to look for it, and never ask twice: use USB debugging (some TVs also list Network debugging or ADB
+debugging) and port 5555 instead.
+
+## When to stop
+
+Stop, say plainly what you found, and offer the report below, when any of these is true:
+- The same step failed twice with the same result. Do not try it a third time or a third way.
+- The fix needs something that is missing (a newer release, a switch the TV does not have).
+- The TV has no Wireless debugging and port 5555 stays closed after USB debugging is on and the TV has
+  restarted once: this TV gives no ADB over the network. Say so; a USB stick still installs an
+  APK.
+- They have tried for a while and are tired of it. A clear "this TV needs X first" is a good answer.
+
+**Report to GitHub and stop.** Write the issue for them to paste at
+[github.com/Seagey/couch-tv/issues/new](https://github.com/Seagey/couch-tv/issues/new), in their own
+language if they like, then stop. Put in: the TV model, the exact Android version, the Couch TV
+version and how it was installed (Releases, Couch TV Setup, a computer), what they tried, and the
+exact words on the TV. Leave out addresses, Wi-Fi names, `config.json`, `.env`, tokens and keys.
+Opening the issue is theirs: never post it for them.
 
 ## Rules while you work
 

@@ -14,6 +14,7 @@ it, make it the home with a pretend account link and home pack, run the speed te
 health report.
 """
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -37,7 +38,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=5591)
     ap.add_argument("--install", action="store_true")
+    ap.add_argument("--apk", help="Test this local home APK instead of downloading a release (requires --install)")
     a = ap.parse_args()
+    if a.apk and (not a.install or not os.path.isfile(a.apk)):
+        ap.error("--apk needs --install and an existing local home APK")
     serial = f"emulator-{a.port - 1}"
     if a.port not in EMULATOR_ADB_PORTS or serial not in EMULATOR_SERIALS:
         sys.exit(f"refused: {HOST}:{a.port} is not on the emulator allow list")
@@ -46,7 +50,7 @@ def main():
     print("   handshake on the console port (must be False):", finder.adb_handshake(HOST, a.port - 1))
     rows = finder.merge([], [(HOST, 5555)], {}, {}, {HOST: finder.adb_handshake(HOST, a.port)})
     print("2. merge() status:", [(r["label"], r["status"]) for r in rows])
-    heard = finder.mdns.browse(finder.SERVICES, 3.0)
+    heard = [] if a.apk else finder.mdns.browse(finder.SERVICES, 3.0)
     print("3. heard on the Wi-Fi (listen only, nothing contacted):",
           sorted({(h.get("name") or "")[:30] + " " + h["service"].split(".")[0] for h in heard}))
 
@@ -60,8 +64,13 @@ def main():
     print("   profile:", json.dumps(prof))
     if not a.install:
         return
-    apk = release.get(release.HOME_APK, lambda fr, m=None: None)
-    print("5. downloaded", apk["version"], "checked against", apk["checked"], apk["sha256"][:12])
+    if a.apk:
+        with open(a.apk, "rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        apk = {"path": os.path.abspath(a.apk), "version": "local build", "checked": "local SHA-256", "sha256": digest}
+    else:
+        apk = release.get(release.HOME_APK, lambda fr, m=None: None)
+    print("5. artifact", apk["version"], "checked against", apk["checked"], apk["sha256"][:12])
     home = studio.check_home({"v": 1, "rev": 1, "people": [{"id": "p_demo01", "name": "Ruby"}, {"id": "p_demo02", "name": "Sam"}],
                               "town": {"name": "Ballarat", "lat": -37.56, "lon": 143.85}})
     people, _town = studio.setup_inputs(home)
@@ -70,6 +79,9 @@ def main():
                         account={"link": "E" * 43, "code": "CTV1-" + "e" * 43},
                         progress=lambda fr, m=None: m and print("   ", round(fr * 100), m))
     print("   result:", {k: r.get(k) for k in ("changed", "front", "home_key_opens", "watch", "watch_bound")})
+    if not r.get("front") or r.get("watch_bound") is False:
+        tv.close()
+        sys.exit("FAIL: the local home did not come forward with its watch bound")
     sp = health.speed_test(tv)
     print("   speed:", json.dumps(sp))
     prof = tvprofile.clean(dict(tvprofile.read(tv, steps.facts(tv)), speed=sp))
@@ -77,6 +89,7 @@ def main():
     rep = health.health_report(tv, steps.facts(tv)["installed"])
     print("   health report:", json.dumps({k: v for k, v in rep.items() if k != "log"}), "log lines:", len(rep["log"]))
     tv.close()
+    print("PASS: Setup journey on the selected emulator")
 
 
 if __name__ == "__main__":

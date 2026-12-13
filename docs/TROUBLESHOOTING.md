@@ -45,12 +45,20 @@ them off again. With only the TV remote: Settings, Apps, See all apps, Show syst
 
 **How couch-tv stays safe now.** The TV's own home screen and setup app stay installed and on, so
 the TV always has a home to start with. couch-tv is set as the chosen home, and a small Home button
-watch puts couch-tv on top whenever the TV opens its own home (at power on, and from the Home key on
-Google TV). The TV's own home may flash up for a moment first. If couch-tv itself crashes twice in a
+watch puts couch-tv on top when the TV opens its own home from the Home key, and when the TV wakes
+(Couch TV Setup turns the watch and its permissions on as part of setup). The TV's own home may flash
+up for a moment first, and after a full restart or a power cut it can show a little longer. Set the TV's
+Power on behaviour to Home screen (Sony, TCL, Google TV: Settings, System, Power and energy, Power on
+behaviour, Home screen) so it starts on its home. For couch-tv to open every time, leave a computer on
+with Couch TV Setup: it opens couch-tv each time the TV turns on. If couch-tv itself crashes twice in a
 few minutes, it stands aside and leaves the TV's own home on screen, and tries again a few minutes
 later, so a broken couch-tv cannot hold the TV in a loop either. Only ambient mode (the idle
 adverts) and any ad tracker you name are switched off, and `apply.sh` refuses to switch off anything
 the TV may need to start: a home screen, a setup app, a persistent system app or part of Android.
+
+## Android TV 7 or 8 (Leanback): Home opens Google's home
+
+On an older Android TV, such as a Sony Bravia KD-55X8508C on Android 7.0, Google's Leanback home (`com.google.android.leanbacklauncher`) keeps the Home button. Couch TV counts it as Google's home, so in the on-TV app press **Make Home open Couch TV** (after Settings, Phone remote, Set it up), or run `apply.sh` from a computer. Couch TV never switches Google's home off.
 
 ## Sony Bravia: the TV turns very slow after switching off "unused" Sony apps
 
@@ -72,14 +80,14 @@ On the same TV these were switched off with no ill effect over an evening of use
 
 On a TCL Google TV (reported on a TCL Smart TV Pro, Android 14) the TV's own boot manager can stop
 the Home button watch from starting, so Home falls back to Google TV after each restart. Since 0.13, couch-tv adds an empty TV input on TCL TVs only, which TCL lets start at boot. Open the app once after
-installing so it is switched on. Other TVs are unchanged and show no new input. This is unconfirmed
-until it is tested on a real TCL.
+installing so it is switched on. Other TVs are unchanged and show no new input. Check it on a real TCL
+and tell us how it goes.
 
 **A fix confirmed on a real TCL (0.12, without the TV input):** from a computer, once, run
 `adb shell appops set app.couchtv.launcher AUTO_START allow` (on some TCL builds the op is named `APP_AUTO_START` instead, and `AUTO_START` answers "Unknown operation string"; run `adb shell appops get app.couchtv.launcher` to see which name your TV lists), then on the TV itself open Settings,
 Accessibility and switch on **Home button watch** and **Home gear button** with the remote (not over
 ADB). After a real power cut at the wall the TV went straight to couch-tv with no flash of Google
-TV, and TCL kept AUTO_START allowed. It is not yet known which of the two steps does it, so do both. If the two services are not in the Accessibility menu yet, open couch-tv once, then set AUTO_START and write `enabled_accessibility_services` and `accessibility_enabled 1` over ADB: on that TCL the services only appeared in the menu once they were actually running.
+TV, and TCL kept AUTO_START allowed. Which of the two steps does it is open, so do both. If the two services are not in the Accessibility menu yet, open couch-tv once, then set AUTO_START and write `enabled_accessibility_services` and `accessibility_enabled 1` over ADB: on that TCL the services only appeared in the menu once they were actually running.
 
 **Not on every TCL.** On a second TCL (Smart TV Pro, build G08 AU02, Android 14, 0.12) the same two steps survived a restart from the TV's menu but not a real power cut: TCL set AUTO_START back to `ignore` about 20 seconds after boot, and only the Home gear button came back, not the Home button watch. TCL's own Safety Guard app has no switch for this, so on that TV ADB is the only way to allow it. What brought it back from a computer: set AUTO_START, run `cmd package set-home-activity`, start couch-tv, then write `enabled_accessibility_services` with the Home gear button alone first, and then with both. Writing both at once did not bring the Home button watch back.
 
@@ -98,6 +106,35 @@ for couch-tv to draw or for a window event from another app, such as live TV. Ev
 TV launcher and System UI do not qualify. A doorbell card clears the overlay immediately once the
 screen is on. The overlay has a 6-second timeout from the wake event; a window event on a lit screen also counts as
 the wake, in case the screen-on broadcast and the display callback are both missed.
+
+## Android 14: the home watch switches itself off as soon as you switch it on
+
+Reported on one real TCL (Smart TV Pro, build G08 AU14, Android 14, on-TV app 0.13.19, #368). The
+**Couch TV home watch** switch flipped straight back off, and writing
+`enabled_accessibility_services` over ADB was cleared at once. The TV's log said `Skipping enabling
+service disallowed by device admin policy`, although the TV had no device admin. The cause there was
+Android's restricted settings: `appops get dev.couchtv.ontv ACCESS_RESTRICTED_SETTINGS` answered
+`deny`.
+
+What worked for the reporter, from a computer:
+
+```sh
+adb shell appops set dev.couchtv.ontv ACCESS_RESTRICTED_SETTINGS allow
+adb shell settings get secure enabled_accessibility_services
+```
+
+If the list is empty or `null`, run the next line as it is. If it already names other services, keep
+them and add `dev.couchtv.ontv/.WatchService` after a `:`, so you do not switch them off.
+
+```sh
+adb shell settings put secure enabled_accessibility_services dev.couchtv.ontv/.WatchService
+adb shell settings put secure accessibility_enabled 1
+adb shell cmd package set-home-activity dev.couchtv.ontv/.HomeAlias
+```
+
+On that TV it did not last through a power cut at the wall: the setting went back to `deny`, and the
+commands had to be run again. Some TVs also offer **Allow restricted settings** under Settings, Apps,
+Couch TV, the three dots; check it on your TCL. Do this by hand; couch-tv leaves it to you.
 
 ## Hisense Google TV: the Google home after every restart or wake
 
@@ -283,6 +320,23 @@ adb shell appops set <package> AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore
 
 To try the screensaver at once: `adb shell am start -n com.android.systemui/.Somnambulator`, then any key ends it.
 To undo the second line: `appops set <package> AUTO_REVOKE_PERMISSIONS_IF_UNUSED default`.
+
+## A design code says "Could not reach the design server" (or "Check the TV is online")
+
+Getting a design needs no computer, no ADB and no debugging switch: the TV asks Couch TV Studio's
+design server over a secure (https) connection, and that is all. So when the TV is online and the
+design still does not come, it is one of these:
+
+| What is going on | How to tell | What to do |
+|---|---|---|
+| **Android 7.0 and Couch TV 0.13.24 or older** (a Sony Bravia, 3 Dec 2026) | The TV's Settings, About (on some TVs under Device Preferences) says Android 7.0, not 7.1; Couch TV's Home settings, About says 0.13.24 or older | Android 7.0 does not trust Let's Encrypt, the authority behind the design server's certificate, so the secure connection fails. Proven on an Android 7.0 emulator: the design server fails, a GitHub page loads. Couch TV newer than 0.13.24 carries Let's Encrypt's root itself and works. **The TV's own Updates do not download it on Android 7.0** (GitHub's download server uses Let's Encrypt too): install the new `couch-tv-home.apk` from a computer with ADB (docs/SETUP.md) or from a USB stick with a file manager app on the TV. A release from the Releases page installs over the old one and keeps its settings. Android 7.1 and newer are not affected. |
+| The TV's date or time is wrong | Look at the TV's own clock | A wrong date breaks every secure connection. Set the date and time (automatic) in the TV's settings, then try again. Couch TV newer than 0.13.24 says so itself when the year is wrong. |
+| The design server answered with an error | Couch TV newer than 0.13.24 shows the error number (HTTP 500 and so on) | The server's side. Try again in a few minutes; if it stays, open an issue with the number. |
+| The TV really is offline, or the network blocks the server | Other apps do not load either, or a network filter is in place | Fix the connection, or let `tvdesigner.sites.underseage.studio` through the filter. |
+
+From the release after 0.13.24 the message says which one it is, in the TV's language. Still stuck:
+open an issue with the TV model, the Android version (7.0, 7.1.2, ...), the Couch TV version and the
+exact words on the screen.
 
 ## Something else stuck
 

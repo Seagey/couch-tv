@@ -9,6 +9,7 @@ import { AskSheet, MoreSheet, TypeSheet, ArrangeSheet, PeopleSheet, Onboarding }
 import { KidsSheet, PinSheet } from './Kids.jsx';
 import { usePullDown, usePageDrag } from './gestures.js';
 import { t, tBridge, useLang, setTvLang } from './i18n.js';
+import { ENTER_KEY, canPressEnter, enterOn } from './typing.js';
 import { takeDesignFromHash, nonceMatches, sentWords, canSend, NONCE_KEY, dsw } from './designSend.js';
 
 const store = {
@@ -343,7 +344,11 @@ export default function App() {
   // (cannot take focus), so open it synchronously, then focus, all within the same tap.
   const openAsk = () => { tick(); flushSync(() => setSheet('ask')); askInput.current?.focus({ preventScroll: true }); };
   const openType = () => { tick(); flushSync(() => setSheet('type')); typeInput.current?.focus({ preventScroll: true }); };
-  const sendText = (text) => run(api.text(text), t('sent_to_tv'));
+  // Send also presses Enter when switched on (typing.js); only an Android TV is offered the switch.
+  const [typeEnter, setTypeEnter] = useState(() => enterOn(store.get));
+  const canEnter = canPressEnter((thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind);
+  const toggleEnter = () => { const v = !typeEnter; setTypeEnter(v); store.set(ENTER_KEY, v ? '1' : '0'); };
+  const sendText = (text) => run(api.text(text, canEnter && typeEnter), t('sent_to_tv'));
   // Send a design (designSend.js): the words to show (sent, sent but the home is not open, or failed)
   const sendDesign = async (code) => {
     try { const r = await api.sendDesign(code); tick(); return { ok: true, words: sentWords(r) }; }
@@ -474,11 +479,12 @@ export default function App() {
         </div>
       )}
       <AskSheet ref={askInput} open={sheet === 'ask'} onClose={() => setSheet(null)} who={who} recs={recs} onAsk={onAsk} onDone={(reply) => say(reply)} />
-      <TypeSheet ref={typeInput} open={sheet === 'type'} onClose={() => setSheet(null)} onText={sendText} />
+      <TypeSheet ref={typeInput} open={sheet === 'type'} onClose={() => setSheet(null)} onText={sendText}
+        canEnter={canEnter} enter={typeEnter} onEnter={toggleEnter} />
       <MoreSheet ref={moreSheet} open={sheet === 'more'} tvs={tvs} tvId={tvId || defaultTv} onTv={(id) => { tick(); chooseTv(id); }}
         canMove={!offState && ['playing', 'paused', 'buffering'].includes(tv?.playing?.state) && Boolean(tv?.playing?.title)} onMove={onMove}
         picture={tv?.picture} pictureInfo={pictureInfo} onPicture={onPicture} onClose={() => setSheet(null)} sleepEnds={sleepEnds} sleepError={sleepError} onSleep={onSleep}
-        onKey={onKey} onText={sendText} onArrange={() => setSheet('arrange')} onPeople={() => setSheet('people')} onKids={() => setSheet('kids')} onDesign={sendDesign} canSendDesign={canSend((thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind)}
+        onKey={onKey} onText={sendText} canEnter={canEnter} enter={typeEnter} onEnter={toggleEnter} onArrange={() => setSheet('arrange')} onPeople={() => setSheet('people')} onKids={() => setSheet('kids')} onDesign={sendDesign} canSendDesign={canSend((thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind)}
         kind={(thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind} onScene={onScene} />
       <ArrangeSheet open={sheet === 'arrange'} onClose={() => setSheet(null)} tvName={thisTv?.name} hidden={hidden} />
       <KidsSheet open={sheet === 'kids'} onClose={() => setSheet(null)} onChanged={loadConfig} />

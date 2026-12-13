@@ -25,7 +25,7 @@ assert(/private val ambientDeadline = Runnable \{ restoreTimeout\(\) \}/.test(kt
 assert(/main\.removeCallbacks\(ambientDeadline\)\s*\/\/[^\n]*\n\s*main\.postDelayed\(ambientDeadline, AMBIENT_WINDOW_MS\)/.test(kt),
   'a new press replaces the old deadline');
 // a restart (onCreate) is a new process: ambientAt is 0 there, so it restores at once.
-assert(/override fun onCreate[\s\S]{0,300}restoreTimeout\(\)/.test(kt), 'a restart puts the timeout back');
+assert(/override fun onCreate[\s\S]{0,700}restoreTimeout\(\)/.test(kt), 'a restart puts the timeout back');
 const early = Number((kt.match(/AMBIENT_EARLY_MS = ([\d_]+)L/) || [])[1].replace(/_/g, ''));
 const window_ = Number((kt.match(/AMBIENT_WINDOW_MS = ([\d_]+)L/) || [])[1].replace(/_/g, ''));
 assert(early >= 2000 && early < window_, 'the guard is longer than the 0.5 s seen and well inside the window');

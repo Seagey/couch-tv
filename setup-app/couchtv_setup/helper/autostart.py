@@ -28,6 +28,10 @@ def _plat(platform):
 
 
 def file_path(platform=None, home=None):
+    # A run with its own Setup folder (COUCHTV_SETUP_HOME: the tests and the signed app's smoke checks) keeps its login
+    # item in there too, never in the real LaunchAgents or autostart folder (8 Dec 2026: a test run rewrote a real one)
+    if not home and os.environ.get("COUCHTV_SETUP_HOME"):
+        home = Path(os.environ["COUCHTV_SETUP_HOME"]) / "login-item"
     home = Path(home) if home else Path.home()
     plat = _plat(platform)
     if plat == "mac":
@@ -120,6 +124,11 @@ def refresh(cmd=None, platform=None, home=None, registry=None, frozen=None):
     if not frozen or not is_enabled(platform, home, registry):
         return False
     cmd = cmd or command(frozen=True)
+    # never point the login item at a copy that goes away (a translocated or unpacked temporary copy): the one already
+    # there keeps working, and this copy just runs this once
+    from couchtv_setup import placement
+    if cmd and placement.temporary(cmd[0]):
+        return False
     plat = _plat(platform)
     if plat == "windows":
         w = _winreg(registry)

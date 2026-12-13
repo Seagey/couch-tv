@@ -1,6 +1,6 @@
 # couch-tv on a Roku
 
-Roku does not let any app replace its home screen, and a Roku channel cannot be a web page: it is
+Roku does not let any app replace its home screen, and a Roku channel is not a web page: it is
 written in BrightScript and SceneGraph and drawn by the Roku itself. So couch-tv on a Roku is **a
 channel that opens itself, not a true home screen**, the same idea as on an [LG](LG.md) or a
 [Samsung](SAMSUNG.md), with the home drawn again from scratch:
@@ -20,15 +20,28 @@ watching and the phone remote. Without one you can still install the channel and
 home row: the clock, the date and the Roku's own apps still work, and OK opens an app through the Roku
 itself.
 
-## Test status: run on one real Roku TV, channel only
+## With a computer that stays on: Couch TV Setup
+
+First put Couch TV on the TV (the install steps below). Then, with a computer that stays on, open Couch TV Setup, pick
+your TV and press **Set up the helper**, instead of the bridge steps. The helper opens Couch TV every time the TV is
+switched on. The bridge steps below are the by-hand way, with its terminal.
+
+When you switch the TV on: a computer at home that stays on opens it every time.
+
+## Test status: run on two real Roku TVs, channel only
 
 **A real Roku TV has now run the channel** (an Element Roku TV, model E1AA32R, Roku OS 16.0.4, channel only
 with no bridge, built and sideloaded from a Windows PC; thanks mjiles, [#152](https://github.com/Seagey/couch-tv/issues/152)).
 It installed, opened as Couch TV, rotated the scenes and showed the clock and date with no BrightScript
 errors. **Roku OS 16 refuses a channel's own ECP calls** (`127.0.0.1:8060`, `query/apps` and `launch/<id>`
 answer 403 whatever Control by mobile apps is set to), so the no bridge dock was empty and apps would not
-open. That is fixed with `--apps-from` (step 3) and a direct launch. Everything below the line "Not checked
-on a real Roku" is still not seen on a real one, including the bridge path and the power on hook.
+open. That is fixed with `--apps-from` (step 3) and a direct launch. Everything below the line "To check
+on a real Roku" is for you to check on yours, including the bridge path and the power on hook: tell us how they go.
+
+**A second real Roku TV has run it too** (a TCL 6-Series, model G209X, Roku OS 16.0.4, channel only with no
+bridge; thanks abishek-oss, [#375](https://github.com/Seagey/couch-tv/pull/375)). `--install` failed there
+with a broken pipe, because a real Roku drops an upload that is not signed in. That is fixed in the code on
+main.
 
 Before that, it was built from Roku's documentation and tested against a test Roku on a computer. Expect
 something else to need fixing.
@@ -47,7 +60,7 @@ What was checked, in November 2026:
   source BrightScript and SceneGraph interpreter), with a fake bridge. It drew the clock, the date and
   weather, the people switch, Keep watching and the dock; the arrows moved the focus ring and OK sent the
   right request to the bridge. This is a good check of the layout and the logic. It is **not** a Roku: it
-  cannot say how fonts, 9 patch images, the fade between scenes or the speed will look or feel on a real
+  does not show how fonts, 9 patch images, the fade between scenes or the speed will look or feel on a real
   one.
 - **The zip** builds to about 2.4 MB (Roku's documented limit is 4 MB) and the sideload was tried against
   a test installer that asks for HTTP digest sign in as `rokudev`.
@@ -59,7 +72,7 @@ These two pictures come from that simulator, with made up shows and no real Roku
 
 ![Golden hour, Waterline, Fog and Dawn on a Roku, in a simulator](screens/roku-simulator-scenes.jpg)
 
-**Not checked on a real Roku** (the first real TV ran the channel only, with no bridge), and the most likely places for a surprise:
+**To check on a real Roku** (the first real TV ran the channel only, with no bridge), and the most likely places for a surprise:
 
 - Whether the app ids and deep links below open what they should. Only Netflix 12, YouTube 837, Hulu 2285
   and Prime Video 13 were confirmed to be ids from pages that were read, and no deep link has been tried.
@@ -82,12 +95,12 @@ model, Roku OS version, what worked and what did not), even if everything worked
 
 | | Roku |
 |---|---|
-| couch-tv home as a channel, apps in your order, the remote's arrows and OK | Seen on one real Roku TV (channel only, Roku OS 16). With no bridge the app list is a snapshot from the build (step 3) |
-| Opens by itself when the TV is switched on | Yes, with the bridge running (not yet seen on a real Roku) |
+| couch-tv home as a channel, apps in your order, the remote's arrows and OK | Seen on two real Roku TVs (channel only, Roku OS 16). With no bridge the app list is a snapshot from the build (step 3) |
+| Opens by itself when the TV is switched on | Yes, with the bridge running (from Roku's documentation; tell us how it goes on yours) |
 | Roku's own Home button | Still opens Roku's home. Press the couch-tv tile on the home row, or let the phone remote's Home open it |
 | Phone remote: keys, volume, mute, open an app | Yes, when "Control by mobile apps" allows it (below). Volume and power keys work on a Roku TV, not on a box |
 | More than one TV on one phone remote | Yes: one bridge runs Google TVs, Samsungs, LGs and Rokus together (several entries in `config.json`) |
-| "Put on Bluey" (find and play) | Netflix opens the title and YouTube opens the video (unverified, see the table below). Other apps open on their home page and the reply says to pick the show there. Nothing presses Play for you |
+| "Put on Bluey" (find and play) | Netflix opens the title and YouTube opens the video (from Roku's documentation, see the table below). Other apps open on their home page and the reply says to pick the show there. Nothing presses Play for you |
 | "Who's watching?" in an app | You pick the profile on the TV |
 | Typing into the TV from the phone | Into any box the Roku is showing a keyboard for, one character at a time |
 | Turning the TV on from the phone | A Roku TV that answers on the network: yes. From fully off, only if the TV allows Wake-on-LAN (Fast TV start) |
@@ -97,6 +110,7 @@ model, Roku OS version, what worked and what did not), even if everything worked
 | Volume level | No: the Roku reports none, so the phone has up, down and mute only |
 | Languages | English only on the Roku channel (the Android, Samsung and LG homes have six) |
 | couch-tv Studio designs | Yes: from `design` in `config.json`, or by a code typed on the Roku. See [couch-tv Studio designs](#couch-tv-studio-designs) |
+| Link to your Couch TV account (Send to my TV with no code, your people) | Yes, from the Roku: Settings, **Link this TV to your account**. No computer, no bridge. See [Link this TV to your account](#link-this-tv-to-your-account). Simulator-tested only |
 | The quick buttons (sleep timer, look switch) on the home | No. The phone remote's sleep timer works |
 | Picture mode switch, ADB tools, switching the stock home off | No (Android only) |
 
@@ -147,7 +161,7 @@ not resolve `.local`. With more than one TV in `config.json`, add `--tv <id>` fo
 `build/roku/couch-tv_<version>.zip`. It holds the channel, the five scene photos, the app logos and the
 bridge's address. No passwords or keys go in it.
 
-**No bridge, Roku OS 16 (channel only):** Roku OS 16 blocks a channel's own ECP, so the channel cannot read
+**No bridge, Roku OS 16 (channel only):** Roku OS 16 blocks a channel's own ECP, so the channel does not read
 its Roku's app list or open apps through ECP. Add `--apps-from <roku address>` and the build reads the app
 list and the icons from the Roku over ECP (from the computer, which is allowed) and puts them in the zip:
 
@@ -212,7 +226,7 @@ In this order, because each one needs the one before:
 1. Step 4: does the install say "installed", and does the channel open on the TV with the clock, the date
    and your apps? (Photos and the clock in a sensible place are the first thing to look at.)
 2. `curl http://<roku address>:8060/query/device-info` and `query/apps` from the computer: does it answer
-   with XML? If the phone remote later says the Roku is refusing remote control, it is step 2.
+   with XML? If the phone remote says the Roku is refusing remote control, it is step 2.
 3. A key from the phone remote (an arrow, then volume), then "Home" on the phone remote (opens the channel).
 4. Switch the TV off and on: does couch-tv open? If not, `/api/tvs` shows what the hook saw. Please send
    the `power-mode` value from `query/device-info` while the TV is on and while it is off.
@@ -252,16 +266,16 @@ where the setting is.
 
 Roku channel ids are the same on every Roku, but not every channel exists in every country. couch-tv uses
 an id only when the Roku's own app list contains it, and otherwise finds an app by the name the Roku lists
-it under, so a wrong id cannot open the wrong app. Apps couch-tv has no name for still show on the home
+it under, so a wrong id never opens the wrong app. Apps couch-tv has no name for still show on the home
 and open (they are called `roku.<id>` to the bridge).
 
 | App | Roku id | Deep link | Status |
 |---|---|---|---|
-| Netflix | 12 | `contentId=<Netflix title id>&mediaType=series` or `movie` | Id confirmed ([zakwht/roku API notes](https://github.com/zakwht/roku/blob/main/docs/api.md), which also shows a `contentId` and `series` launch). **Deep link unverified on a real Roku** |
-| YouTube | 837 | `contentId=<video id>&mediaType=live` | Id confirmed (same page). The deep link follows the Home Assistant Roku integration's example, found in search results, and is **unverified**; a Roku forum thread says deep link parameters are up to each channel |
+| Netflix | 12 | `contentId=<Netflix title id>&mediaType=series` or `movie` | Id confirmed ([zakwht/roku API notes](https://github.com/zakwht/roku/blob/main/docs/api.md), which also shows a `contentId` and `series` launch). **Deep link from Roku's documentation; tell us how it goes on yours** |
+| YouTube | 837 | `contentId=<video id>&mediaType=live` | Id confirmed (same page). The deep link follows the Home Assistant Roku integration's example, found in search results, and is **from that example**; a Roku forum thread says deep link parameters are up to each channel |
 | Prime Video | 13 | none | Id partly confirmed (a search snippet only). No deep link |
 | Hulu | 2285 | none | Id confirmed ([Roku forum](https://forum.developer.roku.com/t/external-control-app-id-help/1975)) |
-| Disney+, Max, Paramount+, Peacock, Apple TV, Plex, Spotify, Twitch, YouTube TV | in `bridge/apps.py` (`ROKU`) | none | **Ids unverified**: from channel store addresses and community lists, none confirmed from a page that was read. Used only if your Roku lists them |
+| Disney+, Max, Paramount+, Peacock, Apple TV, Plex, Spotify, Twitch, YouTube TV | in `bridge/apps.py` (`ROKU`) | none | **Ids from channel store addresses and community lists**, to check on your Roku. Used only if your Roku lists them |
 | Stan, Binge, 9Now, 7plus, ABC iview, SBS On Demand, 10play, Kayo, Foxtel | not found | none | **No id found anywhere**, so found by name. Community posts say Stan and 9Now are on Australian Rokus, 7plus is mixed, and ABC iview, SBS On Demand and 10play are not in some Australian channel stores. Binge, Kayo and Foxtel were not found |
 
 Roku's own page on deep linking ([developer.roku.com](https://developer.roku.com/docs/developer-program/discovery/implementing-deep-linking.md))
@@ -276,7 +290,7 @@ The channel draws a couch-tv Studio design itself, natively, over the home. A de
 
 - **From the bridge.** `design` in `config.json` ([CONFIG.md](CONFIG.md), Design) reaches the Roku with the rest of `/api/config` and shows at once.
 - **By code.** Press **\*** on the remote, or OK on **Settings** at the end of the apps, then **Get a design by code**, and type the code from couch-tv Studio (it looks like ABCDE-FGHJK). The Roku asks the design store (`design_store` in `config.json`, else couch-tv Studio's own) and then asks **Use this design?** before anything changes. A yes is kept on the Roku, so the design is still there after a restart. The same menu has **Go back to the plain home** and, after that, **Show the design**.
-- **Changing a widget.** A Roku has no Hold OK menu, and the phone page cannot reach the design kept on it: change the widget in couch-tv Studio and send the design again (the phone page's Widgets section says so).
+- **Changing a widget.** A Roku has no Hold OK menu, and the phone page does not reach the design kept on it: change the widget in couch-tv Studio and send the design again (the phone page's Widgets section says so).
 
 Every design goes through the same check as on the other TVs: unknown parts are dropped, numbers are kept in range, colours are `#hex` only, words with a digit, an @ or a web address are not drawn, and the only pictures are a JPEG inside the design or one of couch-tv's own backgrounds.
 
@@ -289,20 +303,61 @@ What shows on a Roku:
 - **Widgets drawn in full:** clock, tall clock, glass clock, flip clock, analogue clock, word clock, date, month, countdown, weather, big temperature, moon, photo, art frame, Keep watching, Keep watching row, people, card, quote, welcome, note, and the app widgets (app, dock, app grid, folder, games), whose tiles the remote reaches with the arrows and opens with OK. A smart stack shows its first widget.
 - **Every other widget,** and smart home objects and sections, show as a tidy card in the design's place and colours with the widget's name on it (for example "Air conditioning" or "News"), because a Roku has no way to reach Home Assistant, the news feeds or the timers.
 
+## Link this TV to your account
+
+A Roku links itself to a Couch TV account from the TV, with no computer, no bridge and no Couch TV Setup (the same
+sign in the Samsung, LG and Android TV paths use). In the channel press **\*** (or OK on **Settings** at the end of the
+apps) and choose **Link this TV to your account**:
+
+1. The TV shows a short code, big, and the page to open: `couchtv.joshuaseage.com/link-setup`. (A Roku channel cannot
+   draw a QR code, so there is none: type the address on your phone, or open it from any computer.)
+2. On the phone, sign in to Couch TV Studio, type the code, check the page names this TV, and press **Yes, link it**.
+3. The TV says **Linked** a few seconds later. Press OK.
+
+What you get:
+
+- **Send to my TV** in Couch TV Studio goes straight to this Roku, with no code. The channel looks for a send when it
+  opens and every half hour after, or when you choose **Get a design from your account** in the same Settings. A design
+  that arrives always asks first: with no design on the Roku it asks **Use this design?**, and with one it asks to
+  replace it. **Keep mine** leaves the design on the Roku as it was.
+- **Your people** from the account show on the people switch when there is no bridge (with a bridge the bridge's people win).
+  Your town, the guest Wi-Fi and your room names are kept on the Roku too, but this channel has nothing that draws
+  them: the Wi-Fi and Rooms widgets still show as cards, and the weather still comes from the bridge.
+- Your account's TVs page shows the Roku as linked, as a Roku. If the website already had a Roku that was only named
+  there (never set up), the Roku takes that row instead of adding a second one.
+- **Unlink this TV from your account** (same Settings, after a question) stops it at the Roku and in the account, and
+  the people and town go from the Roku. Linking again finds the same TV. The design on the Roku stays.
+
+The link is a password for this Roku. It is kept in the channel's own registry section, sent only to Couch TV Studio
+over https in an `Authorization` header, and never printed, shown, put in an address, a design or a share, or given to
+the bridge. Nothing is sent from the Roku except while this screen is open and, once linked, the send check.
+
+How it works: `roku/channel/components/AccountLib.brs` (every answer read and checked) and `AccountLink.brs` (the screen,
+the registry, the requests), Couch TV Studio's device sign in (`POST /v1/setup/device`, `/device/poll`, `/tv`, `/done`,
+`/end`, then `/inbox` and `/leave`). A channel's web request carries no `Origin` header, which Studio treats as a
+program (as Couch TV Setup is), so it needs no change on the site. The Roku says it is a "Roku OS" TV, with its maker and
+model name from `roDeviceInfo`.
+
+**Not tried on a real Roku.** It was built from Roku's documentation and run in the BrightScript simulator
+(`tests/test_roku_account.py`: every answer, the whole flow, Unlink, and that the link is never printed or put in an
+address), with the requests caught, not sent. To check on a real Roku: the screen and code size on a TV, that the
+code is accepted from a phone, `roDeviceInfo` maker and model names (a TCL Roku TV may say TCL or Roku), the registry
+across a restart, and the Back key (it should close the screen, not leave the channel).
+
 ## Limits to know
 
-- Roku's Home button and home row are Roku's. couch-tv cannot hide Roku's ads or tiles. Leaving
+- Roku's Home button and home row are Roku's. Roku's ads and tiles stay Roku's. Leaving
   couch-tv with the Home button is expected.
 - One sideloaded channel at a time, and Developer Mode has to stay on. Whether a factory reset, a software update or a
   long power cut removes it was not checked.
 - Developer Mode can be used by anyone on your network who knows the developer password, so make it one
   you do not use anywhere else.
-- A channel cannot read the Roku's app list itself, so the dock comes from the bridge (`/api/roku/apps`),
+- A channel does not read the Roku's app list itself, so the dock comes from the bridge (`/api/roku/apps`),
   or, with the bridge off, from the list `--apps-from` put in the zip, or the Roku's own ECP at
   `127.0.0.1:8060`. **Roku OS 16 blocks a channel's own ECP** (403, even on Permissive), so on Roku OS 16
   with no bridge the dock comes from the `--apps-from` snapshot and does not follow newly installed apps
   until you rebuild. The bridge does not have this limit.
-- The glass clock is a tinted number, not a picture seen through the digits: a Roku cannot cut a photo to
+- The glass clock is a tinted number, not a picture seen through the digits: a Roku draws a photo as a whole, not cut to
   the shape of text. The effect of the scenery overlapping the digits is kept.
 - No screenshots, no title or progress for what is playing, no profile picking, no pressing Play inside
   other apps.

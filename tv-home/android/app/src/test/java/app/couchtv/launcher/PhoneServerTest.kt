@@ -446,6 +446,62 @@ class PhoneServerTest {
         assertTrue(host.codes.last().contains("tv.phonePage('guest', \"Sam\")"))
     }
 
+    // ---- who watches: one checked change at a time, with no account
+
+    @Test fun peopleNeedTheToken() {
+        assertEquals(401, call("POST", "/api/people", "{\"op\":\"add\",\"name\":\"Sam\"}").status)
+        assertEquals(401, call("POST", "/api/people", "{\"op\":\"remove\",\"id\":\"sam\"}", token = "not-a-token").status)
+        assertTrue(host.codes.isEmpty())
+    }
+
+    @Test fun peopleChangesHandedToThePage() {
+        val t = paired()
+        host.answer = { JSONObject().put("ok", true).put("people", org.json.JSONArray().put(JSONObject().put("id", "sam").put("name", "Sam"))) }
+        val a = call("POST", "/api/people", "{\"op\":\"add\",\"name\":\"  Sam \"}", token = t)
+        assertEquals(a.body, 200, a.status)
+        assertEquals("Sam", a.json.getJSONArray("people").getJSONObject(0).getString("name"))
+        fun sent() = JSONObject(host.codes.last().removePrefix("window.tv && tv.phonePage ? tv.phonePage('people', ").removeSuffix(") : null"))
+        assertEquals("Sam", sent().getString("name"))
+        assertEquals(200, call("POST", "/api/people", "{\"op\":\"rename\",\"id\":\"sam\",\"name\":\"Sam B\"}", token = t).status)
+        assertEquals("sam", sent().getString("id"))
+        assertEquals(200, call("POST", "/api/people", "{\"op\":\"move\",\"id\":\"sam\",\"by\":-1}", token = t).status)
+        assertEquals(-1, sent().getInt("by"))
+        assertEquals(200, call("POST", "/api/people", "{\"op\":\"remove\",\"id\":\"sam\"}", token = t).status)
+        assertEquals(setOf("op", "id"), sent().keys().asSequence().toSet())
+    }
+
+    @Test fun peopleNameStaysAString() {
+        val t = paired()
+        host.answer = { JSONObject().put("ok", true).put("people", org.json.JSONArray()) }
+        // quotes, a closing script and a line separator arrive as one JSON string, never as code
+        assertEquals(200, call("POST", "/api/people", JSONObject().put("op", "add").put("name", "a\"');alert(1)//\u2028</script>\n").toString(), token = t).status)
+        val code = host.codes.last()
+        assertFalse(code.contains('\u2028'))
+        assertFalse(code.contains('\n'))
+        val sent = JSONObject(code.removePrefix("window.tv && tv.phonePage ? tv.phonePage('people', ").removeSuffix(") : null"))
+        assertEquals("a\"');alert(1)// </script>", sent.getString("name"))
+    }
+
+    @Test fun peopleChangesChecked() {
+        val t = paired()
+        for (b in listOf("{}", "{\"people\":[]}", "{\"op\":\"replace\",\"people\":[]}", "{\"op\":\"add\"}", "{\"op\":\"add\",\"name\":\"   \"}",
+            "{\"op\":\"add\",\"name\":7}", "{\"op\":\"add\",\"name\":\"Sam\",\"kid\":true}", "{\"op\":\"rename\",\"name\":\"Sam\"}",
+            "{\"op\":\"remove\",\"id\":\"\"}", "{\"op\":\"remove\",\"id\":[\"a\"]}", "{\"op\":\"move\",\"id\":\"a\",\"by\":5}",
+            "{\"op\":\"move\",\"id\":\"a\",\"by\":\"1\"}", "{\"op\":\"add\",\"name\":\"" + "x".repeat(201) + "\"}")) {
+            assertEquals(b, 400, call("POST", "/api/people", b, token = t).status)
+        }
+        assertTrue(host.codes.isEmpty())   // the home page was never asked
+    }
+
+    @Test fun peopleRefusedByThePageOrNoPage() {
+        val t = paired()
+        assertEquals(503, call("POST", "/api/people", "{\"op\":\"add\",\"name\":\"Sam\"}", token = t).status)
+        host.answer = { JSONObject().put("ok", false).put("error", "Keep at least one person. You can rename them instead.") }
+        val a = call("POST", "/api/people", "{\"op\":\"remove\",\"id\":\"sam\"}", token = t)
+        assertEquals(400, a.status)
+        assertEquals("Keep at least one person. You can rename them instead.", a.json.getString("error"))
+    }
+
     // ---- photos
 
     @Test fun photoAddedShownAndRemoved() {
@@ -543,5 +599,26 @@ class PhoneServerTest {
         assertFalse(PhoneServer.PORT in HaServer.PORTS)
         assertFalse(PhoneServer.PORT + 1 in HaServer.PORTS)
         assertEquals(8, HaServer.PORTS.count())
+    }
+
+    @Test fun spoofedRemoteAddrHeaderCannotBypassPairingRateLimit() {
+        val pin = srv.auth.newPin()
+        for (i in 1..5) {
+            val c = URL("http://127.0.0.1:$port/api/pair").openConnection() as HttpURLConnection
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Remote-Addr", "203.0.113.$i")
+            val wrong = "%06d".format((pin.toInt() + i) % 1_000_000)
+            c.outputStream.use { it.write("""{"pin":"$wrong"}""".toByteArray()) }
+            assertEquals(401, c.responseCode)
+        }
+        val c6 = URL("http://127.0.0.1:$port/api/pair").openConnection() as HttpURLConnection
+        c6.requestMethod = "POST"
+        c6.doOutput = true
+        c6.setRequestProperty("Content-Type", "application/json")
+        c6.setRequestProperty("Remote-Addr", "203.0.113.99")
+        c6.outputStream.use { it.write("""{"pin":"000000"}""".toByteArray()) }
+        assertEquals(429, c6.responseCode)
     }
 }

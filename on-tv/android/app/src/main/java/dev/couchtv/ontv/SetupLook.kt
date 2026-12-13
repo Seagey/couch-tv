@@ -78,8 +78,8 @@ class SetupLook(val c: Context) {
      * little; the ring's room is kept around it always, so nothing moves when focus comes or goes.
      * surface: the colour behind it (the ring's gap).
      */
-    fun pill(t: String, kind: Kind = Kind.INK, small: Boolean = false, surface: Int = PAPER, on: () -> Unit = {}) = TextView(c).apply {
-        text = t; typeface = semiFace; sizeDp(if (small) 15f else 18f); gravity = Gravity.CENTER; maxLines = 1
+    fun pill(t: String, kind: Kind = Kind.INK, small: Boolean = false, surface: Int = PAPER, couch: Boolean = false, on: () -> Unit = {}) = TextView(c).apply {
+        text = t; typeface = semiFace; if (couch) setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f) else sizeDp(if (small) 15f else 18f); gravity = Gravity.CENTER; maxLines = 1
         setTextColor(if (kind == Kind.INK) Color.WHITE else if (kind == Kind.LINK) INK_2 else INK)
         if (kind == Kind.LINK) paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
         val ring = px(4); val gap = px(4)
@@ -99,26 +99,37 @@ class SetupLook(val c: Context) {
             if (kind == Kind.LINK) setTextColor(if (has) INK else INK_2)
         }
         paint(false)
-        val h = if (small) 40 else 56
-        val padX = if (kind == Kind.LINK) 14 else if (small) 18 else 30
+        val h = if (couch) 64 else if (small) 40 else 56
+        val padX = if (kind == Kind.LINK) 14 else if (couch) 36 else if (small) 18 else 30
         setPadding(px(padX) + ring + gap, 0, px(padX) + ring + gap, 0)
         minHeight = px(h) + 2 * (ring + gap); minimumHeight = minHeight
         isFocusable = true; isClickable = true
         setOnClickListener { on() }
         setOnFocusChangeListener { v, has ->
             paint(has)
-            v.animate().scaleX(if (has) 1.06f else 1f).scaleY(if (has) 1.06f else 1f).setDuration(140).start()
+            v.animate().scaleX(if (has) (if (couch) 1.08f else 1.06f) else 1f).scaleY(if (has) (if (couch) 1.08f else 1.06f) else 1f).setDuration(140).start()
         }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     /** The rounded paper card in the middle of a screen. */
-    fun card(width: Int = 640, padH: Int = 52, padV: Int = 44) = LinearLayout(c).apply {
+    fun card(width: Int = 640, padH: Int = 52, padV: Int = 44, capToScreen: Boolean = false) = (if (capToScreen) CappedColumn(c, c.resources.displayMetrics.heightPixels - px(96)) else LinearLayout(c)).apply {
         orientation = LinearLayout.VERTICAL
         background = round(PAPER, 36f); clipChildren = false; clipToPadding = false
         elevation = px(14).toFloat()
         setPadding(px(padH), px(padV), px(padH), px(padV + 2))
         layoutParams = FrameLayout.LayoutParams(px(width), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+    }
+
+    /**
+     * A column never taller than [maxH] (the screen less the mark above and a margin below): a card whose words and buttons
+     * are more than fit is cut to the screen, and a weighted ScrollView inside it gives way, so what is under it keeps its height.
+     */
+    class CappedColumn(c: Context, private val maxH: Int) : LinearLayout(c) {
+        override fun onMeasure(w: Int, h: Int) {
+            super.onMeasure(w, h)
+            if (measuredHeight > maxH) super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.EXACTLY))
+        }
     }
 
     /** The row of big buttons under a card's words (the pills bring their own focus room, so a small gap). */

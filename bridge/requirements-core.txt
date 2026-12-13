@@ -1,0 +1,3 @@
+# Core bridge dependencies (enough on its own for Samsung, LG, Roku, VIDAA, Vizio, Philips, TiVo, Vega)
+aiohttp==3.14.5
+tzdata; sys_platform == "win32"

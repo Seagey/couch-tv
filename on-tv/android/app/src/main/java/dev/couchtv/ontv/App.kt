@@ -36,9 +36,11 @@ class App : Application() {
         instance = this
         // after "Make Home open Couch TV" put the watch APK on over this one: switch its watch on and check it (HomeKey)
         HomeKey.resume(this)
+        WakeReturn.publishSwitchOn(this)   // the computer reads whether to open Couch TV at switch on
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityResumed(a: Activity) { resumed++ }
-            override fun onActivityPaused(a: Activity) { resumed-- }
+            // WakeReturn: where Couch TV was when the TV went off, and the self check (a home or setup screen opening by hand)
+            override fun onActivityResumed(a: Activity) { resumed++; if (a is HomeActivity || a is SetupActivity) WakeReturn.oursResumed(a) }
+            override fun onActivityPaused(a: Activity) { resumed--; if (a is HomeActivity || a is SetupActivity) WakeReturn.oursPaused(a) }
             override fun onActivityCreated(a: Activity, b: Bundle?) {}
             override fun onActivityStarted(a: Activity) {}
             override fun onActivityStopped(a: Activity) {}
@@ -79,7 +81,7 @@ class App : Application() {
 
         fun openHome() {
             val c = instance
-            main.post { runCatching { c.startActivity(Intent(c, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            main.post { runCatching { c.startActivity(Intent(c, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(WakeRules.EXTRA_OWN_OPEN, true)) } }
         }
 
         fun setSleep(ends: Long?) {
@@ -114,8 +116,12 @@ class App : Application() {
         fun homeEnabled(c: Context) = c.packageManager.getComponentEnabledSetting(ComponentName(c, "${c.packageName}.HomeAlias")) ==
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
-        fun setHomeEnabled(c: Context, on: Boolean) = c.packageManager.setComponentEnabledSetting(ComponentName(c, "${c.packageName}.HomeAlias"),
-            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+        fun setHomeEnabled(c: Context, on: Boolean) {
+            if (on) runCatching { SelfRepair.clearDeclined(c) }   // asked for again: the watch is wanted again
+            c.packageManager.setComponentEnabledSetting(ComponentName(c, "${c.packageName}.HomeAlias"),
+                if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            runCatching { WakeReturn.publishSwitchOn(c) }   // who holds the home may have changed
+        }
     }
 }
 
@@ -147,8 +153,12 @@ class BridgeService : Service() {
         wifiLock = runCatching { wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "couchtv").apply { acquire() } }.getOrNull()
         multicast = runCatching { wm.createMulticastLock("couchtv-mdns").apply { setReferenceCounted(false); acquire() } }.getOrNull()
         startServer()
-        // Xiaomi: PatchWall opened itself whenever the screen came on (FireHome.onScreenOn checks the switch).
-        if (FireHome.isXiaomi) runCatching { registerReceiver(screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON)) }
+        // Every Android TV: Couch TV comes back when the TV is switched on if it was in front when the TV went off (WakeReturn).
+        // Xiaomi with PatchWall's place on also opens at screen on (FireHome.onScreenOn checks the switch).
+        runCatching { registerReceiver(screenOn, android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SHUTDOWN)
+            addAction(Intent.ACTION_DREAMING_STARTED); addAction(Intent.ACTION_DREAMING_STOPPED) }) }
+        SelfRepair.schedule(this)
         HisenseAllow.start(this)
         Now.start()
         Thread {
@@ -168,7 +178,7 @@ class BridgeService : Service() {
         if (Store.bool("stock_home_reenabled") || !Adb.connected) return
         runCatching {
             val off = Adb.shell("pm list packages -d", 10_000).lines().map { it.removePrefix("package:").trim() }
-            for (p in listOf("com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.google.android.tungsten.setupwraith")) {
+            for (p in listOf("com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.google.android.leanbacklauncher", "com.google.android.tungsten.setupwraith")) {
                 if (p in off) {
                     Adb.shell("pm enable $p", 10_000)
                     Log.w("couchtv", "switched $p back on (couch-tv 0.10 and older had switched it off)")
@@ -206,11 +216,18 @@ class BridgeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int { runCatching { foreground() }; startServer(); return START_STICKY }
 
     private val screenOn = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { FireHome.onScreenOn() }
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_SCREEN_ON -> { FireHome.onScreenOn(); WakeReturn.onWake(c, false) }
+                Intent.ACTION_DREAMING_STARTED -> WakeReturn.dream(c, true)
+                Intent.ACTION_DREAMING_STOPPED -> WakeReturn.dream(c, false)
+                else -> WakeReturn.onScreenOff(c)
+            }
+        }
     }
 
     override fun onDestroy() {
-        if (FireHome.isXiaomi) runCatching { unregisterReceiver(screenOn) }
+        runCatching { unregisterReceiver(screenOn) }
         server?.stop(); server = null
         runCatching { wifiLock?.release() }; runCatching { multicast?.release() }
         super.onDestroy()
@@ -271,6 +288,7 @@ object HisenseAllow {
             val mine = list.filter { it == me || it == "${c.packageName}/.WatchService" }
             if (mine.isEmpty()) return
             val others = list - mine.toSet()
+            WatchService.ownChange()   // the unbind this causes is ours, not the person turning the watch off (N2)
             android.provider.Settings.Secure.putString(cr, key, (others + "${c.packageName}/.Off").joinToString(":"))
             later.postDelayed({
                 runCatching {
@@ -281,6 +299,9 @@ object HisenseAllow {
             }, 1_500)
         }.onFailure { Log.w("couchtv", "hisense rebind watch: ${it.message}") }
     }
+
+    /** The self check's call: keep the allow list right, on a Hisense only. */
+    fun maintain(c: Context) { if (isHisense && PlayRules.changesTvRules(BuildConfig.FLAVOR)) write(c) }
 
     fun write(c: Context) {
         Thread {
@@ -307,6 +328,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         App.startService(c)
         // Xiaomi with "Couch TV in PatchWall's place": after a restart too (the screen-on receiver is not running yet then).
-        if (i.action == Intent.ACTION_BOOT_COMPLETED) FireHome.onScreenOn()
+        if (i.action == Intent.ACTION_BOOT_COMPLETED) { FireHome.onScreenOn(); WakeReturn.onWake(c, true) }
+        SelfRepair.schedule(c)
     }
 }

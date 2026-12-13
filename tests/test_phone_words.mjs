@@ -89,4 +89,16 @@ for (const [en, row] of Object.entries(table)) {
 }
 ok(wrongLines.length === 0, "every line in every language, no dashes, no markup, sentence case, same gaps: " + wrongLines.slice(0, 6).join(" | "));
 
+// strings the page code itself passes to w('...'), shows with textContent = '...' or hands to showPairing('...'): each is a key in the table
+// (a renamed English line whose call site was missed shows English in every language), and none says can't, cannot or not possible
+const unq = (t) => t.replace(/\\'/g, "'");
+for (const f of ["on-tv/web/shim.js", "on-tv/web/setup.html"]) {
+  const code = read(f), found = new Set(), viaW = new Set();
+  for (const re of [/\bw\('((?:[^'\\]|\\.)*)'\)/g, /textContent = '((?:[^'\\]|\\.)*)'/g, /showPairing\('((?:[^'\\]|\\.)*)'\)/g]) for (const m of code.matchAll(re)) { found.add(unq(m[1])); if (re.source.startsWith("\\bw") || f.endsWith("shim.js")) viaW.add(unq(m[1])); }
+  const absent = [...viaW].filter((t) => /[A-Za-z]{3}/.test(t) && !WORDS[t] && !KEEP.test(t) && !/^[a-z-]+$/.test(t) && !/\{[^}]*;/.test(t));
+  ok(absent.length === 0, f + ": every string the code passes is in the table: " + absent.slice(0, 5).join(" | "));
+  const banned = [...found].filter((t) => /can't|can\u2019t|cannot|not possible|not supported|will not/i.test(t));
+  ok(banned.length === 0, f + ": plain words, no can't or cannot: " + banned.slice(0, 3).join(" | "));
+}
+
 console.log("phone words: " + n + " checks passed");

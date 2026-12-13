@@ -7,6 +7,7 @@ so nothing here looks for or talks to a TV. Prints "PORT <n>" once it listens on
 """
 import os
 import sys
+from unittest import mock
 
 DATA, KEY = sys.argv[1], sys.argv[2]
 os.environ["COUCH_DATA"] = DATA
@@ -18,6 +19,10 @@ import store  # noqa: E402
 
 config.PAIRING_KEY = KEY
 store.DATA = DATA
+# The computer's own address, as the bridge reads it, is a fixed documentation address here: the test must not depend on the machine it
+# runs on having a network (a sandbox or a CI box with none answered "not on a network yet" and no QR showed).
+_patch = mock.patch.object(server, "lan_ipv4", lambda: "192.0.2.7")
+_patch.start()
 
 
 async def h_quiet(request):

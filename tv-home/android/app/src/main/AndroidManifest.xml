@@ -44,6 +44,8 @@
 
     <!-- See every app that has a TV launcher entry, so the fallback grid and app tiles can list them. -->
     <queries>
+        <!-- The other Couch TV app, so only the one that holds the home opens at power on (WakeReturn.ownsWake). -->
+        <package android:name="dev.couchtv.ontv" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -61,6 +63,9 @@
         <package android:name="com.audible.application.firetv" />
         <package android:name="com.google.android.apps.tv.launcherx" />
         <package android:name="com.google.android.tvlauncher" />
+        <package android:name="com.google.android.leanbacklauncher" />
+        <!-- NetTV's launcher (Genius Systems, SEI Robotics NETTV, #397). -->
+        <package android:name="np.com.geniussystems.android.atv.launcher" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
@@ -76,6 +81,9 @@
         <intent><action android:name="com.android.tv.action.VIEW_INPUTS" /></intent>
         <intent><action android:name="com.google.android.tv.action.VIEW_INPUTS" /></intent>
         <intent><action android:name="android.media.tv.action.SETUP_INPUTS" /></intent>
+        <!-- CVTE TVs: their input player, on the last used input (#320). -->
+        <intent><action android:name="com.cvte.intent.ACTION_TIF_PLAYER" /></intent>
+        <package android:name="com.cvte.tiflauncher" />
         <!-- Web links (custom cards with a url): Android 11+ hides browser packages otherwise. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -124,6 +132,11 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- The Fix it card lists a Settings screen only where this TV has it (WakeReturn.means). -->
+        <intent><action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION" /></intent>
+        <intent><action android:name="android.settings.USAGE_ACCESS_SETTINGS" /></intent>
+        <intent><action android:name="android.settings.ACCESSIBILITY_SETTINGS" /></intent>
+        <intent><action android:name="android.settings.SETTINGS" /></intent>
     </queries>
 
     <!-- The app's name in the TV's app list and to the TV's voice assistant ("Hey Google, open Couch TV"):
@@ -135,6 +148,7 @@
         android:banner="@drawable/banner"
         android:theme="@style/Home"
         android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="false">
@@ -241,6 +255,11 @@
         </service>
         <!-- About every 15 minutes, even after the TV killed the app: switches the Home button
              watch back on if it is listed as on but not running (WatchRepair.kt). -->
+        <!-- The "Fix it" card after couch-tv did not open when the TV was switched on (WakeReturn.kt). -->
+        <activity
+            android:name=".FixItActivity"
+            android:exported="false"
+            android:excludeFromRecents="true" />
         <service
             android:name=".WatchRepair"
             android:exported="false"

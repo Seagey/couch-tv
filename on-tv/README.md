@@ -24,6 +24,7 @@ home button unless you switch that on.
 | Play a show by name | yes | yes | Same JustWatch lookup and deep-link table as the bridge, no key needed. |
 | Keep watching | yes | partial, with ADB | Built on this TV: shows started from the phone, and shows an app says it is playing for a minute or more. No imported history, no progress bar. See "Keep watching and people". |
 | Sleep timer | yes | yes, with ADB | Pause, then off. |
+| Quit app and Restart app (hold OK on an app) | yes | yes, with ADB | Shown only while the app's own link to the TV is connected: `POST /api/quit-app` and `POST /api/restart-app` force stop the app over it. Couch TV, the TV's own home and the store are never closed ([#308](https://github.com/Seagey/couch-tv/issues/308)). |
 | Screenshot (`/api/screenshot`) | yes | yes, with ADB | |
 | Picks and taste profile | yes | no | Needs "ask". |
 | Ask (AI assistant) | yes (computer's Claude Code) | **off by default** | Optional: your own API key on the setup page, for Claude, OpenAI, Gemini and others, or a model at home. See below. |
@@ -103,7 +104,7 @@ it can switch wireless debugging back on after a restart, the way Shizuku does).
    or Couch Original. Later opens show **Couch TV is ready** with Open the home and **Settings**.
    Settings is a list and a panel: **Edit your home** (a QR to the phone page, where widgets, the town,
    calendars and photos are set), **Phone remote** (pictures of the phone remote's two pages, the pairing QR
-   and code, New code, Forget phones, and, only on a TV where the phone cannot press keys yet, **Set it up**:
+   and code, New code, Forget phones, and, only on a TV where the phone's key link is not connected, **Set it up**:
    three screens to Developer options, the debugging switch and Connect, with Wireless debugging pairing on
    Android 13 and newer), **Undo Couch TV** (the TV's own home back on Home, the Home button watch off, then
    Android's own Uninstall question for Couch TV) and **Help** (a QR to couchtv.joshuaseage.com/help).
@@ -188,8 +189,8 @@ and nothing is installed.
 
 **Use as home screen** waits a moment after switching the home on before asking Android (a first press
 showed a black screen on that TCL), and if the question is cancelled it switches the home off again.
-**When it does not ask (the release after 0.13.9).** On a TV with Google's Android TV Home (`com.google.android.tvlauncher`,
-plain Android TV, not Google TV) the press changes nothing until Couch TV can press keys on the TV. On a TCL on
+**When it does not ask (the release after 0.13.9).** On a TV with Google's Android TV Home (`com.google.android.tvlauncher`, or the older Leanback launcher
+`com.google.android.leanbacklauncher` on Android TV 7 and 8; plain Android TV, not Google TV) the press changes nothing until Couch TV can press keys on the TV. On a TCL on
 Android TV 11 installed from Downloader with no computer (23 Nov 2026), switching the home on put Google's home in
 front, and Android only lets the app bring its setup screen back from behind with "draw over apps", which it gets
 over its own key link; so the person was left on Google's home with no question. Now the setup screen stays in front
@@ -215,9 +216,9 @@ Step by step on a Fire TV Stick, with the things that will save you time: [docs/
 Works on Fire TV sticks, Cubes and TVs that run **Fire OS** (6 on Android 7.1, 7 on Android 9, 8 on
 Android 11). Fire OS 6 (Fire TV Stick 4K 1st gen and older sticks) needs a release newer than 0.3,
 and network debugging on port 5555, because wireless pairing starts at Android 11. It does
-**not** work on the newer sticks that run **Vega OS**, which cannot sideload apps at all.
+**not** work on the newer sticks that run **Vega OS**, which take no APKs: apps go on with Amazon's Vega tools ([docs/FIRE-VEGA.md](../docs/FIRE-VEGA.md)).
 
-Amazon's launcher cannot be switched off, and the Home key starts it by name, so no setting can
+Amazon's launcher stays on, and the Home key starts it by name, so no setting can
 hand the Home key to another app. Instead, with **Use as home screen** on, Couch TV notices
 Amazon's home coming on screen and puts its own home back on top. It does nothing on any other
 kind of TV. Two things to know:
@@ -247,7 +248,7 @@ On a Fire TV the quick buttons also gain **Input** (the TV's own HDMI picker).
 
 **Current Fire OS (6.7.1.1, 7.6.6.9, 8.1.0.3 and newer) blocks apps on the TV from using the
 TV's own ADB** (Amazon's fix for CVE-2024-27350, 2024, which it backported to Fire OS 6). So on an up
-to date Fire TV, the key link cannot work, and Settings, Phone remote says so (no Set it up button there). The phone remote's keys, typing, power off and "what's
+to date Fire TV, the key link is off, and Settings, Phone remote says so (no Set it up button there). The phone remote's keys, typing, power off and "what's
 playing" do not work there; opening apps, playing a show by name, volume on the TV's own speaker
 and the sleep timer still do. ADB from another computer is not blocked, so for the full phone
 remote on a Fire TV use option B (the bridge), or Amazon's own Fire TV phone app for the keys.
@@ -263,7 +264,11 @@ adb shell pm grant dev.couchtv.ontv android.permission.READ_TV_LISTINGS
 Only apps that keep Watch Next rows show (Nuvio does, on a Fire TV Stick 4K 2nd gen); the rows are
 the same for everyone at the TV (never on a kids profile). `skip_watch_next` and `watch_next_per_app` (POST /api/settings,
 the same names and limits as docs/CONFIG.md) hide an app or cap its cards. A TV whose app has ever
-connected its own ADB keeps Keep watching exactly as before.
+connected its own ADB keeps Keep watching exactly as before, unless `watch_next_with_adb` is true
+(POST /api/settings, off by default, [issue #392](https://github.com/Seagey/couch-tv/issues/392)): then the
+rows are listed too and merged with couch-tv's own history, newer wins, one card per show. Rows from
+the apps history leaves out (YouTube, Spotify, Twitch, Moonlight) stay out there too. The cards'
+pictures come through the app, so they also show with a Couch TV Studio design on.
 Reported in [issue #12](https://github.com/Seagey/couch-tv/issues/12) (Fire TV Stick, Fire OS 7.7.1.7)
 and [issue #50](https://github.com/Seagey/couch-tv/issues/50) (an Insignia Fire TV Edition on Fire OS 6.7.1.1,
 where Option C works as a home screen with the usage access grant).
@@ -342,7 +347,9 @@ Nothing is switched off: PatchWall stays installed and on. The same Mi key on an
   that app's row in Android's "Continue watching" (Watch Next), which Netflix and Prime keep up to
   date, usually as you leave the show, and names the play from it, for the person picked when it
   played. The app gives itself the permission to read those rows over its own ADB when it
-  connects. An app that says nothing and keeps no such row still cannot land there.
+  connects. An app that says nothing and keeps no such row still cannot land there: Hulu on a
+  TCL Google TV (Android 11) is one, playing with no title and writing no Watch Next rows (#332).
+  A show started from the phone still lands there.
 
 Each card opens exactly the show it shows. One card per show (the latest episode), newest first,
 **up to 10**: the row slides along as you move right. A show drops off after **30 days** with no
@@ -369,7 +376,7 @@ who watched it. It fills again as you watch.
 
 ## Power on
 
-The TV cannot wake itself: in standby the app is not running. Use the TV's own remote, HDMI-CEC
+The TV wakes from its own remote, HDMI-CEC or a computer: in standby the app is not running. Use the TV's own remote, HDMI-CEC
 from another device, or Wake-on-LAN from anything that stays on (a phone shortcut, a router, a
 Raspberry Pi running the computer bridge). On some TVs `POST /api/power {"state":"on"}` works for
 a minute or so after "off", while the TV is still in light standby.
@@ -407,12 +414,12 @@ out every computer, so reconnect yours afterwards).
 | "App not installed" | An older Couch TV signed differently is on the TV (uninstall it first), the download was cut short (download it again), there is too little space (keep 100 MB free), or Play Protect blocked it: in Google Play, your profile, Play Protect, switch off "Scan apps with Play Protect" while you install, then switch it back on (thanks prabakaran-offc, #138). |
 | "Allow debugging?" never appears | Network debugging is off, or the TV suppresses the question (seen on an Android 14 Google TV). Use wireless debugging pairing instead. |
 | Worked, then stopped after a restart | Port 5555 is often switched off by a restart. Pair wireless debugging once: the app then turns it back on and finds the new port after every restart. |
-| Wireless debugging will not switch on | The TV is on Ethernet. Android only allows it on Wi-Fi. |
+| Wireless debugging does not switch on | The TV is on Ethernet. Android only allows it on Wi-Fi. |
 | The phone page does not load | Phone and TV must be on the same network. The address changes if the router gives the TV a new one; reserve it in the router. iPhone asks for Local Network access once. On an Android 17 phone, Chrome showing `ERR_TOO_MANY_RETRIES` means Chrome needs Settings, Apps, Chrome, Permissions, Nearby devices, Allow. |
 | Apps do not open from the phone | Android blocked an app start from the background. Connect ADB once: the app then has the permission it needs. |
 | Home button still goes to Google's home | See "Use it as the home screen". |
 | Server not answering after a TV update | Open Couch TV once; it also starts at boot. |
-| Keep watching stays empty | Connect ADB (the TV reads what is playing through it), then watch a show for a minute. Apps that do not say what is playing, YouTube and music never land there. See "Keep watching and people". On a current Fire TV, where Connect ADB cannot work, grant READ_TV_LISTINGS instead (Fire TV (Fire OS), above). |
+| Keep watching stays empty | Connect ADB (the TV reads what is playing through it), then watch a show for a minute. Apps that do not say what is playing, YouTube and music never land there. See "Keep watching and people". On a current Fire TV, where Connect ADB is not available, grant READ_TV_LISTINGS instead (Fire TV (Fire OS), above). |
 | App icons look soft on a big TV | Update the app: icons are now drawn at 256 px from the sharpest icon each app ships. Older versions drew them at the TV's own density, often 96 px. |
 
 ## How it works

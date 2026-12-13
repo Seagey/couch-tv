@@ -48,6 +48,18 @@
   .entry label:first-child { margin-top: 0; }
   .links { display: flex; flex-wrap: wrap; gap: 8px; } .links .btn { margin-top: 8px; }
   .names { color: var(--ink); }
+  /* People on the no computer page: a name to change, then Up, Down and Remove */
+  button[hidden] { display: none; }
+  .who { list-style: none; padding: 0; margin: 12px 0 0; }
+  .who li { border-top: 1px solid var(--line); padding: 10px 0; margin: 0; color: var(--ink); }
+  .who form, .add-who { display: flex; gap: 8px; align-items: center; }
+  .who input, .add-who input { flex: 1; min-width: 0; }
+  .who button, .add-who button { margin: 0; flex: none; }
+  .who input[readonly] { background: transparent; border-color: transparent; padding-inline-start: 0; font-weight: 600; }
+  .who-acts { display: flex; gap: 8px; margin-top: 8px; }
+  .who-acts button { min-height: 44px; padding: 8px 14px; }
+  .who-acts .danger { margin-inline-start: auto; }
+  .who-from { font-size: 14px; margin: 4px 0 0; }
   :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
   .pick:focus-within { outline: 3px solid var(--amber); outline-offset: 2px; }
   #photos.over { border-color: var(--amber); background: #1f1b12; }
@@ -124,6 +136,8 @@
   .step output { flex: 1; text-align: center; font-size: 20px; font-weight: 700; }
   .steps { margin: 8px 0; padding-left: 22px; } .steps li { color: var(--ink); margin: 6px 0; }
   .note { font-size: 14px; color: var(--dim); background: #1b1810; border: 1px solid #3a3220; border-radius: 10px; padding: 8px 10px; margin-top: 10px; }
+  .credit { font-size: 12px; line-height: 1.4; color: var(--dim); margin: 8px 0 0; }
+  .credit a { color: inherit; text-decoration: underline; }
   .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px; margin-top: 8px; }
   .gapp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; margin: 0; min-height: 0; color: var(--ink); font-size: 12px; font-weight: 500; touch-action: none; }
   .gapp .ic { width: 64px; height: 64px; border-radius: 14px; overflow: hidden; background: #2a2a31; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; color: #fff; }
@@ -186,6 +200,7 @@
     <div class="places" id="town-list" role="list"></div>
     <div class="msg" id="town-msg" role="status"></div>
     <p>Only the town name you type goes to Open-Meteo, the free weather service the TV already uses. The TV keeps the town, never a street.</p>
+    <p class="credit"><a href="https://www.geonames.org/" target="_blank" rel="noopener">Location data based on GeoNames</a><br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Place search by Open-Meteo.com</a></p>
   </section>
 
   <section class="card" id="people">
@@ -196,6 +211,18 @@
       <a class="btn go" href="/#sheet=people">Change people</a>
       <a class="btn" href="/#sheet=arrange">Arrange apps</a>
       <a class="btn" href="/#sheet=kids">Kids mode</a>
+    </div>
+    <!-- the Couch TV home app with no computer: there is no phone remote, so people are changed right here -->
+    <div id="people-edit" style="display:none">
+      <p id="people-none" style="display:none">No one yet.</p>
+      <ul class="who" id="people-list"></ul>
+      <form id="people-add" autocomplete="off">
+        <label for="people-new">Add a person</label>
+        <div class="add-who"><input id="people-new" maxlength="40" placeholder="Name" enterkeyhint="done"><button class="go" id="people-add-go" type="submit">Add</button></div>
+      </form>
+      <p class="who-from" id="people-full" style="display:none">Twelve people is the most.</p>
+      <p class="who-from" id="people-account" style="display:none">People from your Couch TV account are changed there, under Your home. They come back with the next design you send to this TV.</p>
+      <div class="msg" id="people-msg" role="status"></div>
     </div>
   </section>
 
@@ -425,6 +452,8 @@
 </div>
 <!-- the Matter card's words in the TV's language (tv-home/web/matter-words.js) -->
 <script src="/tv/matter-words.js"></script>
+<!-- Scan the QR code: reads a photo of the Matter QR code (jsqr.js, Apache 2.0, is loaded only when a photo is read) -->
+<script src="/tv/matter-scan.js"></script>
 <script>
   var $ = function (id) { return document.getElementById(id); };
   // words shown in the page: escaped, so "Fish & chips" stays "Fish & chips"
@@ -447,7 +476,9 @@
   function say(id, text) { $(id).textContent = text || ''; }
   var SETTINGS = null;
 
-  // ---------------- town: the same Open-Meteo place search the TV's Home settings, Location uses ----------------
+  // the credits shown next to every town search (GeoNames is CC BY 4.0, Open-Meteo asks for a credit)
+  var TOWN_CREDIT = '<p class="credit"><a href="https://www.geonames.org/" target="_blank" rel="noopener">Location data based on GeoNames</a><br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Place search by Open-Meteo.com</a></p>';
+  // ---------------- town: the same Open-Meteo place search the TV's widget place setting (placeRows) uses ----------------
   function placeLabel(pl) { return pl ? [pl.name, pl.area].filter(Boolean).join(', ') : ''; }
   function placeArea(r) {
     var out = [];
@@ -492,14 +523,91 @@
     $('town-now').textContent = pl && pl.name ? placeLabel(pl) : (s.weather && s.weather.place) || 'Not set yet';
   }
 
-  // ---------------- people: shown here, changed in the phone remote's People sheet ----------------
+  // ---------------- people: shown here, changed in the phone remote's People sheet; with no computer there
+  // is no phone remote, so they are changed here (MODE "launcher", PhoneServer.kt /api/people) ----------------
   function showPeople() {
     var list = (SETTINGS && SETTINGS.people) || [];
     $('people-now').textContent = list.length ? list.map(function (p) { return p.name; }).join(', ') : 'No one yet.';
     $('kids-who').innerHTML = list.map(function (p) {
       return '<option value="' + String(p.id).replace(/[^A-Za-z0-9_-]/g, '') + '">' + esc(p.name) + '</option>';
     }).join('');
+    if (MODE === 'launcher') drawPeople(list);
   }
+  var WHO = [], WHO_DRAWN = '', whoBusy = false;
+  function drawPeople(list) {
+    var now = JSON.stringify(list);
+    if (now === WHO_DRAWN) return;   // never redrawn under someone typing when nothing changed
+    // a name half typed in another row is kept through a redraw
+    var typed = {};
+    Array.prototype.forEach.call($('people-list').querySelectorAll('li'), function (li) {
+      var p = WHO[+li.getAttribute('data-i')], v = li.querySelector('input').value;
+      if (p && v !== p.name) typed[p.id] = { was: p.name, v: v };
+    });
+    WHO = list; WHO_DRAWN = now;
+    var account = false;
+    $('people-list').innerHTML = list.map(function (p, i) {
+      if (p.account) account = true;
+      var acts = '';
+      if (list.length > 1) acts += '<button type="button" class="quiet" data-do="up"' + (i ? '' : ' disabled') + '>Up</button>' +
+        '<button type="button" class="quiet" data-do="down"' + (i < list.length - 1 ? '' : ' disabled') + '>Down</button>';
+      if (list.length > 1 && !p.account && !p.kids_mode) acts += '<button type="button" class="danger" data-do="remove">Remove</button>';
+      return '<li data-i="' + i + '"><form class="who-name"><input value="' + esc(p.name) + '" maxlength="40" aria-label="Name" autocomplete="off" enterkeyhint="done"' + (p.account ? ' readonly' : '') + '>' +
+        (p.account ? '' : '<button class="go" type="submit" hidden>Save</button>') + '</form>' +
+        (p.account ? '<p class="who-from">From your Couch TV account</p>' : p.kids_mode ? '<p class="who-from">Kids mode</p>' : '') +
+        (acts ? '<div class="who-acts">' + acts + '</div>' : '') + '</li>';
+    }).join('');
+    Array.prototype.forEach.call($('people-list').querySelectorAll('li'), function (li) {
+      var p = list[+li.getAttribute('data-i')], d = typed[p.id];
+      if (d && !p.account && d.was === p.name) { li.querySelector('input').value = d.v; li.querySelector('button[type="submit"]').hidden = false; }
+    });
+    $('people-none').style.display = list.length ? 'none' : '';
+    $('people-account').style.display = account ? '' : 'none';
+    $('people-add').style.display = list.length < 12 ? '' : 'none';
+    $('people-full').style.display = list.length < 12 ? 'none' : '';
+  }
+  // One change, then the list as the TV has it now. A refusal says why and reads the list again.
+  function peopleSend(change, okText) {
+    if (whoBusy) return Promise.resolve(false);
+    whoBusy = true;
+    say('people-msg', 'Saving…');
+    return api('POST', '/api/people', change).then(function (j) {
+      SETTINGS.people = j.people || []; showPeople(); say('people-msg', okText);
+      return true;
+    }).catch(function (e) {
+      say('people-msg', e.message);
+      $('people-msg').scrollIntoView({ block: 'nearest' });   // a refusal for a name higher up is still seen
+      return api('GET', '/api/settings').then(function (j) { SETTINGS = j; showPeople(); }, function () {}).then(function () { return false; });
+    }).then(function (done) { whoBusy = false; return done; });
+  }
+  function whoOf(el) { var li = el.closest('li[data-i]'); return li ? WHO[+li.getAttribute('data-i')] : null; }
+  $('people-list').addEventListener('input', function (e) {
+    var p = whoOf(e.target), b = e.target.form && e.target.form.querySelector('button[type="submit"]');
+    if (p && b) b.hidden = e.target.value.trim() === p.name;
+  });
+  $('people-list').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var p = whoOf(e.target); if (!p || p.account) return;
+    var input = e.target.querySelector('input'), name = input.value.replace(/\s+/g, ' ').trim();
+    if (name === p.name) { input.value = p.name; e.target.querySelector('button').hidden = true; return; }
+    input.blur();
+    peopleSend({ op: 'rename', id: p.id, name: name }, 'Saved.');
+  });
+  $('people-list').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-do]'); if (!b) return;
+    var p = whoOf(b); if (!p) return;
+    var what = b.getAttribute('data-do');
+    if (what === 'remove') {
+      var q = 'Take ' + p.name + ' off this TV?', P = window.PhoneWords;
+      if (!confirm((P && P.words(q)) || q)) return;
+      peopleSend({ op: 'remove', id: p.id }, 'Removed.');
+    } else peopleSend({ op: 'move', id: p.id, by: what === 'up' ? -1 : 1 }, 'Saved.');
+  });
+  $('people-add').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('people-new').value.replace(/\s+/g, ' ').trim();
+    if (!name) { say('people-msg', 'Type a name first.'); $('people-new').focus(); return; }
+    peopleSend({ op: 'add', name: name }, 'Added.').then(function (done) { if (done) $('people-new').value = ''; });
+  });
 
   // ---------------- photos: sent to the TV, which makes them screen size (Photos.kt) ----------------
   var MAX_PHOTOS = 50;
@@ -767,7 +875,7 @@
       return '<p>' + esc(s.label) + ': <span class="now">' + esc(s.words) + '</span></p>' +
         '<label for="' + id + '">Search for ' + (s.coast ? 'a beach, or the town by it' : 'a town or suburb') + '</label><input id="' + id + '" type="search" autocomplete="off" enterkeyhint="search" data-wq="1"' + data + ' placeholder="Type at least 2 letters">' +
         '<div class="places" data-wl="' + esc(w.key) + '" role="list"></div>' + back +
-        '<p>Only the name you type goes to Open-Meteo, the free weather service the TV already uses. The TV keeps the place, never a street.</p>';
+        '<p>Only the name you type goes to Open-Meteo, the free weather service the TV already uses. The TV keeps the place, never a street.</p>' + TOWN_CREDIT;
     }
     // a device (an aircon room, a camera, the switches) picks from what the TV already shows from Home
     // Assistant, handed over with the setting; with nothing there yet, where to set it up
@@ -1086,7 +1194,7 @@
       return '<div class="q">' + esc(s.label) + '</div><div class="step"><button type="button" class="quiet" data-step="-1"' + d + ' aria-label="Less">−</button><output data-out="' + i + '">' + esc(String(v)) + '</output><button type="button" class="quiet" data-step="1"' + d + ' aria-label="More">+</button></div>' + help;
     }
     if (s.type === 'place') {
-      return '<div class="q"><label for="gs-' + i + '">' + esc(s.label) + '</label></div><p class="help">' + esc(s.words || '') + '</p><input id="gs-' + i + '" type="search" autocomplete="off" enterkeyhint="search" data-wq="1"' + d + ' placeholder="Type at least 2 letters"><div class="places" data-wl="' + i + '" role="list"></div>';
+      return '<div class="q"><label for="gs-' + i + '">' + esc(s.label) + '</label></div><p class="help">' + esc(s.words || '') + '</p><input id="gs-' + i + '" type="search" autocomplete="off" enterkeyhint="search" data-wq="1"' + d + ' placeholder="Type at least 2 letters"><div class="places" data-wl="' + i + '" role="list"></div>' + TOWN_CREDIT;
     }
     if (s.type === 'zone') {
       var zones = []; try { zones = Intl.supportedValuesOf('timeZone'); } catch (e) { zones = []; }
@@ -1228,7 +1336,7 @@
     if (need === 'town') {
       var pl = s.settings && s.settings.place;
       return '<div class="q">Town (all weather widgets)</div><p class="help">' + esc(pl && pl.name ? gw('Now: {town}', { town: placeLabel(pl) }) : 'Not set yet.') + '</p>' +
-        '<input id="g-town" type="search" autocomplete="off" enterkeyhint="search" placeholder="Type at least 2 letters" aria-label="Search for your town or suburb"><div class="places" id="g-places" role="list"></div>';
+        '<input id="g-town" type="search" autocomplete="off" enterkeyhint="search" placeholder="Type at least 2 letters" aria-label="Search for your town or suburb"><div class="places" id="g-places" role="list"></div>' + TOWN_CREDIT;
     }
     if (need === 'photos') {
       var n = photoList().length;
@@ -1430,7 +1538,7 @@
     $('home-note').textContent = !on ? 'The TV keeps its own home until you choose. Everything else on this page works either way.'
       : held || (h.fire_tv && h.watch) ? 'Press Home on the TV remote to check.'
       : h.fire_tv ? 'On a Fire TV, Keep Couch TV on Home brings it back. It is in the Home button version of Couch TV: switch on Couch TV home watch in the TV\'s Settings, Accessibility.'
-      : 'Press Home on the TV remote. If the TV asks which app to use, pick Couch TV with the TV remote, then Always (or Set as default). The TV asks that itself; a phone cannot answer it.';
+      : 'Press Home on the TV remote. If the TV asks which app to use, pick Couch TV with the TV remote, then Always (or Set as default). The TV asks that itself, so answer it with the TV remote.';
     $('home-on').style.display = on ? 'none' : '';
     $('home-off').style.display = on && MODE !== 'launcher' ? '' : 'none';
   }
@@ -1584,22 +1692,22 @@
         .catch(function (e) { say('matter-msg', mtErr(e)); });   // a name that would hide it: the reason opens_house
     }
   };
-  // a photo of a QR code, read on this phone where the browser can (Chrome on Android); the code is
-  // only put in the box, nothing is sent until Add
-  if ('BarcodeDetector' in window) {
-    $('matter-scan').style.display = '';
-    $('matter-photo').onchange = function () {
-      var f = this.files && this.files[0];
-      if (!f) return;
-      say('matter-msg', mw('reading'));
-      createImageBitmap(f).then(function (img) { return new window.BarcodeDetector({ formats: ['qr_code'] }).detect(img); }).then(function (found) {
-        var t = (found || []).map(function (x) { return x.rawValue; }).filter(function (v) { return /^MT:/.test(v); })[0];
-        if (t) { $('matter-code').value = t; say('matter-msg', mw('got')); }
-        else say('matter-msg', mw('no_qr'));
-      }).catch(function () { say('matter-msg', mw('bad_photo')); });
-      this.value = '';
-    };
-  }
+  // Scan the QR code: a photo of the Matter QR code, read on this phone (tv-home/web/matter-scan.js: the
+  // browser's own reader where it has one, else jsQR). This page is plain http, so there is no live camera;
+  // a file input with capture opens the camera app instead, on iPhone and Android. The code is only put in
+  // the box, nothing is sent until Add.
+  $('matter-scan').style.display = '';
+  $('matter-photo').onchange = function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    say('matter-msg', mw('reading'));
+    var S = window.CouchMatterScan;
+    (S ? S.read(f) : Promise.resolve({ ok: false, error: 'bad_photo' })).then(function (r) {
+      if (r.ok) { $('matter-code').value = r.code; say('matter-msg', mw('got')); }
+      else say('matter-msg', mw(r.error));
+    }, function () { say('matter-msg', mw('bad_photo')); });
+    this.value = '';
+  };
 
   // ---------------- this TV ----------------
   function showAdb(a) {
@@ -1607,12 +1715,12 @@
     if (a.connected) { s.className = 'status ok'; s.textContent = 'The phone can press keys.'; }
     else if (a.state === 'waiting_for_allow' || a.state === 'connecting') { s.className = 'status'; s.textContent = 'On the TV\'s "Allow USB debugging?", tick Always allow, then Down, Left, press Allow.'; }
     else if (a.unanswered) { s.className = 'status bad'; s.textContent = 'No answer. If the TV never asked "Allow USB debugging?", restart it and retry.'; }
-    else { s.className = 'status bad'; s.textContent = 'The phone can\'t press keys yet.' + (a.error ? ' ' + a.error : ''); }
+    else { s.className = 'status bad'; s.textContent = 'One more step lets the phone press keys.' + (a.error ? ' ' + a.error : ''); }
   }
   // Who serves this page. The on-TV app (no mode): everything. A home computer ("bridge", for a Samsung,
   // LG, Roku or any TV it runs): the TV's own name, Ask AI, the TV's keys, updates and phones are set up on
   // that computer, so they are left out. The Couch TV home app with no computer ("launcher"): there is no
-  // phone remote, so people are changed on the TV.
+  // phone remote, so people are added and changed on this page, with no account (drawPeople).
   var MODE = 'on-tv';
   var NO_ATHOME = false;
   function applyMode(m, home) {
@@ -1644,8 +1752,10 @@
       $('photos-where').textContent = 'They go straight from this phone to your home computer, which makes them screen size and keeps them for the TV.';
     } else {
       $('to-remote').style.display = 'none';
-      $('people-how').textContent = 'Add, rename, remove and reorder people on the TV: Home settings, People. Each person gets their own Keep watching.';
+      $('people-how').textContent = 'Add, rename, remove and reorder who watches this TV. No account needed. One person: no switcher on the TV. Two: a switch. Three or more: a round icon with a list.';
       $('people-links').style.display = 'none';
+      $('people-now').style.display = 'none';
+      $('people-edit').style.display = '';
       $('home-off').style.display = 'none';
       $('tv').style.display = 'none';
     }
@@ -1669,7 +1779,7 @@
         $('pw-on').checked = !!j.patchwall_replace;
         $('pw-state').textContent = j.watch ? '' : j.watch_apk
           ? 'Keep Couch TV on Home is off: switch on Couch TV home watch in the TV\'s Settings, Accessibility.'
-          : 'This version of Couch TV can\'t keep the Home button: Google Play Protect blocks that part in apps put on from a phone. To get it, put the Home button version (couch-tv-ontv-watch.apk) on from a computer (the steps are on the help page: couchtv.joshuaseage.com/help/home-button), then switch on Couch TV home watch in the TV\'s Settings, Accessibility.';
+          : 'This version of Couch TV keeps the Home button only when it is put on from a computer: Google Play Protect blocks that part in apps put on from a phone. To get it, put the Home button version (couch-tv-ontv-watch.apk) on from a computer (the steps are on the help page: couchtv.joshuaseage.com/help/home-button), then switch on Couch TV home watch in the TV\'s Settings, Accessibility.';
       }
       showAsk(j.ask);
       showPhones(j);
@@ -1828,9 +1938,9 @@
   // Couch TV version: the same update as the TV's Home settings, Updates (Update.kt). With the TV's own
   // ADB connected, Update to installs it; otherwise the steps, and the help page for them.
   var UPD_ERR = {
-    net: "Can't reach GitHub. Check the TV's Wi-Fi and try again.",
+    net: "Couch TV is not reaching GitHub. Check the TV's Wi-Fi and try again.",
     bad: 'The download did not check out, so nothing was installed.',
-    other_key: 'This copy of Couch TV was built on another computer, so it cannot take this update.',
+    other_key: 'This copy of Couch TV was built on another computer, so this update needs the computer steps.',
     space: 'Not installed: the TV is short of space. Free some space on the TV, then try again.',
     adb: 'Couch TV lost its connection to this TV, so nothing was installed. Try again, or use the steps below.',
     failed: 'Android did not install the update. Nothing changed.'

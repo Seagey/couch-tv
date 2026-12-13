@@ -17,6 +17,8 @@ import custom_cards
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+_log = logging.getLogger("config")
+_smart_idle_told = set()   # (field, value) clamps already logged
 
 
 def _load_dotenv():
@@ -234,19 +236,55 @@ def _hhmm(value, default):
 
 
 def _smart_idle(raw):
-    """Normalize home.smart_idle settings; 0 minutes disables that trigger."""
+    """Normalize home.smart_idle settings; 0 minutes disables that trigger. Logs when values are clamped."""
     d = raw if isinstance(raw, dict) else {}
     qh = d.get("quiet_hours") if isinstance(d.get("quiet_hours"), dict) else {}
+
+    orig_home_idle = d.get("home_idle_minutes")
+    orig_paused_idle = d.get("paused_idle_minutes")
+    orig_qh_idle = qh.get("idle_minutes")
+
+    home_idle = _int_choice(orig_home_idle, 15, (0, 5, 10, 15, 30, 60))
+    paused_idle = _int_choice(orig_paused_idle, 30, (0, 10, 15, 20, 30, 45, 60))
+    qh_idle = _int_choice(orig_qh_idle, 15, (5, 10, 15, 20, 30))
+
+    def _once(key, orig):
+        # _smart_idle runs on every paused media update, so each clamp is logged once per value
+        tag = (key, repr(orig))
+        if tag in _smart_idle_told:
+            return False
+        _smart_idle_told.add(tag)
+        return True
+
+    if orig_home_idle is not None and orig_home_idle != home_idle and _once("home", orig_home_idle):
+        _log.warning(
+            "smart_idle: home_idle_minutes clamped from %s to %s (allowed: 0, 5, 10, 15, 30, 60)",
+            orig_home_idle,
+            home_idle,
+        )
+    if orig_paused_idle is not None and orig_paused_idle != paused_idle and _once("paused", orig_paused_idle):
+        _log.warning(
+            "smart_idle: paused_idle_minutes clamped from %s to %s (allowed: 0, 10, 15, 20, 30, 45, 60)",
+            orig_paused_idle,
+            paused_idle,
+        )
+    if orig_qh_idle is not None and orig_qh_idle != qh_idle and _once("quiet", orig_qh_idle):
+        _log.warning(
+            "smart_idle: quiet_hours.idle_minutes clamped from %s to %s (allowed: 5, 10, 15, 20, 30)",
+            orig_qh_idle,
+            qh_idle,
+        )
+
     return {
         "enabled": bool(d.get("enabled", False)),
-        "home_idle_minutes": _int_choice(d.get("home_idle_minutes"), 15, (0, 5, 10, 15, 30, 60)),
+        "home_idle_minutes": home_idle,
         "home_action": d.get("home_action") if d.get("home_action") in SMART_IDLE_ACTIONS else "ambient_clock",
-        "paused_idle_minutes": _int_choice(d.get("paused_idle_minutes"), 30, (0, 10, 15, 20, 30, 45, 60)),
+        "paused_idle_minutes": paused_idle,
         "quiet_hours": {
             "enabled": bool(qh.get("enabled", False)),
             "start": _hhmm(qh.get("start"), "23:00"),
             "end": _hhmm(qh.get("end"), "06:00"),
-            "idle_minutes": _int_choice(qh.get("idle_minutes"), 15, (5, 10, 15, 20, 30)),
+            "idle_minutes": qh_idle,
         },
     }
 
@@ -299,7 +337,6 @@ LOOKS = ("night", "classic", "oled", "loop")
 LOOP_DIR = os.path.join(ROOT, "tv-home", "web", "loop")
 LOOP_VARIANTS = ("dawn", "day", "dusk", "night")
 LOOP_SCREEN = (1920, 1080)   # the home's design pixels, which loop.json's fg rectangle is in
-_log = logging.getLogger("config")
 _loop_json_told = set()      # the loop.json files (path, size, time) already logged as ignored
 
 
@@ -406,7 +443,7 @@ def loop_version(folder, variants):
 # g24: icon packs. home.icon_set (or Home settings, Look, Icon style) draws the home's own tiles (Settings,
 # More apps, Inputs, Screens) from couch-tv's icon sets (tv-home/web/icon-sets.js STYLES); "builtin" is
 # the usual drawing. Your own app icons are tv-home/tools/app-icons.sh (since 0.13, docs/TV-HOME.md).
-ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful")
+ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful", "mac")   # builtin and mac are drawn by app.js
 
 
 def _home(h):
@@ -429,6 +466,8 @@ def _home(h):
     }
     if h.get("icon_set") in ICON_SETS:
         out["icon_set"] = h["icon_set"]
+    if h.get("gear_menu") in ("short", "full"):   # the gear menu: only Home settings and TV settings, or the full one
+        out["gear_menu"] = h["gear_menu"]
     idle_photo_seconds = h.get("idle_photo_seconds")
     if type(idle_photo_seconds) is int and idle_photo_seconds in (0, 5, 10, 15, 30, 60):
         out["idle_photo_seconds"] = idle_photo_seconds
@@ -463,6 +502,8 @@ def _home(h):
     # the Mac-style dock: the focused app and its neighbours grow in a wave, its name in a bubble
     if h.get("dock") in ("mac", "classic"):
         out["dock"] = h["dock"]
+    if h.get("dock_glass") in ("liquid", "frosted"):   # the Mac dock in liquid glass
+        out["dock_glass"] = h["dock_glass"]
     # lighter home for a slow box (#58): no blur, no soft shadows, a still photo, smaller pictures
     if isinstance(h.get("lighter"), bool):
         out["lighter"] = h["lighter"]
@@ -488,6 +529,8 @@ def _home(h):
         out["glass_amount"] = h["glass_amount"]
     if h.get("clock_style") in ("frosted", "liquid"):
         out["clock_style"] = h["clock_style"]
+    if h.get("digits") in ("latin", "arab"):
+        out["digits"] = h["digits"]
     # temperature unit for the weather: c or f (#56). Home settings on the TV win over it.
     if h.get("wx_unit") in ("c", "f"):
         out["wx_unit"] = h["wx_unit"]
@@ -537,7 +580,8 @@ def _home(h):
     # false: the clips never pause when the home sits idle, and the home never starts the screensaver
     if isinstance(h.get("scene_clips_idle"), bool):
         out["scene_clips_idle"] = h["scene_clips_idle"]
-    if isinstance(h.get("ambient_weather"), bool):
+    # true: rain, snow and fog follow the real weather; "snow" or "rain": that effect shows all the time; false: off
+    if isinstance(h.get("ambient_weather"), bool) or h.get("ambient_weather") in ("snow", "rain"):
         out["ambient_weather"] = h["ambient_weather"]
     if isinstance(h.get("ambient_sun_grade"), bool):
         out["ambient_sun_grade"] = h["ambient_sun_grade"]
@@ -546,6 +590,9 @@ def _home(h):
         out["shabbat"] = h["shabbat"]
     if isinstance(h.get("shabbat_look"), bool):
         out["shabbat_look"] = h["shabbat_look"]
+    # seasonal Christmas theme (Home settings, Look): off unless switched on
+    if isinstance(h.get("christmas_look"), bool):
+        out["christmas_look"] = h["christmas_look"]
     if h.get("nav_sound") in ("system", "soft", "off"):
         out["nav_sound"] = h["nav_sound"]
     # where the remote starts on Home: people (default, as before), keep_watching or apps (#211)
@@ -583,6 +630,8 @@ def _home(h):
     if src:
         out["custom_cards"] = src[1] if src[0] == "url" else True
     out["watch_next_per_app"] = _int(h.get("watch_next_per_app"), 5, 1, 20)
+    # with a bridge, this TV's Watch Next rows join Keep watching too (#404, tv-home/web/keep-merge.js); off unless set
+    out["watch_next_with_bridge"] = h.get("watch_next_with_bridge") is True
     # the Loop look's files on this computer (read only: the bridge builds it, config.json cannot set it)
     out["loop"] = loop_files(LOOP_DIR)
     out["smart_idle"] = _smart_idle(h.get("smart_idle"))
@@ -725,6 +774,28 @@ def _design(d):
 DESIGN = _design(CONFIG.get("design"))
 
 
+def _tv_designs(v):
+    """A design for one TV only: "tv_designs": {"<tv id>": <design object> or "<path to a design json>"}. Without one a TV
+    gets the top level `design` (or none), so the other TVs of a house are not touched by it."""
+    out = {}
+    for tid, d in (v.items() if isinstance(v, dict) else []):
+        if isinstance(d, str):
+            try:
+                with open(os.path.expanduser(d)) as f:
+                    d = json.load(f)
+                d = d.get("design") if isinstance(d.get("design"), dict) else d
+            except (OSError, ValueError, AttributeError):
+                print("config: tv_designs: %s could not be read, left out" % tid)
+                continue
+        c = _design(d)
+        if c:
+            out[str(tid)] = c
+    return out
+
+
+TV_DESIGNS = _tv_designs(CONFIG.get("tv_designs"))
+
+
 def _design_store(u):
     """couch-tv Studio's design store (docs/CONFIG.md, "Design"): the one server the TV may ask for a
     design by code. https only (plain http only to this computer, for development); no path."""
@@ -819,8 +890,40 @@ def _claude_present():
     return bool((given and os.path.exists(given)) or shutil.which("claude") or os.path.exists("/opt/homebrew/bin/claude"))
 
 
+def ha_location(env=None):
+    """(api root, token) of the Home Assistant the Ask uses, or None. As a Home Assistant app:
+    the supervisor's, whatever the smart home section says. Otherwise the smart home section's url and
+    HOME_ASSISTANT_TOKEN (or its token), unless that section has "enabled": false."""
+    env = os.environ if env is None else env
+    if env.get("SUPERVISOR_TOKEN"):
+        return "http://supervisor/core/api", env["SUPERVISOR_TOKEN"]
+    import smarthome
+    sec = CONFIG.get("home_assistant") if isinstance(CONFIG.get("home_assistant"), dict) else {}
+    if sec.get("enabled", True) is False:   # the household switched the section off: Ask leaves it too
+        return None
+    base = smarthome.clean_base(sec.get("url"))
+    token = str(sec.get("token") or env.get("HOME_ASSISTANT_TOKEN") or "").strip()
+    return (base + "/api", token) if base and token else None
+
+
+def _ask_engine(ask, env):
+    # Like bridge.pairing_key: config.json wins, the environment fills in when it is not set.
+    engine = str(ask.get("engine") or env.get("ASK_ENGINE") or "").strip()
+    agent = str(ask.get("agent_id") or env.get("ASK_AGENT_ID") or "").strip()
+    return ("home_assistant" if engine == "home_assistant" else "claude_cli"), agent
+
+
+def _ask_enabled(ask, engine, agent, env=None):
+    if isinstance(ask.get("enabled"), bool):
+        return ask["enabled"]
+    if engine == "home_assistant":
+        return bool(agent and ha_location(env))
+    return _claude_present()
+
+
 _ask = CONFIG.get("ask") if isinstance(CONFIG.get("ask"), dict) else {}
-ASK_ENABLED = bool(_ask["enabled"]) if isinstance(_ask.get("enabled"), bool) else _claude_present()
+ASK_ENGINE, ASK_AGENT_ID = _ask_engine(_ask, os.environ)
+ASK_ENABLED = _ask_enabled(_ask, ASK_ENGINE, ASK_AGENT_ID)
 
 
 # The Spotify card's skip step, in seconds: the one rule for config.json, Home settings (server.clean_settings)
@@ -898,7 +1001,7 @@ def save_tvs():
         f.write("\n")
 
 
-def public():
+def public(tv_id=None):
     """The parts the TV home and the phone remote are allowed to see."""
     import kids   # kids mode: the shelf and the PIN's hash (never the PIN) on each kids profile
     # home.loop is read afresh: make-loop.sh may have run since the bridge started
@@ -912,5 +1015,5 @@ def public():
             "default_tv": DEFAULT_TV, "ask": {"enabled": ASK_ENABLED}, "phone_remote": PHONE_REMOTE,
             "spotify": SPOTIFY,
             # only when config.json has one: without it the home is exactly as before
-            **({"design": DESIGN} if DESIGN else {}),
+            **({"design": TV_DESIGNS.get(tv_id) or DESIGN} if (TV_DESIGNS.get(tv_id) or DESIGN) else {}),
             **({"design_store": DESIGN_STORE} if DESIGN_STORE is not None else {})}

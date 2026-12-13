@@ -23,7 +23,7 @@ SHIPPED = [
     ROOT / "on-tv/android/app/src/main/AndroidManifest.xml",
     ROOT / "sync/android/app/src/main/AndroidManifest.xml",
 ]
-STUDIO = "https://tvdesigner.sites.underseage.studio"
+STUDIO = "https://couchtv.joshuaseage.com"
 
 
 def section(text, title):

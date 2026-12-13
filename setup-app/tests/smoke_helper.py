@@ -5,6 +5,7 @@ Used by the build workflow on each computer type, after smoke.py.
 
     python setup-app/tests/smoke_helper.py "<path to the app's program>"
 """
+import http.client
 import json
 import os
 import re
@@ -71,14 +72,21 @@ def main(program):
         assert state["items"], "the menu has no items"
         try:
             get(url + "api/act", key, {"id": "quit"})
-        except OSError:
-            pass   # Quit stops the menu page itself, so its answer may never arrive
-        p.wait(timeout=30)
-        try:
-            bridge_answers()
-            raise AssertionError("the bridge was still running after Quit")
-        except (OSError, urllib.error.URLError):
+        except (OSError, http.client.HTTPException):
+            # Quit stops the menu page itself, so its answer may never arrive, or may be cut off half way (http.client.IncompleteRead
+            # and RemoteDisconnected are not OSErrors; the Mac Intel runner hit IncompleteRead here)
             pass
+        p.wait(timeout=30)
+        # the bridge goes down with the helper: give it a few seconds to let go of its port, then it must be gone
+        end = time.time() + 15
+        while True:
+            try:
+                bridge_answers()
+            except (OSError, urllib.error.URLError, http.client.HTTPException):
+                break
+            if time.time() > end:
+                raise AssertionError("the bridge was still running after Quit")
+            time.sleep(0.5)
         print("helper smoke test ok")
         stopped = True
     finally:

@@ -84,6 +84,124 @@ class Setup(unittest.TestCase):
         self.assertEqual(e.exception.code, "home_refused")
         self.assertEqual(disables(tv), [])
 
+    def test_system_restart_during_install_is_retried_once(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        seen = []
+        r = steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 2)
+        self.assertTrue(tv.chosen.startswith("app.couchtv.launcher/"))
+        self.assertIn("installed", r["changed"])
+        self.assertTrue(r["front"])
+        self.assertEqual(tv.booting, 0)                    # it waited until the TV said it was ready
+
+    def test_system_restart_twice_keeps_the_home_refused_words(self):
+        tv = FakeTv("google")
+        tv.crashes = 2
+        seen = []
+        with self.assertRaises(TvError) as e:
+            steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "home_refused")
+        self.assertIn("did not take Couch TV as its home screen", str(e.exception))
+        self.assertEqual(seen.count("The TV restarted itself. Trying again."), 1)   # one retry, no more
+        self.assertEqual(disables(tv), [])
+
+    def test_restart_is_seen_without_a_marker_when_the_tv_says_it_is_not_ready(self):
+        tv = FakeTv("google")
+        tv.no_system_marker = True
+        tv.crashes = 1
+        steps.make_home(tv, APK)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 2)
+
+    def test_a_tv_that_stops_answering_is_lost_not_restarted(self):
+        tv = FakeTv("google")
+        tv.fail_on = "cmd package set-home-activity"       # the TV stops answering during the step
+        tv.silent = True
+        seen = []
+        with mock.patch.object(steps, "RESTART_PROBE_S", 0.2):
+            with self.assertRaises(TvError) as e:
+                steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "lost")
+        self.assertIn("not reaching your TV", str(e.exception))
+        self.assertNotIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
+
+    def test_restart_that_drops_the_connection_reconnects_and_retries(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        tv.drop_on_crash = True
+        seen = []
+        with mock.patch.object(steps, "RESTART_PROBE_S", 5):
+            steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 2)
+
+    def test_restart_with_the_port_gone_is_lost(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        tv.drop_on_crash = True
+        tv.port_gone = True
+        seen = []
+        with mock.patch.object(steps, "RESTART_PROBE_S", 0.2):
+            with self.assertRaises(TvError) as e:
+                steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "lost")
+        self.assertNotIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
+
+    def test_a_reopen_the_tv_turns_down_is_shown_as_it_is(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        tv.drop_on_crash = True
+        tv.refuse_reopen = True
+        seen = []
+        with mock.patch.object(steps, "RESTART_PROBE_S", 5):
+            with self.assertRaises(TvError) as e:
+                steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "not_allowed")
+        self.assertIn("Press Allow", str(e.exception))
+        self.assertEqual(len(tv.reopen_timeouts), 1)             # not tried again until the limit
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
+
+    def test_a_link_that_drops_between_the_boot_check_and_the_marker_read_is_not_an_answer(self):
+        tv = FakeTv("google")
+        marker = steps.system_marker(tv)
+        tv.system_pid += 1                                       # the system really restarted
+        tv.drop_after_boot_check = True
+        with mock.patch.object(steps, "RESTART_PROBE_S", 5):
+            self.assertTrue(steps.system_restarted(tv, marker))  # reopened, asked again, saw the new pid
+        self.assertEqual(len(tv.reopen_timeouts), 1)
+
+    def test_a_link_that_drops_and_never_comes_back_is_lost_not_unchanged(self):
+        tv = FakeTv("google")
+        marker = steps.system_marker(tv)
+        tv.drop_after_boot_check = True
+        tv.port_gone = True
+        with mock.patch.object(steps, "RESTART_PROBE_S", 0.2):
+            with self.assertRaises(TvError) as e:
+                steps.system_restarted(tv, marker)
+        self.assertEqual(e.exception.code, "lost")
+
+    def test_reopen_timeouts_are_short_and_inside_the_limit(self):
+        tv = FakeTv("google")
+        tv.crashes = 1
+        tv.drop_on_crash = True
+        with mock.patch.object(steps, "RESTART_PROBE_S", 5):
+            steps.make_home(tv, APK)
+        self.assertTrue(tv.reopen_timeouts)
+        self.assertTrue(all(1 <= t <= 10 for t in tv.reopen_timeouts))
+
+    def test_normal_refusal_is_not_retried(self):
+        tv = FakeTv("google")
+        tv.refuse_home = True
+        seen = []
+        with self.assertRaises(TvError) as e:
+            steps.make_home(tv, APK, progress=lambda f, msg=None: seen.append(msg))
+        self.assertEqual(e.exception.code, "home_refused")
+        self.assertNotIn("The TV restarted itself. Trying again.", seen)
+        self.assertEqual(sum(c.startswith("INSTALL") for c in tv.log), 1)
+
     def test_second_run_changes_nothing_new(self):
         tv = FakeTv("google")
         steps.make_home(tv, APK)
@@ -241,7 +359,7 @@ class OnTvIsHome(unittest.TestCase):
     def test_fire_plan_is_honest_about_the_home_entry(self):
         tv = self.stick()
         item = steps.plan(tv, steps.facts(tv))[0]
-        self.assertIn("Fire OS won't let a computer switch its home entry off", item)
+        self.assertIn("Fire OS keeps its home entry on", item)
         self.assertIn("without its watch it stays in the background", item)
         self.assertNotIn("switches its home and watch off", item)
 
@@ -326,7 +444,7 @@ class Remote(unittest.TestCase):
         tv.log.clear()
         r = steps.phone_remote(tv, "/x/couch-tv-ontv.apk", steps.facts(tv))
         self.assertIn("pm grant dev.couchtv.ontv android.permission.WRITE_SECURE_SETTINGS", tv.log)
-        self.assertNotIn("appops set dev.couchtv.ontv GET_USAGE_STATS allow", tv.log)
+        self.assertIn("appops set dev.couchtv.ontv GET_USAGE_STATS allow", tv.log)   # on every Android TV now, not Fire TV only
         self.assertEqual(tv.log[-1], "cmd package set-home-activity " + steps.HOME_ACT)
         self.assertEqual(r["address"], "http://192.0.2.10:5400")
         fire = FakeTv("fire")

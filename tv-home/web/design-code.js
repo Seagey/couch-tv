@@ -128,7 +128,7 @@
   // kids flag, a colour, a small photo), the town and the guest Wi-Fi. It is untrusted like the rest of the answer: read
   // here into a plain, checked copy or dropped. It is never part of the design, so no export or share of
   // the design can carry it. The store hands it over once (the first fetch of the code), so the TV keeps
-  // it: held here (HOME_KEY) until app.js applies it to Home settings, People and Location.
+  // it: held here (HOME_KEY) until app.js applies it to Home settings, People and the home's town.
   var HOME_KEY = "couchtv.home.pack", PHOTO_MAX = 56000;   // 40 KB of JPEG as base64, plus a little
   function num(v, lo, hi) { return typeof v === "number" && isFinite(v) && v >= lo && v <= hi; }
   function round2(v) { return Math.round(v * 100) / 100; }
@@ -542,7 +542,7 @@
   // does (app.js newPersonId), so a person who lost the mark on the way through a bridge is still known.
   function fromAccount(p) { return !!p && (p.src === "account" || (typeof p.id === "string" && p.id.indexOf("p_") === 0)); }
   // What the TV keeps after a pack, worked out without touching anything (app.js stores the answer).
-  // now: { people: the TV's list [{id, name, kid?, colour?, guest?, src?}], place: Home settings' Location
+  // now: { people: the TV's list [{id, name, kid?, colour?, guest?, src?}], place: the home's town
   // (or null), account: what the last pack left ({ rev, people: [{id, name, kids, colour, photo}], town })
   // or null }. Answers null when the pack is older than the one already applied, else { people, place,
   // account }: the account's people first, in its order, then the ones added on this TV; the account wins
@@ -636,6 +636,48 @@
   };
   function fail(k) { var e = new Error(MSG[k]); e.kind = k; return e; }
 
+  // Why a call to the store failed, in words. Every failure used to say "Check the TV is online", and a Sony
+  // Bravia on Android 7.0 that was online could never get a design (3 Dec 2026): Android 7.0 does not trust
+  // Let's Encrypt's root, so the secure connection failed (the apps now carry that root,
+  // network_security_config.xml). A page's fetch() gives no reason for a failed connection, so this says what
+  // can be known: the store's HTTP answer, the TV's clock (a wrong date fails every secure connection), a
+  // timeout, and Android 7.0. The error stays kind "offline" (tried again later), with why and the words.
+  var WHY = {
+    http: "The design server answered with an error (HTTP {status}). Try again in a few minutes.",
+    clock: "The TV's clock says {year}. A wrong date stops secure connections: set the date and time in the TV's settings, then try again.",
+    timeout: "The design server did not answer in 15 seconds. Check the TV's internet, then try again.",
+    // GitHub's download host is on Let's Encrypt too, so a Couch TV without the fix cannot update itself on Android 7.0
+    android7: "Could not connect securely to the design server. On Android 7.0 that needs a Couch TV newer than 0.13.24. Install it from a computer or a USB stick: older versions do not download updates on Android 7.0.",
+    connect: "Could not connect to the design server. Check the TV is online. If it is, check the TV's date and time: a wrong clock stops secure connections."
+  };
+  var CLOCK_FLOOR = 2026;   // this code was written in 2026: a TV clock before that is wrong
+  function androidSdk() {
+    try { var T = window.TVOS, p = T && T.tvProfile ? JSON.parse(String(T.tvProfile() || "")) : null; return p && whole(p.sdk, 1, 99) ? p.sdk : 0; } catch (e) { return 0; }
+  }
+  // the app is 0.13.24 or older (no Let's Encrypt roots of its own), or does not say: this page can be newer than the
+  // app it runs in (option B serves it from the computer)
+  function appBeforeRoots() {
+    var T = window.TVOS, m = null;
+    try { m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,4})/.exec(String(T && T.version ? T.version() || "" : "")); } catch (e) {}
+    if (!m) return true;
+    var a = [+m[1], +m[2], +m[3]], b = [0, 13, 24];
+    for (var i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i];
+    return true;
+  }
+  // make: fail or inboxFail; status: the HTTP status when the store answered, else 0; timedOut: our own 15 s limit stopped it
+  function netFail(make, status, timedOut, now) {
+    var y = new Date(typeof now === "number" ? now : Date.now()).getFullYear(), why, msg;
+    if (status) { why = "http"; msg = WHY.http.replace("{status}", String(status)); }
+    else if (y < CLOCK_FLOOR) { why = "clock"; msg = WHY.clock.replace("{year}", String(y)); }
+    else if (timedOut) { why = "timeout"; msg = WHY.timeout; }
+    else if (androidSdk() === 24 && appBeforeRoots()) { why = "android7"; msg = WHY.android7; }
+    else { why = "connect"; msg = WHY.connect; }
+    var e = make("offline");
+    e.message = msg; e.why = why;
+    if (status) e.status = status;
+    return e;
+  }
+
   // What the TV says about itself with a fetch (Try before you buy, 24 Nov 2026): only the Couch TV
   // version (its x.y.z part, so a beta "0.13.12-beta.1" says "0.13.12") and the total memory in whole MB
   // (64 to 65536, from the app's TVOS.memoryMb, ActivityManager.MemoryInfo.totalMem). Either may be
@@ -696,12 +738,14 @@
     return JSON.stringify(body);
   }
 
-  function get(typed) {
+  // homeOnly: a TV that just linked itself (account-link.js) takes the home pack that rides with its account's design
+  // code, and keeps the design it has: linking is not asking for a new design (a design sent later comes as usual)
+  function get(typed, homeOnly) {
     var code = readCode(typed), b = base();
     if (!code) return Promise.reject(fail("nocode"));
     if (!b || typeof fetch !== "function") return Promise.reject(fail("offline"));
-    var ctl = typeof AbortController === "function" ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, TIMEOUT);
+    var ctl = typeof AbortController === "function" ? new AbortController() : null, timedOut = false;
+    var timer = setTimeout(function () { timedOut = true; if (ctl) ctl.abort(); }, TIMEOUT);
     return fetch(b + "/v1/designs/fetch", {
       method: "POST", mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", redirect: "error",
       headers: { "content-type": "application/json" }, body: fetchBody(code), signal: ctl ? ctl.signal : undefined
@@ -710,14 +754,14 @@
       if (r.status === 404) throw fail("notfound");
       if (r.status === 429) throw fail("slow");
       if (r.status === 503) throw fail("paused");
-      if (!r.ok) throw fail("offline");
+      if (!r.ok) throw netFail(fail, r.status || 0, false);
       var len = Number(r.headers.get("content-length"));
       if (len > MAX) throw fail("bad");
       return r.text();
-    }, function () { clearTimeout(timer); throw fail("offline"); }).then(function (text) {
+    }, function () { clearTimeout(timer); throw netFail(fail, 0, timedOut); }).then(function (text) {
       var d = accept(text);
       if (!d) throw fail("bad");
-      arrived(d);
+      if (!homeOnly) arrived(d);
       // Your home comes only with a design that was good and kept: a bad design leaves no half a home
       var j = parse(text);
       holdHome(j ? readHome(j.home) : null);
@@ -748,9 +792,19 @@
       throw e;
     });
   }
-  // whether this TV holds a link to a Couch TV Studio account (the link itself never reaches the page)
-  function linked() { var T = window.TVOS; try { return !!(T && T.accountLinked && T.accountLinked()); } catch (e) { return false; } }
-  function unlink() { var T = window.TVOS; try { return !!(T && T.unlinkAccount && T.unlinkAccount()); } catch (e) { return false; } }
+  // whether this TV holds a link to a Couch TV Studio account (the link itself never reaches the page). A TV whose
+  // launcher keeps no link (Samsung, LG: no TVOS.accountLinked) links itself instead (account-link.js).
+  function webLink() { var W = window.CouchAccountLink; return W && W.can && W.can() ? W : null; }
+  function linked() {
+    var T = window.TVOS, W = webLink();
+    if (W) return W.linked();
+    try { return !!(T && T.accountLinked && T.accountLinked()); } catch (e) { return false; }
+  }
+  function unlink() {
+    var T = window.TVOS, W = webLink();
+    if (W) return W.unlink();
+    try { return !!(T && T.unlinkAccount && T.unlinkAccount()); } catch (e) { return false; }
+  }
   // ---- The account's TV inbox (DREAM-SETUP-BUILD.md, "TV inbox"): Send to Living room TV, no code ----
   // The app asks it (AccountLink.kt, the link stays in Kotlin) and hands the page only a state, one CTV1
   // code and its title. Read again here as untrusted. inboxDelay: seconds to the next look by itself (0: stop).
@@ -848,7 +902,9 @@
   function hostOf(u) { var m = /^(https:\/\/[a-z0-9.-]+(:\d{1,5})?)\//i.exec(String(u || "")); return m ? m[1].toLowerCase() : ""; }
   function lockImages(ownLinks, ownVideo) {
     if (!kept() || !document.head) return false;
-    var src = ["'self'", "data:", "blob:", "http://tvos.invalid", "https://images.justwatch.com", "https://i.scdn.co"];
+    // now playing art: Spotify's own (i.scdn.co), or the iTunes Search cover (isN-ssl.mzstatic.com) Music.lookup
+    // and the bridge give for other music (#402)
+    var src = ["'self'", "data:", "blob:", "http://tvos.invalid", "https://images.justwatch.com", "https://i.scdn.co", "https://*.mzstatic.com"];
     var b = base(); if (b) src.push(b);
     (ownLinks || []).forEach(function (u) { var h = hostOf(u); if (h && src.indexOf(h) < 0) src.push(h); });
     var media = mediaSources(ownVideo);
@@ -881,8 +937,8 @@
   function inboxCall(body) {
     var b = base();
     if (!b || typeof fetch !== "function") return Promise.reject(inboxFail("offline"));
-    var ctl = typeof AbortController === "function" ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, TIMEOUT);
+    var ctl = typeof AbortController === "function" ? new AbortController() : null, timedOut = false;
+    var timer = setTimeout(function () { timedOut = true; if (ctl) ctl.abort(); }, TIMEOUT);
     return fetch(b + "/api/inbox", {
       method: "POST", mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", redirect: "error",
       headers: { "content-type": "text/plain" }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined
@@ -890,9 +946,9 @@
       clearTimeout(timer);
       if (r.status === 404) throw inboxFail("gone");
       if (r.status === 503 || r.status === 429) throw inboxFail("busy");
-      if (!r.ok) throw inboxFail("offline");
+      if (!r.ok) throw netFail(inboxFail, r.status || 0, false);
       return r.text();
-    }, function () { clearTimeout(timer); throw inboxFail("offline"); }).then(function (t) {
+    }, function () { clearTimeout(timer); throw netFail(inboxFail, 0, timedOut); }).then(function (t) {
       var j = null;
       try { j = JSON.parse(t); } catch (e) {}
       if (!j || typeof j !== "object") throw inboxFail("offline");
@@ -918,7 +974,7 @@
     });
   }
 
-  window.CouchDesignCode = { base: base, readCode: readCode, checkCode: checkCode, get: get, kept: kept, forget: forget, accept: accept, lockImages: lockImages, mediaSources: mediaSources,
+  window.CouchDesignCode = { base: base, netFail: netFail, WHY: WHY, readCode: readCode, checkCode: checkCode, get: get, kept: kept, forget: forget, accept: accept, lockImages: lockImages, mediaSources: mediaSources,
     openInbox: openInbox, takeInbox: takeInbox, tvReport: tvReport, fromSetup: fromSetup, linked: linked, unlink: unlink,
     readInboxAnswer: readInboxAnswer, inboxDelay: inboxDelay, INBOX_WEEK: INBOX_WEEK, INBOX_AWAY: INBOX_AWAY, snapshot: snapshot, holdUndo: holdUndo, undoHeld: undoHeld, undoFresh: undoFresh, undoNew: undoNew, dropUndo: dropUndo,
     readHome: readHome, holdHome: holdHome, takeHome: takeHome, takeHeldKeys: takeHeldKeys, readInboxDrop: function (j) { return !!j && typeof j === "object" && j.drop_keys === true; }, mergeHome: mergeHome, stable: stable, planV2: planV2, placeOf: placeOf, detail: detail, planWidgets: planWidgets, fromAccount: fromAccount, photoOf: photoOf, wifiFromAccount: wifiFromAccount };

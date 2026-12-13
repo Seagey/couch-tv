@@ -163,8 +163,9 @@ const HA = {
   r = await draw({ id: "e1", kind: "energy", opts: {} }, { data: { ha: HA, wset: { e1: { label: "Panels" } } } });
   has(r.text, "Panels", "energy: a heading typed on this TV");
   // bins: "none" is not set yet, in plain words; a night set on this TV
+  // since aee3b7f4 "none" reads "No bin night" (nothing to put out), not "Set your bin night"
   r = await draw({ id: "b1", kind: "bins", opts: { weekday: "none" } }, { data: {} });
-  ok(r.empty, "bins none: not set"); has(r.text, "Set your bin night", "bins none"); hasNot(r.text, "Couch TV Studio", "bins: no Studio only promise");
+  ok(r.empty, "bins none: not set"); has(r.text, "No bin night", "bins none"); hasNot(r.text, "Couch TV Studio", "bins: no Studio only promise");
   r = await draw({ id: "b1", kind: "bins", opts: { weekday: "none" } }, { data: { wset: { b1: { weekday: new Date().getDay() } } } });
   has(r.text, "Tonight", "bins: the night set on this TV");
   r = await draw({ id: "k1", kind: "controls", opts: { label: "Lights" } }, { data: { ha: HA, wset: { k1: { switches: ["light.c", "light.a"] } } } });

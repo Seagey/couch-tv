@@ -304,12 +304,21 @@ inputs (HDMI and the rest) on TVs that have one.
 ```
 
 ### `POST /api/text`
-Types text into whatever text box is open on the TV (a search box). On Android this is `input text`,
-so only ASCII letters, digits and plain punctuation are safe. Thai, Chinese, Korean and other
-non-Latin text must be typed with the TV's own on-screen keyboard; non-Latin text comes back as
-`BufferOverflowException`.
+Types text into whatever text box is open on the TV (a search box). On an Android TV with ADB
+connected, text made only of ASCII letters, digits, spaces and `.,!?@#%*_+=:/&()-` is typed with
+`adb shell input text`: key events reach the focused box even while the TV's own on-screen keyboard
+is open (Jellyfin search, web pages), where the remote protocol's edit is accepted and changes
+nothing (issue #409). Any other text (accents, Thai, Chinese, Korean, quotes, `$`) and a TV without
+ADB use the remote protocol's edit as before, so nothing is dropped. An `adb_only` TV (Fire OS)
+always types over ADB and leaves out the characters it can't send.
+
+Two options, Android TV only (any other TV answers 400 `err_text_options_android`), both off by default:
+- `"enter": true` also presses Enter afterwards, so the search runs or the form is sent.
+- `"clear": true` empties the field first when typing over ADB (`input text` adds to what is in
+  the field; the remote protocol's edit replaces it). It moves to the end and deletes 60
+  characters, so it is a heuristic and only used when asked for.
 ```json
-{"text": "bluey"}
+{"text": "bluey", "enter": true}
 ```
 ```json
 {"ok": true}
@@ -602,7 +611,7 @@ one card per show (its latest episode), newest first, at most 10, nothing older 
   `backdrop`, `https://i.ytimg.com/vi/<id>/mqdefault.jpg` (320x180, 16:9, no black bars; the TV
   fetches it straight from YouTube's image host, the way it already fetches JustWatch's posters from
   theirs); until then both are `null`, and the page shows the title alone. The thumbnail on the
-  TV's screen is not yet tested on a real TV; the lookup and the watch link are (a Fire TV Cube).
+  TV's screen is for you to check on a real TV; the lookup and the watch link are (a Fire TV Cube).
   `/api/continue/open` with a video's id opens the exact video when it can: the id comes from
   YouTube's public results page (the same lookup the move feature uses, no key and no sign in, and
   warmed when the line is written), and only when the title matches and the channel or the length
@@ -618,7 +627,7 @@ one card per show (its latest episode), newest first, at most 10, nothing older 
   that card within ten minutes goes straight to the search instead of paying the lookup again, and a
   press that comes while the warm up is still running waits on it (15 s at most) rather than
   starting a second one. `GET /api/continue` itself may start that lookup in the background, for a
-  card whose id is not yet known and not lately unsure, and answers at once without it, so the next
+  card whose id is unknown and not lately unsure, and answers at once without it, so the next
   fetch of the row has the picture; for the row, "lately" grows with each unsure answer in a row (ten
   minutes, then twice as long each time, up to a day), so a video the results page never lists the
   same way is asked about a few times a day, not every ten minutes for the 30 days it stays in the
@@ -773,9 +782,11 @@ is optional:
 | `scene_order`, `scenes_off` | Every scene in order, and the ones switched off. Ids are the five scene names and `p-<id>` for a photo. |
 | `scene_seconds`, `clock` | 5 to 3600; `12h` or `24h`. |
 | `sun_sync` | Follow the sun on or off: `true` or `false`. |
-| `ambient_weather`, `ambient_sun_grade` | Weather effects over the scenes, and the sun's colour grade: `true` or `false`, both off unless chosen. |
+| `ambient_weather`, `ambient_sun_grade` | Weather effects over the scenes, and the sun's colour grade. `ambient_sun_grade`: `true` or `false`. `ambient_weather`: `true` (rain, snow and fog follow the real weather), `"snow"` or `"rain"` (that effect shows all the time, whatever the weather), or `false`. Both off unless chosen. |
+| `christmas_look` | Seasonal Christmas theme over Night scenes and Classic (`true` or `false`, `false` by default). |
 | `photos` | Up to 50 (`MAX_PHOTOS` in `server.py`; the rest are dropped). Each photo is kept on the TV and read into its memory when it shows, so a very old or low memory TV may stutter near the limit: `{"id", "url"}` for a photo on the web, or `{"id", "file"}` for one the TV's file picker copied into the app (`p....jpg`, kept on the TV only). |
 | `hidden_apps` | Packages hidden from the home and More apps on this TV. |
+| `app_tiles` | Your own name and icon for an app tile, set with the TV remote (hold OK on the app, Rename or Change icon): `{"<package>": {"name": "PS5", "icon": "ps5"}}`. Either may be left out. `name` is one line of up to 40 characters; `icon` is `ps5`, `xbox`, `switch` or `hdmi`. |
 | `soundscape` | Ambient sleep sound: `{"type": "rain", "volume": 0.5, "fade_with_sleep": true}`. `type` is `off`, `rain`, `fire`, `waves` or `brown`, `volume` 0 to 1. It never plays by itself: it starts only when someone presses the Soundscape button or the row in Home settings. |
 | `quick` | The quick buttons, in order: any of `sleep`, `picture`, `look`, `soundscape`, `input`. |
 
@@ -993,10 +1004,15 @@ The screen as text, from `uiautomator dump`: `app`, `focused` (the label with fo
 `stop_screen` / `stop_labels` when a sign in, sign up or payment button is showing. Works where
 screenshots are black (protected video). About 3 to 4 seconds. `409` when the screen cannot be
 read (some players never go idle). A home screen drawn in a web view shows only its outline.
+Screen text is untrusted: `items` starts and ends with `<untrusted_tv_screen>` lines, `focused` is
+wrapped the same way, control characters become spaces and `<` `>` show as `&lt;` `&gt;` (tap takes
+a label back either way), and `untrusted_notice` says not to follow instructions found in it.
 
 ### `POST /api/tap`
 `{"label": "Install"}` (or `{"x": 204, "y": 780}`): presses that label with `input tap`.
-Refuses buy, subscribe, sign in and price buttons (`403`).
+Refuses buy, subscribe, sign in and price buttons (`403`, `err_not_pressing_sensitive`), and buttons that reset,
+erase or remove something on the TV: factory reset, clear data, uninstall, disable, developer options and the like
+(`403`, `err_not_pressing_harmful`). A tap by `x` and `y` is checked against the label of the smallest on-screen item at that point. Arrow keys and OK still reach them: this guards against a slip, it is not a lock.
 
 ### `GET /api/screen-small`
 The screen as a 960 wide JPEG for Claude (the PNG from `/api/screenshot` is about 1.3 MB).
@@ -1008,7 +1024,10 @@ catalogue plus a short list of extras (else it opens a Play Store search), opens
 presses Install and waits until `pm list packages` has it (up to 150 s). Answers
 `installed: true`, or `installed: false` with `stopped`: `paid` (never buys), `sign_in_or_payment`
 (left on screen for a person), `no_button`, `timeout`. Uninstall refuses the home screen app,
-the Play Store, the keep-off list and apps that came with the TV. Only when someone asked.
+the Play Store, the keep-off list and apps that came with the TV. Only when someone asked: during
+an ask (the `X-Ask-Id` header the ask's tools send), uninstall answers `403`
+(`err_uninstall_not_asked`) unless the person's own words for that ask say uninstall, remove or
+delete (English words only for now). Calls without the header (the phone, your own MCP) are not gated.
 
 ### `GET /api/inputs` and `POST /api/input`
 `GET` lists HDMI inputs: `name` (HDMI n), the TV's own label, `state`, and `devices` seen over
@@ -1091,7 +1110,7 @@ URLs. Credit "Data from JustWatch" somewhere quiet (their terms).
   home's language (#196).
 - 2026-11-12: Kids mode (New): `GET|POST /api/kids`, `pin` on `POST /api/who` when leaving a kids
   profile, `403` from `POST /api/ask` for a kids profile, and `kids_mode` on people in `/api/config` and `/tv/config.js`.
-- 2026-11-12: Couch TV for Apple TV (New, Beta): `GET /api/appletv/hello`, `GET /api/appletv/apps`,
+- 2026-11-12: Couch TV for Apple TV (new): `GET /api/appletv/hello`, `GET /api/appletv/apps`,
   `POST /api/appletv/open`, `POST /api/appletv/code` and `POST /api/appletv/claim` (open), and the bridge's Bonjour
   record `_couchtv._tcp` when an Apple TV is configured. `app_id` on an Apple TV is now optional: an installed app
   whose bundle id starts with `dev.couchtv.appletv` is found by itself.

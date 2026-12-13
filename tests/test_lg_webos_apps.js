@@ -43,3 +43,26 @@ assert.strictEqual(withBridge.TVOS.iconUrl('com.android.vending'),
   'http://192.0.2.9:5400/api/webos/icon/com.webos.app.discovery?tv=lounge');
 assert.strictEqual(withBridge.TVOS.iconUrl('com.fubotv.app'), 'file:///usr/palm/applications/com.fubotv.app/icon.png');
 console.log('LG webOS icon through the bridge tests passed.');
+
+// A minimized unavailable-service condition from #8, not a webOS emulator.
+{
+  const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/compatibility/adapter-cases.json'), 'utf8')).lg;
+  const calls = [];
+  const w = { ...window, TVOS: undefined };
+  vm.runInNewContext(src, {
+    ...ctx, window: w,
+    location: { search: '?api=http%3A%2F%2F127.0.0.1%3A5400&tv=example' },
+    localStorage: { getItem: () => JSON.stringify(fixture.cached_apps), setItem() {} },
+    XMLHttpRequest: function () {
+      this.open = (method, url) => { this.url = url; };
+      this.setRequestHeader = () => {};
+      this.send = (body) => calls.push({ url: this.url, body: JSON.parse(body) });
+    }
+  });
+  assert.deepStrictEqual(JSON.parse(w.TVOS.apps()), fixture.expected_apps, fixture.condition);
+  assert.strictEqual(w.TVOS.launch('com.netflix.ninja'), true);
+  assert.strictEqual(calls.length, fixture.bridge_launches);
+  assert.deepStrictEqual(calls[0], {
+    url: 'http://127.0.0.1:5400/api/launch', body: { app: 'com.netflix.ninja', tv: 'example' }
+  });
+}

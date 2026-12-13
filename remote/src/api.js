@@ -1,5 +1,7 @@
 // Thin client for the bridge (../../bridge/API.md). Relative URLs, so it works from any phone at home.
 
+import { textBody } from './typing.js';
+
 export class ApiError extends Error {
   constructor(message, status, key = null, vars = null) {
     super(message);
@@ -78,7 +80,7 @@ async function call(method, path, body, ms = 12000) {
   } catch (e) {
     throw e.name === 'AbortError'
       ? new ApiError('The home computer is taking too long. Try again.', 408, 'err_bridge_timeout')
-      : new ApiError('Can’t reach the home computer', 0, 'err_bridge_unreachable');
+      : new ApiError('The phone is not reaching the home computer', 0, 'err_bridge_unreachable');
   } finally {
     clearTimeout(t);
   }
@@ -107,7 +109,7 @@ export const api = {
   screens: () => call('GET', '/api/screens'),
   sleep: () => call('GET', '/api/sleep'),
   key: (key, hold = false) => call('POST', '/api/key', hold ? { key, hold: true } : { key }),
-  text: (text) => call('POST', '/api/text', { text }),
+  text: (text, enter = false) => call('POST', '/api/text', textBody(text, enter)),
   launch: (app) => call('POST', '/api/launch', { app }),
   pointer: (d) => call('POST', '/api/pointer', d, 5000),
   play: (show, who) => call('POST', '/api/play', { ...show, who }, 60000),

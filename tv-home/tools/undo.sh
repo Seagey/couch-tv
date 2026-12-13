@@ -29,7 +29,7 @@ else
 fi
 # The TV's own homes and the setup wizard always go back on, whatever the list says: couch-tv 0.10
 # and older switched them off, and without them some Google TVs loop at power on.
-PKGS="com.google.android.apps.tv.launcherx com.google.android.tvlauncher com.google.android.tungsten.setupwraith $PKGS"
+PKGS="com.google.android.apps.tv.launcherx com.google.android.tvlauncher com.google.android.leanbacklauncher com.google.android.tungsten.setupwraith $PKGS"
 # Stop the bridge's daily guard switching them off again. One list per TV, owned by the bridge:
 # keep-disabled.json for the default TV, keep-disabled.<tv>.json for the others.
 KEEP="$ROOT/bridge/data/keep-disabled.json"
@@ -76,6 +76,9 @@ if [ -z "$HOME_ACT" ]; then
   elif echo "$present" | grep -qx com.google.android.tvlauncher; then
     HOME_ACT=$(echo "$HOMES" | grep '^com\.google\.android\.tvlauncher/' | head -1)
     [ -n "$HOME_ACT" ] || HOME_ACT=com.google.android.tvlauncher/.MainActivity
+  elif echo "$present" | grep -qx com.google.android.leanbacklauncher; then
+    HOME_ACT=$(echo "$HOMES" | grep '^com\.google\.android\.leanbacklauncher/' | head -1)
+    [ -n "$HOME_ACT" ] || HOME_ACT=com.google.android.leanbacklauncher/.MainActivity
   fi
 fi
 if [ -n "$HOME_ACT" ]; then

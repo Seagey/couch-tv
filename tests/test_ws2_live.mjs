@@ -296,7 +296,12 @@ const ESPN_TODAY = LIVE ? null : { nrl: "Roosters", afl: "Sydney Swans", epl: "M
   // Big Bash: whole team names, and all 8 teams to pick from its ladder
   r = await edit(tvp, "sp|sports", { league: "bbl", games: "all" });
   await waitW(tvp, "sp", LIVE ? /^(?!Getting|The scores)\w/ : "Melbourne Renegades", "Big Bash: whole team names");
-  if (!LIVE) await waitW(tvp, "sp", "Starts 12 Dec", "Big Bash between seasons");
+  // The saved answers have the first game on 12 Dec 2026. The card says "Starts 12 Dec" only while that is more than 10 days away
+  // (widget-web.js seasonState); inside 10 days it lists the game. The page reads the real clock, so the test follows it.
+  const away = Date.UTC(2026, 11, 12) - Date.now();
+  // inside 10 days the game shows with its kickoff (widget-web.js kickoff): "12 Dec" a week or more out, then the weekday
+  // ("Sat 8:10pm"), "Tomorrow ..." and the time alone on the day
+  if (!LIVE) await waitW(tvp, "sp", away > 10 * 86400000 ? "Starts 12 Dec" : /12 Dec|(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d|Tomorrow \d|\d:\d\d[ap]m/, away > 10 * 86400000 ? "Big Bash between seasons" : "Big Bash first game inside 10 days");
   await tvp.waitForFunction(() => { const d = tv.atHomeRead().design; return d.widgets.filter((w) => w.key === "sp|sports")[0].settings.filter((x) => x.key === "team")[0].options.length >= 8; }, null, { timeout: 10000 });
   ok((await setOf(tvp, "sp|sports", "team")).options.some((o) => o[0] === "Sydney Sixers"), "Big Bash: Sydney Sixers to pick, though not on the scoreboard now");
   // cricket: no ladder, so the team is typed and checked against the teams in its games

@@ -868,7 +868,12 @@ async def h_text(request):
     text = data.get("text")
     if not isinstance(text, str) or not text:
         raise ApiError(400, "text is required", key="err_text_required")
-    await tv.text(text)
+    # "enter" and "clear" (Android TV only, issue #409) are only passed when asked for, so every
+    # other TV's text() keeps its one argument.
+    opts = {k: True for k in ("enter", "clear") if data.get(k) is True}
+    if opts and getattr(tv, "kind", "") != "android":
+        raise ApiError(400, "enter and clear work on an Android TV only", key="err_text_options_android")
+    await tv.text(text, **opts)
     record_action(request, "text", {"text": text}, True)
     return ok()
 
@@ -1989,6 +1994,45 @@ async def h_people_get(request):
     return ok(people=config.PEOPLE)
 
 
+PEOPLE_KEEP = ("kid", "guest", "app_profiles")
+
+
+def keep_people_marks(new, old):
+    """What only this computer knows about each person stays when a list comes in: their id (watch history and
+    "who is watching" are kept under it), their kid and guest marks and their profile names inside the apps
+    (app_profiles). The phone only edits names and order. A TV that took its account's people (design-code.js
+    mergeHome) sends them with the account's ids: a person is matched by id, else by name (case and spaces do not
+    matter), and then keeps the id they had here. A key the list does carry (app_profiles: [] to clear) wins.
+    app_profile_fallback is the house's own (config.json) and is never touched here."""
+    def key(n):
+        return " ".join(str(n or "").split()).lower()
+    old = [p for p in old if isinstance(p, dict) and p.get("id")]
+    by_id = {p["id"]: p for p in old}
+    sent_ids = {i.get("id") for i in new if isinstance(i, dict)}
+    by_name = {}
+    for p in old:
+        by_name.setdefault(key(p.get("name")), p)
+    out, used = [], set()
+    for i in new:
+        if not isinstance(i, dict):
+            out.append(i)
+            continue
+        o = by_id.get(i.get("id"))
+        if o is not None and o["id"] in used:
+            o = None
+        if o is None:
+            cand = by_name.get(key(i.get("name")))
+            # a name match only takes over a person this list does not name by id itself
+            if cand is not None and cand["id"] not in used and cand["id"] not in sent_ids:
+                o = cand
+        if o is None:
+            out.append(i)
+            continue
+        used.add(o["id"])
+        out.append({**{k: o[k] for k in PEOPLE_KEEP if k in o}, **i, "id": o["id"]})
+    return out
+
+
 async def h_people_set(request):
     """{"people": [...]} replaces the list (order, names, adds and removes).
     {"order": [ids]} only reorders; ids left out keep their place at the end."""
@@ -2015,10 +2059,7 @@ async def h_people_set(request):
     for item in people:
         if isinstance(item, dict) and not " ".join(str(item.get("name") or "").split()):
             raise ApiError(400, "every person needs a name", key="err_person_needs_name")
-    # The phone only edits names and order: keep each person's kid and guest marks from config.
-    old = {p["id"]: p for p in config.PEOPLE}
-    people = [{**{k: old[i["id"]][k] for k in ("kid", "guest") if k in old.get(i.get("id"), {})}, **i}
-              if isinstance(i, dict) and i.get("id") in old else i for i in people]
+    people = keep_people_marks(people, config.PEOPLE)
     config.set_people(people)
     for tv_id in TVS:   # the person on the couch at a TV was removed
         if store.current_who(tv_id) not in (None, "both", *config.PEOPLE_IDS):
@@ -2359,7 +2400,7 @@ async def h_ask(request):
     if not config.ASK_ENABLED:
         raise ApiError(
             409,
-            "The Claude ask is switched off (ask.enabled in config.json).",
+            "Ask is switched off. Turn it on with ask.enabled, or ask.engine and ask.agent_id in config.json (docs/CONFIG.md).",
             key="err_ask_disabled",
         )
     data = await body(request)
@@ -2495,7 +2536,7 @@ def _write_settings(settings):
 
 def settings_patch(p):
     """The phone's change to Home settings: only the keys it names (null takes one out), so a town picked
-    on the phone never undoes a look picked on the TV. "place" is the home's Location, as the TV saves it."""
+    on the phone never undoes a look picked on the TV. "place" is the home's town, as the TV saves it (set from the phone, Studio or the account page)."""
     if not isinstance(p, dict) or not p:
         raise ApiError(400, "settings_patch must be an object", key="err_body_must_be_json_object")
     for k in p:
@@ -2843,20 +2884,30 @@ async def h_tv_manifest(request):
     return web.json_response({"ok": True, "version": h.hexdigest()[:16], "files": files},
                              headers={"Cache-Control": "no-cache"})
 
-def _config_js():
-    return "window.COUCH_CONFIG = " + json.dumps(config.public()) + ";\n"
+def _config_js(tv_id=None):
+    return "window.COUCH_CONFIG = " + json.dumps(config.public(tv_id)) + ";\n"
+
+
+def _tv_of_page(request):
+    """Which TV asked for config.js: ?tv= on it, else the ?tv= of the page that loaded it (the launcher adds it on
+    any TV that is not the default). None: the default TV."""
+    for src in (request.query_string, request.headers.get("Referer", "").partition("?")[2]):
+        m = re.search(r"(?:^|[?&])tv=([a-z0-9-]+)", src)
+        if m and m.group(1) in TVS:
+            return m.group(1)
+    return None
 
 
 async def h_tv_config_js(request):
     """The home page reads its people and weather place from here (and saves a copy offline)."""
-    resp = web.Response(text=_config_js(), content_type="application/javascript",
+    resp = web.Response(text=_config_js(_tv_of_page(request)), content_type="application/javascript",
                         headers={"Cache-Control": "no-cache", "Vary": "Accept-Encoding"})
     resp.enable_compression()
     return resp
 
 
 async def h_config(request):
-    return ok(**config.public())
+    return ok(**config.public(_current.get()))
 
 
 async def h_tv_redirect(request):
@@ -2996,7 +3047,7 @@ _weather_by_town = {}   # a TV whose town was picked in Home settings (the TV or
 
 
 def tv_town():
-    """This TV's town from its Home settings (the TV's Location, or the phone's Home settings page), else None:
+    """This TV's town from its Home settings (the town set from the phone page, Couch TV Studio or the account page), else None:
     Roku and Apple TV read the weather from here, so a town picked on the phone reaches them too."""
     pl = home_settings()["settings"].get("place")
     if isinstance(pl, dict) and _num(pl.get("lat"), -90, 90) and _num(pl.get("lon"), -180, 180):
@@ -3207,10 +3258,14 @@ def clean_settings(s):
         out["glass_icons"] = s["glass_icons"]
     if s.get("icon_set") in config.ICON_SETS:   # Home settings, Look, Icon style (g24)
         out["icon_set"] = s["icon_set"]
+    if s.get("gear_menu") in ("short", "full"):   # Home settings, Look, Short Settings menu
+        out["gear_menu"] = s["gear_menu"]
     if isinstance(s.get("moving_tiles"), bool):   # the focused tile's slow sway (#52)
         out["moving_tiles"] = s["moving_tiles"]
     if s.get("dock") in ("mac", "classic"):   # the Mac-style dock
         out["dock"] = s["dock"]
+    if s.get("dock_glass") in ("liquid", "frosted"):   # the Mac dock in liquid glass
+        out["dock_glass"] = s["dock_glass"]
     if isinstance(s.get("lighter"), bool):   # lighter home for a slow box (#58)
         out["lighter"] = s["lighter"]
     if isinstance(s.get("show_clock"), bool):   # Look, Show the clock (g17)
@@ -3221,6 +3276,8 @@ def clean_settings(s):
         out["glass_amount"] = s["glass_amount"]
     if s.get("clock_style") in ("frosted", "liquid"):
         out["clock_style"] = s["clock_style"]
+    if s.get("digits") in ("latin", "arab"):
+        out["digits"] = s["digits"]
     if isinstance(s.get("clock_seconds"), bool):
         out["clock_seconds"] = s["clock_seconds"]
     if isinstance(s.get("football_leagues"), list):
@@ -3248,7 +3305,7 @@ def clean_settings(s):
         out["ambient_music"] = s["ambient_music"]
     if isinstance(s.get("sun_sync"), bool):
         out["sun_sync"] = s["sun_sync"]
-    if isinstance(s.get("ambient_weather"), bool):
+    if isinstance(s.get("ambient_weather"), bool) or s.get("ambient_weather") in ("snow", "rain"):
         out["ambient_weather"] = s["ambient_weather"]
     if isinstance(s.get("ambient_sun_grade"), bool):
         out["ambient_sun_grade"] = s["ambient_sun_grade"]
@@ -3256,6 +3313,8 @@ def clean_settings(s):
         out["shabbat"] = s["shabbat"]
     if isinstance(s.get("shabbat_look"), bool):
         out["shabbat_look"] = s["shabbat_look"]
+    if isinstance(s.get("christmas_look"), bool):
+        out["christmas_look"] = s["christmas_look"]
     if s.get("nav_sound") in ("system", "soft", "off"):
         out["nav_sound"] = s["nav_sound"]
     if s.get("start_focus") in ("people", "apps", "keep_watching"):
@@ -3287,6 +3346,9 @@ def clean_settings(s):
         out["photos"] = photos
     if isinstance(s.get("hidden_apps"), list):
         out["hidden_apps"] = [x for x in dict.fromkeys(s["hidden_apps"]) if isinstance(x, str) and _PACKAGE.fullmatch(x)][:200]
+    tiles = clean_app_tiles(s.get("app_tiles"))
+    if tiles is not None:
+        out["app_tiles"] = tiles
     if isinstance(s.get("quick"), list):
         out["quick"] = [x for x in dict.fromkeys(s["quick"]) if x in config.QUICK_IDS]
     sc = s.get("soundscape")
@@ -3309,6 +3371,33 @@ def clean_settings(s):
     b = clean_widget_settings(s.get("widgets_base"))
     if b is not None:
         out["widgets_base"] = b
+    return out
+
+
+# Your own name and icon for an app tile, from the TV's hold-OK menu (#320): { "<package>": {"name", "icon"} }.
+# The icon is one the home draws (app.js TILE_ICONS); the name is one line of up to 40 characters (app.js cleanName).
+TILE_ICONS = ("ps5", "xbox", "switch", "hdmi")
+_TILE_NAME_BAD = re.compile(r"[\x00-\x1f\x7f  ]")
+
+
+def clean_app_tiles(tiles):
+    """ST.app_tiles as the TV home writes it, or None when it is not there. Bad entries are dropped, never changed,
+    so the copy the TV takes back is the one it sent."""
+    if not isinstance(tiles, dict):
+        return None
+    out = {}
+    for pkg in list(tiles)[:200]:
+        v = tiles[pkg]
+        if not isinstance(pkg, str) or not _PACKAGE.fullmatch(pkg) or not isinstance(v, dict):
+            continue
+        o = {}
+        name = v.get("name")
+        if isinstance(name, str) and 0 < len(name) <= 40 and name == name.strip() and not _TILE_NAME_BAD.search(name):
+            o["name"] = name
+        if v.get("icon") in TILE_ICONS:
+            o["icon"] = v["icon"]
+        if o:
+            out[pkg] = o
     return out
 
 
@@ -3537,10 +3626,24 @@ def tv_id_of(request):
     return _tv_by_addr["map"].get(ip)
 
 
+def fixed_room(tv_id):
+    """A room set on the TV itself in config.json ("room" on that TV, the bridge/rooms.py shape), or None. It always wins
+    over the room the TV's page hands over, so a guest room TV whose account has no room is still capped (7 Dec 2026)."""
+    for c in config.TVS if tv_id else []:
+        if c.get("id") == tv_id and isinstance(c.get("room"), dict):
+            return rooms.clean(c["room"])
+    return None
+
+
 def room_of(request):
-    """The room the account gave the TV asking (bridge/rooms.py), or None: no cap."""
+    """The room the TV asking is capped to: config.json's (fixed_room), else the one its account gave it (bridge/rooms.py),
+    or None: no cap."""
     try:
-        return HA.direct.room(tv_id_of(request)) if HA.direct else None
+        tv = tv_id_of(request)
+        fr = fixed_room(tv)
+        if fr:
+            return fr
+        return HA.direct.room(tv) if HA.direct else None
     except Exception:
         return None
 
@@ -3638,6 +3741,10 @@ async def h_ha_room(request):
             tv = want
     if not tv or not HA.direct:
         return ok(result={"ok": False, "error": "refused"})
+    fr = fixed_room(tv)
+    if fr:
+        # config.json sets this TV's room: what the page hands over (often null) never lifts it
+        return ok(result={"ok": True, "room": fr, "fixed": True})
     return ok(result={"ok": True, "room": HA.direct.set_room(tv, data.get("room"))})
 
 
@@ -6079,6 +6186,22 @@ async def h_move(request):
     return ok(**result)
 
 
+# ---------- your own extras (optional) ----------
+# If bridge/private_routes.py exists, it is loaded here and its register(app, bridge) is called with
+# the web app and this module, before the catch-all routes, so it can add its own pages and API
+# routes (and middlewares) for things only your home has. It is in .gitignore and never part of
+# couch-tv. With no such file nothing changes. If it fails, the bridge still starts without it.
+def load_private_routes(app):
+    if not os.path.isfile(os.path.join(HERE, "private_routes.py")):
+        return
+    try:
+        import private_routes
+        private_routes.register(app, _sys.modules[__name__])
+        log.info("loaded bridge/private_routes.py")
+    except Exception:
+        log.exception("bridge/private_routes.py failed to load; starting without it")
+
+
 # ---------- app ----------
 def make_app():
     app = web.Application(middlewares=[middleware])
@@ -6211,6 +6334,7 @@ def make_app():
     r.add_post("/api/volume", h_volume)
     r.add_get("/api/screenshot", h_screenshot)
     agentic.routes(r)
+    load_private_routes(app)
     r.add_route("OPTIONS", "/api/{tail:.*}", h_options)
     r.add_route("*", "/api/{tail:.*}", h_api_missing)
     r.add_get("/vidaa/icon.png", h_vidaa_icon)

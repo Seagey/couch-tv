@@ -122,6 +122,24 @@ class ServerTest(unittest.TestCase):
         # the lounge TV has no room: it sees all three zones
         self.assertEqual(len(self.call(s.h_ha, {"action": "climate"}, "lounge")["rooms"]), 2)
 
+    def test_room_fixed_in_config_wins(self):
+        """A room set on the TV in config.json caps it even when its page hands over null (an account with no room)."""
+        s = self.server
+        tvs = [{"id": "guest", "room": {"label": "Guest Bed", "only": True, "climate": ["climate.airtouch_1"]}}, {"id": "lounge"}]
+        with patch.object(s.config, "TVS", tvs):
+            r = self.call(s.h_ha_room, {"room": None}, "guest")
+            self.assertTrue(r["ok"] and r.get("fixed"), r)
+            self.assertEqual(r["room"]["climate"], ["climate.airtouch_1"])
+            self.assertEqual([x["entity"] for x in self.call(s.h_ha, {"action": "climate"}, "guest")["rooms"]], ["climate.airtouch_1"])
+            self.assertEqual(self.call(s.h_ha, {"action": "on", "entity": "climate.airtouch_0"}, "guest"), {"ok": False, "error": "refused"})
+            self.assertEqual(self.call(s.h_ha, {"action": "set", "entity": "light.hue_1", "value": "off"}, "guest"), {"ok": False, "error": "refused"})
+            self.assertEqual(len(self.p.changes), 0, "nothing was sent to the console")
+            self.assertEqual(self.call(s.h_ha, {"action": "on", "entity": "climate.airtouch_1"}, "guest"), {"ok": True})
+            # a TV with no room in config.json keeps the account's (none here): everything
+            self.assertEqual(len(self.call(s.h_ha, {"action": "climate"}, "lounge")["rooms"]), 2)
+            self.assertIsNone(s.fixed_room("lounge"))
+            self.assertIsNone(s.fixed_room(None))
+
     def test_room_only_for_the_tv_itself(self):
         s = self.server
         # an address that is not a TV, with no pairing key and not this computer: refused

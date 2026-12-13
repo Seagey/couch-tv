@@ -1,0 +1,2 @@
+# Photos sent from the phone's Home settings page (bridge/phonepage.py)
+Pillow==12.0.0

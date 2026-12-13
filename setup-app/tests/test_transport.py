@@ -60,8 +60,15 @@ class FakeTlsTv(threading.Thread):
         self.ctx.load_verify_locations(cadata=allowed_cert_der)
         self.got = []
         self.error = None
+        # A real TV's adbd keeps its port open after turning a key down. Setup knocks on the port to tell a
+        # refusal from a TV that went away, so a test of a refusal keeps the port open too.
+        self.keep_listening = False
+        # Finish the handshake, then hang up before CNXN: how a TV that turns the key down looks to a client whose
+        # TLS 1.3 handshake is complete before the server has judged its certificate (Windows).
+        self.hang_up_after_tls = False
 
     def run(self):
+        raw = None
         try:
             raw, _ = self.listener.accept()
             cmd, *_ = read_packet(raw)
@@ -69,7 +76,20 @@ class FakeTlsTv(threading.Thread):
             raw.sendall(packet(b"STLS", 0x01000000, 0))
             cmd, *_ = read_packet(raw)
             self.got.append(cmd)
-            tls = self.ctx.wrap_socket(raw, server_side=True)
+            # Handshake apart from wrap_socket so a refusal leaves no half made SSLSocket holding the port open
+            # (on Windows that kept the refusal from reaching the client).
+            tls = self.ctx.wrap_socket(raw, server_side=True, do_handshake_on_connect=False)
+            try:
+                tls.do_handshake()
+            except BaseException:
+                try:
+                    tls.close()
+                except OSError:
+                    pass
+                raise
+            if self.hang_up_after_tls:
+                tls.close()
+                return
             if not tls.getpeercert(binary_form=True):
                 raise ConnectionError("no client certificate")
             tls.sendall(packet(b"CNXN", 0x01000000, 4096, b"device::ro.product.model=Fake;\x00"))
@@ -85,8 +105,16 @@ class FakeTlsTv(threading.Thread):
                     break
         except Exception as e:
             self.error = e
+            # a real adbd drops the connection at once when it turns a key down; a socket left open here makes
+            # the client wait for its own timeout instead (seen on Windows with a short reopen)
+            if raw is not None:
+                try:
+                    raw.close()
+                except OSError:
+                    pass
         finally:
-            self.listener.close()
+            if not self.keep_listening:
+                self.listener.close()
 
 
 class Transport(unittest.TestCase):
@@ -109,10 +137,27 @@ class Transport(unittest.TestCase):
         from cryptography.hazmat.primitives import serialization
         tv = FakeTlsTv(server, stranger.cert.public_bytes(serialization.Encoding.DER))
         tv.ctx.verify_mode = ssl.CERT_REQUIRED
+        tv.keep_listening = True
+        self.addCleanup(tv.listener.close)
         tv.start()
         with self.assertRaises(TvError) as e:
             Tv("127.0.0.1", client, route="tls", port=tv.port)
         self.assertEqual(e.exception.code, "not_paired")
+
+    def test_a_tv_that_hangs_up_after_the_handshake_is_a_refusal_not_a_wait(self):
+        import time
+        client, server = Identity(tempfile.mkdtemp()), Identity(tempfile.mkdtemp())
+        from cryptography.hazmat.primitives import serialization
+        tv = FakeTlsTv(server, client.cert.public_bytes(serialization.Encoding.DER))
+        tv.hang_up_after_tls = True
+        tv.keep_listening = True
+        self.addCleanup(tv.listener.close)
+        tv.start()
+        t0 = time.time()
+        with self.assertRaises(TvError) as e:
+            Tv("127.0.0.1", client, route="tls", port=tv.port)
+        self.assertEqual(e.exception.code, "not_paired", repr(e.exception.detail))
+        self.assertLess(time.time() - t0, 8)       # not the 10 s read timeout
 
 
 class Mdns(unittest.TestCase):

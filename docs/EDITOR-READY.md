@@ -9,16 +9,16 @@ in their account**, it must be *editor-ready*: it opens in the editor and a buye
 
 ## The short version
 
-1. Start from a preset (couch-tv Studio's MCP: `list_presets`, `start_from_preset`), or from a design file.
+1. Start from a preset in `tv-home/web` (the presets are listed there), or from a design file.
 2. Use only the widgets in the table below. A widget of your own is fine on the person's own TV
    ([OWN-WIDGETS.md](OWN-WIDGETS.md)), but it is checked by us and added to the editor before it can be sold or kept.
 3. Keep personal details out (below). The person adds their own in their account; buyers see example ones.
-4. Check it: `validate_design` until it says Valid, then `submit_design` (target `sale` or `profile`).
-5. The person opens the link `submit_design` gives, signed in, and finishes there (their own TV, their photos, the price).
+4. Check it against the format (`/help/design-format.schema.json` on the site) and the checks below.
+5. Save it as a design file in the person's own copy of couch-tv. The person puts it on their own TV, then signs in on the website to sell it or keep it in their account.
 
 ## The checks every design meets before it is sold or kept
 
-The same checks run on the website and in the MCP (`tools/tv-designer/server/lib/submit-checks.mjs`, one file).
+The same checks run on the website (`tools/tv-designer/server/lib/submit-checks.mjs`, one file).
 
 | Check | Passes when |
 |---|---|
@@ -46,7 +46,7 @@ couch-tv account. The editor shows them on its TV picture, but they are never st
 carries any of them (keys like `people`, `town`, `wifi_password`, `ical`, `token`, or text like a calendar subscription link,
 `WIFI:`, a JWT, an `sk-` or `AIza` key) is refused on save, send, sale and share.
 
-## The widgets the editor has (68)
+## The widgets the editor has (70)
 
 Sizes are columns x rows of half cells on the 18 x 10 grid (each big tile is 2 x 2 half cells).
 
@@ -90,8 +90,8 @@ Sizes are columns x rows of half cells on the 18 x 10 grid (each big tile is 2 x
 | `games` | Games | Game apps as tall tiles | small 4x4, medium 8x4, wide |
 | `nowplaying` | Now playing | Cover, song, artist, play and pause | tile, wtile 4x2, small 4x4, medium 8x4, large |
 | `soundscape` | Soundscape | Rain, fire, waves or brown noise | tile, wtile 4x2 |
-| `queue` | Up next queue | The next songs | small 4x4, tall, large |
-| `speakers` | Speakers | Each room's speaker and its volume | wtile 4x2, small 4x4, tall |
+| `queue` | queue |  | any |
+| `speakers` | Speakers | Each room's speaker and its volume, and AirPlay speakers together | wtile 4x2, small 4x4, tall |
 | `aircon` | Aircon | A dial with the setpoint and the other rooms | tile, wtile 4x2, small 4x4, tall, medium 8x4, large |
 | `scenes` | Scenes | Movie night, Goodnight, Morning as big buttons | tile, wtile 4x2, small 4x4, medium 8x4 |
 | `controls` | Control Centre | Lights, lamps, blinds and locks as toggles | tile, wtile 4x2, small 4x4, medium 8x4, wide, large |
@@ -100,6 +100,7 @@ Sizes are columns x rows of half cells on the 18 x 10 grid (each big tile is 2 x
 | `energy` | Solar and energy | Made today, money back, the day's curve | tile, wtile 4x2, small 4x4, medium 8x4, wide |
 | `sensor` | Sensor | One reading: pool, rain gauge, humidity | tile, wtile 4x2, small 4x4 |
 | `battery` | Batteries | Remotes and controllers paired with the TV, and their charge | tile, wtile 4x2, small 4x4, medium 8x4 |
+| `pool` | Pool | Water temperature, pump, heater, lights and chlorinator | tile, wtile 4x2, small 4x4, medium 8x4, wide, large |
 | `bins` | Bin night | Tonight's bins with their lid colours | tile, wtile 4x2, small 4x4 |
 | `people` | People | Who is watching, switch with OK | line 4x1, wline 8x1, wtile |
 | `agenda` | Agenda | Today's events with colours and times | tile, wtile 4x2, small 4x4, tall, medium 8x4, large |
@@ -120,10 +121,11 @@ Sizes are columns x rows of half cells on the 18 x 10 grid (each big tile is 2 x
 | `ask` | Ask AI | Ask by voice or typing, answered on the TV by your own AI | wtile 4x2, small 4x4, medium 8x4, wide, large |
 | `agent` | From your AI | Messages from your own AI agent, shown on the TV | wtile 4x2, small 4x4, medium 8x4, wide |
 | `stack` | Smart stack | Two to five widgets taking turns in one place | any |
+| `tvsettings` | TV settings | Opens your TV's own settings. 1 by 1. | tile, wtile 4x2 |
 
 ## A widget the editor does not have
 
 Make it for the person's own TV first ([OWN-WIDGETS.md](OWN-WIDGETS.md)). To sell or keep a design with it, send its
-code with the design: `submit_design` with `widgets: [{ kind, name, code }]` (up to 3 widgets, 64 KB of code each).
+code with the design: on the website, Sell, then add the widget's file (up to 3 widgets, 64 KB of code each).
 Until we have added it to the editor, the speed check counts it as 3 (one frosted panel), and the design stays on the
 person's own TV only.

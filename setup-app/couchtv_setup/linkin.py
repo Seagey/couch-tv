@@ -6,8 +6,8 @@
 - Mac: the app's Info.plist names both schemes (CFBundleURLTypes, added by the build) and PyInstaller's
   argv emulation turns the open-link event into an argument at start. A link opened while Setup is
   already running goes to the running app as an event Python does not see: the website also shows the
-  code to type, and the page has a box for it. Unsigned builds work the same; once the app is signed
-  and notarised, macOS stops asking "Open Anyway" before the first link (DREAM-SETUP-BUILD.md).
+  code to type, and the page has a box for it. Ad hoc signed builds work the same. The release app is signed with a
+  Developer ID and notarised, so macOS does not ask "Open Anyway" before the first link (BUILD.md, Signing and notarising).
 - When Setup is already running, a second copy opened by a link hands the code to the first one over
   127.0.0.1 (with the first one's page key from running.json in Setup's own folder), opens its page,
   and stops. So there is only ever one Setup page.

@@ -1,5 +1,6 @@
 package app.couchtv.launcher
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,5 +34,32 @@ class FireWatchTest {
 
     @Test fun neverSawTheHomeLeavesItAlone() {
         assertFalse(again(false, 0, 0, 5_000))
+    }
+
+    // NetTV (SEI Robotics NETTV, #397): its launcher is a privileged system home; only its HOME activity counts.
+    @Test fun netTvLauncherIsAStockHome() {
+        val pkg = "np.com.geniussystems.android.atv.launcher"
+        assertTrue(FireWatch.isStockHome(pkg, "np.com.geniussystems.android.stb.launcher.MainActivity", emptySet()))
+        assertTrue(FireWatch.isStockHome(pkg, "$pkg.OtherHome", setOf("$pkg.OtherHome")))
+        assertFalse(FireWatch.isStockHome(pkg, "$pkg.SettingsActivity", emptySet()))
+        assertFalse(FireWatch.isStockHome(pkg, null, emptySet()))
+    }
+
+    // Google's Leanback launcher (Android TV 7 and 8) is a stock home like tvlauncher.
+    @Test fun leanbackLauncherIsAStockHome() {
+        val lb = FireWatch.LEANBACK_HOME
+        assertTrue(FireWatch.isStockHome(lb, "$lb.MainActivity", emptySet()))
+        assertFalse(FireWatch.isStockHome(lb, "$lb.SettingsActivity", emptySet()))
+    }
+}
+
+/** What the Helper's `watch_back` message is answered with (rows 3 and 24 of the 4 Dec review). */
+class WatchBackRulesTest {
+    @Test fun answersSayWhatHappenedAndOnMeansBound() {
+        assertEquals("declined", FireWatch.watchBackAnswer(declined = true, listedAfter = false, connected = false))
+        assertEquals("declined", FireWatch.watchBackAnswer(declined = true, listedAfter = true, connected = true))
+        assertEquals("on", FireWatch.watchBackAnswer(declined = false, listedAfter = true, connected = true))
+        assertEquals("listed but not bound is not on", "off", FireWatch.watchBackAnswer(declined = false, listedAfter = true, connected = false))
+        assertEquals("off", FireWatch.watchBackAnswer(declined = false, listedAfter = false, connected = false))
     }
 }

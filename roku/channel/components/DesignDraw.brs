@@ -31,7 +31,7 @@ end sub
 ' after the first draw: a design got by code that was never answered asks now
 sub designStart()
     designRefresh()
-    if m.reg.exists("fetched") and m.reg.read("ok") <> "1" then designAsk()
+    if m.reg.exists("fetched") and m.reg.read("ok") <> "1" then designAsk() else acctInbox("auto")
 end sub
 
 ' ---------- which design ----------
@@ -309,11 +309,18 @@ sub openMenu()
     msg = "This TV shows the plain home."
     if m.design <> invalid then msg = "This TV shows a design from couch-tv Studio."
     d.message = [msg]
+    if acctLinked() then d.message = [msg, "This TV is linked to your Couch TV account."]
     btns = ["Get a design by code"]
     if m.design <> invalid
         btns.push("Go back to the plain home")
     else if designAvailable()
         btns.push("Show the design")
+    end if
+    if acctLinked()
+        btns.push("Get a design from your account")
+        btns.push("Unlink this TV from your account")
+    else
+        btns.push("Link this TV to your account")
     end if
     btns.push("Close")
     d.buttons = btns
@@ -334,6 +341,12 @@ sub onMenuButton()
         m.reg.flush()
         designRefresh()
         say("The plain home is back. Settings, Show the design brings the design back.")
+    else if choice = "Link this TV to your account"
+        acctOpen()
+    else if choice = "Get a design from your account"
+        acctInbox("manual")
+    else if choice = "Unlink this TV from your account"
+        acctAskUnlink()
     else if choice = "Show the design"
         m.reg.delete("off")
         m.reg.flush()

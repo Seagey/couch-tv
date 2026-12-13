@@ -29,6 +29,7 @@ Every couch-tv guide in one place, grouped by what you want to do.
 | [REMOTE.md](REMOTE.md) | The phone remote: how it is hosted and how to install it |
 | [REMOTES.md](REMOTES.md) | TV remotes, game controllers and keyboards: which keys do what |
 | [ASK-PROVIDERS.md](ASK-PROVIDERS.md) | Which AI services on-TV mode can use to answer "put on Bluey", and how to set one up |
+| [HOME-ASSISTANT-ASSIST.md](HOME-ASSISTANT-ASSIST.md) | Let the phone's Ask use a Home Assistant conversation agent, and the instructions to give that agent |
 | [IMPORT.md](../bridge/IMPORT.md) | Bring in your past Netflix and YouTube history so the picks start smart (option B) |
 | [SYNC.md](SYNC.md) | Two TVs, one show: play the same show on two TVs in step |
 | [MOVE.md](MOVE.md) | Move what is playing to another TV from the phone remote, and its limits (option B, new) |
@@ -40,6 +41,7 @@ Every couch-tv guide in one place, grouped by what you want to do.
 |---|---|
 | [CONFIG.md](CONFIG.md) | `config.json`, every setting |
 | [DOCKER.md](DOCKER.md) | Run the bridge in Docker on a NAS or any other always-on machine |
+| [HOME-ASSISTANT.md](HOME-ASSISTANT.md) | Run the bridge as a Home Assistant app |
 | [on-tv/README.md](../on-tv/README.md) | On-TV mode (option C): the bridge inside an app on the TV, the remote with no computer |
 | [NO-BRIDGE.md](../NO-BRIDGE.md) | No always-on computer? The two options that need none |
 
@@ -64,6 +66,7 @@ Every couch-tv guide in one place, grouped by what you want to do.
 
 | Guide | What it is for |
 |---|---|
+| [TEST-LAB.md](TEST-LAB.md) | Repeatable software/emulator checks, local compatibility reports, and what still needs a real TV |
 | [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | How the parts fit together, privacy and safety, and the limits |
 | [bridge/API.md](../bridge/API.md) | The TV bridge API: the contract for the phone remote and the TV home |
 | [bridge/DEEPLINKS.md](../bridge/DEEPLINKS.md) | How the bridge opens a show on a Google TV, and what was tested on one TV |

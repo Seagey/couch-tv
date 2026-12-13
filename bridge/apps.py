@@ -59,6 +59,12 @@ APPS = [
     # server.py). Its Play Store build is com.nuvio.app (not read here).
     {"id": "nuvio", "name": "Nuvio", "package": "com.nuvio.tv", "colour": "#111111",
      "jw": [], "deeplink": "app"},
+    # Jellyfin and RTP Play (Portugal) are not on JustWatch either. Listed so what they play is read and
+    # reaches Keep watching, named from their Watch Next rows when the media session has no title (#404).
+    {"id": "jellyfin", "name": "Jellyfin", "package": "org.jellyfin.androidtv", "colour": "#00A4DC",
+     "jw": [], "deeplink": "app"},
+    {"id": "rtp-play", "name": "RTP Play", "package": "pt.rtp.play", "colour": "#111111",
+     "jw": [], "deeplink": "app"},
     {"id": "kayo", "name": "Kayo", "package": "au.com.kayosports.tv", "colour": "#00E676",
      "jw": [], "deeplink": "app"},
     {"id": "foxtel-go", "name": "Foxtel Go", "package": "au.com.foxtel.atv", "colour": "#F05A28",

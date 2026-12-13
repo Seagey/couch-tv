@@ -23,7 +23,7 @@ import dev.couchtv.ontv.SetupSettings.Strip
  */
 class SettingsScreen(private val look: SetupLook, private val on: Actions) {
     interface Actions {
-        fun newCode(); fun forgetPhones(); fun keys(); fun undo(); fun accessibility()
+        fun newCode(); fun forgetPhones(); fun keys(); fun undo(); fun accessibility(); fun wake()
     }
 
     private val c = look.c
@@ -44,6 +44,10 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
     lateinit var undoButton: TextView; private set
     val helpQr = ImageView(c)
     private lateinit var watchRow: View
+    private lateinit var wakeRow: View
+    lateinit var wakeButton: TextView; private set
+    /** The panel's line: what this TV will really do at switch on (WakeRules.switchOnLine), set by [setWake]. */
+    lateinit var wakeLine: TextView; private set
 
     init {
         root = FrameLayout(c).apply { setBackgroundColor(SetupLook.WALL); clipChildren = false }
@@ -59,6 +63,7 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
         list.addView(look.heading(SetupWords.SETTINGS, 32f).apply { setPadding(look.px(6), 0, 0, look.px(10)) })
         list.addView(row(Item.EDIT, SetupWords.EDIT_ITEM, SetupWords.EDIT_SUB))
         list.addView(row(Item.PHONE, SetupWords.PHONE_ITEM, SetupWords.phoneSub(0)))
+        list.addView(row(Item.WAKE, SetupWords.WAKE_ITEM, SetupWords.wakeSub(true)).also { wakeRow = it })
         list.addView(row(Item.UNDO, SetupWords.UNDO_ITEM, SetupWords.UNDO_SUB))
         list.addView(View(c), LinearLayout.LayoutParams(1, 0, 1f))
         list.addView(row(Item.HELP, SetupWords.HELP_ITEM, null), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -69,7 +74,7 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
             setPadding(look.px(32), look.px(22), look.px(32), look.px(20))
         }
         body.addView(panel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = look.px(22) })
-        panels[Item.EDIT] = editPanel(); panels[Item.PHONE] = phonePanel(); panels[Item.UNDO] = undoPanel(); panels[Item.HELP] = helpPanel()
+        panels[Item.EDIT] = editPanel(); panels[Item.PHONE] = phonePanel(); panels[Item.WAKE] = wakePanel(); panels[Item.UNDO] = undoPanel(); panels[Item.HELP] = helpPanel()
         panels.values.forEach { panel.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
         select(Item.EDIT)
     }
@@ -90,6 +95,13 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
         strip.visibility = if (s == Strip.NONE) View.GONE else View.VISIBLE
         stripText.text = if (s == Strip.FIRE) SetupWords.KEYS_STRIP_FIRE else SetupWords.KEYS_STRIP
         stripButton.visibility = if (s == Strip.STEPS) View.VISIBLE else View.GONE
+    }
+    /** The Open Couch TV when the TV comes on row: its state, and hidden where the build never opens at power on (Play). */
+    fun setWake(on: Boolean, available: Boolean = true, line: String? = null) {
+        if (line != null) wakeLine.text = line
+        subs[Item.WAKE]?.text = SetupWords.wakeSub(on)
+        wakeButton.text = if (on) SetupWords.WAKE_OFF_BUTTON else SetupWords.WAKE_ON_BUTTON
+        wakeRow.visibility = if (available) View.VISIBLE else View.GONE
     }
     fun setWatchLine(show: Boolean) { watchRow.visibility = if (show) View.VISIBLE else View.GONE }
 
@@ -205,6 +217,13 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
         addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
     }
 
+    private fun wakePanel() = column().apply {
+        addView(h2(SetupWords.WAKE_ITEM))
+        wakeLine = para(""); addView(wakeLine)
+        wakeButton = look.pill(SetupWords.WAKE_OFF_BUTTON, SetupLook.Kind.INK, couch = true) { on.wake() }
+        addView(look.actions(wakeButton))
+    }
+
     private fun undoPanel() = column().apply {
         addView(h2(SetupWords.UNDO_TITLE))
         addView(para(SetupWords.UNDO_LINE))
@@ -218,7 +237,7 @@ class SettingsScreen(private val look: SetupLook, private val on: Actions) {
         addView(para(SetupWords.HELP_LINE))
         val r = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         r.addView(qrBox(helpQr, 150), wrap())
-        r.addView(look.line("Or visit\n${SetupWords.HELP_SITE}", 15f, SetupLook.INK_3), wrap().apply { leftMargin = look.px(26) })
+        r.addView(look.line(PlayRules.helpSites(BuildConfig.FLAVOR, SetupWords.HELP_SITE), 15f, SetupLook.INK_3), wrap().apply { leftMargin = look.px(26) })
         addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(20) })
         // the Home button version only, while its watch is off: where to switch it on
         watchRow = column().apply {

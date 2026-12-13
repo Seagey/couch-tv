@@ -139,9 +139,9 @@ setup page on the TV also offers it, as an optional step.
   "kids_mode": { "pin": "2580", "shows": ["Bluey", { "title": "Peppa Pig", "service": "abc-iview" }], "apps": ["abc-iview"] } }
 ```
 
-### What it cannot do
+### What it leaves to you
 
-What it cannot do, plainly: once a show is open, your child is inside Netflix (or iview, or Disney+)
+What it leaves to you, plainly: once a show is open, your child is inside Netflix (or iview, or Disney+)
 and can browse anything that app offers. Pair kids mode with the app's own kids profile and limits:
 
 - Netflix's Kids profile with its maturity rating and title blocking (Profile and Parental Controls,
@@ -156,7 +156,7 @@ against someone with a computer on your Wi-Fi.
 
 On an Apple TV it is in Couch TV, with the bridge, and Apple's own TV button still opens Apple's
 home, so pair it with Apple's Restrictions: [APPLE-TV.md](APPLE-TV.md#kids-mode) has the steps. Not
-on the Roku channel yet.
+on the Roku channel.
 
 Every setting and the full list of limits: [CONFIG.md](CONFIG.md#kids-mode).
 
@@ -193,8 +193,18 @@ each language: [Languages](#languages).
 
 ### Location
 
-Type a town or city with the TV's on-screen keyboard (or the phone remote's Type), and pick it from
-the places found. It sets the weather's place and time zone.
+The TV's Home settings have no Location page. You set your town on your phone, in Couch TV Studio or
+on your account page, and it reaches the TV:
+
+- **From your phone:** in Home settings, open **Set up from your phone**, scan the code and pick your
+  town on the page that opens.
+- **In Couch TV Studio:** tap a weather widget, open **Your details**, pick your town, then choose
+  **Send to my TV**.
+- **On your account page:** sign in at couchtv.joshuaseage.com/account, open **Your home** and pick
+  your town.
+
+A widget's own Place, Beach or Where to setting on the TV still lets you search for a town with the
+on-screen keyboard. Your town sets the weather's place and time zone.
 
 The place search is Open-Meteo's, free and with no key. Each place shows what it belongs to (its
 municipality, province or county, and region), so towns with the same name can be told apart; in
@@ -210,8 +220,8 @@ Open-Meteo is the only weather provider for now. Since 0.13: **Ambient weather
 effects** (light rain, snow and fog over the scenes), off to start.
 
 **Shabbat times** (off to start): a card at the start of the Keep watching row with this week's candle
-lighting, then havdalah and the parsha (or the Yom Tov, in a week without one). It uses the town set
-under Location, so there is nothing else to set up, and the TV asks
+lighting, then havdalah and the parsha (or the Yom Tov, in a week without one). It uses the town you set
+for your home (on your phone, in Studio or on your account page), so there is nothing else to set up, and the TV asks
 [Hebcal](https://www.hebcal.com/shabbat) itself once an hour (18 minutes before
 sunset; no computer needed). The times are the town's own, whatever zone the TV is in, and follow the
 12 or 24 hour clock. Or `home.shabbat: true` in `config.json`. Shabbat times by Hebcal.com (CC BY 4.0).
@@ -242,6 +252,7 @@ Since 0.13.9:
 - **Lighter home checks 4 GB TVs too**, and the frames while the focus moves along a row, not only at rest. Slow means slow for that screen (a smooth 30 Hz screen is fine), the first 30 s after the home opens do not count, and a stutter while moving needs a second start within a week before Lighter home goes on. When it turns itself on the home says so once: "This TV is a bit slow, so Lighter home is on. Home settings, Look and scenes to change it."
 - **Moving tiles** and **Mac-style dock** say "Off while Lighter home is on" when Lighter home holds them off. OK asks "Turn off Lighter home?", and a second OK turns Lighter home off and the switch on.
 - **Show the clock**: off hides the clock in every look (the big scene clock in Night too), and the date moves up into its place. Not there with a couch-tv Studio design, which shows its own clock (`home.show_clock`).
+- **Christmas theme**: off by default. Adds a subtle warm evergreen vignette, top-edge string lights, a `"Merry Christmas"` greeting, warm gold accents, and gentle background snow to the Night scenes and Classic looks (`home.christmas_look`). Leaves OLED Cinema and Loop unchanged, and skips snow and animations under Lighter home.
 - **Sharp pictures on a 4K TV**: Auto (the 4K copies of the built-in pictures when the screen is drawn at 4K), Off (the 1080 copies, for a 4K TV that stutters) or Always (also on a 4K TV that draws its interface at 1080, where the scenes looked soft). Always uses more memory: about 65 MB more on a TCL 75C6K (`home.hi_res`).
 
 Look also holds **Now playing**, **Show Keep watching** and **Sound**: see [Now playing](#now-playing).
@@ -253,7 +264,15 @@ same order as holding OK on the dock and the phone's Arrange apps.
 
 ### People
 
-Add, rename, remove and reorder who is watching.
+Who is watching is no longer changed in Home settings on the TV (since 0.13.16). Change the names:
+
+- **Couch TV home with no computer** (option A): on your phone, with no account. On the TV open
+  Settings, **Set up from your phone**, scan the code, then **People**: add, rename, remove and
+  reorder, up to 12. The last person stays (rename them instead). This is on the phone page from the
+  first release after 0.13.24.
+- **With a computer or the on-TV app** (options B and C): the phone remote, TV, **People**.
+- **With a Couch TV account** (optional): add them under Your home, and a design you send to the TV
+  brings them. Those names are changed in the account, and the phone page shows them as they are.
 
 ### Quick buttons
 
@@ -527,7 +546,7 @@ They look like the shows: glass cards on the Night look, tiles on Classic, and t
 like any other card in the row. With Keep watching switched off, or with nothing to keep watching, the
 row stays for your cards and its heading says "Your cards". There is no switch in Home settings: take
 `home.custom_cards` out of `config.json` to hide them. It works wherever the home is this web page
-(Android and Google TV, LG, Samsung, the on-TV app); the Roku and Apple TV homes do not show them yet.
+(Android and Google TV, LG, Samsung, the on-TV app); the Roku and Apple TV homes leave them out.
 
 ## Smart home
 
@@ -558,13 +577,13 @@ They win over `config.json` on that TV; About, Reset home settings goes back to 
 | Turkish | `tr` | 24 hour | Yes | Yes |
 | Serbian Latin | `sr-Latn-RS` | 24 hour | Yes | Yes |
 | Polish | `pl` | 24 hour | Yes, since 0.13 | Yes, since 0.13 |
-| Dutch | `nl` | 24 hour | Yes, since 0.13 | Not yet |
-| Hebrew, with full right-to-left layout | `he` | 24 hour | Yes | Not yet |
-| French | `fr` | 24 hour | Yes | Not yet |
+| Dutch | `nl` | 24 hour | Yes, since 0.13 | |
+| Hebrew, with full right-to-left layout | `he` | 24 hour | Yes | |
+| French | `fr` | 24 hour | Yes | |
 | Czech | `cs` | 24 hour | Yes, since 0.13 | Yes, since 0.13 |
 | Brazilian Portuguese | `pt` | 24 hour | Yes, since 0.13 | Yes, since 0.13 |
-| Arabic, with full right-to-left layout | `ar` | 12 hour | Yes, since 0.13 | Not yet |
-| Romanian | `ro` | 24 hour | Yes | Not yet |
+| Arabic, with full right-to-left layout | `ar` | 12 hour | Yes, since 0.13 | |
+| Romanian | `ro` | 24 hour | Yes | |
 | Simplified Chinese | `zh-CN` | 24 hour | Yes | Yes |
 | Korean | `ko` | 12 hour (오전/오후) | Yes | Yes |
 
@@ -572,7 +591,7 @@ The TV home and the phone remote both speak English, Spanish (`es`, for Spain an
 Mexican Spanish (`es-MX`: computadora, celular, presionar, clima and the rest), Italian (`it`),
 German (`de`), Turkish (`tr`), Serbian Latin (`sr-Latn-RS`), Czech (`cs`, 24 hour clock, since 0.13), Polish (`pl`, since 0.13), Brazilian Portuguese (`pt`, since 0.13), Dutch (`nl`, TV home only for now, since 0.13) and Hebrew (`he`, with full right-to-left layout and 24 hour clock, TV
 home only for now), Arabic (`ar`, with full right-to-left layout, TV home only for now, since 0.13) and Romanian (`ro`, TV home only for now), and Simplified Chinese (`zh-CN`, 24 hour clock). The TV home and the phone remote also speak Korean (`ko`). The TV home also speaks French (`fr`, 24 hour clock); the phone
-remote has no French yet. Italian, German, Turkish, Serbian, Czech, Polish, Brazilian Portuguese, Dutch, Hebrew, Romanian and Simplified Chinese use a 24 hour clock by
+remote has no French. Italian, German, Turkish, Serbian, Czech, Polish, Brazilian Portuguese, Dutch, Hebrew, Romanian and Simplified Chinese use a 24 hour clock by
 default unless you pick 12 hour.
 
 The optional smart-home controls are translated too. The phone has its own choice (TV menu,

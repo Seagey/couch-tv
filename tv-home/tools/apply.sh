@@ -78,7 +78,7 @@ LIST="$HERE/../tvs/$TV_NAME.disabled"
 WIZARD=com.google.android.tungsten.setupwraith
 # Never switched off, and switched back on if an older couch-tv (0.10 and before) switched them off:
 # the TV's own home screens and the setup wizard. Without them some Google TVs crash at every start.
-NEVER_OFF="com.google.android.apps.tv.launcherx com.google.android.tvlauncher com.quickplay.android.bellmediaplayer $WIZARD"
+NEVER_OFF="com.google.android.apps.tv.launcherx com.google.android.tvlauncher com.google.android.leanbacklauncher com.quickplay.android.bellmediaplayer np.com.geniussystems.android.atv.launcher $WIZARD"
 WANT=""
 # KEEP_AMBIENT=1 keeps Google TV's ambient mode (the screensaver, and the Google Photos albums
 # that come with it) switched on: it is the TV's own, and the screensaver quick button opens it.
@@ -211,6 +211,11 @@ esac
 # The screensaver quick button cuts the screen timeout for a moment (its own screensaver refuses
 # apps), which needs "modify system settings".
 "$PY" "$T" shell "appops set app.couchtv.launcher WRITE_SETTINGS allow" > /dev/null 2>&1 || true
+# TCL resets the accessibility service at boot unless auto-start is allowed (#276).
+"$PY" "$T" shell "appops set app.couchtv.launcher AUTO_START allow" > /dev/null 2>&1 || true
+"$PY" "$T" shell "appops set app.couchtv.launcher APP_AUTO_START allow" > /dev/null 2>&1 || true
+# Android 13+ (TCL Android 14, #368): the accessibility watch is refused unless this app op is allow.
+"$PY" "$T" shell "appops set app.couchtv.launcher ACCESS_RESTRICTED_SETTINGS allow" > /dev/null 2>&1 || true
 # Spotify local media session reading needs notification access (no accounts, local only).
 "$PY" "$T" shell "cmd notification allow_listener app.couchtv.launcher/app.couchtv.launcher.SpotifyMediaListener" > /dev/null 2>&1 || true
 # couch-tv Studio's Screen time widget reads Android's usage numbers: only with SCREEN_TIME=1.
@@ -305,7 +310,7 @@ esac
 # force-stop above, because Android drops a stopped app's watcher; the secure-settings grant lets
 # the app put it back itself after updates and reboots. undo.sh takes both away. If couch-tv itself
 # keeps crashing, the watch stands aside and the TV's own home stays (CrashGuard.kt).
-if echo "$present" | grep -qx -E "com.google.android.apps.tv.launcherx|com.google.android.tvlauncher|com.amazon.tv.launcher|com.quickplay.android.bellmediaplayer"; then
+if echo "$present" | grep -qx -E "com.google.android.apps.tv.launcherx|com.google.android.tvlauncher|com.google.android.leanbacklauncher|com.amazon.tv.launcher|com.quickplay.android.bellmediaplayer|np.com.geniussystems.android.atv.launcher"; then
   "$PY" "$T" shell "pm grant app.couchtv.launcher android.permission.WRITE_SECURE_SETTINGS" > /dev/null 2>&1 || true
   CUR=$("$PY" "$T" shell "settings get secure enabled_accessibility_services" | tr -d '\r')
   case ":$CUR:" in
@@ -361,6 +366,14 @@ if [ -n "${BRIDGE_URL:-}" ]; then
   "$PY" -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))' < "$LIST" > "$KEEP"
 fi
 
+# Re-assert the home role after any install (#276): a TCL drops it for a moment after install.
+for try in 1 2 3; do
+  "$PY" "$T" shell "cmd package set-home-activity $HOME_ACT" > /dev/null 2>&1 || true
+  NOW=$("$PY" "$T" shell "cmd shortcut get-default-launcher" | grep -m1 Launcher || true)
+  case "$NOW" in *app.couchtv.launcher/*) break ;; esac
+  sleep 1
+done
+
 echo "4/4  Pressing Home"
 "$PY" "$T" keys HOME || true
 sleep 3
@@ -370,7 +383,7 @@ sleep 3
 # Home key stayed on Amazon's home until the two settings were written once more (the app's own
 # rebind, FireWatch.rebindIfUnbound, was ruled out: its write pattern alone leaves them intact).
 # Whatever clears them, a second write a little later holds, so look again and put them back.
-if [ -n "${WATCH:-}" ] && echo "$present" | grep -qx -E "com.google.android.apps.tv.launcherx|com.google.android.tvlauncher|com.amazon.tv.launcher|com.quickplay.android.bellmediaplayer"; then
+if [ -n "${WATCH:-}" ] && echo "$present" | grep -qx -E "com.google.android.apps.tv.launcherx|com.google.android.tvlauncher|com.google.android.leanbacklauncher|com.amazon.tv.launcher|com.quickplay.android.bellmediaplayer|np.com.geniussystems.android.atv.launcher"; then
   for try in 1 2 3; do
     sleep 5
     CUR=$("$PY" "$T" shell "settings get secure enabled_accessibility_services" | tr -d '\r')

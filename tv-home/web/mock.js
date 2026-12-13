@@ -20,6 +20,7 @@
 //   glass=on            home.glass (on, lite: no blur)      video=<link>   home.video_url, an MP4 or MOV
 //   moving=off          home.moving_tiles: the focused tile's slow sway (off, or on)
 //   dock=mac            home.dock: the Mac-style dock (mac, or classic)
+//   dockglass=liquid    home.dock_glass: the Mac dock in liquid glass (liquid, or frosted)
 //   ambient=1           home.ambient_music: the full screen music view (needs music=1; ambient=off: off)
 //   lighter=1           home.lighter: Lighter home for a slow box (no blur, no soft shadows, a still photo)
 //   showclock=off       home.show_clock: no clock on the home   hires=always|off   home.hi_res (the 4K pictures)
@@ -27,8 +28,9 @@
 //   amount=1..5         home.glass_amount, how clear the glass is (1 frosted, 3 the default, 5 very clear)
 //   clockstyle=liquid   home.clock_style: the Night clock as liquid glass
 //   unit=f              home.wx_unit: temperatures in Fahrenheit
-//   wxfx=1              home.ambient_weather: rain, snow and fog over the scenes (off unless set)
+//   wxfx=1              home.ambient_weather: rain, snow and fog over the scenes (off unless set); wxfx=snow or wxfx=rain shows that effect all the time
 //   sungrade=1          home.ambient_sun_grade: the sun's colour over the scenes (off unless set)
+//   xmas=1              home.christmas_look: seasonal Christmas theme (off unless set)
 //                       (also ?test_wx=<WMO code, 63 rain, 73 snow, 45 fog, 95 storm> and ?test_alt=<sun height, degrees>)
 //   idle=<seconds|off>   home.idle_photo_seconds: hide the rows after 5, 10, 15, 30 or 60 seconds
 //   smartidle=1          home.smart_idle.enabled: enable Smart Idle (smartidle_sec=5 sets test timeout in seconds)
@@ -81,9 +83,9 @@
   var arg = function (name) { var m = q.match(new RegExp("[?&]" + name + "=([^&]*)")); if (!m) return null; try { return decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (e) { return null; } };
   // the Home settings keys the bridge keeps (bridge/server.py clean_settings); keep the two lists alike
   var BRIDGE_KEYS = ["lang", "place", "wx_show", "wx_unit", "wx_every", "look", "idle_photo_seconds", "keep_photo", "keep_photo_pick", "glass", "glass_icons",
-    "moving_tiles", "dock", "lighter", "glass_amount", "clock_style", "now_playing", "keep_watching", "keep_watching_style", "spotify", "ambient_music", "sun_sync", "ambient_weather",
-    "ambient_sun_grade", "nav_sound", "start_focus", "glass_focus", "video", "video_url", "scene_order", "scenes_off", "scene_seconds", "clock", "photos",
-    "hidden_apps", "quick", "soundscape", "smart_idle", "input_tile", "shelf_follows_app", "widgets", "widgets_design", "widgets_base", "show_clock", "hi_res", "icon_set"];
+    "moving_tiles", "dock", "dock_glass", "lighter", "glass_amount", "clock_style", "digits", "now_playing", "keep_watching", "keep_watching_style", "spotify", "ambient_music", "sun_sync", "ambient_weather",
+    "ambient_sun_grade", "christmas_look", "nav_sound", "start_focus", "glass_focus", "video", "video_url", "scene_order", "scenes_off", "scene_seconds", "clock", "photos",
+    "hidden_apps", "app_tiles", "quick", "soundscape", "smart_idle", "input_tile", "shelf_follows_app", "widgets", "widgets_design", "widgets_base", "show_clock", "hi_res", "icon_set", "gear_menu"];
   if (arg("reset")) {
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("mock:") === 0) localStorage.removeItem(k); }); } catch (e) {}
   }
@@ -148,6 +150,7 @@
   if (arg("glass")) cfg.home.glass = arg("glass");
   if (arg("moving")) cfg.home.moving_tiles = arg("moving") !== "off";
   if (arg("dock")) cfg.home.dock = arg("dock");
+  if (arg("dockglass")) cfg.home.dock_glass = arg("dockglass");
   if (arg("lighter")) cfg.home.lighter = arg("lighter") !== "off";
   if (arg("showclock")) cfg.home.show_clock = arg("showclock") !== "off";   // home.show_clock
   if (arg("hires")) cfg.home.hi_res = arg("hires") === "always" ? "always" : arg("hires") === "off" ? false : true;   // home.hi_res
@@ -156,8 +159,10 @@
   if (arg("gfocus")) cfg.home.glass_focus = arg("gfocus");   // glass: the focused app stays glass (#32)
   if (arg("amount")) cfg.home.glass_amount = parseInt(arg("amount"), 10);
   if (arg("clockstyle")) cfg.home.clock_style = arg("clockstyle");
-  if (arg("wxfx")) cfg.home.ambient_weather = arg("wxfx") !== "off";
+  if (arg("digits")) cfg.home.digits = arg("digits");
+  if (arg("wxfx")) cfg.home.ambient_weather = arg("wxfx") === "snow" || arg("wxfx") === "rain" ? arg("wxfx") : arg("wxfx") !== "off";
   if (arg("sungrade")) cfg.home.ambient_sun_grade = arg("sungrade") !== "off";
+  if (arg("xmas") || arg("christmas")) cfg.home.christmas_look = (arg("xmas") || arg("christmas")) !== "off";
   if (arg("unit")) cfg.home.wx_unit = arg("unit");   // home.wx_unit: c or f (#56)
   if (arg("video")) cfg.home.video_url = arg("video");
   // ---------- kids mode, for ?kids= (bridge/kids.py makes the same shape; the PIN here is 1234) ----------
@@ -212,7 +217,7 @@
       up.self = true; up.help_url = "https://couchtv.joshuaseage.com/help/update-couch-tv/";
       if (!self) up.manual = true;
       up.code = "8180170";
-      up.how = "Couch TV cannot install an update by itself on this TV right now. Put the new version on the same way as before, over this one. Your settings stay.";
+      up.how = "Put the new version on the same way as before, over this one. Your settings stay.";
       // the real app's eight steps (UpdateRules.kt), so a preview shows how long the page really is
       up.steps = [
         "Press Home, then open Downloader from your apps. Not there? Find Downloader by AFTVnews in the TV's app store and install it first.",

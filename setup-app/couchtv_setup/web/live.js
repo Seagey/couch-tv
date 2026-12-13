@@ -234,7 +234,7 @@
       return api("/api/live/watch").then(function (s) {
         var shows = s.keep.shows.map(function (x) { return x.title + " (" + x.app + ")"; }).join(", ");
         row("Keep watching, Keep watching row, Up next",
-          s.keep.count ? s.keep.count + " on the go now: " + shows + "." : "Nothing on the go yet. Shows you start in Netflix, YouTube and most apps show here.",
+          s.keep.count ? s.keep.count + " on the go now: " + shows + "." : "Nothing on the go. Shows you start in Netflix, YouTube and most apps show here.",
           s.keep.ok ? "From the TV" : "Not shared", s.keep.ok ? "ok" : "warn");
         row("Picks for you", "Made on the TV from everyone's Keep watching. Add people in your account.", "From the TV", "ok");
         var np = s.now.playing ? "Playing now: " + (s.now.playing.title || "something") + " (" + s.now.playing.app + ")." : "Nothing playing now.";
@@ -280,10 +280,22 @@
     openers["live-agent"] = agentSheet();
     openers["live-apps"] = appsSheet();
     openers["live-watch"] = watchSheet();
-    tools.appendChild(tool("live-ask", "Questions answered on the TV", "Set up Ask AI", "live-ask-go"));
-    tools.appendChild(tool("live-agent", "Claude, ChatGPT or Cursor", "Connect your own AI", "live-agent-go"));
-    tools.appendChild(tool("live-apps", "For the app picker in the editor", "Apps on this TV", "live-apps-go"));
-    tools.appendChild(tool("live-watch", "Keep watching and Now playing", "Live from this TV", "live-watch-go"));
+    // one Ask AI item in More opens one screen with the three choices; Apps and Now playing belong with Connect everything
+    var ai = document.getElementById("askai-choices"), extra = document.getElementById("cn-extra"), mine = ai && ai.firstChild;
+    function choice(step, big, small, id) {
+      var b = button("", null, id); b.appendChild(el("b", null, big)); b.appendChild(el("small", null, small));
+      b.addEventListener("click", function () { open(step); });
+      return b;
+    }
+    function link(step, text, id) { var b = button("link", text, id); b.addEventListener("click", function () { open(step); }); return b; }
+    if (ai) {
+      ai.insertBefore(choice("live-ask", "On the TV", "Questions answered on the TV", "live-ask-go"), mine);
+      ai.insertBefore(choice("live-agent", "Your own AI", "Claude, ChatGPT or Cursor", "live-agent-go"), mine);
+    }
+    if (extra) {
+      extra.appendChild(link("live-apps", "Apps on this TV", "live-apps-go"));
+      extra.appendChild(link("live-watch", "Now playing and Keep watching", "live-watch-go"));
+    }
     // the two that read the TV go when the TV connection does (Switch debugging off hides its own TV cards the same way)
     var dbg = document.getElementById("debug-off");
     if (dbg) {

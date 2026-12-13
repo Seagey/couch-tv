@@ -53,6 +53,27 @@ jobs:
             echo "COUCHTV_KEYSTORE=$RUNNER_TEMP/ci.keystore" >> "$GITHUB_ENV"
           fi
 
+      - name: Robolectric jars cache
+        # Robolectric fetches its Android jars itself at test time; keep them between runs so a busy
+        # Maven server (429) cannot fail a release
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('on-tv/android/**/*.kts', 'tv-home/android/**/*.kts') }}
+          restore-keys: robolectric-${{ runner.os }}-
+
+      - name: Robolectric jars from Google's Maven Central mirror
+        # the same files, from the mirror the Gradle step below uses; only this CI job (an init script in the
+        # runner's home), the project's own settings are unchanged
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          printf '%s\n' \
+            'allprojects {' \
+            '  tasks.withType(Test).configureEach {' \
+            '    systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2"' \
+            '  }' \
+            '}' | tee "$HOME/.gradle/init.d/robolectric-mirror.gradle"
+
       - name: Build the TV apps
         run: sh scripts/build-apk.sh
 

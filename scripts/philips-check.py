@@ -121,7 +121,7 @@ async def main(a):
               + f", port {t.port} ({'encrypted' if t.tls else 'plain'})")
         show("About the TV", t.system or "(it wants a login even for this)")
         print(f"Browser activity listed: {'yes' if t.has_browser else 'no'}"
-              + (" (couch-tv may be able to open its page there: not tested)" if t.has_browser else ""))
+              + (" (couch-tv may open its page there: tell us how it goes)" if t.has_browser else ""))
         if t.open_api:
             print("Login: none needed. This TV answers without pairing, so there is nothing to pair.")
         else:

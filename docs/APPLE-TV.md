@@ -2,10 +2,10 @@
 
 **New.** Two parts: the phone remote (the bridge talks to the Apple TV) and **Couch TV**, couch-tv's home as an
 Apple TV app. Both were built and checked against a stand-in Apple TV and a stand-in bridge on a computer, and Couch TV also runs in
-the tvOS Simulator. No real Apple TV has run them yet, so expect something to need fixing. Please [open an issue](https://github.com/Seagey/couch-tv/issues)
+the tvOS Simulator. Tell us how they go on a real Apple TV; something may need fixing. Please [open an issue](https://github.com/Seagey/couch-tv/issues)
 and say how it went (the Apple TV model, tvOS version, what worked and what did not), even if all of it worked.
 
-From 0.13.4 Couch TV builds with Xcode and draws couch-tv Studio designs ([below](#a-design-from-couch-tv-studio)). That was checked in the tvOS 27.2 Simulator on an Apple TV 4K, not yet on a real Apple TV.
+From 0.13.4 Couch TV builds with Xcode and draws couch-tv Studio designs ([below](#a-design-from-couch-tv-studio)). That was checked in the tvOS 27.2 Simulator on an Apple TV 4K; tell us how it goes on a real Apple TV.
 
 ## What you get, in plain words
 
@@ -17,7 +17,7 @@ From 0.13.4 Couch TV builds with Xcode and draws couch-tv Studio designs ([below
 | "Put on Bluey" (find and play) | Finds where it streams, opens that app. No deep link into the show |
 | couch-tv's home screen on the TV | **New:** Couch TV, an app with the same scenes, glass clock, date and weather, people switch, Keep watching and dock as the other TVs. You put it on the Apple TV yourself with Xcode on a Mac ([below](#the-home-app-couch-tv)) |
 | Opening couch-tv by itself when the Apple TV wakes | Yes, once Couch TV is installed and the bridge is running, like the Samsung and LG paths |
-| Replacing or coming before Apple's own home screen | **No, and it cannot be done.** tvOS lets no app replace the home, and couch-tv never jailbreaks anything. Apple's Home button still opens Apple's home |
+| Replacing or coming before Apple's own home screen | **No: tvOS lets no app replace the home,** and couch-tv never jailbreaks anything. Apple's Home button still opens Apple's home |
 | Typing from the phone, screenshots, what is playing, a volume level | No (see "Limits") |
 | More than one TV on one phone remote | Yes, like the Roku and the LG: one bridge, several entries in `config.json` |
 | Kids mode (only a shelf of shows you picked, behind a parent PIN) | **New:** in Couch TV, with the bridge. Netflix, Disney+, Apple TV and YouTube posters open the show, other apps open on their home. Pair it with Apple's Restrictions ([Kids mode](#kids-mode)) |
@@ -55,7 +55,7 @@ Give the Apple TV a fixed address in your router so it never moves.
 
 ## The home app: Couch TV
 
-tvOS has no web view, so the web page every other TV shows cannot run on an Apple TV. Couch TV (`tvos/`) draws the
+tvOS has no web view, so the web page every other TV shows is drawn as an app on an Apple TV. Couch TV (`tvos/`) draws the
 same home again as a native SwiftUI app for tvOS 17 and newer:
 
 - The five scenes (the same pictures as the other TVs, from `tv-home/web/backgrounds`) taking turns, each with its
@@ -63,7 +63,7 @@ same home again as a native SwiftUI app for tvOS 17 and newer:
   on the water scene.
 - The date and the weather, the people switch, the sleep timer, Keep watching, and the dock with your apps, then
   Settings and More apps. A kids profile sees only their shelf and allowed apps ([Kids mode](#kids-mode)). The Siri remote moves between them with tvOS's own focus, like any Apple TV app.
-- Picking an app asks the bridge to open it, because a tvOS app cannot open another app by its id. YouTube, Netflix
+- Picking an app asks the bridge to open it, because a tvOS app does not open another app by its id. YouTube, Netflix
   and Spotify also open straight from Couch TV with their public addresses, even with the bridge away.
 - Picking a Keep watching card asks the bridge to open the show's app (on its own page, as with the phone remote).
 - Home settings from the phone (12 or 24 hour clock, which scenes and how long, Keep watching on or off, the order of
@@ -78,7 +78,7 @@ same home again as a native SwiftUI app for tvOS 17 and newer:
 (Drawn on a Mac from Couch TV's own SwiftUI code against the stand-in bridge, with `tvos/preview/render.sh`. On an
 Apple TV the glass panels also blur what is behind them.)
 
-What it cannot do:
+What it leaves out:
 
 - **Apple's Home button still opens Apple's home.** Couch TV is an app: the bridge opens it when the Apple TV wakes
   and when you press Home on the phone remote. Put it in the top row of Apple's home so it is one click away.
@@ -194,7 +194,7 @@ move away from the kids profile, and while a kids profile is watching it opens o
 A PIN changed on the phone reaches the Apple TV within half a minute. If the computer is off, Couch TV stays in kids
 mode with the shelf it saw last.
 
-**What a poster opens, honestly.** A tvOS app cannot open another app by itself, so the bridge asks the Apple TV, over
+**What a poster opens, honestly.** A tvOS app does not open another app by itself, so the bridge asks the Apple TV, over
 the same connection the phone remote uses. When the show's app is reported to take a link to a show on tvOS, the bridge
 hands the Apple TV that link; otherwise it opens the show's app on its own home page and says "pick Bluey there":
 
@@ -206,8 +206,8 @@ hands the Apple TV that link; otherwise it opens the show's app on its own home 
 | ABC iview, SBS On Demand, 9Now, 10play, Stan, Binge, Prime Video and the rest | Opens the app on its own home page. Nothing public says their Apple TV apps take a show link, so couch-tv does not guess |
 | A show with its own `link` in `config.json` (not an Android `intent://` one) | That link first, for example one from the app's Share button on an iPhone. If the Apple TV refuses it, the app opens |
 
-Those links come from public notes (pyatv and Home Assistant, sources below) and have **not been tried on a real
-Apple TV here yet**. If the Apple TV refuses a link, the app opens instead, so the worst case is the app's home page.
+Those links come from public notes (pyatv and Home Assistant, sources below) and are **for you to check on a real
+Apple TV**. If the Apple TV refuses a link, the app opens instead, so the worst case is the app's home page.
 Each app must already be signed in on the Apple TV, and a "Who's watching?" screen may still come first.
 
 ### Set it up on an Apple TV, start to finish
@@ -231,7 +231,7 @@ works).
    Where a show is on more than one app, pick the one the table above opens straight into the show.
 3. **Choose the child** in Couch TV (the names at the top left) or from the phone. Couch TV turns into their shelf.
    Click a poster to check it opens, then try Grown ups and your PIN.
-4. **Lock the Apple TV itself** with Apple's Restrictions (next section). Couch TV cannot stop the Apple TV's own buttons.
+4. **Lock the Apple TV itself** with Apple's Restrictions (next section). The Apple TV's own buttons stay Apple's, so use Apple's Restrictions.
 5. **Set up each streaming app's own kids profile** (below), because once a show is open your child is inside that app.
 
 ### Lock the Apple TV itself: Apple's Restrictions
@@ -248,7 +248,7 @@ cannot stop that. Apple's Restrictions, behind a passcode of your own, limit wha
 4. Restrict **changing AirPlay settings** if you like. Do not change **Settings, AirPlay and HomeKit, Allow Access**:
    the bridge needs "Anyone on the Same Network" to reach the Apple TV.
 5. Check Couch TV still shows on Apple's home after you set an app rating. It is your own build with no App Store
-   rating, and how tvOS treats that has not been tried yet. If it disappears, set apps back to allow all.
+   rating, and how tvOS treats that is for you to check. If it disappears, set apps back to allow all.
 
 Apple says its Restrictions may not cover apps from the App Store, which is why each app's own kids profile matters
 too. The exact labels change a little between tvOS versions: Apple's guide is
@@ -256,7 +256,7 @@ too. The exact labels change a little between tvOS versions: Apple's guide is
 
 ### Each streaming app's own kids profile
 
-Kids mode decides which shows are on the shelf. It cannot see or limit what happens inside Netflix, iview or Disney+
+Kids mode decides which shows are on the shelf. It stays out of what happens inside Netflix, iview or Disney+
 once a show is open. In each app the child uses:
 
 - **Netflix:** make a Kids profile, and on the Netflix website (Profile and Parental Controls) set its maturity
@@ -267,22 +267,22 @@ once a show is open. In each app the child uses:
 - **YouTube:** allow **YouTube Kids** instead of YouTube.
 - **ABC iview:** pick the kids profile when it asks who is watching.
 
-### What kids mode on an Apple TV cannot do
+### What kids mode on an Apple TV leaves to Apple's Restrictions
 
 - **Apple's TV button still opens Apple's home**, and holding it opens Control Centre. Restrictions (above) is the
   answer to that, not couch-tv.
 - **Inside an app the child can browse anything that app offers.** The app's own kids profile is the answer to that.
 - **Most apps open on their own home page**, not on the show (the table above), and the show links expected to work
-  have not been tried on a real Apple TV.
+  are for you to check on a real Apple TV.
 - **The phone remote is a grown up's tool.** It can still open any app. Keep it, and the pairing key, away from the kids.
 - **The PIN keeps a child with a remote out.** It is not a password against someone with a computer on your Wi-Fi.
 - **The computer has to stay on** for posters, opening shows and apps, and PIN changes. With it off, Couch TV stays in
   kids mode on the last shelf, and a poster opens only Netflix or YouTube, the two apps Couch TV can open by itself.
-- **Not yet run on a real Apple TV** ([APPLE-TV-TESTING.md](APPLE-TV-TESTING.md)).
+- **To check on a real Apple TV** ([APPLE-TV-TESTING.md](APPLE-TV-TESTING.md)).
 
 ## A design from couch-tv Studio
 
-Couch TV draws couch-tv Studio designs (from 0.13.4). It builds with Xcode and runs in the tvOS 27.2 Simulator (Apple TV 4K, 4th generation); it has not run on a real Apple TV yet. A video background shows its still picture: Couch TV never plays a design's video. It takes a design from two places:
+Couch TV draws couch-tv Studio designs (from 0.13.4). It builds with Xcode and runs in the tvOS 27.2 Simulator (Apple TV 4K, 4th generation); tell us how it goes on a real Apple TV. A video background shows its still picture: Couch TV never plays a design's video. It takes a design from two places:
 
 - **config.json's `design`**, which the bridge hands over with the rest of the home's settings.
 - **A code typed on the Apple TV:** Settings, Home design, Get a design, then the code from couch-tv Studio
@@ -290,7 +290,7 @@ Couch TV draws couch-tv Studio designs (from 0.13.4). It builds with Xcode and r
   config.json), shows the design small and asks "Use this design?". Nothing of it shows until you pick Yes. It is
   kept on the Apple TV, so it is still there after a restart, and it wins over the one in config.json.
 - **Plain home** in the same place goes back to the usual Couch TV home. **Design** turns the design back on.
-- **Changing a widget:** the Apple TV has no Hold OK menu, and the phone page cannot reach the design kept on it, so change the widget in couch-tv Studio and send the design again.
+- **Changing a widget:** the Apple TV has no Hold OK menu, and the phone page does not reach the design kept on it, so change the widget in couch-tv Studio and send the design again.
 
 What shows:
 
@@ -320,12 +320,12 @@ usual home, through the bridge.
 
 - **No home screen replacement.** Apple's home stays first. Couch TV opens when the Apple TV wakes (with the bridge
   running) and from Home on the phone remote.
-- **Typing from the phone is not supported yet.** Use the on screen keyboard with the arrows.
+- **Typing from the phone:** use the Apple TV's on screen keyboard with the arrows.
 - **No "what is playing", no volume level, no screenshots.** The Companion link does not give them. (Apple's other
   protocols do carry now playing and volume. That is not built here.) The volume keys send the remote's
   volume buttons, which only change the TV's volume when the Apple TV is set up to control it (HDMI-CEC or learned IR).
 - **No deep links** into a show from the phone remote's "put on": the app opens on its home. Kids mode's posters
-  hand Netflix, Disney+, Apple TV and YouTube a link to the show (not yet tried on a real Apple TV).
+  hand Netflix, Disney+, Apple TV and YouTube a link to the show (to check on a real Apple TV).
 - **Sleep and wake:** an Apple TV in sleep keeps listening, so wake works. If one has been fully unplugged,
   there is no way to wake it from the network.
 - **Parental and HomeKit settings** can limit which devices may control the Apple TV (Settings, AirPlay and

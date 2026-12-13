@@ -52,76 +52,8 @@ object SetupWords {
         else -> "The phone remote opens apps and changes the volume. For the arrow keys and typing, see Settings."
     }
 
-    /**
-     * The note about the Home button, for this TV.
-     *  googleTv: the Google TV home is installed. googleHome: a Google home (Google TV's, or Google's
-     *  Android TV Home, which a TCL kept opening by name although Couch TV was the home app).
-     *  watchApk: this is couch-tv-ontv-watch.apk, which has the Home button watch; the phone only
-     *  download (couch-tv-ontv.apk) does not, because Google Play Protect blocks it there.
-     *  asking: Android's request is on its way. declined: Android's list was closed without Couch TV.
-     */
-    fun homeNote(useAsHome: Boolean, held: Boolean, googleTv: Boolean, watchApk: Boolean = false, googleHome: Boolean = googleTv,
-                 asking: Boolean = false, declined: Boolean = false, opensUs: Boolean = held, noAsk: String? = null): String = when {
-        asking -> "Asking the TV to make Couch TV its home. If the screen goes black, press Back once and the question comes up."
-        // this TV cannot be asked from here (HomeAsk.plan EXPLAIN): say so instead of promising "No computer needed"
-        noAsk != null && !useAsHome -> noAskNote(noAsk)
-        // the watch only acts while Use as home screen is on (FireHome.onOtherHome), so it is always one of the steps
-        googleTv && watchApk && !useAsHome -> "On Google TV the Home button opens Google TV first. To bring your Couch TV home straight back on top: " +
-            "press Use as home screen, then switch on Couch TV home watch in the TV's Settings, Accessibility (on some TVs inside System or Device Preferences)."
-        googleTv && watchApk -> "On Google TV the Home button always opens Google TV first. With Couch TV home watch switched on in the TV's Settings, Accessibility (on some TVs inside System or Device Preferences), your Couch TV home comes straight back on top."
-        googleTv -> "On Google TV the Home button always opens Google TV first, with the version you put on from your phone. That is normal. " +
-            "To make Home open Couch TV, press Make Home open Couch TV once Couch TV can press keys on this TV. Or put the Home button version on from a computer (see Settings, Home button from a computer), then press Use as home screen. " +
-            "Until then, open your Couch TV home from Couch TV in the apps row."
-        declined -> "Couch TV is not your home screen: the TV's list was closed without choosing it. Press Use as home screen to ask again."
-        !useAsHome -> "Use as home screen asks the TV to make Couch TV its home. No computer needed."
-        // 0.13.3 said "Couch TV is your home screen" from a saved switch while Google's home was still the
-        // default (TCL beginner test, 19 Nov 2026). Now only what Android reports right now decides the words.
-        !held && !opensUs -> "Couch TV is not your home screen yet: the TV's own home still opens on Home. Press Use as home screen to ask the TV again."
-        held && googleHome && !watchApk -> "Android lists Couch TV as the home app, but on some TVs (a TCL among them) Home still opens Google's home " +
-            "with the version you put on from your phone. That is normal: see Settings, Home button from a computer, or press Make Home open Couch TV. Until then, open your Couch TV home from Couch TV in the apps row."
-        !opensUs -> "Android lists Couch TV as the home app, but Home still opens the TV's own home. Open your Couch TV home from Couch TV in the apps row."
-        else -> "Couch TV is your home screen. Press Home on the remote to see it."
-    }
-
-    /**
-     * Use as home screen on a TV that cannot be asked from here (HomeAsk.noAskReason): the setup screen stays
-     * in front and says what this TV allows. "google": Google's Android TV Home (a TCL on Android TV 11 put it
-     * in front and kept the Home button, 19 and 23 Nov 2026). LEFT: asking sent the person to the TV's own home
-     * once already. NO_QUESTION: Android had no question to show.
-     */
-    fun noAskNote(reason: String): String {
-        val stays = "Couch TV stays one press away: open it from the apps row."
-        return when (reason) {
-            "google" -> "This TV keeps Google's home on the Home button, and it does not let Couch TV ask for it from here. $stays " +
-                "To make Home open Couch TV, first let Couch TV press keys on this TV (Settings, Let the phone press keys), then press Make Home open Couch TV. " +
-                "Or do it once from a computer: Settings, Home button from a computer."
-            HomeAsk.NO_QUESTION -> "This TV has no question for choosing a home screen, so the Home button keeps opening the TV's own home. $stays " +
-                "To change the Home button, do it once from a computer: Settings, Home button from a computer."
-            else -> "This TV went to its own home instead of asking, so the Home button still opens the TV's own home. $stays " +
-                "To try again, first let Couch TV press keys on this TV (Settings, Let the phone press keys), then press Use as home screen. " +
-                "Or do it once from a computer: Settings, Home button from a computer."
-        }
-    }
-
-    /**
-     * In Settings, for the phone only download: the exact way to get the Home button watch, which only
-     * couch-tv-ontv-watch.apk has and which is put on from a computer. tvAddress: this TV's address.
-     */
-    fun watchSteps(tvAddress: String?): String {
-        val at = tvAddress ?: "the TV's address"
-        return "Home button from a computer, for someone comfortable with a computer. This app came from your phone (couch-tv-ontv.apk), and Google Play Protect blocks the part " +
-            "that keeps the Home button in an app installed that way. So on Google TV, and on TVs that open Google's home by name, " +
-            "Home keeps opening Google's home. To change that, once: " +
-            "1. On a computer, download couch-tv-ontv-watch.apk from github.com/Seagey/couch-tv/releases/latest. " +
-            "2. Switch on USB debugging on this TV (the steps above). " +
-            "3. On the computer, with Google's adb tool (Android's free computer tool, part of Platform Tools): adb connect $at:5555, then adb install -r couch-tv-ontv-watch.apk " +
-            "(press Allow on the TV if it asks). With Wireless debugging instead: first Pair device with pairing code on the TV, " +
-            "and run adb pair with the address, port and code that screen shows; then adb connect with the address and port on the " +
-            "Wireless debugging screen itself, then the same adb install -r. It goes over this app and keeps your settings. " +
-            "4. On the TV: Settings, Accessibility (on some TVs inside System or Device Preferences), Couch TV home watch, On. " +
-            "5. Back here, press Use as home screen (if the button says Stop being the home screen, it is already on). " +
-            "Couch TV home watch only brings Couch TV back while that is on."
-    }
+    /** The Home button from a computer is done by Couch TV Setup (couchtv.joshuaseage.com/get): there are no steps to type on the TV any more. */
+    const val HOME_FROM_COMPUTER = "Couch TV Setup on a computer sets the Home button up for you."
 
     // ---------------------------------------------------------------------------------------------
     // The step screens (SetupSteps), approved by the owner from the mockups of 23 Nov 2026: one heading,
@@ -164,7 +96,7 @@ object SetupWords {
     fun homeStepSecond(step: SetupSteps.HomeStep): String = if (step == SetupSteps.HomeStep.EXPLAIN) MORE_HELP else SKIP
 
     const val OPEN_TITLE = "Open your new home"
-    const val OPEN_LINE = "Pick a design or start with Couch Original. You can change it any time from your phone or computer."
+    const val OPEN_LINE = "Pick a design or start with Couch original. You can change it any time from your phone or computer."
     const val OPEN_BUTTON = "Open the home"
     /** The green note on step 2, only when step 1 really made Couch TV the home. */
     const val HOME_DONE = "Couch TV is your home"
@@ -222,6 +154,11 @@ object SetupWords {
     const val KEYS_STRIP_BUTTON = "Set it up"
     const val KEYS_STRIP_FIRE = "On this TV the phone remote opens apps and changes the volume. Arrow keys and typing need a home computer."
 
+    /** Settings, Open Couch TV when the TV comes on (WakeReturn.setEnabled). Not shown in the Play build. */
+    const val WAKE_ITEM = "Open Couch TV when the TV comes on"
+    fun wakeSub(on: Boolean) = if (on) "On" else "Off"
+    const val WAKE_ON_BUTTON = "Turn on"
+    const val WAKE_OFF_BUTTON = "Turn off"
     const val UNDO_ITEM = "Undo Couch TV"
     const val UNDO_SUB = "Back to normal"
     const val UNDO_TITLE = "Put this TV back to normal"

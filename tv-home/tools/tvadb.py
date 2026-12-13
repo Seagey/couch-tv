@@ -83,6 +83,19 @@ def connect():
         from adb_shell.auth.keygen import keygen
         os.makedirs(os.path.dirname(key), exist_ok=True)
         keygen(key)
+        # Secure the private key (0600) and public key (0644)
+        try:
+            os.chmod(key, 0o600)
+            os.chmod(key + ".pub", 0o644)
+        except OSError:
+            pass  # Best effort; some filesystems don't support chmod
+    else:
+        # Ensure existing keys have correct permissions
+        try:
+            os.chmod(key, 0o600)
+            os.chmod(key + ".pub", 0o644)
+        except OSError:
+            pass
     signer = PythonRSASigner(open(key + ".pub").read(), open(key).read())
     dev = AdbDeviceTcp(ip, port, default_transport_timeout_s=30)
     try:

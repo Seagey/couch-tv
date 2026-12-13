@@ -72,6 +72,9 @@ for (const [label, design, cards] of [["Couch Original", COUCH_ORIGINAL, true], 
   const { ctx, page } = await open(design, "scene=night", cards);
   await page.waitForFunction(() => document.documentElement.classList.contains("frost"), null, { timeout: 20000 });
   ok(true, label + ": the glass is drawn once (html.frost)");
+  // The home starts on the first Keep watching card now (start_focus), and a focused card has its own ring and look. The drawn and live glass are
+  // compared with focus up on the people, as the home started when this test was written, so every card is the plain one.
+  await page.keyboard.press("ArrowUp"); await page.waitForTimeout(800);
   const st = await page.evaluate(() => ({ grid: document.getElementById("grid").classList.contains("fz"), bf: getComputedStyle(document.getElementById("grid")).backdropFilter,
     cards: [...document.querySelectorAll("#shelf .ncard")].map((c) => c.classList.contains("fz")),
     box: (() => { const r = document.getElementById("grid").getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; })(),

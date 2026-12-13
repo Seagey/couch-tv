@@ -51,7 +51,8 @@ const press = (key, keyCode) => page.evaluate(([key, keyCode]) => {
 }, [key, keyCode]);
 const focusNow = () => page.evaluate(() => {
   const f = document.querySelector(".focus");
-  return (f && (f.id || f.className) + "|" + (f.textContent || "").trim().slice(0, 40)) + "|" + location.href;
+  // "fz" is added a moment after load by frost.js to a card whose glass it has drawn (not a focus move), so it is left out
+  return (f && (f.id || f.className.replace(/\s*\bfz\b/, "")) + "|" + (f.textContent || "").trim().slice(0, 40)) + "|" + location.href;
 });
 
 const VOICE = [["BrowserSearch", 170], ["Search", 84], ["Unidentified", 219], ["Unidentified", 231]];

@@ -27,7 +27,9 @@ settings), and what is chosen there wins on that TV. See
 | `name` (needed) | What the phone and the TV call it. |
 | `ip` (needed) | The TV's address on your Wi-Fi, four numbers with dots. |
 | `host` | Optional: a name for the TV on your network (one ending in `.local`, if your TV has one), tried before `ip`. Leave it out (an empty `""` counts as left out). |
-| `label` | Optional: a longer name for your own notes. Nothing reads it yet. |
+| `mdns_name` | Optional, on a Mac: the name the TV shows for its remote on the network (usually the TV's own name, the one Google TV and the Google Home app show). When neither `host` nor `ip` answers (the TV came back with a new address and a new `.local` name), the bridge finds the TV by this name. |
+| `label` | Optional: a longer name for your own notes. Nothing reads it. |
+| `room` | Optional: which air con, lights and speakers this TV may see and control, in the same shape as a room from your account (`{"label": "Guest room", "only": true, "climate": ["climate.airtouch_1"], "light": [], "media_player": []}`, see `bridge/rooms.py`). Set here, it always wins over the room the TV's page hands over, so a guest room TV stays capped even when its account has no room for it. |
 | `adb_port` [5555] | The TV's ADB port. 5555 is what Network debugging and `adb tcpip 5555` use; change it only if your TV keeps a different fixed port open. The scripts in `tv-home/tools/` and `scripts/` read `ADB_PORT` instead. The random Wireless debugging port does not work here (only `tvadb.py` can use it, with `TV_ADB_BINARY`): see [SETUP.md step 1](SETUP.md#step-1-developer-mode-on-the-tv-every-option). |
 | `adb_only` [false] | Fire TV on Fire OS only (a Cube or a stick): `true` when the TV has no Android TV Remote protocol (`scripts/check-tv.py <tv address> --adb` says so: ports 6466 and 6467 closed, Fire OS read). The bridge then drives the TV over ADB alone: keys (`input keyevent`), typing (`input text`, letters, digits and plain punctuation only), links (`am start`), power and the app in front (read every few seconds). There is no code pairing: the TV's "Allow USB debugging?" for the bridge computer is the pairing, `paired` is implied, and `bridge/pair_tv.py <tv id>` only checks ADB. No volume level (the volume keys still work). Current Fire OS blocks apps on the TV from using the TV's own ADB, but not a computer, so this is the way to the full phone remote on a Fire TV. Seen working on a Fire TV Cube (3rd gen, Fire OS 7, Android 9). |
 | `mac` | The TV's network (MAC) address, for turning it on from the phone. |
@@ -40,7 +42,7 @@ settings), and what is chosen there wins on that TV. See
 | `inputs` [none: `home.inputs` applies] | This TV's own input tiles, the same items as `home.inputs`. Set it on a TV whose consoles differ from the others; `[]` gives that TV no input tiles. Without it, nothing changes. |
 | `picture` | Only used when `"picture"` is in `quick`. See below. |
 | `kind` [`"android"`] | `"samsung"` for a Samsung TV (Tizen), `"lg"` for an LG TV (webOS), `"roku"` for a Roku TV or box, `"vidaa"` for a Hisense VIDAA TV, `"philips"` for a Philips on Titan OS or Saphi, `"vega"` for a Fire TV on Vega OS, `"vizio"` for a VIZIO TV (SmartCast or VIZIO OS), `"panasonic"` for a Panasonic Viera (My Home Screen or older), `"tivo"` for a TiVo OS TV built by Vestel (JVC, Telefunken and others), `"appletv"` for an Apple TV (`ip`, `port`, and optionally `app_id`, the bundle id of couch-tv's tvOS app to open when it wakes, only needed when it does not start with `dev.couchtv.appletv`; `open_on_power_on: false` stops that: see [APPLE-TV.md](APPLE-TV.md)). The bridge then uses `bridge/samsung.py`, `bridge/lg.py`, `bridge/roku.py`, `bridge/vidaa.py`, `bridge/philips.py`, `bridge/vega.py`, `bridge/vizio.py`, `bridge/panasonic.py` or `bridge/tivo.py` instead of ADB and the Android remote. See [SAMSUNG.md](SAMSUNG.md), [LG.md](LG.md), [ROKU.md](ROKU.md), [VIDAA.md](VIDAA.md), [PHILIPS-TITAN.md](PHILIPS-TITAN.md), [PHILIPS-SAPHI.md](PHILIPS-SAPHI.md), [FIRE-VEGA.md](FIRE-VEGA.md), [VIZIO.md](VIZIO.md), [PANASONIC.md](PANASONIC.md) and [TIVO.md](TIVO.md). VIDAA has its own keys (`trace`, `browser`, `home_url`, `tile_id`, `keep_home`, `pointer`, `cert`, `cert_key`, `tls`, `mqtt_user`, `mqtt_password`, `client_id`), described in [VIDAA.md](VIDAA.md), step 3. Philips on Titan OS has `home_app`, `home_keys`, `api_version`, `tls`, `pair_secret_file` and `trace` ([PHILIPS-TITAN.md](PHILIPS-TITAN.md)); an older Philips with Saphi is `"philips"` with `"saphi": true`, and its keys (`saphi`, `browser_home`, `home_url`) are in [PHILIPS-SAPHI.md](PHILIPS-SAPHI.md). VIZIO has `trace` and `device_id`, described in [VIZIO.md](VIZIO.md), step 2. Panasonic has `trace`, `home_url`, `settle` and `encrypted`, described in [PANASONIC.md](PANASONIC.md), step 3. TiVo OS has `trace`, `home_url`, `settle`, `browser_wait`, `key_gap`, `browser_path` and `dial_apps`, described in [TIVO.md](TIVO.md), step 3. |
-| `open_on_power_on` [true] | Samsung, LG, Roku, VIDAA, Philips, Panasonic, TiVo OS and Apple TV only: open the couch-tv app whenever the TV is switched on and nothing else is on screen (on a Philips, only when it has a `home_app`, or lists a browser: [PHILIPS-SAPHI.md](PHILIPS-SAPHI.md); Panasonic and TiVo OS cannot tell what is on screen: they open a few seconds after power on). |
+| `open_on_power_on` [false on Google TV and Android TV, true on every other kind] | **Google TV and Android TV (`"kind": "android"`, including a Fire TV with `adb_only`):** `true` opens Couch TV when the TV is switched on, from the computer that runs the bridge. It uses the same safe rule as Couch TV Setup's Helper: Couch TV opens only when the front is positively the TV's own home, read the same way twice in a row, so an HDMI input, live TV, a game console or any app on screen is never covered, and nothing opens when Couch TV is already in front. After a restart the bridge waits for the TV to say its boot is complete, and an empty front, a logo or the Settings app's start up screen counts as still changing. It needs the ADB link (Network debugging or Wireless debugging), which a Google TV on Android 12 or newer closes after a full restart: with no link it leaves the TV alone, makes one connect try per wake (a few seconds after it), and asks for no new "Allow USB debugging?" for an hour after the TV refuses the key. A link lost for under a minute is not a wake; after a longer one the bridge waits up to 4 minutes for boot and looks for 2 minutes. It also follows the TV's own switch (Home settings, This TV, "Open Couch TV when the TV comes on"): if that is Off, nothing opens. Do not also turn on Couch TV Setup's Helper on the same computer (both use port 5400). Leave it off if Couch TV Setup's Helper already runs on a computer at home. **Samsung, LG, Roku, VIDAA, Philips, Panasonic, TiVo OS and Apple TV:** open the couch-tv app whenever the TV is switched on and nothing else is on screen (on a Philips, only when it has a `home_app`, or lists a browser: [PHILIPS-SAPHI.md](PHILIPS-SAPHI.md); Panasonic and TiVo OS do not say what is on screen: they open a few seconds after power on). |
 | `app_id` [`"CouchTVApp.Home"`, LG `"app.couchtv.home"`, Roku `"dev"`] | Samsung, LG and Roku only: the couch-tv app's id on the TV, if you changed it in `samsung/app/config.xml` or `lg/app/appinfo.json`. On a Roku a sideloaded channel is always `dev`. |
 | `remote_name` [`client_name`] | Samsung only: the name the TV shows when it asks to Allow the remote. |
 | `extend_devmode` [true] | LG only: press Developer Mode's Extend once a day while the TV is on, so the app is not removed. With no bridge, the couch-tv app asks once a week with a question on screen that stays until it is answered, and the `extend` quick button does it on demand. |
@@ -69,7 +71,7 @@ The round buttons at the top right of the home. Any of these, in the order you l
 | `network` | Opens the TV's own network settings (Wi-Fi and the network). Not in the default buttons. | The on-TV app (option C) |
 | `tvsettings` | Opens the TV's own Settings on its main menu (the same as Home settings, TV settings). Not in the default buttons. | The TV home launcher, or the bridge |
 | `screensaver` | Starts the TV's own screensaver: Google TV's Ambient mode, with the Google Photos albums. Android only lets the system start a dream, so the button cuts the screen timeout to a few seconds and nudges the idle timer until the TV naps by itself; the photos then come up a few seconds later and the timeout goes back to what it was the moment the screensaver covers the home. A second press can never leave the TV on the short timeout. | The TV home app on an Android TV or Google TV, and the "modify system settings" app-op that `apply.sh` grants |
-| `reminder` | Reminders said into the remote's mic: Android's own speech screen ("Speak now") listens, and couch-tv reads the time out of what was said ("call the plumber tomorrow at 6 pm"), with a card to check or change the day and time before saving. The next few show at the top right of the home; a due one pops up over the plain home with Done and Snooze. Kept on this TV only (no bridge needed), and the words go only to the TV's own voice service. English phrasing for now. Not in the default buttons. | The TV home app, and a TV with a voice remote |
+| `reminder` | Reminders said into the remote's mic or typed: Android's own speech screen ("Speak now") listens, or Type a reminder opens a box for the TV's keyboard or the phone remote's Type, and couch-tv reads the time out of the words ("call the plumber tomorrow at 6 pm"), with a card to check or change the day and time before saving. The next few show at the top right of the home; a due one pops up over the plain home with Done and Snooze. Kept on this TV only (no bridge needed), and the words go only to the TV's own voice service. English phrasing for now. Not in the default buttons. | The TV home app (a voice remote to say them) |
 | `extend` | LG only: presses Developer Mode's **Extend**, so LG does not remove couch-tv when the Developer Mode session runs out. The home also asks once a week whether to do it (see `extend_devmode`). It opens LG's Developer Mode app, which sends the Extend; press Home to come back to the home. | The couch-tv app on an LG TV |
 
 A button that cannot work right now is left out, the same way the sleep timer always disappeared
@@ -155,7 +157,7 @@ out the same way. The phone's People sheet keeps these marks when it renames or 
   time at most, and a video the lookup stays unsure of is asked about less and less often (ten
   minutes, then twice as long each time, up to once a day) while its card sits in the row. A live
   stream's card says so: the Loop look's row shows "YouTube · Live" under it. The thumbnail on a real
-  TV's screen is not yet tested; the lookup and the watch link are (a Fire TV Cube).
+  TV's screen is for you to check; the lookup and the watch link are checked (a Fire TV Cube).
 - **With no computer (option A),** Keep watching is Android's own Watch Next list, plus the
   Continue Watching channel of apps that put nothing in Watch Next but keep a home screen row of
   their own instead: so far Stremio. Both are read the same read only way, with no account and no
@@ -175,9 +177,12 @@ The list order is the order on screen. After the first start the bridge keeps th
 up and down to move it, OK to drop) both change it. To start again from `config.json`, delete
 `bridge/data/people.json` and restart the bridge.
 
-With no bridge (option A) there is no phone to edit people, but Home settings on the TV (gear tile,
-People) adds, renames, removes and reorders them, and the TV keeps the list itself. With a bridge,
-Home settings saves to the same `bridge/data/people.json` the phone uses.
+With no bridge (option A) there is no phone remote: the phone page the TV serves itself (Settings,
+Set up from your phone, scan the code, People) adds, renames, removes and reorders them with no
+account, and the TV keeps the list. The last person cannot be removed, a kids profile cannot be
+removed there, and a name from a Couch TV account is changed in the account. A kids profile's
+`kids_mode` stays with its `id`. With a bridge, a name moved with the TV remote saves to the same
+`bridge/data/people.json` the phone uses.
 
 ## Kids mode
 
@@ -248,10 +253,10 @@ show it could not find still gets a tile; it opens its app instead of the show. 
 shelf come from `config.json` only, as there is no phone remote. A TV home app older than this
 release opens the app rather than the show.
 
-**What it cannot do, said plainly:**
+**What it leaves to you, said plainly:**
 
 - **Once a show is open, your child is inside that app** (Netflix, iview, Disney+ and the rest) and
-  can browse anything the app offers. couch-tv cannot see or limit what happens inside another app.
+  can browse anything the app offers. couch-tv does not see or limit what happens inside another app.
   Pair kids mode with the app's own kids profile and limits: Netflix's Kids profile, maturity rating
   and title blocking (Profile and Parental Controls, on the Netflix website), Disney+ Junior mode,
   Prime Video's kids profile, YouTube Kids. With a bridge, list the app's kids profile name in that
@@ -264,7 +269,7 @@ release opens the app rather than the show.
   the pairing key if you set one, away from the kids.
 - **The PIN is a lock for a child with a remote, not a password.** A four digit PIN behind a hash can
   be worked out by someone with a computer on your Wi-Fi in seconds. A longer PIN helps a little.
-- The Roku channel draws its own home and does not have kids mode yet. The Apple TV app (Couch TV) has it,
+- The Roku channel draws its own home and has no kids mode (use each app's own kids profile). The Apple TV app (Couch TV) has it,
   with the bridge: see [APPLE-TV.md](APPLE-TV.md#kids-mode), which also covers Apple's Restrictions, because the
   Apple TV's own TV button still opens Apple's home. The Samsung and LG apps, and the pages the paths that need a computer at home open,
   are the same home page and have it too.
@@ -300,10 +305,12 @@ release opens the app rather than the show.
 | `show_packages` [none] | Android package names to show even though the home hides them by default (the Google TV app, `com.google.android.videos`, for example: `["com.google.android.videos"]`). The Android TV home app also uses it to include apps that have a regular Android launcher entry. |
 | `updates` [none: the TV asks once] | The answer to "tell you when a new couch-tv version is out?", asked at setup: `notify` (the TV home looks on GitHub once a week and puts a dot on the gear tile) or `manual` (nothing by itself; Home settings, Updates, Check for updates now). Used only until the TV has an answer; after that the switch in Home settings, Updates wins. Option C has no updates. |
 | `glass` [`off`] | Glass panels behind the clock, Keep watching and the apps: `on` (clear, softly blurred, with a light edge), `lite` (the same panels with no blur, for older or slower TVs) or `off`. Home settings, Look, Glass panels wins over it. |
-| `icon_set` [`"builtin"`] | How the home's own tiles (Settings, More apps, Inputs, Screens) are drawn: `"builtin"`, or one of couch-tv's icon sets, `"line"`, `"solid"`, `"duotone"`, `"tile"`, `"glass"`, `"playful"`. Home settings, Look, Icon style wins over it. Your own app icons are [tv-home/tools/app-icons.sh](TV-HOME.md#your-own-app-icons). |
+| `icon_set` [`"builtin"`] | How the home's own tiles (Settings, More apps, Inputs, Screens) are drawn: `"builtin"`, or one of couch-tv's icon sets, `"line"`, `"solid"`, `"duotone"`, `"tile"`, `"glass"`, `"playful"`, or `"mac"` (Settings as a Mac style gear on silver and More apps as a Launchpad style grid on graphite; Inputs and Screens stay standard). Home settings, Look, Icon style wins over it. Your own app icons are [tv-home/tools/app-icons.sh](TV-HOME.md#your-own-app-icons). |
+| `gear_menu` [`"full"`] | `"short"`: the menu the gear tile (and the Settings key) opens has only Home settings and TV settings, without Network, Bluetooth and Screen off (their quick buttons still have them). Home settings, Look, Short Settings menu wins over it. |
 | `glass_icons` [`false`] | `true`: Apple style clear app icons. Each app's symbol is cut from its own background and drawn in light glass on a glass tile, and the app you are on shows its own colours. An icon that will not cut cleanly (a photo) is shown grey and half see-through instead. Works with `glass` on or off, and the phone remote's app grid follows it. Home settings, Look, Glass app icons wins over it. |
 | `moving_tiles` [`true`, or `false` when `glass` is `lite`] | The focused tile's slow sway and the light that slides across it. `false` holds it still, which stops the black box that flickers around the focused tile on some slow TVs (a TCL with a weak GPU). Home settings, Look, Moving tiles wins over it, and a TV set to reduce motion (Developer options, Animator duration scale) already holds it still. |
 | `dock` [`classic`] | The Night look's dock. `mac` makes it a Mac-style dock: the focused app and its neighbours grow in a wave (the focused one 1.55 times, then 1.45, 1.25 and 1.05), all standing on one line, the dock stays centred and its tray grows with them, and the app's name shows in a small bubble above it instead of a white ring. OK presses the icon in and it hops as the app opens. A dock too wide for the screen shrinks as a whole. Home settings, Look, Mac-style dock wins over it; Lighter home holds it off. |
+| `dock_glass` [`frosted`] | With the Mac-style dock: `liquid` makes its tray, the app's name bubble and the quick buttons clear glass, and the scene behind the tray and the bubble bends at their rims like the edge of a lens. The bending is costly on a slow TV (on a Haier Google TV moving along the dock went from 40 to 61 ms a frame), so it is off unless chosen. Home settings, Look, Liquid glass dock wins over it. |
 | `lighter` [`false`; `true` on an old or low end TV] | For a slow box (a Xiaomi Mi Box, a Fire stick) where moving along the rows stutters. `true` turns off every blur, the soft shadows under tiles and panels, the slow drift of the photo and the focused tile's sway, and asks for smaller Keep watching pictures. The layout and colours stay. Home settings, Look, Lighter home wins over it. On a TV whose WebView is too old for CSS grid (Android 6 and older, for example a Mi TV 4A with 1 GB of memory) it starts **on** until someone chooses otherwise, in Home settings or by writing `"lighter": false` here. When it is not set (here or in Home settings), the TV also checks itself: 1 GB of memory or less (`navigator.deviceMemory`) turns it on, 8 GB or more leaves it off, and anything else (4 GB included, since 0.13.9: a 4 GB Google TV Streamer, Homatics or TCL stuttered and never got it, #197, #213) measures its frame time for 1.5 s with something moving, 20 s after the home opens (only while the home is showing), and keeps the answer for a week. A TV that passes that but stutters while the focus moves along a row gets it too, on the second start within a week that stutters (one bad stretch is only a strike): arrow presses from 30 s after the home opens are timed (90 frames, nothing runs between presses), and that answer is kept for 30 days. A frame is slow when it takes over 22 ms, or 1.3 times the screen's own frame time measured at rest just before, so a smooth 30, 25 or 24 Hz screen is not taken for a slow TV. A reading over 250 ms means the screen was not being drawn (a Samsung Frame in Art Mode) and is measured again, never kept. A slow reading turns it on, and the home says so once: "This TV is a bit slow, so Lighter home is on. Home settings, Look and scenes to change it." While it is on, the Moving tiles and Mac-style dock rows say "Off while Lighter home is on", and OK there asks "Turn off Lighter home?". On a 2 GB Android 11 TV the blur held the home to 22 frames a second whenever a tile was focused. Other TVs start with it off. On every TV the focused tile's sway and glint hold still 6 s after the focus last moved, so a home left alone draws nothing. |
 | `render_height` [`0`: the screen's own size] | Draws the whole home at this many pixels high (for example `720`) and lets the Android TV scale it up to the screen, so a weak GPU has a quarter fewer pixels to composite. Try it when moving along the rows is slow and `lighter` did not help, even though idle the page runs at 60 frames a second. Measured on an XGIMI Elfin Flip Plus (MediaTek, Mali-G52, 1.7 GB, Android 11): with `1080` the screen showed a new frame every 33.3 ms (30 fps) in both looks, with `720` every 17 ms, and the home's memory fell from about 250 MB to 136 MB. Text and pictures are a little softer than at the screen's full size. The layout does not change: the density is lowered by the same factor. 360 to 2160; apply.sh (or the next restart of the home) sends it with the rest of `home`. |
 | `app_keys` [none] | Remote buttons that open an app, for buttons the TV hands to no app (a YouTube, Netflix or shortcut key that the maker's own service swallows, seen on an XGIMI projector). A list of `"<key>:<package>"`: the key is an Android key name (`KEYCODE_BUTTON_3`), a number (`190`) or a raw Linux scancode as `scan384`, and the package is the app to open, for example `["KEYCODE_BUTTON_3:org.smarttube.stable", "scan384:com.stremio.one"]`. The package can also be `gear`, which opens couch-tv's own gear menu (Home settings, TV settings, Wi-Fi, Bluetooth, Screen off): `"scan66:gear"` makes the remote's Settings button do that where Android sends it as F8 and so never as Settings (seen on the XGIMI Elfin Flip Plus). The package can be `none` too: that button then does nothing at all, for a button pressed by mistake (`"KEYCODE_BUTTON_12:none"` is the NVIDIA Shield remote's Netflix button). Find a button's codes with `tvadb.py shell "getevent -lt"` and `logcat -s couchtv-keywatch` while pressing it. apply.sh switches the `KeyWatch` accessibility service on when the list is not empty (Android switches it off again after a reinstall: run apply.sh again). Every other key is left alone. |
@@ -312,11 +319,12 @@ release opens the app rather than the show.
 | `glass_amount` [`3`] | How clear the glass is, `1` (frosted) to `5` (very clear): the glass panels, the glass app icons and both clocks (the frosted clock only gets more see-through at `4` and `5`). Home settings, Look, How clear wins over it, and the phone remote follows it. |
 | `glass_focus` [`colour`] | With glass app icons: the focused app shows its own colours (`colour`) or stays glass like the rest (`glass`), shown by its lift, a brighter rim and a deeper shadow. Home settings, Look, Focused app wins over it, and the phone remote follows it. |
 | `now_playing` [`true`] | Now playing: a card with the song any music app is playing, and previous, play or pause and next. `false` hides it. General media support needs option B or C. For Spotify on option A, see `spotify_player`. Home settings, Look, Now playing wins over it. Optional: with `SPOTIFY_CLIENT_ID` in `.env` and one login at `http://127.0.0.1:5400/api/spotify/login`, a song playing on the Spotify account anywhere (a phone, or a TV with no ADB) fills the card when the TV shows none, without the media buttons ([VIDAA.md](VIDAA.md), "Spotify"). The standalone home gets it from its own site, with a Play on TV button. |
-| `ambient_music` [`false`] | Music screen: a full screen album cover with a colour glow, a progress bar and previous, play or pause and next, which opens when a new song starts while you are on the home. Down or Back goes back to the apps. Off by default. Needs Now playing (option B or C). On the Lighter home setting (or an old WebView) the glow is a plain colour wash with no blur or animation. Home settings, Look, Ambient music screen wins over it. |
+| `ambient_music` [`false`] | Music screen: a full screen album cover with a colour glow, a progress bar and previous, play or pause and next, which opens when a new song starts while you are on the home. Down or Back goes back to the apps. Off by default. Needs Now playing: option B or C, or the TV's own music card (`spotify.enabled`) with no computer; there it opens only for a song that is playing, and the card gets a Full screen button. On the Lighter home setting (or an old WebView) the glow is a plain colour wash with no blur or animation. Home settings, Look, Ambient music screen wins over it. |
 | `spotify_player` [`false`] | On the standalone Android TV home app, `true` shows a Spotify card with an Open Spotify button. Enable **Spotify playback controls** in Android's Notification access settings to see and control Spotify's active TV session. Couch-tv uses only Spotify's media session and ignores notification contents. Sign in through Spotify on the TV. |
 | `nav_sound` [`system`] | The sound on every arrow and OK: `system` (the TV's own, which follows its system sounds switch), `soft` (a short, quiet tap) or `off`. Home settings, Look, Sound wins over it. |
 | `clock_style` [`frosted`] | The Night look's clock: `frosted` (the photo's frosted copy, as before) or `liquid` (clear glass digits that bend the photo behind them a little, with a bright rim and a soft edge). Home settings, Look, Clock style wins over it. |
 | `clock_seconds` [`false`] | `true` shows seconds next to the home clock in either time format. Home settings, Look and scenes, Show seconds wins over it. |
+| `digits` [`latin`] | `arab` draws the clock, date and widget numbers in Arabic-Indic digits (`٠١٢٣٤٥٦٧٨٩`) without changing the home's language; `latin` (the default) keeps Latin digits. Home settings, Look, Digits wins over it. |
 | `wx_unit` [`c`] | The weather's temperature unit: `c` (Celsius) or `f` (Fahrenheit). Home settings, Weather, Units wins over it. |
 | `video_url` [none] | A looping, muted video background in place of the photo, in both looks: the address of an MP4 or MOV (`https://...`, or `http://` for a computer at home). Given here it is on; Home settings, Look switches it off or changes the link. The photo stays if the clip does not play. |
 | `aerials` [none] | Aerial backgrounds from a folder on the TV ([TV-HOME.md](TV-HOME.md), "Aerial backgrounds"): `{ "folder": "/storage/emulated/0/Aerials", "night_from": 19, "day_from": 6, "caption": true, "dim": 0.18, "saver_minutes": 5 }`. `folder` is required (an absolute path, MOV, MP4 or M4V files, no sub folders); clips with Night or Aurora in the name play from `night_from` to `day_from` (hours); `caption` shows the clip's place; `dim` darkens it under the rows (0 to 1); `saver_minutes` starts the footage-only screensaver (0 never). `"enabled": false` switches it off and keeps the rest. `apply.sh` grants the storage access only while this is set. |
@@ -328,14 +336,15 @@ release opens the app rather than the show.
 | `sun_rotate_minutes` [`25`] | With `sun_sync` on and own scenes tagged with `when` (see [MAKE-A-SCENE.md](MAKE-A-SCENE.md)), how long each scene of the current time of day stays before the next one in that group takes its turn, 5 to 240. Without any tagged scene nothing changes. |
 | `scene_zoom` [`false`] | `true`: while a built-in scene is on screen its photo pushes in slowly and its cut-out a little faster, so the scenery seems to drift past the clock (each scene towards its own point). Off under the system's reduced motion setting; your own scenes are left still. |
 | `date_bars` [`false`] | `true` puts a thin vertical bar between the day, the place and the weather on the Night look's date line, in place of the dots (`Monday 16 November │ Sydney │ 17° Cloudy`). Off, the line is exactly as before. |
-| `ambient_weather` [`false`] | Soft rain, snow, fog and thunderstorm effects drawn over the Night look's scenes when Open-Meteo reports that weather for your place. Off unless you switch it on. It also needs Weather on, stops while an app or Settings is open, and never runs under Lighter home or on an old WebView. Home settings, Weather, Ambient weather effects wins over it (ekagra-codes, #88). |
+| `ambient_weather` [`false`] | Soft rain, snow, fog and thunderstorm effects drawn over the Night look's scenes when Open-Meteo reports that weather for your place. Off unless you switch it on. `"snow"` or `"rain"` instead of `true` shows that one effect all the time, whatever the weather is (and needs neither Weather nor a place). `true` also needs Weather on. All three values (`true`, `"snow"`, `"rain"`) stop while an app or Settings is open, under the ambient clock and Screen off, and in the OLED and Loop looks, and never run under Lighter home or on an old WebView. Home settings, Weather, Ambient weather effects wins over it (ekagra-codes, #88). |
 | `ambient_sun_grade` [`false`] | A gentle tint over the Night look's scenes that follows the sun's height at `weather.lat` and `weather.lon` (cool at night, rose at sunrise and sunset, amber in the golden hour). Off unless you switch it on, and never under Lighter home or on an old WebView. Home settings, Weather, Sunlight colour grading wins over it. |
+| `christmas_look` [`false`] | Seasonal Christmas theme for the Night scenes and Classic looks: a subtle warm evergreen and hearth vignette, top-edge string lights, a `"Merry Christmas"` greeting above the date, warm gold focus accents, and gentle background snow. Off by default. Leaves OLED Cinema and Loop unchanged, and stops canvas snow and animations under Lighter home, old WebViews, reduced motion, Smart Idle, Screen off, or Settings. Home settings, Picture and sound, Look, Christmas theme wins over it. |
 | `dock_size` [10] | How many apps sit in the Night dock before Settings and More apps. 1 to 10. Everything else is behind More apps. The phone's Arrange apps keeps to the same number. |
 | `dock_banners` [`false`] | `true`: the Night dock shows each app's wide TV banner (16:9, as tall as the icon) instead of its square icon, like a streaming box's home. The dock shows one row of six; the apps after them, then Settings and More apps, wait in rows below the screen and slide up one row at a time as you press down (Keep watching fades out meanwhile, and comes back on the way up). More apps lists six to a row. Nothing else changes: the scenes, clock and Keep watching stay as they are. An app with no banner of its own gets the one the launcher draws. |
-| `inputs` [none] | Pinned external inputs/consoles displayed as dock and grid tiles. They take dock places, so the last apps move behind More apps. Each item can specify `port` (e.g. `1` for HDMI 1), `label` or `name` (e.g. `"PS5"`), `icon` (`"ps5"`, `"xbox"`, `"switch"`, `"hdmi"`, `"cable"`, or `"pc"`), `match` (substring matched against TV input labels or IDs), or `id`. Optional `image`: a picture for the tile, a file inside the app such as `"backgrounds/mine/console.svg"` (SVG, PNG, JPEG or WebP; no web addresses), shown in place of the drawn icon, which comes back if the picture does not load. On an LG the tile switches straight to that HDMI input (`com.webos.app.hdmi<N>`). For example: `[{"port": 1, "label": "PlayStation 5", "icon": "ps5"}]`. A TV can have its own list instead, `tvs[].inputs` (below). |
+| `inputs` [none] | Pinned external inputs/consoles displayed as dock and grid tiles. They take dock places, so the last apps move behind More apps. Each item can specify `port` (e.g. `1` for HDMI 1), `label` or `name` (e.g. `"PS5"`), `icon` (`"ps5"`, `"xbox"`, `"switch"`, `"hdmi"`, `"cable"`, or `"pc"`), `match` (substring matched against TV input labels or IDs), or `id`. Optional `image`: a picture for the tile, a file inside the app such as `"backgrounds/mine/console.svg"` (SVG, PNG, JPEG or WebP; no web addresses), shown in place of the drawn icon, which comes back if the picture does not load. On an LG the tile switches straight to that HDMI input (`com.webos.app.hdmi<N>`). On a Samsung the couch-tv app shows that HDMI port full screen (docs/SAMSUNG.md), with or without a bridge. For example: `[{"port": 1, "label": "PlayStation 5", "icon": "ps5"}]`. A TV can have its own list instead, `tvs[].inputs` (below). |
 | `soundscape` [none] | The sound the Soundscape button starts with: `"rain"`, `"fire"`, `"waves"`, `"brown"`, or `"off"`, or an object `{"type": "rain", "volume": 0.5, "fade_with_sleep": true}` (`volume` 0 to 1). It never starts by itself: only a press on the button, or the row in Home settings, plays it. With `fade_with_sleep` it gets quieter over the last 15 minutes of a sleep timer and stops when it ends. |
 | `bedtime_dim` [`false`] | `true` dims the couch-tv home into a warm amber for the last 15 minutes of a sleep timer. It only darkens the couch-tv page, not an app that is playing, and not the TV's brightness or picture settings. |
-| `smart_idle` [off] | Automatic OLED protection and idle power-off: `{"enabled": false, "home_idle_minutes": 15, "home_action": "ambient_clock", "paused_idle_minutes": 30, "quiet_hours": {"enabled": false, "start": "23:00", "end": "06:00", "idle_minutes": 15}}`. `home_action` is `"ambient_clock"`, `"screen_off"`, or `"tv_off"`. Setting either minute value to `0` turns that trigger off. `home_idle_minutes` is one of `5`, `10`, `15`, `30` or `60` (the same steps as Home settings), and `paused_idle_minutes` one of `10`, `15`, `20`, `30`, `45` or `60`: any other number is not an error, it is quietly read as the default (15 and 30), so `"home_idle_minutes": 2` behaves as 15. Paused-media auto-off works on Android TV (Option B and Option C) and Roku; it never turns off HDMI inputs or games with no media session, and is not available on Samsung or LG. Home settings, Smart Idle (under Look) wins over it. Off unless `enabled` is `true`. It sits beside, not over, `idle_photo_seconds` (above): that only fades the rows out, the ambient clock covers the whole screen in black after a longer wait, and the OLED look's burn in nudge is unchanged. Quiet hours are checked in the `weather.timezone` zone, else the TV's own. Option C reads only the settings made on the TV, not this file. |
+| `smart_idle` [off] | Automatic OLED protection and idle power-off: `{"enabled": false, "home_idle_minutes": 15, "home_action": "ambient_clock", "paused_idle_minutes": 30, "quiet_hours": {"enabled": false, "start": "23:00", "end": "06:00", "idle_minutes": 15}}`. `home_action` is `"ambient_clock"`, `"screen_off"`, or `"tv_off"`. Setting either minute value to `0` turns that trigger off. `home_idle_minutes` is one of `5`, `10`, `15`, `30` or `60` (the same steps as Home settings), and `paused_idle_minutes` one of `10`, `15`, `20`, `30`, `45` or `60`: any other number is not an error, it is quietly read as the default (15 and 30), so `"home_idle_minutes": 2` behaves as 15. Paused-media auto-off works on Android TV (Option B and Option C) and Roku; it never turns off HDMI inputs or games with no media session, and is left out on Samsung and LG. Home settings, Smart Idle (under Look) wins over it. Off unless `enabled` is `true`. It sits beside, not over, `idle_photo_seconds` (above): that only fades the rows out, the ambient clock covers the whole screen in black after a longer wait, and the OLED look's burn in nudge is unchanged. Quiet hours are checked in the `weather.timezone` zone, else the TV's own. Option C reads only the settings made on the TV, not this file. |
 | `keep_watching` [`true`] | `false` hides the whole Keep watching row, heading and all: the layout closes the gap, the remote skips it and the home stops asking the bridge for it. A song still shows its Now playing card in the Night look. Home settings, Look, Show Keep watching wins over it. Works on the Android, LG, Samsung and Roku homes. |
 | `keep_watching_style` [`card`] | The Night look's Keep watching row. `poster` shows the Classic look's plain 16:9 poster tiles instead of the wide cards with the title beside the picture: each tile is two dock columns wide, so about six fit across where three cards did, and the focused one shows its title and episode under it. Now playing still comes first in the row, and the remote moves along it and down to the app under a tile as before. The Classic look always has posters; the Loop look, the TV's own Spotify row and a couch-tv Studio design keep their own shapes. Home settings, Look, Keep watching as posters wins over it. |
 | `input_tile` [`false`] | `true` puts an **Inputs** tile first in the dock (Night, OLED and Classic), which opens couch-tv's own Input menu (each HDMI port by the TV's name, then Bluetooth and Network), so HDMI is one press from the apps, for a simple home (#154). It takes one dock place, like a pinned input, so the dock stays as wide as before. It shows only where the Input menu works (the TV lists its inputs, or a bridge or the on-TV app can open them) and not in a couch-tv Studio design. Home settings, Keep watching has the same switch and wins over this. With `keep_watching` set to `false` it makes the simplest home: the apps and the inputs. |
@@ -344,7 +353,8 @@ release opens the app rather than the show.
 | `custom_cards` [none: off] | Your own cards at the end of the Keep watching row, from a small JSON file: a file on the bridge computer (`"cards.json"`, read from the folder `config.json` is in, or an absolute path) or an `http` or `https` link (`"https://raw.githubusercontent.com/you/repo/main/cards.json"`, or a Raspberry Pi on your Wi-Fi). Display only: a title, a value, a subtitle, a picture, and an installed app or an `http(s)` link for OK; at most 8 cards, nothing in the file is ever run. Read every 10 minutes; a bad file keeps the last good cards. Example: `{"cards": [{"title": "Solar today", "value": "18.4 kWh", "app": "com.example.solar"}, {"title": "Bin night", "value": "Recycling", "url": "https://example.com/bins"}]}`. The schema and limits: [TV-HOME.md](TV-HOME.md#custom-cards). |
 | `skip_watch_next` [none] | Package names never shown in the Keep watching row (e.g. `["com.google.android.youtube.tv"]`). |
 | `watch_next_per_app` [5] | The maximum number of Keep watching cards to show from any single app (1 to 20). |
-| `language` [the TV's own language if the home speaks it, else `en`] | The TV home's language until someone picks one in Home settings: `en` (English), `es` (Spanish), `es-MX` (Mexican Spanish), `it` (Italian), `de` (German), `tr` (Turkish), `fr` (French), `sr-Latn-RS` (Serbian Latin), `pl` (Polish), `cs` (Czech), `pt` (Brazilian Portuguese), `nl` (Dutch), `ro` (Romanian), `zh-CN` (Simplified Chinese) or `ko` (Korean). The phone remote has its own choice, "Same as the TV" by default; Romanian is not available as a separate phone language yet. |
+| `watch_next_with_bridge` [false] | With a bridge, Keep watching lists this TV's Watch Next rows too, merged with the bridge's cards: one card per show, the newer wins. For apps whose plays the bridge cannot read, such as Jellyfin. Never on a kids profile, and never YouTube, Spotify, Twitch or Moonlight rows. |
+| `language` [the TV's own language if the home speaks it, else `en`] | The TV home's language until someone picks one in Home settings: `en` (English), `es` (Spanish), `es-MX` (Mexican Spanish), `it` (Italian), `de` (German), `tr` (Turkish), `fr` (French), `sr-Latn-RS` (Serbian Latin), `pl` (Polish), `cs` (Czech), `pt` (Brazilian Portuguese), `nl` (Dutch), `ro` (Romanian), `zh-CN` (Simplified Chinese) or `ko` (Korean). The phone remote has its own choice, "Same as the TV" by default; Romanian follows the TV's language on the phone. |
 
 ## Design (`design`, from couch-tv Studio)
 
@@ -382,6 +392,13 @@ over is brought within it, and `CouchDesign.check` says what changed. `backgroun
 colour, `#000000` for a black screen) can stand in for `background.image`; a widget object may carry
 `w` and `h`, the box its card fills (couch-tv Studio's grid sets them).
 
+**One TV only, and your own design.** `"tv_designs": {"<tv id>": <design> or "<path to a design .json>"}`, top
+level, gives a TV its own design; the TVs not named get the top level `design` (or none), so the other TVs of the
+house are not touched. `"owner_config": true` inside a design in this file marks it as your own choice: that TV shows
+it without asking "Use this design?", it counts as on even where the TV kept Your design off (or Back was held), it
+wins over a design left on the TV from an old code, and the TV takes the Night look for it. Only whoever edits this
+file can set it; a design that comes by code or from Couch TV Studio never carries it.
+
 ```json
 "design": {
   "v": 1,
@@ -415,7 +432,21 @@ colour, `#000000` for a black screen) can stand in for `background.image`; a wid
 | dock layout | On `elements.dock`: `layout` `row` (the default), `column` or `grid` (with `columns`), `icon_size` and `icon_gap` in pixels (112 and 26), `labels` `focus` (the default), `always` or `off`, `label_pos` `below` or `right`, `icon_shape` also `squircle` or `none` (the app's symbol with no tile), `icon_style` `colour`, `mono`, `glass`, `outline` or `dark`. A row too long for the TV's safe area wraps onto more lines instead of running off the screen. The remote follows the shape: up and down move along a column (a side rail), left and right step off it to the shows, and More apps opens in its usual place. With `labels: "always"` a long name shows by its first word. |
 | `apps.tiles.<package>` | Also `icon_shape` and `icon_style` for one app, and `free: true` with `x`, `y` (its top left corner on the screen) and `scale` to put that app anywhere. It stays in the dock's list, so the remote still reaches it and OK still opens it. |
 | `objects` | Up to 80 things of the design's own, each with an `id` (letters, digits, `-`, `_`), `type`, `x`, `y`, `scale`, `rotate`, `opacity`, `hidden`, and `layer` `front` (over the home, the default) or `back` (behind the clock, the dock and the rest). Later in the list is drawn on top. `text`: `text`, `size`, `align` and the text styles. `shape`: `variant` `glass`, `solid`, `outline` or `line`, `w`, `h`, `radius`, `colour`. `clock`: `size`, `format`, `date: true` and `date_format`, text styles. `weather`: `style` `line`, `card` or `big`, `place: false`. `smart`: `kind` (`aircon`, `light`, `speaker`, `camera`, `doorbell`, `network`, `devices`, `vacuum`, `appliance`, `scene`), `style` `tile`, `pill`, `icon` or `card`, `name`, `status`, `value`, `on: false`, `zones` (aircon) or `items` (scene buttons), `panel` `glass`, `solid` or `none`. On the TV a smart home object never shows a reading it does not have: an `aircon` widget reads its room (`entity`, else the first) and lists the other rooms as zones, and a `scene` widget lists the scenes, both from the Home Assistant section of this file through couch-tv's smart home; every other kind, and these two without Home Assistant, shows its name and "Not connected". The demo readings saved in the design show only in couch-tv Studio, marked Demo. Objects do not take the remote's focus. |
-| `home` | Look settings carried with the design: `scenes`, `scene_seconds`, `glass`, `glass_icons`, `glass_amount`, `clock_style`, `ambient_weather`, `ambient_sun_grade`, `dock`, `moving_tiles`, `lighter`, `keep_watching`, `now_playing`, `dock_size`, `clock` (never `video_url`: a design carries no links). They win over the same keys in `home`; Home settings on the TV still win over both. |
+| `home` | Look settings carried with the design: `scenes`, `scene_seconds`, `glass`, `glass_icons`, `glass_amount`, `clock_style`, `digits`, `ambient_weather`, `ambient_sun_grade`, `dock`, `moving_tiles`, `lighter`, `keep_watching`, `now_playing`, `waveform`, `dock_size`, `clock`, `gear` (never `video_url`: a design carries no links). They win over the same keys in `home`; Home settings on the TV still win over both. |
+
+`home.gear` places and styles the design's Settings button (couch-tv 0.13.37; older TVs ignore it and draw the old big chip). Every key is optional and anything invalid is dropped, never an error:
+
+| Key | Values | What it does |
+|---|---|---|
+| `where` | `auto` (default), `free`, `apps`, `quick`, `in` | `auto`: the first free corner or edge, clear of every widget. `free`: at `x`, `y`. `apps`: a Settings tile at the end of the dock widget. `quick`: the last button of the Quick buttons widget. `in`: inside the widget whose id is `in`, bottom right, inset 12 px. A choice that cannot be met (no dock, no Quick buttons, no such widget or one too small, `free` without both `x` and `y`) is `auto`, so there is never two Settings buttons and never none. |
+| `x`, `y` | numbers, 0 to 1920 and 0 to 1080 | Top left of the button, in 1920 x 1080 TV pixels, for `free`. |
+| `in` | a widget id (letters, digits, `-`, `_`, up to 40) | The widget for `in`. |
+| `size` | `s` (default), `m` | `s` is the size of a Quick buttons button (60 px, icon 26 px). `m` is the 64 px chip of 0.13.36 and older (icon 40 px). The word Settings still only shows while it has the focus. |
+| `icon` | `cog` (default), `cog-round`, `sliders`, `dots`, `menu`, `house` | The drawing. |
+| `style` | `dark` (default), `light`, `clear` | `dark`: dark ring. `light`: white chip, dark icon. `clear`: no chip, the icon with a soft shadow. |
+
+OK on any of them opens Home settings. It is drawn on a widget home only (a design with widgets). Couch TV Studio's live preview draws it too (`data-obj="__gear"`) but it is never a remote stop there.
+
 
 **Widgets: OK, sizes and what each needs.** In a widget design, OK on a widget opens its detail
 layer (`tv-home/web/widget-detail.js`): the widget grows into a sheet over the home, Back shrinks it
@@ -428,6 +459,11 @@ each widget needs, where that is set up, which TVs can run it and the sizes it c
 `tv-home/web/widget-caps.js`; a TV with nothing real for a widget shows that record's setup card, and
 OK on the card opens the whole record. It never shows pretend data. The air quality and surf widgets
 ask Open-Meteo's free air quality and marine services, only while one is on the home.
+A widget object with `on_home: true` sits on the usual home instead: the clock, Keep watching and the
+dock stay, the design is not a widget design, and the widget is only to look at (the remote keeps to
+the home, OK does not open it). It counts towards what a design may cover, like a card: past about
+30% of the screen it goes behind the home's own parts, and past about 60% (with cards and words) it
+is left out. In a design that also has widgets without the flag, the remote reaches it like the others.
 
 **Things typed at home (Home settings, Designs, At home).** The Family note, List, Guest
 Wi-Fi, House guide, Agenda and Screen time widgets show what is typed on the TV itself, with the remote
@@ -453,8 +489,8 @@ entries, a calendar's private address, and a daily screen time goal. Privacy:
   a date in its name.
 - Screen time reads Android's own usage numbers (time in each app today, this home not counted), only
   once usage access is allowed: `apply.sh` with `SCREEN_TIME=1`, or the TV's own Usage access screen
-  (Home settings, At home, Allow screen time). `undo.sh` takes it back. Not possible on Samsung, LG,
-  Hisense or the other web TVs.
+  (Home settings, At home, Allow screen time). `undo.sh` takes it back. It is for Android TV, Google TV and Fire TV; Samsung, LG,
+  Hisense and the other web TVs leave it out.
 
 **Web widgets: where their data comes from, and what stays on the TV.** Headlines, Scores, Markets
 and Commute read free sources with no key and no account, and no couch-tv server is in the way
@@ -476,7 +512,7 @@ the launcher itself (`http://tvos.invalid/webdata`). The relay knows only the id
 link. The website home on a Hisense (no computer) has no relay, so Headlines and Markets say they
 need a home computer there; Scores and Commute ask their services straight from the TV.
 
-The commute's places are never in a design: from the town in Home settings, Location, to the town or
+The commute's places are never in a design: from the town set from your phone (Home settings, Set up from your phone, or Couch TV Studio), to the town or
 suburb picked in Home settings, Designs, Commute (shown while a design has the widget). The
 second is kept on the TV only (`tvhome.commute`), not in the settings the bridge keeps, and Share
 this home stops if it would send it. A design's Commute widget carries only its label, the arrive by
@@ -499,7 +535,7 @@ the home as it is, in `/tv/config.js` (option B), and the standalone build carri
 photo: there, put the picture in `tv-home/web/backgrounds/mine/`, rebuild the app, and name it in
 `image` (`backgrounds/mine/your-photo.jpg`) instead of the data URL. couch-tv Studio's download
 already does this: a design with your own photo comes as a zip with the photo as its own file and
-the design pointing at it. Not yet tried on a real TV.
+the design pointing at it.
 
 **Getting a design by code (`design_store`).** With `"design_store": "https://designs.example"`
 (https only, no path; `http://127.0.0.1` or `localhost` for development), Home settings, Look has
@@ -519,8 +555,13 @@ Nothing to set in `config.json`. Arrange them from the phone (TV, Arrange apps) 
 remote:
 
 - **Move an app:** on the dock, hold OK on it for about half a second. A small menu opens: **Move**,
-  **Hide from home**, **Uninstall** (Android's own remove dialog, which asks first) and **App info**.
+  **Hide from home**, **Rename**, **Change icon**, **Uninstall** (Android's own remove dialog, which asks first) and **App info**.
   **Move** lifts the app and it wiggles. Left and right move it, down sends it behind More apps, OK or Back puts it down.
+- **Rename an app or change its icon** (#320): **Rename** opens the typing box in Home settings, on that
+  app's row; type the name and press OK (an empty box puts back the app's own name). **Change icon** lists
+  the app's own icon and the input tiles' drawn icons (PlayStation, Xbox, Nintendo Switch, HDMI), for an app
+  such as a TV's own input app that shows a plain Android icon. Both are kept with the other Home settings
+  (`app_tiles`, [bridge/API.md](../bridge/API.md)), so the phone's Arrange apps shows the new name too.
 - **Bring one back:** open More apps, hold OK on an app, and it goes to the end of the dock. If the
   dock is full, the dock's last app moves behind More apps to make room.
 - **Home settings, Apps** (gear tile) lists every app: OK moves one between home, More apps and
@@ -543,6 +584,8 @@ their default order.
 |---|---|
 | `phone_remote` [true] | `false` says this house does not use the phone remote. The bridge still runs the API, because the TV home uses it, and still serves the phone page if someone opens it. Keep the bridge on the home network only. |
 | `ask` [`{"enabled": true}` when the Claude Code program is on the computer, otherwise false] | `config.example.json` sets `{"enabled": false}`: turn it on only once Claude Code is installed and logged in on the bridge computer. Off hides Ask on the phone and the bridge answers `/api/ask` with `409`. Ask runs `claude -p` on your own Claude plan and never uses an API key. Anyone on your Wi-Fi can use it. |
+| `ask.engine` [`claude_cli`] | Who answers Ask. `claude_cli` is the Claude Code program above. `home_assistant` hands the question to a conversation agent you already have in Home Assistant (Anthropic, OpenAI, Gemini, Ollama and so on): couch-tv posts the question to Home Assistant's `/api/conversation/process` and shows the spoken reply. With this engine the phone's AI picks are off (the popular picks show instead) and "Still working on it" lines do not name the step. The agent needs the instructions in [HOME-ASSISTANT-ASSIST.md](HOME-ASSISTANT-ASSIST.md). Environment: `ASK_ENGINE`, used only when `ask.engine` is not set here (the same order as `bridge.pairing_key` and `BRIDGE_KEY`). |
+| `ask.agent_id` | The Home Assistant conversation agent that answers, for example `conversation.couch_tv`. Environment: `ASK_AGENT_ID`, used only when this is not set. With `engine` `home_assistant`, Ask turns itself on once this and a Home Assistant address and token are there (`"enabled": false` still turns it off). Home Assistant is found as a Home Assistant app finds it (`SUPERVISOR_TOKEN` is set: the supervisor's address and token), otherwise from the `home_assistant` section's `url` with `HOME_ASSISTANT_TOKEN` in `.env` (Smart home, below), unless that section has `"enabled": false`. A set up made from a phone alone (no long lived token) cannot be used for Ask. |
 
 ## Smart home (optional, through Home Assistant)
 
@@ -550,6 +593,8 @@ Off unless you add it. With no `home_assistant` section (or `"enabled": false`, 
 `config.example.json`) and nothing set up on the TV, nothing changes on anyone's TV: no tile, no calls
 to anything, no extra permission. It works with option A (no computer) and option B (bridge), because
 the TV app talks to Home Assistant itself.
+
+**Add it later from a computer, with no TV setup.** The link `couchtv://smart` (add `?kind=ha`, `airtouch`, `hue`, `pool` or `matter` for one card) opens Couch TV Setup on its Smart home step. It signs in to your account if it needs to, and touches no TV.
 
 **Set up from a phone, no computer and no file.** Home settings, Designs, **Smart home** shows one QR
 code: "Scan with your phone to connect your home." The phone page it opens (served by the TV itself at
@@ -608,7 +653,7 @@ HOME_ASSISTANT_TOKEN=<the long-lived token>
 | `scenes` | Up to 10 scenes or scripts (`scene.*`, `script.*`), shown as tiles that run on OK. This is also the way to put lights, blinds or anything else on the TV: make a scene or script for it in Home Assistant. Nothing that opens the house: a scene or script whose id or Home Assistant name says garage, gate, door, lock, alarm or disarm is refused (joined words too, such as frontgate, backdoor or unlock, but not gateway, doorbell, indoor, outdoor, clock or block; names in other languages are not caught), and the TV never lists or runs a scene that sets a lock, an alarm, a group, or a garage door, gate or door, nor one whose blinds or switches it cannot read. |
 | `doorbell` | `entity`: what rings, one of `event.*` (most doorbells, a new event per press), `binary_sensor.*` or `input_boolean.*` (on while ringing). `camera` (optional): a `camera.*` for the still picture. `name` (optional): the card's title. |
 | `controls` | Up to 16 lights, switches, fans and blinds (`light.*`, `switch.*`, `fan.*`, `cover.*`) for a design's **Control Centre** widget. Never a lock, an alarm, a garage door or a gate: `lock.*` and `alarm_control_panel.*` are refused, so is a `cover.*` or `switch.*` whose id says garage, gate, door, lock, alarm or disarm (joined words too, such as frontgate, backdoor or smartlock, but not gateway, doorbell, indoor, outdoor, clock or block). On the TV a blind or switch whose Home Assistant name says so, or a blind Home Assistant calls a garage door, gate or door, never shows and is never switched; door, garage door, lock, opening and window sensors are never listed either. |
-| `cameras` | Up to 4 cameras (`camera.*`) for the **Camera** widget: a still picture, new every 2 seconds, never video. |
+| `cameras` | Up to 4 cameras (`camera.*`) for the **Cameras** row of the Smart home screen and the **Camera** widget: a still picture, new every 2 seconds, never video. |
 | `sensors` | Up to 8 sensors (`sensor.*`, the pool, a rain gauge, humidity) for the **Sensor** widget: the reading and its last 24 hours. |
 | `energy` | One sensor for the **Solar and energy** widget: `entity`, either today's energy total (kWh or Wh, the kind that counts up through the day) or power (W or kW); `name` (optional); `battery` (optional): a home battery's charge in %. |
 | `speakers` | Up to 6 speakers (`media_player.*`, anything Home Assistant plays on: Sonos, Google, others) for the **Speakers** widget: what each plays, its volume, louder, quieter, play and pause. |
@@ -652,9 +697,11 @@ check out switches smart home off on the TV.
 **On the TV.** A **Smart home** tile sits just before Settings in the dock (it takes one of the
 dock's places, so the dock holds nine apps). OK opens one screen: each room as a card with its set
 point, the temperature now and what it is doing, and four buttons (cooler, warmer, on or off, mode),
-then the scenes. Left and right move, up and down change rows, Back closes. The rooms are read again
-every 20 seconds while the screen is open, and never while it is closed. A doorbell alone has no
-tile.
+then the scenes, then the cameras. Left and right move, up and down change rows, Back closes. The rooms are read again
+every 20 seconds while the screen is open, and never while it is closed. Each camera shows its still
+picture, new every 2 seconds while the screen is open (never while it is closed or the TV's screen is
+off); OK on a camera shows it on the whole screen, left and right go to the next camera, and Back goes
+back to the screen. Rooms, scenes or cameras each give the tile; a doorbell alone has no tile.
 
 **The doorbell card.** While the TV screen is on, the app asks the doorbell entity every 3
 seconds (screen off: it asks nothing). When someone rings, a card with the camera's still picture,
@@ -677,7 +724,7 @@ own record, or the ring this TV saw), with the still the TV kept from that ring 
 come from Home Assistant's history, so a sensor Home Assistant does not record shows no curve, and
 one that writes many times a second may be too much to draw (it then says so).
 
-**Not supported:** live camera video, locks, alarms, garage doors and gates (on purpose: nothing that
+**Left out on purpose:** live camera video, locks, alarms, garage doors and gates (on purpose: nothing that
 opens the house from a TV remote), and anything Home Assistant cannot reach (Smart home, Add a device
 we don't list, says how to add one). On Samsung, LG and the other web TVs smart home needs the home
 computer on; the doorbell card that slides in over apps needs a Google TV, Android TV or Fire TV.
@@ -767,6 +814,12 @@ way as home-hub's Whole House). Off unless `config.json` has an `airplay` sectio
 - `name`: the Spotify Connect speaker the Mac shows when `librespot` and `ffmpeg` are installed (`brew install librespot ffmpeg`).
   Pick it in the Spotify app and the chosen speakers play Spotify together. Without them, the group plays whatever Music plays.
 - `"enabled": false` switches it off; `"spotify": false` keeps librespot off.
+- `only`: a list of speaker names; when it is there, just those speakers show (the others the Mac sees are left out).
+- `play_volume` [100]: the Music volume set when the speakers start, 0 to 100 (lower for a gentler first play).
+
+While Music is closed, the speakers' names come from the AirPlay announcements on the network (`dns-sd`), so listing them
+never opens Music. Music opens when someone picks Play together, and if it was closed before, it is closed again when the
+speakers are let go. A saved choice whose speakers were renamed or are gone falls back to the first group.
 
 The first time, macOS asks on the Mac's screen whether the bridge may control Music: say OK. The TV gets the speakers' names and
 volumes only; only the TV (or a paired phone) can start, stop or change them. Nothing is sent to the speakers until someone picks
@@ -800,7 +853,7 @@ Where the name comes from, first that has one:
 
    with an app password (not your real password) in `.env` as `BOOKINGS_PASSWORD=...`. The names stay on
    that computer and the TV (`/api/stay-names`). Written from guest-tv's reader and its made up sample
-   emails: not yet checked against a real Airbnb email.
+   emails: to check against a real Airbnb email.
 3. The calendar event's own title: VRBO and many channel managers write "Reserved - Sarah Smith";
    Booking.com and Airbnb write no name.
 
@@ -847,7 +900,7 @@ The Spotify rows in Home settings show only where the card works: the Couch TV h
 | `card_style` ["compact"] | Layout style for the Now Playing card: `"compact"` (wide horizontal bar) or `"mini"` (square artwork-first mini-player). In the Night look, the mini player can overlap a full dock (for example 10 apps); use `"compact"` there. |
 | `separate_row` [true] | `true` labels and presents the Now Playing card in its own dedicated "Now playing" environment rather than under "Keep watching". |
 | `adaptive_tint` [true] | `true` extracts the dominant color from album art to subtly tint the frosted-glass card and progress glow. |
-| `waveform` [true] | `true` renders a subtle animated equalizer / ambient waveform while playing. |
+| `waveform` [true] | (Also `home.waveform`, which a design may carry: `false` switches the waveform off for that design, default `true` so older designs are unchanged. `spotify.waveform` and the TV's own Audio waveform switch win over it.) `true` renders a subtle animated equalizer / ambient waveform while playing. |
 | `scrub_bar` [true] | `true` allows stepping onto the progress bar with the remote to scrub and seek to any timestamp. |
 | `show_shuffle_repeat` [true] | `true` displays Shuffle and Repeat toggle buttons when supported. |
 | `show_up_next` [true] | `true` displays an "Up next" track preview when queue metadata is available. |
@@ -969,7 +1022,7 @@ Switching it on means every TV and phone needs the key, so do all of this in one
    "bridge": { "host": "your-computer.local", "port": 5400, "pairing_key": "<your key>" }
    ```
 2. **Google TV, Android TV and Fire TV (option B):** the TV home needs a `couch-tv-home.apk` newer
-   than 0.12 (0.12 and older cannot carry a key; until a newer release is out, build it with
+   than 0.12 (0.12 and older carry no key; until a newer release is out, build it with
    `scripts/build-apk.sh`). Then run `apply.sh` again for each TV, the same way as the first time.
    It reads the key from `config.json` and hands it to the TV:
    ```sh

@@ -61,7 +61,7 @@ object HomeAsk {
         ASK,
         /** switch the home on without asking (Google TV; or the watch version where Android has no question) */
         SWITCH_ONLY,
-        /** change nothing: stay on the setup screen and say what this TV allows (SetupWords.noAskNote) */
+        /** change nothing: stay on the setup screen and say what this TV allows (SetupWords.helpLine) */
         EXPLAIN,
     }
 
@@ -106,7 +106,7 @@ object HomeAsk {
         else -> Answer.DECLINED
     }
 
-    /** Why the note explains instead (for SetupWords.noAskNote): null when Use as home screen can ask or switch on here. */
+    /** Why the note explains instead (for SetupWords.helpLine): null when Use as home screen can ask or switch on here. */
     fun noAskReason(plan: Plan, googleHome: Boolean, blocked: String?): String? = when {
         plan != Plan.EXPLAIN -> null
         blocked == NO_QUESTION -> NO_QUESTION

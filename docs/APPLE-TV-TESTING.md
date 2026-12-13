@@ -38,9 +38,9 @@ not with a real Apple TV. **The most likely places for a surprise on a real one:
   bridge with the stand-in Apple TV): it swapped a code for the key, read the people, weather, Keep watching and apps,
   drew the home in each scene, focus on an app, a card, a person and Settings, the Settings screen and All apps, then
   opened Disney+ from the dock and a Keep watching card through the bridge (the stand-in logged both launches).
-- **Not yet run in the tvOS Simulator or on a real Apple TV**, so the focus engine (moving with the Siri remote),
-  the blur behind the glass panels, Bonjour discovery and the keychain have not been seen working. Those are the
-  first things to check.
+- **To check in the tvOS Simulator and on a real Apple TV:** the focus engine (moving with the Siri remote),
+  the blur behind the glass panels, Bonjour discovery and the keychain. Those are the
+  first things to look at.
 
 ## Kids mode in Couch TV (November 2026)
 
@@ -57,8 +57,8 @@ not with a real Apple TV. **The most likely places for a surprise on a real one:
   Grown ups button and the PIN pad, typed a wrong PIN (refused, the dots cleared) and then the right one (the app's
   own hash check matched the bridge's, and the bridge moved the Apple TV to a grown up), checked that Settings and
   the gear never open over kids mode, opened a shelf show through the bridge and was refused an app not on the list.
-- **Not yet seen:** the Siri remote moving round the pad, Menu staying on the shelf, and whether Netflix, Disney+,
-  Apple TV and YouTube on a real Apple TV take the show links.
+- **To check on a real Apple TV:** the Siri remote moving round the pad, Menu staying on the shelf, and whether Netflix, Disney+,
+  Apple TV and YouTube take the show links.
 
 First real test of kids mode: make a kids profile, choose it, check every poster (say which opened the show and which
 only the app), the allowed apps, Menu on the shelf and on the pad, Grown ups with a wrong PIN and the right one, and

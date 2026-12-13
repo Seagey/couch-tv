@@ -42,17 +42,15 @@ happens in their copy of this repository.
    option B serves your `tv-home/web` from the bridge. Put the design under the `design` key of `config.json`
    ([CONFIG.md](CONFIG.md), "Design").
 
-A design with your widget **cannot** go through couch-tv Studio's store as a code (the store's gate is ours,
-and it drops kinds it does not know), and it cannot be sold or kept in an account yet. It stays on your TV.
+A design with your widget **stays out of** couch-tv Studio's store as a code (the store's gate is ours,
+and it drops kinds it does not know), and it is not sold or kept in an account. It stays on your TV.
 
 ## To sell it, or keep it in your account
 
 Submit it. We check the widget, add it to the editor, and then anyone who buys the design can edit it.
 
 1. Send the design to your own TV first and use it.
-2. Run couch-tv Studio's `submit_design` (MCP) with the design, `target` `sale` or `profile`, and
-   `widgets: [{ "kind": "tide", "name": "Tide chart", "code": "<the whole of own/tide.js>" }]`.
-   Or on the website: Sell, then add the widget's file.
+2. On the website: Sell, then add the design and the widget's file (`own/tide.js`), `sale` or keep it in your account.
 3. The automatic checks run at once ([EDITOR-READY.md](EDITOR-READY.md)). Fix anything they list.
 4. Open the link it gives, signed in, and finish: your own TV, your photos, the price.
 5. **In review.** We look at the widget, usually 2 to 3 days. We email you if it needs a change.

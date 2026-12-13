@@ -54,8 +54,10 @@ object WatchNext {
 
     /** Lists the rows as cards only where Keep watching has no other way to fill: the permission is
      *  there and the app's own ADB has never connected. A TV whose ADB works keeps Keep watching
-     *  exactly as before. */
-    fun listed(): Boolean = granted() && !Adb.everAllowed
+     *  exactly as before, unless watch_next_with_adb is on (#392): then the rows are merged with
+     *  couch-tv's own history too (KeepMerge.merge, newer wins), for apps whose rows open at the
+     *  right episode and minute. Off by default. */
+    fun listed(): Boolean = granted() && (!Adb.everAllowed || Store.bool("watch_next_with_adb"))
 
     /** Pictures the page may ask for through tvos.invalid/art (content:// ones it cannot load itself). */
     private val artSeen = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -90,12 +92,16 @@ object WatchNext {
                 }
             }
         }.onFailure { android.util.Log.i("couchtv.keep", "watch next unreadable: ${it.message}") }
-        return KeepMerge.watchNext(rows, BuildConfig.APPLICATION_ID, skip, perApp)
+        // merged with history on a TV whose ADB works (#392): the apps history leaves out (YouTube,
+        // Spotify, ...) stay out here too; where ADB never connects these rows are all there is, so they stay
+        val skipAll = if (Adb.everAllowed) skip + Now.notKeptPackages() else skip
+        return KeepMerge.watchNext(rows, BuildConfig.APPLICATION_ID, skipAll, perApp)
     }
 
-    /** https pictures load as they are; anything else goes through the home's tvos.invalid/art route. */
+    /** Every picture goes through the home's tvos.invalid/art route, https ones too: with a Couch TV
+     *  Studio design on, the page may load pictures only from a short list of hosts
+     *  (design-code.js lockImages), which the apps' own picture hosts are not on (#392). */
     private fun artRoute(raw: String): String {
-        if (raw.startsWith("https://")) return raw
         artSeen.add(raw)
         return "http://tvos.invalid/art/" + android.util.Base64.encodeToString(raw.toByteArray(),
             android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP)
@@ -108,11 +114,26 @@ object WatchNext {
         val u = Uri.parse(raw)
         when (u.scheme) {
             "content", "android.resource" -> Store.context().contentResolver.openInputStream(u)?.use { it.readBytes() }
-            "http" -> (java.net.URL(raw).openConnection() as java.net.HttpURLConnection).run {
-                connectTimeout = 6000; readTimeout = 8000; inputStream.use { it.readBytes() } }
+            "http", "https" -> (java.net.URL(raw).openConnection() as java.net.HttpURLConnection).run {
+                connectTimeout = 6000; readTimeout = 8000; instanceFollowRedirects = true
+                if (responseCode !in 200..299) return null
+                inputStream.use { readCapped(it) } }
             else -> null
         }
     }.getOrNull()
+
+    /** A card picture is a few hundred KB; anything over 8 MB is not a picture the home should hold. */
+    private fun readCapped(input: java.io.InputStream, max: Int = 8 * 1024 * 1024): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > max) return null
+        }
+        return out.toByteArray()
+    }
 
     /** Opens a card: the row's own link, only ever in the app that owns the row, else that app. */
     fun open(id: String): Boolean {

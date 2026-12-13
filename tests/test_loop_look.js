@@ -12,10 +12,10 @@ const assert = require('assert');
 console.log('Running Loop look tests...');
 const web = path.join(__dirname, '../tv-home/web');
 const source = fs.readFileSync(path.join(web, 'app.js'), 'utf8').replace(/\r\n/g, '\n');
-const css = fs.readFileSync(path.join(web, 'app.css'), 'utf8').replace(/\r\n/g, '\n');
-const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
-const i18n = fs.readFileSync(path.join(web, 'i18n.js'), 'utf8').replace(/\r\n/g, '\n');
-const mock = fs.readFileSync(path.join(web, 'mock.js'), 'utf8').replace(/\r\n/g, '\n');
+const css = fs.readFileSync(path.join(web, 'app.css'), 'utf8');
+const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+const i18n = fs.readFileSync(path.join(web, 'i18n.js'), 'utf8');
+const mock = fs.readFileSync(path.join(web, 'mock.js'), 'utf8');
 
 // ---------------- a stand in for the page ----------------
 function classes() {
@@ -95,7 +95,7 @@ const context = {
   esc: (v) => String(v == null ? '' : v), slim: (u) => u, iconUrl: (pkg) => (pkg ? 'icon:' + pkg : null),
   renderPeople() {}, addCards() {}, kids: false, kidsOn: () => context.kids, idleAmbientActive: false, npVisible: () => false, gridKey: (a) => 'app:' + a.package,
   whoIndex: () => 0, peopleCount: () => 1, scrollShelf() {},
-  API: '', HOME: {}, ST: {}, TV: null, MOCK: false, LIGHTER: false, SUN_SYNC: false, LOOP: false, NIGHT: true, KW_POSTER: false, LOCAL_SPOTIFY: false, SPOTIFY: {}, appLogo: () => null, OLED: false, THEME: 'night',
+  API: '', HOME: {}, ST: {}, TV: null, MOCK: false, LIGHTER: false, SUN_SYNC: false, LOOP: false, NIGHT: true, KW_POSTER: false, LOCAL_SPOTIFY: false, SPOTIFY: {}, appLogo: () => null, logoMark: (pkg, cls, h, w, err) => (pkg ? '<img class="' + cls + '" src="icon:' + pkg + '" alt="" data-err="' + err + '">' : ''), OLED: false, THEME: 'night',
   KEEP_MAX: 10, KW_ON: true, CARDS: [], SHELF_FOLLOW: false, lift: null, touched: true,
   PEOPLE: [{ id: 'p1', name: 'Person 1' }], who: 'p1',
   data: { shows: [], showsBy: { p1: [] }, videosBy: { p1: [] }, apps: [], weather: null },
@@ -113,6 +113,8 @@ function part(from, to) {
   assert(a >= 0 && b > a, 'app.js has ' + from.trim());
   return source.slice(a, b);
 }
+// the Live now row (home.twitch_live) is not part of these tests (never reachable), and pictures keep their address
+vm.runInContext('function liveReach() { return false; } function artFor(u) { return u; }', context);
 vm.runInContext(part('  function lookSetting() {', '  function glassAmount()'), context);
 vm.runInContext(part('  // ---------------- the Loop look', '  // ---------------- the video background'), context);
 vm.runInContext(part('  var followPkg = null', '  // ---------------- custom cards'), context);
@@ -508,11 +510,9 @@ const tick = () => new Promise((r) => setImmediate(r));
   assert(/DOCK_BANNERS = NIGHT && !LOOP && /.test(source) && /if \(LOOP\) DOCK_MAC = false;/.test(source));
   assert(/function updateAmbientWeather\(\) \{\n\s*if \(LOOP\) \{ loopTick\(\); return; \}/.test(source), 'the clock tick and a new weather reading check the phase and the accent');
   assert(/if \(LOOP\) document\.querySelector\("\.top-left"\)\.appendChild\(\$\("np"\)\);[^\n]*\n\s*else if \(NIGHT\) \$\("np-slot"\)\.appendChild\(\$\("np"\)\);/.test(source), 'Now playing is a line at the top left; Night keeps its card');
-  assert(/var anyone = rowHasCards\(\);\n\s*\$\("shelf-section"\)\.classList\.toggle\("empty", !anyone && !on\);/.test(source), 'renderNp (Night look) as it was');
-  // app.css: the look's section (up to the Shabbat look), no filter in it, the scrim, the ring, the clock, the Lighter durations
-  const loopStart = css.indexOf('/* ================= The Loop look');
-  const loopEnd = css.indexOf('/* ---------------- Shabbat look', loopStart);
-  const sec = css.slice(loopStart, loopEnd > loopStart ? loopEnd : css.length);
+  assert(/var anyone = rowHasCards\(\);\n\s*\$\("shelf-section"\)\.classList\.toggle\("empty", !anyone && !on && !CARDS\.length\);/.test(source), 'renderNp (Night look) as it was, custom cards keep the row');
+  // app.css: the look's section, no filter in it, the scrim, the ring, the clock, the Lighter durations
+  const secStart = css.indexOf('/* ================= The Loop look'), sec = css.slice(secStart, css.indexOf('html.shabbat-mode', secStart));   // the Shabbat rules after it are not the Loop look's
   assert(sec.length > 1000, 'app.css has the Loop section');
   assert(!/(?<!backdrop-)filter:(?! none)/.test(sec), 'no filter in the Loop look');
   assert(/html\.theme-loop \*, html\.theme-loop \*::before, html\.theme-loop \*::after \{ -webkit-backdrop-filter: none !important; backdrop-filter: none !important; \}/.test(sec));
@@ -595,7 +595,8 @@ const tick = () => new Promise((r) => setImmediate(r));
     const count = (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length;
     assert.strictEqual(count, 17, `${k} must exist in all 17 languages (found ${count})`);
   });
-  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 17, 'Loop is a name, the same everywhere');
+  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 16, 'Loop is the name in every language except German');
+  assert(/look_loop: "Endlosschleife"/.test(i18n), 'German calls the Loop look Endlosschleife');
 
   // ---------------- depth: the moving cut-out over the clock (docs/LOOP.md, the depth effect) ----------------
   const META = { still: true, seconds: 34, fps: 30, zoom: 0.06, sway: 0.3, fg: { x: 480, y: 162, w: 960, h: 318 } };
@@ -839,7 +840,7 @@ console.log('Loop look version tests passed.');
     $: (id) => (id === 'np' ? np : null),
     designHides: () => false, npButtons: () => [1, 2, 3], npReach: () => ctx.reach, hasQuick: () => ctx.quick > 0,
     quickVisible: () => Array(ctx.quick), peopleOn: () => ctx.people >= 2, toPeople: () => { ctx.zone = 'people'; ctx.pi = 0; },
-    isHead: () => false, paintFocus() {}, renderGrid() {}, gridKey: () => '',
+    isHead: () => false, paintFocus() {}, renderGrid() {}, gridKey: () => '', liveReach: () => false,
   };
   vm.createContext(ctx);
   vm.runInContext(part('  function nearestInRow(', '  // which app a grid tile is'), ctx);

@@ -169,7 +169,7 @@ object UpdateRules {
      */
     fun installScript(pkg: String, reopen: Boolean): String {
         require(Regex("[A-Za-z0-9_.]+").matches(pkg))
-        val back = if (reopen) "; grep -q Success $TMP_LOG && am start -n $pkg/.SetupActivity --ez updated true" else ""
+        val back = if (reopen) "; grep -q Success $TMP_LOG && am start -n $pkg/.SetupActivity --ez updated true --ez couchtv_own_open true" else ""
         val body = "pm install -r $TMP_APK > $TMP_LOG 2>&1; rm -f $TMP_APK$back"
         return "rm -f $TMP_LOG; \$(command -v setsid) nohup sh -c '$body' > /dev/null 2>&1 < /dev/null & sleep 2"
     }
@@ -185,7 +185,7 @@ object UpdateRules {
      */
     fun how(watch: Boolean): String =
         if (watch) "This is the Home button version of Couch TV. Update it with Update to (Let the phone press keys on), or press Make Home open Couch TV again after a Downloader update. Your settings stay."
-        else "Couch TV cannot install an update by itself on this TV right now. Put the new version on the same way as before, over this one. Your settings stay."
+        else "Put the new version on the same way as before, over this one. Your settings stay."
 
     /** The exact steps, one per row on the TV. */
     fun steps(watch: Boolean): List<String> =

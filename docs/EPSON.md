@@ -98,7 +98,7 @@ paired Google adb. Results apply to this unit and configuration:
 | Bundled scenic home with Lighter home | Rendered and navigated with the D-pad |
 | Prime Video, HBO Max, put.io, YouTube dock icons | Each opened the intended app |
 | Video playback and physical Home, Settings, Input, volume | Owner confirmed working and responsive |
-| Input quick menu | Listed HDMI1, HDMI2, Bluetooth and Network; HDMI signal playback was not tested |
+| Input quick menu | Listed HDMI1, HDMI2, Bluetooth and Network; HDMI signal playback is for you to check |
 | Restart | Owner confirmed Couch TV returned with the saved app order |
 
 The unit already used a replacement launcher and had its stock Google launcher disabled
@@ -106,4 +106,4 @@ before this trial. No additional system packages were disabled for Couch TV. Sel
 Couch TV with `cmd package set-home-activity` worked in that existing configuration;
 this is **not a stock-firmware Home-button validation**. The previous launcher stayed
 installed for rollback. The bridge, phone remote, sleep/picture automation, firmware
-upgrade survival, and other Epson models have not been tested.
+upgrade survival, and other Epson models are for you to check.

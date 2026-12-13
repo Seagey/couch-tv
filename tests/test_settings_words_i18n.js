@@ -12,7 +12,7 @@ const sandbox = { window: {}, navigator: { language: 'en' }, document: { documen
 vm.runInNewContext(src, sandbox);
 const I18N = sandbox.window.I18N, S = I18N.strings;
 
-const KEYS = ['set_title', 'set_phone', 'set_phone_sub', 'set_phone2_head', 'set_phone2_sub', 'sec_phone', 'sec_picture',
+const KEYS = ['set_title', 'set_phone', 'set_phone_sub', 'set_phone2_head', 'set_phone2_sub', 'set_phone2_sub_nocode', 'sec_phone', 'sec_picture',
   'sec_remote', 'sec_thistv', 'sec_more', 'sec_help', 'set_more_hint', 'sec_music',
   'spotify_card_style', 'spotify_mini_align', 'spotify_heading_np', 'np_shuffle', 'np_repeat_one', 'music_sleep_set',
   'audio_output', 'audio_out_wired'];
@@ -31,6 +31,19 @@ I18N.langs.forEach(function (l) {
 const app = fs.readFileSync(path.join(__dirname, '../tv-home/web/app.js'), 'utf8');
 assert(!/"Picture and sound"|"Remote and buttons"|"\(Updates, help, reset\)"/.test(app), 'app.js still has the English list names');
 assert(/t\("set_more_hint"\)/.test(app), 'the More hint is translated');
+// no phone link, no code drawn: the Set up from your phone row says where to go, never "scan the code"
+(function () {
+  const m = /function setupPhoneRows\(\) \{[\s\S]*?\n  \}/.exec(app);
+  assert(m, 'setupPhoneRows found');
+  assert(/noCode\s*=\s*!phoneLinkFn\(\)/.test(m[0]), 'setupPhoneRows tests phoneLinkFn() like phoneQr');
+  assert(/t\(noCode \? "set_phone2_sub_nocode" : "set_phone2_sub"\)/.test(m[0]), 'no phone link uses set_phone2_sub_nocode');
+  I18N.langs.forEach(function (l) {
+    const own = S[l.id].set_phone2_sub_nocode != null ? S[l.id].set_phone2_sub_nocode : (l.base && S[l.base].set_phone2_sub_nocode);
+    assert(own, l.id + ' has set_phone2_sub_nocode');
+    assert(/couchtv\.[a-z.]+\/account/.test(own), l.id + ' nocode names the account page');
+    assert(!/Scan|扫描/i.test(own), l.id + ' nocode text never says scan');
+  });
+})();
 I18N.set('de');
 assert.strictEqual(I18N.t('sec_picture'), 'Bild und Ton');
 // Designs sits under More since 0.13.16: no step anywhere on the TV says the old way there

@@ -16,14 +16,21 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const SERIAL = process.env.SERIAL || 'emulator-5554';
-if (!SERIAL.startsWith('emulator-')) { console.error('Refusing: this test only runs against an emulator.'); process.exit(2); }
+if (!/^emulator-\d+$/.test(SERIAL)) { console.error('Refusing: this test only runs against an emulator serial.'); process.exit(2); }
 const ADB = process.env.ADB || 'adb';
 const BASE = process.env.BASE || 'http://localhost:15400';
-const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../test-output');
-mkdirSync(OUT, { recursive: true });
+const baseUrl = new URL(BASE);
+if (baseUrl.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(baseUrl.hostname) ||
+    baseUrl.username || baseUrl.password || baseUrl.pathname !== '/' || baseUrl.search || baseUrl.hash) {
+  console.error('Refusing: the phone API must be a plain local loopback URL.'); process.exit(2);
+}
+const OUT = path.resolve(process.env.COUCHTV_TEST_OUTPUT || path.join(path.dirname(fileURLToPath(import.meta.url)), '../test-output'));
 const results = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const adb = (...a) => execFileSync(ADB, ['-s', SERIAL, ...a], { encoding: 'utf8', timeout: 30000 });
+const qemu = adb('shell', 'getprop', 'ro.kernel.qemu').trim() || adb('shell', 'getprop', 'ro.boot.qemu').trim();
+if (qemu !== '1') { console.error('Refusing: the selected device does not identify itself as an emulator.'); process.exit(2); }
+mkdirSync(OUT, { recursive: true });
 function record(name, pass, detail) { results.push({ name, pass, detail }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + JSON.stringify(detail).slice(0, 220) : ''}`); }
 async function check(name, fn) { try { const d = await fn(); record(name, true, d); return d; } catch (e) { record(name, false, String(e.message || e)); return null; } }
 function assert(c, msg) { if (!c) throw new Error(msg); }
@@ -293,4 +300,5 @@ main().catch((e) => record('test run', false, String(e.stack || e))).finally(() 
   writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ when: new Date().toISOString(), serial: SERIAL, results }, null, 2));
   const f = results.filter((r) => !r.pass).length;
   console.log(`\n${results.length - f} passed, ${f} failed. Details: ${path.join(OUT, 'results.json')}`);
+  process.exitCode = f || !results.length ? 1 : 0;
 });

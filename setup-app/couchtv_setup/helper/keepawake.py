@@ -1,5 +1,6 @@
-"""Keep the computer awake while the helper is on, power is plugged in, and a Samsung, LG or Roku TV is set up
-(those TVs only open Couch TV while this computer is awake). Never on battery. Never for Google TV only homes.
+"""Keep the computer awake while the helper is on, power is plugged in, and a Samsung, LG or Roku TV is set up, or an
+Android or Google TV that the helper opens Couch TV on when it wakes (those only open Couch TV while this computer is awake).
+Never on battery.
 "Let this computer sleep" (allow_sleep in helper.json) switches it off. Lid close still sleeps a laptop.
 
 - Mac: `caffeinate -i -s` (-s keeps it awake only on power; the assertion is released with the process)
@@ -20,7 +21,7 @@ ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
 def wanted(cfg, on_power):
     """Should we hold the assertion right now?"""
     return (cfg.get("mode") == "helper" and not cfg.get("allow_sleep") and on_power is True
-            and any(t.get("kind") in hconfig.KINDS for t in cfg.get("tvs") or []))
+            and (any(t.get("kind") in hconfig.KINDS for t in cfg.get("tvs") or []) or bool(cfg.get("wake_tvs"))))
 
 
 def on_power(system=None, run=subprocess.run, glob_=glob.glob, read=lambda p: open(p).read(), winstatus=None):

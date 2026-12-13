@@ -270,7 +270,7 @@ class NeverADeadEnd(unittest.TestCase):
     def test_phone_route_is_complete(self):
         m = re.search(r'<section data-step="phone-route"[^>]*>(.*?)</section>', self.page, re.S).group(1)
         words = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", m))
-        self.assertIn("This TV will not let a computer in over Wi-Fi. Your phone can put Couch TV on it instead", words)
+        self.assertIn("This TV takes Couch TV from a phone. Use your phone for this one. Your phone puts Couch TV on it", words)
         self.assertIn("Downloader", words)
         self.assertIn("8180170", words)
         self.assertIn("open that address and type the code", words)

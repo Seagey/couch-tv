@@ -1,0 +1,5 @@
+# Android TV, Google TV, and Fire TV
+adb-shell[async]==0.4.4
+androidtvremote2==0.3.2
+cryptography>=40.0.2
+rsa==4.9.1

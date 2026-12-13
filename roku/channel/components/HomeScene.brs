@@ -66,6 +66,7 @@ sub init()
     m.top.findNode("tick").control = "start"
     m.top.findNode("refresh").control = "start"
     designInit()
+    acctInit()
 
     onTick()
     showScene(0, true)
@@ -122,13 +123,14 @@ sub clearGroup(g as Object)
 end sub
 
 ' A web request. onFetched() sorts the answers by their tag.
-sub fetch(tag as String, url as String, method = "GET" as String, body = "" as String, timeout = 8000 as Integer)
+sub fetch(tag as String, url as String, method = "GET" as String, body = "" as String, timeout = 8000 as Integer, auth = "" as String)
     t = CreateObject("roSGNode", "Fetch")
     t.tag = tag
     t.url = url
     t.method = method
     t.body = body
     t.timeout = timeout
+    t.auth = auth
     t.observeField("done", "onFetched")
     m.tasks.push(t)
     t.control = "run"
@@ -201,6 +203,7 @@ end sub
 
 sub onRefresh()
     m.refreshCount = m.refreshCount + 1
+    if m.refreshCount mod 30 = 0 then acctInbox("auto")   ' a send from the account, every half hour
     if hasBridge()
         fetchContinue("/api/continue")
         fetch("apps", bridgeUrl("/api/roku/apps"))
@@ -249,6 +252,10 @@ sub onFetched(event as Object)
         if not x.isSameNode(t) then keep.push(x)
     end for
     m.tasks = keep
+    if Left(tag, 3) = "al-"
+        acctFetched(tag, status, body, t.retry)
+        return
+    end if
     j = invalid
     if status = 200 and body <> "" then j = ParseJson(body)
 
@@ -847,6 +854,7 @@ end function
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if m.al <> invalid then return acctKey(key)
     m.focusSet = true
     z = m.zones[m.focusZone]
     if key = "left"
@@ -906,7 +914,10 @@ sub choose()
         m.who = it.id
         m.shownWho = it.id
         drawTop()
-        fetch("whoset", bridgeUrl("/api/who"), "POST", FormatJson({ who: it.id }))
-        fetchContinue("/api/continue?who=" + it.id)
+        ' people from the account work with no bridge too: then there is nobody to tell
+        if hasBridge()
+            fetch("whoset", bridgeUrl("/api/who"), "POST", FormatJson({ who: it.id }))
+            fetchContinue("/api/continue?who=" + it.id)
+        end if
     end if
 end sub

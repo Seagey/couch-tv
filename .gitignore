@@ -11,6 +11,9 @@ adbkey.pub
 pair-code*.txt
 token*.txt
 
+# Your own bridge extras, loaded only if the file exists (bridge/server.py, load_private_routes)
+bridge/private_routes.py
+
 # Everything the bridge learns about the people using it
 bridge/data/
 data/

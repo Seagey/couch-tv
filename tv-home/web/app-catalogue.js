@@ -27,7 +27,7 @@
   "use strict";
   var GROUPS = ["Streaming", "Free TV", "Sport", "Kids", "Music", "News", "Movies", "Games", "Tools"];
   var ICONS = { netflix: 1, youtube: 1, prime: 1, disney: 1, stan: 1, binge: 1, kayo: 1, iview: 1, sbs: 1, "7plus": 1, "9now": 1, "10play": 1,
-    foxtel: 1, paramount: 1, appletv: 1, spotify: 1, max: 1, twitch: 1, dazn: 1, crunchyroll: 1, stremio: 1, raiplay: 1, now: 1, vtmgo: 1, vrtmax: 1 };
+    foxtel: 1, paramount: 1, appletv: 1, spotify: 1, youtubemusic: 1, max: 1, twitch: 1, dazn: 1, crunchyroll: 1, stremio: 1, raiplay: 1, now: 1, vtmgo: 1, vrtmax: 1 };
   var APPS = [];
   // a(id, name, group, regions, verified, android, more): more holds fire, samsung, lg, roku, names, colour
   function a(id, name, group, regions, verified, android, more) {

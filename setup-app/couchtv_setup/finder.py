@@ -31,6 +31,31 @@ PORTS = {
 }
 
 
+# The other TV systems a computer at home can open Couch TV on (the ports scripts/check-tv.py knocks on). They are knocked only on the
+# addresses that already said something (a DIAL answer, an announcement, a TV seen before), never across the whole network.
+OTHER_PORTS = {36669: "vidaa", 36668: "vidaa", 1925: "philips", 1926: "philips", 7345: "vizio", 9000: "vizio",
+               55000: "panasonic", 56789: "tivo"}
+HELPER_PLATFORM = {"samsung": "Tizen", "lg": "webOS", "roku": "Roku OS", "vidaa": "VIDAA", "panasonic": "Panasonic", "philips": "Philips",
+                   "vizio": "VIZIO", "tivo": "TiVo OS"}
+PLATFORM_HELPER = {v: k for k, v in HELPER_PLATFORM.items()}
+CLASSIFY_ORDER = ("vidaa", "philips", "vizio", "panasonic", "tivo")      # scripts/check-tv.py's order
+
+
+def classify_other(open_ports, vizio_ok=None):
+    """The kind of TV a computer at home can open Couch TV on, from the ports one address answers on, in check-tv.py's order:
+    "vidaa", "philips", "vizio", "panasonic", "tivo" or None. Port 9000 and 7345 count only when `vizio_ok` (the answer looked like a VIZIO's
+    SmartCast). Not for a TV that also answers like Android, Samsung, LG or Roku (the caller leaves those out)."""
+    ports = set(open_ports or ())
+    for kind in CLASSIFY_ORDER:
+        mine = {p for p, k in OTHER_PORTS.items() if k == kind}
+        if not ports & mine:
+            continue
+        if kind == "vizio" and not vizio_ok:
+            continue
+        return kind
+    return None
+
+
 _primary_ip = netinfo.primary_ip
 MAX_HOME_NETWORKS = 4
 SMALLEST_PREFIX = 22   # the biggest network scanned is a /22 (1022 addresses)
@@ -235,7 +260,7 @@ def _clean(s, n=40):
     return s[:n] or None
 
 
-def merge(heard, knocks, dial=None, known=None, confirmed=None):
+def merge(heard, knocks, dial=None, known=None, confirmed=None, others=None):
     """One row per TV from everything heard, by address. Pure, so it is tested without a network.
     heard: mdns.browse records; knocks: [(ip, port)] that answered; dial: {ip: name};
     known: {ip: {"name", "kind", "route", "room"}} from earlier runs; confirmed: {ip: True/False} from
@@ -244,7 +269,7 @@ def merge(heard, knocks, dial=None, known=None, confirmed=None):
     - "code": the TV shows "Pair device with pairing code" right now (type the 6 numbers);
     - "pair": Wireless debugging is on, not paired with this computer yet;
     - "switch": the TV is there but debugging is off (1 step on the TV)."""
-    dial, known, confirmed = dial or {}, known or {}, confirmed or {}
+    dial, known, confirmed, others = dial or {}, known or {}, confirmed or {}, others or {}
     rows = {}
 
     def row(ip):
@@ -275,6 +300,9 @@ def merge(heard, knocks, dial=None, known=None, confirmed=None):
         t = row(str(h))
         if p not in t["ports"]:
             t["ports"].append(p)
+    for ip in others:
+        if is_home_address(ip):
+            row(ip)
     # a TV that only answered DIAL: listed when its maker says it is a TV system this app knows
     for ip, d in dial.items():
         if ip not in rows and is_home_address(ip) and other_platform(d):
@@ -299,12 +327,16 @@ def merge(heard, knocks, dial=None, known=None, confirmed=None):
                             or t["wireless_debugging"] or t["pairing_port"])
         if t["cast"] and not (t["remote"] or t["adb_5555"] or t["adb_unconfirmed"] or t["wireless_debugging"] or t["pairing_port"]):
             t["android"] = False   # a speaker or a plain Chromecast says Cast too; only a TV says more
+        kind = others.get(ip)
+        if kind and not t["other"] and not t["android"] and not (set(t["ports"]) & {8001, 8002, 3000, 3001, 8060}):
+            t["other"] = HELPER_PLATFORM.get(kind)
         if t["other"]:
             t["android"] = False
+        t["helper_kind"] = PLATFORM_HELPER.get(t["other"]) if t["other"] else None   # the kind the Couch TV Helper knows this TV as
         t["known"] = k or None
         t["label"] = friendly_name(t, k)
         if t["other"]:
-            t["status"] = "other"   # found, but Couch TV cannot be put on it from this app yet
+            t["status"] = "other"   # found: it takes Couch TV through the Couch TV Helper (helper_kind)
         elif t["adb_5555"] or (t["wireless_debugging"] and k.get("route") == "tls"):
             t["status"] = "ready"
         elif t["pairing_port"]:
@@ -373,7 +405,7 @@ def asleep(rows, known, now=None):
     found = {t["ip"] for t in rows} | {t.get("moved_from") for t in rows if t.get("moved_from")}
     out = []
     for ip, k in (known or {}).items():
-        if ip in found or not isinstance(k, dict) or k.get("kind") in ("samsung", "lg", "roku"):
+        if ip in found or not isinstance(k, dict) or k.get("kind") in HELPER_PLATFORM:
             continue
         at = k.get("at")
         if not (at and now - float(at) <= ASLEEP_DAYS * 86400):
@@ -438,6 +470,51 @@ def retry_order(timed_out, hinted, own_ips=()):
     return sorted(timed_out, key=rank)[:RETRY_MAX]
 
 
+def smartcast_answers(ip, port, timeout=2.0):
+    """True when the port answers like a VIZIO's SmartCast API: JSON with a STATUS block over HTTPS (the TV's own self signed
+    certificate is accepted for this one read). One read, nothing on the TV's screen, no key sent (scripts/check-tv.py)."""
+    import ssl
+    import urllib.error
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    try:
+        with urllib.request.urlopen(f"https://{ip}:{port}/state/device/power_mode", context=ctx, timeout=timeout) as r:
+            text = r.read(4096)
+    except urllib.error.HTTPError as e:
+        text = e.read(4096)
+    except Exception:
+        return False
+    try:
+        return isinstance(json.loads(text).get("STATUS"), dict)
+    except (ValueError, AttributeError):
+        return False
+
+
+def find_others(ips, knock_fn=None, smartcast_fn=None, timeout=0.8):
+    """{ip: kind} for the addresses that answer like a VIDAA, Panasonic, Philips, VIZIO or TiVo OS TV (classify_other). Only the addresses it
+    is given are knocked on (never the whole network); each is a few knocks and, for a VIZIO, one read."""
+    knock_fn = knock_fn or (lambda ip, port: answers(ip, port, timeout))
+    smartcast_fn = smartcast_fn or smartcast_answers
+    ips = [i for i in sorted(set(ips)) if is_home_address(i)]
+    pairs = [(i, p) for i in ips for p in OTHER_PORTS]
+    out = {}
+    if not pairs:
+        return out
+    with ThreadPoolExecutor(max_workers=min(32, len(pairs))) as pool:
+        hits = list(pool.map(lambda ip_p: knock_fn(*ip_p), pairs))
+    open_by = {}
+    for (ip, port), hit in zip(pairs, hits):
+        if hit:
+            open_by.setdefault(ip, set()).add(port)
+    for ip, ports in open_by.items():
+        vizio_ok = any(smartcast_fn(ip, p) for p in sorted(ports & {7345, 9000}))
+        kind = classify_other(ports, vizio_ok)
+        if kind:
+            out[ip] = kind
+    return out
+
+
 def scan_networks(nets):
     """The networks a scan may knock on: private, /22 or smaller. Anything else is left out."""
     out = []
@@ -447,7 +524,7 @@ def scan_networks(nets):
     return out
 
 
-def scan(nets=None, wait=3.0, confirm=True, known=None, on_partial=None, diag=None, hints=(), own_ips=None):
+def scan(nets=None, wait=3.0, confirm=True, known=None, on_partial=None, diag=None, hints=(), own_ips=None, find_other=True):
     """Every likely TV, by every way at once, merged by address (merge() says how): the TVs' own
     announcements (Android TV Remote, Cast, Wireless debugging, the pairing screen, plain ADB), a
     knock on 5555 and 6466 across this computer's networks, and DIAL names. A knock that times out is
@@ -522,7 +599,18 @@ def scan(nets=None, wait=3.0, confirm=True, known=None, on_partial=None, diag=No
         d["handshake"] = {"tried": len(open_5555), "adb": [i for i, v in confirmed.items() if v is True],
                           "other": [i for i, v in confirmed.items() if v is False],
                           "no_answer": [i for i, v in confirmed.items() if v is None]}
-    rows = merge(heard_list, knocks, dial_found, known, confirmed)
+    others = {}
+    if find_other:
+        # VIDAA, Panasonic, Philips, VIZIO and TiVo OS: only on the addresses that already said something (an announcement, a DIAL answer,
+        # a TV seen before), and never on a TV that answers like Android
+        android_ips = {str(h) for h, p in knocks if p in SCAN_PORTS}
+        asked = ({r.get("ip") for r in heard_list} | set(dial_found) | set(wanted_hints) | {str(h) for h, _ in knocks}) - android_ips
+        try:
+            others = find_others([i for i in asked if i])
+        except Exception:
+            others = {}
+        d["others"] = dict(others)
+    rows = merge(heard_list, knocks, dial_found, known, confirmed, others)
     d["tvs"] = [{"ip": t["ip"], "status": t["status"]} for t in rows]
     d["seconds"] = round(time.monotonic() - t0, 2)
     return rows

@@ -36,12 +36,17 @@ class Installer(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def do_GET(self):
+        self._challenge()
+
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(n)
         auth = self.headers.get("Authorization", "")
         if not auth.startswith("Digest "):
+            # as a real Roku does: refuse before reading the upload, and drop the connection
+            self.close_connection = True
             return self._challenge()
+        n = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(n)
         f = dict(p.strip().split("=", 1) for p in auth[7:].split(","))
         f = {k: v.strip('"') for k, v in f.items()}
         ha1 = hashlib.md5(f"rokudev:rokudev:{PASSWORD}".encode()).hexdigest()

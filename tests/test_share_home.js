@@ -153,4 +153,11 @@ async function sends() {
   const m = QR.matrix(res.link);
   ok(m.length >= 21 && m.length <= 57, "the link fits a QR code the TV can draw (" + m.length + " modules)");
 }
+// the rain and snow pick comes along as it is: false, true (the real weather), "snow" or "rain" (all the time)
+for (const v of [false, true, "snow", "rain"]) {
+  const w = plain(S.build(Object.assign({}, snap, { ambient_weather: v })));
+  ok(w.home.ambient_weather === v, "ambient_weather " + JSON.stringify(v) + " is shared as it is");
+  ok(CD.sanitize(w).home.ambient_weather === v, "and passes the design gate");
+}
+ok(plain(S.build(Object.assign({}, snap, { ambient_weather: "hail" }))).home.ambient_weather === undefined, "an unknown value stays behind");
 sends().then(() => console.log(`${n} Share this home tests passed.`), (e) => { console.error(e); process.exit(1); });

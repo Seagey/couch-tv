@@ -9,7 +9,7 @@
 //     on the commit falls by more than half and the main thread by more than 15%;
 //  2. the people and quick button panels at the top keep their tint but drop the live blur redrawn on every frame
 //     the dock moves: with Glass panels on the draw falls by a fifth or more (a few per cent with them off);
-//  3. Lighter home, which a slow TV now turns on by itself at 4 GB too: under a third of the default home's draw.
+//  3. Lighter home, which a slow TV now turns on by itself at 4 GB too: well under the default home's draw and main thread.
 // The numbers depend on the computer, so the checks compare runs on the same one; each figure is the median of
 // three runs after a warm up. docs/PERFORMANCE.md has the figures from one desktop Mac.
 // Needs Playwright (Chromium). Without it the test says so and passes:
@@ -53,6 +53,8 @@ async function once(q, css) {
   await page.waitForFunction(() => document.querySelector("#grid .app"));
   await page.waitForTimeout(5000);
   if (css) await page.addStyleTag({ content: css });
+  // The home starts on Keep watching now (start_focus), so go down to the dock: the test is about moving along it
+  await page.keyboard.press("ArrowDown"); await page.waitForTimeout(500);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: RATE });
@@ -64,7 +66,8 @@ async function once(q, css) {
   const m1 = await metric();
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   const state = await page.evaluate(() => ({ lighter: document.documentElement.classList.contains("lighter"),
-    layers: ["weather-canvas", "ambient-lighting"].map((id) => getComputedStyle(document.getElementById(id)).display) }));
+    layers: ["weather-canvas", "ambient-lighting"].map((id) => getComputedStyle(document.getElementById(id)).display),
+    topBlur: [".people", ".qbtn"].map((q) => getComputedStyle(document.querySelector(q)).backdropFilter) }));
   await page.close();
   const raw = JSON.parse(buf.toString()), ev = raw.traceEvents || raw, sum = {};
   for (const e of ev) if (e.ph === "X" && e.dur) sum[e.name] = (sum[e.name] || 0) + e.dur / 1000;
@@ -94,10 +97,16 @@ const lighter = await measure("Night, Lighter home", "&look=night&lighter=1", ""
 ok(now.state.layers.every((d) => d === "none"), "weather effects off: the weather canvas and the lighting tint are not in the page (" + now.state.layers + ")");
 ok(cut1.commit < before.commit * 0.5, "cut 1: commit per press more than halved (" + before.commit + " to " + cut1.commit + " ms)");
 ok(cut1.main < before.main * 0.85, "cut 1: main thread per press down by more than 15% (" + before.main + " to " + cut1.main + " ms)");
-ok(now.draw < cut1.draw * 0.8, "cut 2: draw per press down by a fifth or more (" + cut1.draw + " to " + now.draw + " ms)");
+// The home now starts on Keep watching, whose glass cards (live blur with Glass panels on) are most of the draw, so the small people and quick
+// button panels no longer move the total by a fifth. Cut 2 is checked by what it does: the two panels have no live blur, with the cut undone they do,
+// and the draw is not higher than with the blur back.
+ok(cut1.state.topBlur.every((b) => b !== "none") && now.state.topBlur.every((b) => b === "none"), "cut 2: the people and quick button panels have no live blur (undone: " + cut1.state.topBlur.join(" / ") + ")");
+ok(now.draw <= cut1.draw * 1.05, "cut 2: draw per press no higher than with the blur back (" + cut1.draw + " to " + now.draw + " ms)");
 ok(now.main < before.main && now.draw < before.draw, "Glass on, this branch against integrate: main " + before.main + " to " + now.main + " ms, draw " + before.draw + " to " + now.draw + " ms");
 ok(lighter.state.lighter && !night.state.lighter, "Lighter home on only in the Lighter run");
-ok(lighter.draw < night.draw * 0.3, "Lighter home: under a third of the default home's draw (" + night.draw + " to " + lighter.draw + " ms)");
+// The default home draws little now (about 13 ms a press at 6x here, against 150 with Glass panels on), and software compositing has a floor of about
+// 7 ms, so "under a third" cannot show on the default home. Lighter home has to be clearly lighter: under 60% of the draw and of the main thread.
+ok(lighter.draw < night.draw * 0.6 && lighter.main < night.main * 0.6, "Lighter home: under 60% of the default home's draw and main thread (draw " + night.draw + " to " + lighter.draw + " ms, main " + night.main + " to " + lighter.main + " ms)");
 
 // the weather effects still get their layers when someone turns them on
 {

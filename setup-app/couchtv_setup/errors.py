@@ -31,7 +31,7 @@ if sys.platform == "win32":
 
 # A TV asleep in standby is the usual reason it cannot be found or stops answering: many (a TCL on 24 and 28 Nov
 # 2026, twice) switch their Wi-Fi off then and may come back on a new address. Setup finds it again by name.
-ASLEEP = ("We can't reach your TV. It may be asleep. Turn it on with the TV remote, wait until you see its home "
+ASLEEP = ("Setup is not reaching your TV. It may be asleep. Turn it on with the TV remote, wait until you see its home "
           "screen, check it is on the same Wi-Fi as this computer, then press Find my TV again.")
 FALLBACK ="That step did not work. Try it again. If it keeps happening, press Close setup and open the app again."
 
@@ -128,7 +128,7 @@ def explain(exc, dest=None, platform=None, default_route=None):
     elif no in (errno.ENETUNREACH, errno.ENETDOWN):
         msg, code = "This computer is not on a network. Connect it to the same Wi-Fi as the TV, then try again.", "no_network"
     elif no == errno.EHOSTUNREACH:
-        msg, code = ("This computer cannot see the TV. Check the TV is on and on the same Wi-Fi as this computer, "
+        msg, code = ("This computer is not reaching the TV. Check the TV is on and on the same Wi-Fi as this computer, "
                      "then try again."), "unreachable"
     elif no == errno.EADDRINUSE:
         msg, code = ("Another program on this computer is in the way. Close other TV or casting apps, then try "

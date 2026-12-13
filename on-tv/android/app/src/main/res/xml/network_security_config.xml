@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7.0 (API 24) has no ISRG Root X1 in its own list of trusted roots (AOSP added it in 7.1), so
+     every https site on a Let's Encrypt certificate fails there with "Trust anchor for certification path
+     not found": Couch TV Studio's design store among them, so a design code always said "Check the TV
+     is online" (a Sony Bravia on Android 7, 3 Dec 2026; proven on an Android 7.0 emulator).
+     The app trusts the TV's own roots as before, plus Let's Encrypt's two roots, ISRG Root X1 (RSA) and
+     ISRG Root X2 (ECDSA), copied from macOS's system roots and checked against letsencrypt.org/certs
+     (SHA-256 96:BC:EC:06... and 69:72:9B:8E...). Both are in every Android from 14 on and X1 in every
+     one from 7.1, so this adds nothing a newer TV does not already trust. Read only on Android 7.0 and
+     newer; Android 6 ignores this file and keeps android:usesCleartextTraffic. Plain http stays
+     allowed, as before (the bridge and the TV's own pages on the home network). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+            <certificates src="@raw/isrg_root_x2" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

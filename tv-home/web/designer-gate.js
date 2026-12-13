@@ -35,6 +35,11 @@
     var cfg = o.cfgDesign && typeof o.cfgDesign === "object" && !Array.isArray(o.cfgDesign) ? o.cfgDesign : null;
     var got = o.got && typeof o.got === "object" && !Array.isArray(o.got) ? o.got : null;
     if (o.preview) return { on: true, design: got || cfg, fromCode: !!got, preview: true };
+    // the owner's own design in this TV's config.json (owner_config: true, which only whoever edits the home
+    // computer's config.json can set) is the owner's own choice: Couch TV Studio counts as on for it, whatever
+    // was kept at the TV (nothing, or "off"), and it wins over a design left on the TV from an old code (the
+    // Frame kept one, which asked "Use this design?" and never showed the owner's home, 7 Dec 2026).
+    if (cfg && cfg.owner_config === true) return { on: true, design: cfg, fromCode: false, owner: true };
     if (o.choice === "off") return { on: false, design: null, fromCode: false };
     if (o.choice === "on") return { on: true, design: got || cfg, fromCode: !!got };
     // never chosen: a design got by code was asked for at this TV (app.js also keeps "on" when it

@@ -85,6 +85,7 @@ object CrashGuard {
                 !it.name.endsWith("RecoveryActivity") && !it.name.endsWith("ResolverActivity") }
         val pick = homes.firstOrNull { it.packageName == FireWatch.GOOGLE_TV_HOME }
             ?: homes.firstOrNull { it.packageName == FireWatch.ANDROID_TV_HOME }
+            ?: homes.firstOrNull { it.packageName == FireWatch.LEANBACK_HOME }
             ?: homes.firstOrNull { it.packageName == FireWatch.AMAZON_HOME }
             ?: homes.firstOrNull()
             ?: run { Log.w("couchtv.guard", "couch-tv keeps crashing, but the TV has no other home to hand over to"); return false }

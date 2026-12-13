@@ -142,7 +142,7 @@ def music_on(tv):
         raise TvError("The TV did not let Couch TV see what is playing. Update Couch TV on the TV, then try again.", "music_refused")
     front = tv.shell("dumpsys activity activities | grep -m 1 mResumedActivity", timeout_s=15) or ""
     if f"{steps.HOME_PKG}/" in front:
-        tv.shell(f"am start -n {steps.HOME_PKG}/.MainActivity --ez restart true", timeout_s=15)
+        tv.shell(f"am start -n {steps.HOME_PKG}/.MainActivity --ez restart true --ez {steps.OWN_OPEN_EXTRA} true", timeout_s=15)
         return {"on": True, "now": True}
     return {"on": True, "now": False}
 
@@ -207,7 +207,10 @@ def agent_helper():
     cfg = hconfig.load()
     if cfg["mode"] != "helper" or not cfg["pairing_key"]:
         return {"helper": False}
-    return dict(agent_lines(f"http://127.0.0.1:{cfg['port']}", cfg["pairing_key"], _source_path()), helper=True)
+    port, external = hconfig.bridge_target(cfg)
+    if external:
+        return {"helper": False}          # the bridge on that port is not the helper's: its key is never handed out for it
+    return dict(agent_lines(f"http://127.0.0.1:{port}", cfg["pairing_key"], _source_path()), helper=True)
 
 
 def _tv_call(ip, path, body):
