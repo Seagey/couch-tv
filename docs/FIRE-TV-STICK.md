@@ -126,6 +126,36 @@ curl -X POST http://<stick-ip>:5400/api/pair -H 'Content-Type: application/json'
   highlighted, not from the left: it is easy to press Forget phones by mistake.
 - **Weather defaults to Sydney** until you set a place in Home settings or through the API.
 
+## Pause Fire OS updates (optional)
+
+A Fire OS update can undo the home takeover or a tidy-up, and several of the Fire OS reports are
+version specific ([#300](https://github.com/Seagey/couch-tv/issues/300),
+[#374](https://github.com/Seagey/couch-tv/issues/374)). To stop the stick updating itself, run
+`apply.sh` with `PAUSE_UPDATES=1`:
+
+```sh
+PAUSE_UPDATES=1 TV_IP=<stick-ip> sh tv-home/tools/apply.sh
+```
+
+It suspends Amazon's two update packages (`com.amazon.device.software.ota` and
+`com.amazon.device.software.ota.override`) and stops them running in the background. Fire OS refuses
+`pm disable-user`, force-stop and uninstall on them, but allows this, and it holds across restarts.
+App updates through the Appstore keep working. Without `PAUSE_UPDATES=1` nothing changes, and on a
+TV that is not a Fire TV it is skipped.
+
+**The trade-off: while updates are paused the stick gets no Fire OS security updates.** Pause it
+only while you need the setup to hold, and run undo when you want updates back.
+
+To undo, run `sh tv-home/tools/undo.sh` (it also puts the home back), or only this part:
+
+```sh
+adb -s <stick-ip>:5555 shell pm unsuspend com.amazon.device.software.ota
+adb -s <stick-ip>:5555 shell pm unsuspend com.amazon.device.software.ota.override
+```
+
+and set `RUN_ANY_IN_BACKGROUND` and `RUN_IN_BACKGROUND` back to `allow` for both with
+`adb shell cmd appops set <package> <op> allow`. Tested on Fire OS 8 sticks.
+
 ## Undo
 
 Open Couch TV and press **Stop being the home screen**, or remove it:
