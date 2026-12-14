@@ -3380,3 +3380,8 @@ html.lq-edge.dock-liquid.dock-mac:not(.lighter).theme-night .app.focus .label sp
 .app .face.tool.iset-mac.t-gear svg { width: 84%; height: 84%; }
 .app .face.tool.iset-mac.t-more svg { width: 74%; height: 74%; }
 
+
+.tile.has-new .t i,
+.tile.has-new .caption span {
+  color: #ffd60a;
+}

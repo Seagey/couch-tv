@@ -5250,9 +5250,76 @@
     var parts = [];
     if (it.app && it.app.name) parts.push(it.app.name);
     if (it.kind === "video") parts.push(t("video_card"));   // a YouTube video: no season, episode or picture
-    if (it.season && it.episode) parts.push("S" + it.season + ", E" + it.episode);
-    if (it.episode_title) parts.push(it.episode_title);
+    if (it._newEp) parts.push(t("new_episode") + " S" + it._newEp.season + " E" + it._newEp.episode);
+    else if (it.season && it.episode) parts.push("S" + it.season + ", E" + it.episode);
+    if (it.episode_title && !it._newEp) parts.push(it.episode_title);
     return parts.join("  ·  ");
+  }
+
+  var NEW_EPS_KEY = "tvhome.neweps";
+  var NEW_EPS_TTL = 6 * 3600 * 1000;
+  var newEpsInFlight = false;
+  function isNewerEp(latest, curS, curE) {
+    if (!latest || !curS || !curE) return false;
+    return latest.season > curS || (latest.season === curS && latest.episode > curE);
+  }
+  function checkNewEpisodes(shows, quiet) {
+    if (HOME.new_episodes === false || !shows || !shows.length || newEpsInFlight || typeof fetch !== "function") return;
+    var cache = {};
+    try { cache = JSON.parse(localStorage.getItem(NEW_EPS_KEY) || "{}") || {}; } catch (e) { cache = {}; }
+    var now = Date.now(), dirty = false, changed = false, queue = [], seen = {};
+    for (var i = 0; i < shows.length && queue.length < 10; i++) {
+      var it = shows[i];
+      if (!it || !it.title || it.kind === "video" || !it.season || !it.episode) continue;
+      var k = it.title.toLowerCase().trim();
+      if (seen[k]) continue;
+      seen[k] = true;
+      var hit = cache[k];
+      if (hit && now - hit.ts < NEW_EPS_TTL) {
+        if (isNewerEp(hit.ep, it.season, it.episode)) { it._newEp = hit.ep; changed = true; }
+      } else {
+        queue.push({ key: k, title: it.title });
+      }
+    }
+    if (changed && !quiet) { renderShelf(); }
+    if (!queue.length) return;
+    newEpsInFlight = true;
+    Promise.all(queue.map(function (q) {
+      return fetch("https://api.tvmaze.com/singlesearch/shows?q=" + encodeURIComponent(q.title))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (show) {
+          if (!show || !show.id) return null;
+          return fetch("https://api.tvmaze.com/shows/" + show.id + "/episodes")
+            .then(function (r) { return r.ok ? r.json() : null; });
+        })
+        .then(function (eps) {
+          var latest = null, today = new Date().toISOString().slice(0, 10);
+          if (Array.isArray(eps)) {
+            for (var j = 0; j < eps.length; j++) {
+              var e = eps[j];
+              if (!e || !e.season || !e.number || (e.airdate && e.airdate > today)) continue;
+              if (!latest || e.season > latest.season || (e.season === latest.season && e.number > latest.episode)) {
+                latest = { season: e.season, episode: e.number };
+              }
+            }
+          }
+          cache[q.key] = { ts: Date.now(), ep: latest };
+          dirty = true;
+        })
+        .catch(function () { cache[q.key] = { ts: Date.now(), ep: null }; dirty = true; });   // a failed look-up waits out the cache too
+    })).then(function () {
+      newEpsInFlight = false;
+      if (dirty) {
+        try { localStorage.setItem(NEW_EPS_KEY, JSON.stringify(cache)); } catch (e) {}
+        var anyNew = false;
+        for (var i = 0; i < shows.length; i++) {
+          var it = shows[i], k = it && it.title ? it.title.toLowerCase().trim() : "";
+          var hit = k && cache[k];
+          if (hit && isNewerEp(hit.ep, it.season, it.episode)) { it._newEp = hit.ep; anyNew = true; }
+        }
+        if (anyNew) renderShelf();
+      }
+    });
   }
 
   // ---------------- who is watching: none, a pill switch for two, a head icon and a list for more ----------------
@@ -5514,6 +5581,7 @@
     if (document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // new cards: the frost finds them again
     document.documentElement.classList.toggle("kw-poster", nightPosters());
     data.shows = KW_ON ? visibleShows() : [];   // the whole row, or one app's cards while the remote follows it
+    checkNewEpisodes(data.shows, true);   // badge from the cache now; a fresh look-up re-draws once
     if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("shows", [who, data.shows.map(function (x) { return x.title + (x.progress || ""); })]);
     var anyone = rowHasCards();
     // nobody has anything on the go: no empty box, the photo has the space (unless Now playing
@@ -5562,9 +5630,9 @@
       // lock screen notifications: glass cards, three in view, the row slides past the third
       track.innerHTML = data.shows.map(function (it) {
         var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package, lg = appLogo(pkg);
-        var ep = it.kind === "video" ? t("video_card") : it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
+        var ep = it.kind === "video" ? t("video_card") : it._newEp ? (t("new_episode") + " S" + it._newEp.season + " E" + it._newEp.episode) : it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
         if (it.upnext) ep += " · Up next";
-        return '<div class="tile ncard">' +
+        return '<div class="tile ncard' + (it._newEp ? " has-new" : "") + '">' +
           (art ? '<img class="thumb" src="' + esc(artFor(art, 352)) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '">' : '<span class="thumb none"></span>') +
           '<div class="t"><div class="nap' + (lg ? " hasl" : "") + '">' + (lg ? lg.html : pkg && iconUrl(pkg) ? '<img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="remove">' : "") +
           (lg && lg.word ? "" : esc(it.app ? it.app.name : "")) + "</div><b>" + esc(it.title) + "</b>" + (ep ? "<i>" + esc(ep) + "</i>" : "") +
@@ -5581,7 +5649,7 @@
       var pkg = it.app && it.app.package;
       var vlogo = logoMark(pkg, "badge", 1.6, 2.3, "parent"), badge = vlogo.indexOf("<span") === 0 ? vlogo : pkg && iconUrl(pkg) ? '<span class="badge"><img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="parent"></span>' : "";
       var bar = it.progress ? '<span class="bar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "";
-      return '<div class="tile show"><div class="face">' +
+      return '<div class="tile show' + (it._newEp ? " has-new" : "") + '"><div class="face">' +
         (art ? '<img src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '" data-title="' + esc(it.title) + '">' : '<span class="no-art">' + esc(it.title) + "</span>") +
         badge + bar + '</div><div class="caption"><b>' + esc(it.title) + "</b><span>" + esc(subtitle(it)) + "</span></div></div>";
     }).join("");
