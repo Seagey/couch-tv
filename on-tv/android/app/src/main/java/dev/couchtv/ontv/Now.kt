@@ -34,6 +34,9 @@ object Now {
     private var seenSince = 0L
     private var seenLast = 0L   // the last reading that still showed seenKey playing
     private var emptyReads = 0  // readings in a row with nothing playing since then
+    private var lastMediaPkg: String? = null
+    private var lastMediaPos: Long? = null
+    private var stuckMediaReads = 0
     private var keptKey = ""
 
     private val listeners = CopyOnWriteArraySet<(String) -> Unit>()
@@ -151,7 +154,20 @@ object Now {
         val (uptime, all) = Tv.sessions()
         val s = all.filter { it.pkg == pkg && it.state != null }.sortedWith(compareBy({ !it.active }, { it.state == "NONE" })).firstOrNull()
             ?: return null
-        val state = Tv.STATES[s.state] ?: "stopped"
+        var state = Tv.STATES[s.state] ?: "stopped"
+        if (state == "playing" && s.position != null) {
+            if (pkg == lastMediaPkg && s.position == lastMediaPos) {
+                if (++stuckMediaReads >= 2) state = "paused"
+            } else {
+                lastMediaPkg = pkg
+                lastMediaPos = s.position
+                stuckMediaReads = 0
+            }
+        } else {
+            lastMediaPkg = null
+            lastMediaPos = null
+            stuckMediaReads = 0
+        }
         var pos = s.position
         if (pos != null && pos >= 0 && uptime != null && s.updated != null && state == "playing") pos += ((uptime - s.updated!!) * (if (s.speed == 0.0) 1.0 else s.speed)).toLong()
         if (pos != null && pos < 0) pos = null
