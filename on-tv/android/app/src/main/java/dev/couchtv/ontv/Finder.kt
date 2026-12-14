@@ -157,6 +157,11 @@ object Finder {
         val installed = Tv.installed()
         val (best, _) = find(title)
         best ?: throw ApiError(404, "could not find $title")
+        if (service != null && norm(best.title) != norm(title)) {
+            val app = Apps.BY_ID[service] ?: throw ApiError(400, "unknown service: $service")
+            val (m, note) = searchInApp(app, title)
+            return finish(best, app, m, note, season, episode, who, null)
+        }
         val ep = if (season != null && best.type == "tv") runCatching { episode(best.jwId, season, episode) }.getOrNull() else null
 
         fun usable(p: Provider) = Apps.BY_ID[p.service]?.let { p.playable && it.pkg in installed } ?: false
