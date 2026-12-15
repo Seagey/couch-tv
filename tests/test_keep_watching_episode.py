@@ -208,5 +208,77 @@ class KeepWatchingEpisode(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(seen.await_args.kwargs["method"], "watch-next")
 
 
+    # #404: Jellyfin's media session says NONE with no metadata while it plays; the audio service sees it
+    PLAYERS = (
+        "  players:\n"
+        "(not logged)  AudioPlaybackConfiguration piid:127 deviceId:0 type:android.media.SoundPool u/pid:1000/781 "
+        "state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800\n"
+        "  AudioPlaybackConfiguration piid:215 deviceId:3 type:android.media.AudioTrack u/pid:10114/4321 "
+        "state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MOVIE flags=0x800\n"
+        "\n"
+        "  ducked players piids:\n"
+        "  AudioPlaybackConfiguration piid:300 type:android.media.AudioTrack u/pid:10120/999 "
+        "state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MUSIC\n")
+
+    def test_only_started_media_tracks_in_the_current_players_count(self):
+        self.assertEqual(server._started_media_pids(self.PLAYERS), {"4321"})
+        self.assertEqual(server._started_media_pids(self.PLAYERS.replace("state:started", "state:paused", 1)), set())
+        self.assertEqual(server._started_media_pids(""), set())
+
+    async def test_the_front_app_must_own_the_started_track(self):
+        fake = MagicMock(adb=AsyncMock(return_value="4321 4330\n@@\n" + self.PLAYERS))
+        with patch.object(server, "tv", fake):
+            self.assertTrue(await server.front_app_audio("org.jellyfin.androidtv"))
+            cmd = fake.adb.await_args.args[1]
+            self.assertTrue(cmd.startswith("pidof org.jellyfin.androidtv;"), cmd)
+            fake.adb.return_value = "5555\n@@\n" + self.PLAYERS   # another app's track
+            self.assertFalse(await server.front_app_audio("org.jellyfin.androidtv"))
+            fake.adb.reset_mock()
+            self.assertFalse(await server.front_app_audio("org.jellyfin.androidtv; reboot"))
+            fake.adb.assert_not_awaited()   # check_package refuses it before the shell
+
+    async def watch_once(self, session, audio):
+        class Stop(Exception):
+            pass
+        fake_tv = MagicMock(picture_cfg=None, connected=True, is_on=True, current_package="org.jellyfin.androidtv",
+                            adb_ready=AsyncMock(return_value=True), native_media=False)
+        server.media_now.clear()
+        server.media_now.update({"title": None, "state": "stopped", "position_ms": 0})
+        with patch.object(server, "tv", fake_tv), patch.object(server, "media_read", new=AsyncMock(return_value=session)), \
+                patch.object(server, "front_app_audio", new=AsyncMock(return_value=audio)), \
+                patch.object(server, "untitled_step") as step, patch.object(server, "log_seen", new=AsyncMock()), \
+                patch.object(server, "_paused_idle_step", new=AsyncMock()), \
+                patch.object(server, "untitled_resolve", new=AsyncMock()), \
+                patch.object(server.asyncio, "sleep", new=AsyncMock(side_effect=Stop())):
+            with self.assertRaises(Stop):
+                await server.media_watch_loop()
+        return step.call_args
+
+    async def test_a_none_session_with_a_started_track_is_an_untitled_play(self):
+        none = {"package": "org.jellyfin.androidtv", "state": "NONE", "title": None, "position": 0}
+        args = await self.watch_once(none, audio=True)
+        self.assertEqual(args.args[0], "org.jellyfin.androidtv")
+        self.assertIs(args.args[2], True)
+        self.assertIsNone(args.args[3])   # the session's 0 position cannot hold back the minute
+        args = await self.watch_once(none, audio=False)   # Jellyfin's menus: NONE and no track
+        self.assertIs(args.args[2], False)
+
+    async def test_a_none_play_is_counted_after_the_minute_and_named_from_its_row(self):
+        import apps
+        jellyfin = apps.describe_package("org.jellyfin.androidtv")
+        with patch.object(server, "cur_who", return_value=None):
+            server.untitled_step("org.jellyfin.androidtv", jellyfin, True, None)
+            server.seen_playing["_untitled"]["since"] -= server.SEEN_AFTER_S + 5
+            server.untitled_step("org.jellyfin.androidtv", jellyfin, True, None)
+        self.assertTrue(server.seen_playing["_untitled"]["qualified"])
+        with patch.object(server, "log_seen", new=AsyncMock()) as seen:
+            await self.send_rows([{"package": "org.jellyfin.androidtv", "title": "Blue Bloods", "season": "6",
+                                   "episode": "10", "engaged": int(time.time() * 1000)}])
+        seen.assert_awaited_once()
+        self.assertEqual(seen.await_args.args[0], "Blue Bloods")
+        self.assertEqual(seen.await_args.kwargs["method"], "watch-next")
+        self.assertTrue(server.seen_playing["_untitled"]["done"])
+
+
 if __name__ == "__main__":
     unittest.main()

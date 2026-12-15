@@ -4943,6 +4943,37 @@ def _blip(cand):
     return True
 
 
+def _started_media_pids(out):
+    """The pids with a started media track in `dumpsys audio`'s list of current players (the lines
+    under "players:", up to the first blank line; the event log further down is history, not now)."""
+    pids, inside = set(), False
+    for line in (out or "").splitlines():
+        if line.strip() == "players:":
+            inside = True
+            continue
+        if not inside:
+            continue
+        if not line.strip():
+            break
+        m = re.search(r"u/pid:\d+/(\d+)", line)
+        if m and "state:started" in line and "usage=USAGE_MEDIA " in line + " ":
+            pids.add(m.group(1))
+    return pids
+
+
+async def front_app_audio(pkg):
+    """Whether the app in front (pkg) is the one with a started media track. Jellyfin's media session
+    says NONE with no metadata while it plays (#404), but Android's audio service still sees its
+    track. The package goes through check_package before it reaches the shell."""
+    try:
+        pkg = check_package(pkg)
+    except UnsafeInput:
+        return False
+    out = await tv.adb("shell", f"pidof {pkg}; echo @@; dumpsys audio | sed -n '/^  players:/,/^$/p'", timeout=8)
+    pids, _, players = (out or "").partition("@@")
+    return bool(set(pids.split()) & _started_media_pids(players))
+
+
 async def media_watch_loop():
     """Every 8 s while an app is in front (checks every 10 s otherwise): read what it says is playing, for
     /api/now (title, state, position) and to log shows started by hand."""
@@ -4990,7 +5021,10 @@ async def media_watch_loop():
                                        channel=s.get("app_subtitle"), duration_ms=s.get("duration"))
                         if moved:
                             item["season"], item["episode"] = said
-                untitled_step(pkg, app, bool(s and s.get("state") == "PLAYING" and not s.get("title")), pos,
+                untitled = bool(s and s.get("state") == "PLAYING" and not s.get("title"))
+                if s and s.get("state") == "NONE" and not s.get("title") and await front_app_audio(pkg):
+                    untitled, pos = True, None   # a NONE session's position (0) says nothing about the minute
+                untitled_step(pkg, app, untitled, pos,
                               titled=bool(s and s.get("state") == "PLAYING" and s.get("title")))
                 await _paused_idle_step(media_now.get("state"), pkg)
             else:
