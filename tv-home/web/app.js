@@ -85,7 +85,7 @@
   // The look: ?theme= for a preview, then Home settings (or the Look button) on this TV, then home.look.
   // LOOP: the Loop look, laid out like Night (NIGHT stays true in it), see setLook()
   var THEME = "night", NIGHT = true, OLED = false, LOOP = false, CHRISTMAS = false, CLOCK24 = false;
-  var CLOCK_SECONDS = false, clockSecondsTimer = null;
+  var CLOCK_SECONDS = false, CLOCK_IN_FRONT = false, clockSecondsTimer = null;
   var DIGITS = false;   // Arabic-Indic digits for the clock, date and widget numbers (home.digits "arab")
   // OLED burn-in protection: micro-shift (±2px) every 60 seconds in the OLED look. The Smart Idle
   // ambient clock uses wider steps (±4px) while it is on screen.
@@ -1192,6 +1192,8 @@
     if (smartOn()) DOCK_APPS = Math.min(DOCK_APPS, 9);   // the Smart home tile takes one place in the dock
     CLOCK24 = clock24();
     CLOCK_SECONDS = typeof ST.clock_seconds === "boolean" ? ST.clock_seconds : HOME.clock_seconds === true;
+    CLOCK_IN_FRONT = typeof ST.clock_in_front === "boolean" ? ST.clock_in_front : HOME.clock_in_front === true;
+    document.documentElement.classList.toggle("clock-in-front", CLOCK_IN_FRONT);
     DIGITS = (ST.digits || HOME.digits) === "arab";
     if (window.I18N && window.I18N.setDigits) window.I18N.setDigits(DIGITS);
     (Array.isArray(HOME.hide_packages) ? HOME.hide_packages : []).forEach(function (p) {
