@@ -178,6 +178,7 @@ class MainActivity : Activity() {
         })
         listenForChanges(android.content.IntentFilter(Intent.ACTION_LOCALE_CHANGED))
         runCatching { contentResolver.registerContentObserver(WATCH_NEXT, true, watchNextChanged) }
+        registerScreenOn()
         askWatchNextPermission()
         Doorbell.start(this)   // smart home (optional): nothing happens unless a doorbell is set up
         FireWatch.ensure(this)   // Fire TV only, and only once a computer has switched it on
@@ -302,6 +303,7 @@ class MainActivity : Activity() {
         spotifyPush = null
         aerialLayer?.release(); aerialLayer = null
         runCatching { unregisterReceiver(packageChanged) }
+        runCatching { unregisterReceiver(screenOnReceiver) }
         runCatching { contentResolver.unregisterContentObserver(watchNextChanged) }
         super.onDestroy()
     }
@@ -1939,6 +1941,23 @@ class MainActivity : Activity() {
     private fun listenForChanges(filter: android.content.IntentFilter) {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(packageChanged, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(packageChanged, filter)
+    }
+
+    /** Force a WebView redraw and clear away/idle state when the TV wakes from deep standby (#442). */
+    private fun registerScreenOn() {
+        val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOnReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screenOnReceiver, filter)
+    }
+
+    private val screenOnReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            if (i.action != Intent.ACTION_SCREEN_ON || !resumed) return
+            web?.resumeTimers()
+            web?.onResume()
+            web?.invalidate()
+            js("window.couchAway && couchAway(false); window.tv && tv.resume && tv.resume()")
+        }
     }
     private val packageChanged = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context, i: Intent) { io.execute { warmApps() } }
