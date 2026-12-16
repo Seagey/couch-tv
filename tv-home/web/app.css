@@ -363,6 +363,7 @@ html.still .tile.focus .face, html.still .tile.focus .face::after { animation: n
   font-family: "Antonio", "Arial Narrow", sans-serif; font-weight: 300; font-size: 25rem; line-height: 0.82; letter-spacing: -0.02em;
   filter: drop-shadow(0 0.375rem 1.75rem rgba(0, 0, 0, 0.16));
 }
+html.clock-in-front .scene .gclock { z-index: 3; }
 .gclock .fill {
   display: block; padding: 0.2em 0; margin: -0.2em 0; color: transparent;
   -webkit-background-clip: text; background-clip: text; background-size: 100vw 100vh; background-repeat: no-repeat;
