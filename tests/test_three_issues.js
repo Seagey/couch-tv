@@ -7,10 +7,10 @@ const appJs = fs.readFileSync(path.join(root, 'tv-home/web/app.js'), 'utf8');
 const indexHtml = fs.readFileSync(path.join(root, 'tv-home/web/index.html'), 'utf8');
 const appCss = fs.readFileSync(path.join(root, 'tv-home/web/app.css'), 'utf8');
 
-// #402: waveform-on is suppressed when cd-on is active unless SPOTIFY.waveform === true
+// #402: waveform-on is suppressed whenever cd-on is active (see test_waveform_cd_on.js)
 assert(
-  appJs.includes('!(document.documentElement.classList.contains("cd-on") && SPOTIFY.waveform !== true)'),
-  'waveform-on should be suppressed when cd-on is active and waveform is not explicitly true'
+  appJs.includes('!document.documentElement.classList.contains("cd-on")'),
+  'waveform-on should be suppressed when cd-on is active'
 );
 
 // #290: a11y-announce live region, .sr-only, announceFocus(), and HOLD_MS clamping
