@@ -65,9 +65,10 @@ app is not signed with a paid Microsoft account, so Windows asks once whether yo
 2. When it asks to **find devices on your local network**, press **Allow**. That is how it reaches the TV. If you missed it, the app says "Your Mac blocked this app from finding the TV": open **System Settings, Privacy and Security, Local Network**, switch on **Couch TV Setup**, then press **Look again**.
 
 **Windows:**
-1. Double-click **Couch TV Setup.exe**. If "Windows protected your PC" (SmartScreen) shows, press **More info**, then **Run anyway**.
-2. If Windows asks whether Couch TV Setup may use networks, allow **Private networks**.
-3. Keep `Couch TV Setup.exe` in its folder: it needs the `_internal` folder next to it.
+1. Unzip it first: right-click `couch-tv-Setup-windows.zip`, choose **Extract All**, then press **Extract**. Do not run it from inside the zip. If Windows offers **Run** or **Extract all**, press **Extract all**. Opened from inside the zip, it stops with "Failed to load Python DLL ... python312.dll", because Windows copies the app without its `_internal` folder.
+2. Double-click **Couch TV Setup.exe** in the new folder. If "Windows protected your PC" (SmartScreen) shows, press **More info**, then **Run anyway**.
+3. If Windows asks whether Couch TV Setup may use networks, allow **Private networks**.
+4. Keep `Couch TV Setup.exe` in its folder: it needs the `_internal` folder next to it.
 
 **Linux:**
 1. Unpack it: `tar -xzf couch-tv-Setup-linux.tar.gz` (or open it in your file manager).
