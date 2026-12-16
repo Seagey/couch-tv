@@ -46,7 +46,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; }
-html { font-size: calc(100vw / 120); background: var(--bg); color: var(--text); }
+html { font-size: calc(100vw / 120 * var(--text-scale, 1)); background: var(--bg); color: var(--text); }
 body {
   width: 100vw; height: 100vh; overflow: hidden;
   background: var(--bg);
