@@ -631,7 +631,9 @@ class SamsungTV:
         return code
 
     async def text(self, text):
-        """Types into the box on screen (only works while the TV shows its keyboard)."""
+        """Types into the box on screen via Samsung's native IME (SendInputString).
+        Only works while the TV shows its own keyboard (ms.remote.imeStart); apps
+        like Netflix and Prime Video draw custom letter grids and ignore it (#342)."""
         await self._send({"method": "ms.remote.control", "params": {
             "Cmd": _b64(text), "DataOfCmd": "base64", "TypeOfRemote": "SendInputString"}})
         await self._send({"method": "ms.remote.control", "params": {"TypeOfRemote": "SendInputEnd"}})
