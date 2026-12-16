@@ -5112,7 +5112,7 @@
   function renderInputMenu() {
     var pop = $("inputs-pop");
     pop.innerHTML = inItems.map(function (it, i) {
-      return '<div class="grow' + (i === inI ? " focus" : "") + '" role="menuitem"><i>' + it.icon + "</i><span><b>" + esc(it.label) +
+      return '<div class="grow' + (i === inI ? " focus" : "") + '" role="menuitem" aria-selected="' + (i === inI ? "true" : "false") + '"><i>' + it.icon + "</i><span><b>" + esc(it.label) +
         "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</span></div>";
     }).join("");
     pop.classList.add("on");
@@ -6212,7 +6212,7 @@
     var pop = $("app-pop");
     pop.innerHTML = amItems.map(function (it, i) {
       var glyph = it.glyph ? "<i>" + ICONS[it.glyph] + "</i>" : it.img ? '<i><img src="' + esc(it.img) + '" alt=""></i>' : "";
-      return '<div class="grow' + (i === amI ? " focus" : "") + '" role="menuitem">' + glyph + "<span><b>" + esc(it.label) + "</b></span></div>";
+      return '<div class="grow' + (i === amI ? " focus" : "") + '" role="menuitem" aria-selected="' + (i === amI ? "true" : "false") + '">' + glyph + "<span><b>" + esc(it.label) + "</b></span></div>";
     }).join("");
     pop.classList.add("on");
     document.documentElement.classList.add("apping");
@@ -6321,7 +6321,7 @@
   function renderShelfMenu() {
     var pop = $("app-pop");
     pop.innerHTML = smItems.map(function (it, i) {
-      return '<div class="grow' + (i === smI ? " focus" : "") + '" role="menuitem"><span><b>' + esc(it.label) + "</b></span></div>";
+      return '<div class="grow' + (i === smI ? " focus" : "") + '" role="menuitem" aria-selected="' + (i === smI ? "true" : "false") + '"><span><b>' + esc(it.label) + "</b></span></div>";
     }).join("");
     pop.classList.add("on");
     document.documentElement.classList.add("shelfmenu");
@@ -7565,7 +7565,7 @@
     var items = gearItems();
     if (gi >= items.length) gi = items.length - 1;
     pop.innerHTML = items.map(function (it, i) {
-      return '<div class="grow' + (i === gi ? " focus" : "") + '" role="menuitem"><i>' + it.ic + "</i><span><b>" + esc(it.ti) +
+      return '<div class="grow' + (i === gi ? " focus" : "") + '" role="menuitem" aria-selected="' + (i === gi ? "true" : "false") + '"><i>' + it.ic + "</i><span><b>" + esc(it.ti) +
         "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</span></div>";
     }).join("");
     pop.classList.add("on");
@@ -9759,7 +9759,7 @@
     var items = askRows();
     pop.innerHTML = '<div class="ask-h"><b>' + esc(t(head[0])) + "</b><small>" + esc(t(head[1])) + "</small></div>" +
       items.map(function (it, i) {
-        return '<div class="grow' + (i === ai ? " focus" : "") + '" role="menuitem"><i>' + it[0] + "</i><span><b>" +
+        return '<div class="grow' + (i === ai ? " focus" : "") + '" role="menuitem" aria-selected="' + (i === ai ? "true" : "false") + '"><i>' + it[0] + "</i><span><b>" +
           esc(it[1]) + "</b><small>" + esc(it[2]) + "</small></span></div>";
       }).join("");
     pop.style.left = pop.style.top = "";
