@@ -1176,6 +1176,9 @@
     CLOCK_LIQUID = (ST.clock_style || HOME.clock_style) === "liquid";
     var rawHold = Number(ST.hold_ms != null ? ST.hold_ms : HOME.hold_ms);
     HOLD_MS = isFinite(rawHold) && rawHold > 0 ? Math.max(400, Math.min(1500, Math.round(rawHold))) : 600;
+    var rawScale = Number(ST.text_scale != null ? ST.text_scale : HOME.text_scale);
+    var TEXT_SCALE = isFinite(rawScale) && rawScale > 0 ? Math.max(1, Math.min(1.3, Math.round(rawScale * 100) / 100)) : 1;
+    document.documentElement.style.setProperty("--text-scale", String(TEXT_SCALE));
     START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "keep_watching";   // main content first (emu-send 1128 finding 5); people stays a choice in Home settings
     glassClasses();
     // a link set in Home settings wins over home.video_url; one from config.json alone means on
