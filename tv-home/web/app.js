@@ -4006,7 +4006,7 @@
     var playing = !!(on && music && music.state === "playing");
     var isMiniOn = !!(NIGHT && on && SPOTIFY.card_style === "mini");
     var isMiniSquare = isMiniOn && (SPOTIFY.mini_art || "wide") === "square";
-    var showWave = !!(on && playing && SPOTIFY.waveform !== false && !(document.documentElement.classList.contains("cd-on") && SPOTIFY.waveform !== true));
+    var showWave = !!(on && playing && SPOTIFY.waveform !== false && !document.documentElement.classList.contains("cd-on"));
     document.documentElement.classList.toggle("waveform-on", showWave);
     document.documentElement.classList.toggle("np-mini-mode", isMiniOn);
     document.documentElement.classList.toggle("np-mini-square", isMiniSquare);
