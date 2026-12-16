@@ -308,6 +308,16 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            appCache = null
+            if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                web?.clearCache(false)
+            }
+        }
+    }
+
     override fun onPause() {
         super.onPause()
         resumed = false
