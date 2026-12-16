@@ -62,5 +62,33 @@
     return cards.concat(extra.map(function (e) { return e.c; })).slice(0, max);
   }
 
-  root.KeepMerge = { merge: merge, addPicks: addPicks, LEFT_OUT: LEFT_OUT };
+  // Android's Watch Next rows say nothing about who watched. With two or more people, each row goes to the
+  // person on the couch when it first showed up or when its episode changed; rows already there the first
+  // time this runs belong to everyone ("*"). `map` is what the TV kept last time: {sig: {o: owner, e: episode}}.
+  // Returns {map, mine(rows, person)}; save map back. One person in the house sees every row.
+  function rowSig(r) { return pkgOf(r) + "|" + (r.title || ""); }
+  function rowEp(r) { return (r.season || "") + "x" + (r.episode || "") + "|" + (r.episode_title || ""); }
+  function owners(rows, map, who, ids) {
+    var fresh = !map || typeof map !== "object", next = {}, changed = fresh;
+    (rows || []).forEach(function (r) {
+      var sig = rowSig(r), ep = rowEp(r), old = fresh ? null : map[sig];
+      if (!old) { next[sig] = { o: fresh ? "*" : (who || "*"), e: ep }; if (!fresh) changed = true; }
+      else if (old.e !== ep) { next[sig] = { o: who || "*", e: ep }; changed = true; }
+      else next[sig] = old;
+    });
+    if (!fresh && Object.keys(map).length !== Object.keys(next).length) changed = true;
+    return {
+      map: next,
+      changed: changed,
+      mine: function (list, person) {
+        if (!ids || ids.length < 2) return list;
+        return (list || []).filter(function (r) {
+          var o = (next[rowSig(r)] || {}).o;
+          return !o || o === "*" || o === person || ids.indexOf(o) === -1;
+        });
+      }
+    };
+  }
+
+  root.KeepMerge = { merge: merge, addPicks: addPicks, owners: owners, LEFT_OUT: LEFT_OUT };
 })(window);

@@ -64,4 +64,24 @@ eq(ids(addPicks([card("A", 1 * H)], [], 10)), ["h-A"], "no picks changes nothing
 eq(ids(addPicks([card("A", 1 * H)], null, 10)), ["h-A"], "no picks at all changes nothing");
 eq(ids(addPicks([], [pick("", 1 * H), { id: "z", title: "No app" }], 10)), [], "a pick with no title or no app is left out");
 
+// Watch Next rows by person: the same rows no longer show on both profiles
+{
+  const { owners } = ctx.window.KeepMerge;
+  const ppl = ["a", "b"];
+  const r1 = row("Ozark", 1 * H, "com.netflix.ninja"), r2 = row("Bluey", 2 * H, "com.disney.disneyplus");
+  const first = owners([r1, r2], null, "a", ppl);
+  eq(ids(first.mine([r1, r2], "b")), ["wn-Ozark", "wn-Bluey"], "rows there the first time belong to everyone");
+  const r3 = row("Lupin", 0, "com.netflix.ninja");
+  const second = owners([r3, r1, r2], first.map, "b", ppl);
+  eq(ids(second.mine([r3, r1, r2], "a")), ["wn-Ozark", "wn-Bluey"], "a new row goes to the person who was on the couch, not the other");
+  eq(ids(second.mine([r3, r1, r2], "b")), ["wn-Lupin", "wn-Ozark", "wn-Bluey"], "and that person sees it");
+  const r1b = { ...r1, episode: 4, season: 1 };
+  const third = owners([r3, r1b, r2], second.map, "a", ppl);
+  eq(ids(third.mine([r3, r1b, r2], "b")), ["wn-Lupin", "wn-Bluey"], "a new episode moves the show to whoever watched it");
+  eq(ids(third.mine([r3, r1b, r2], "a")), ["wn-Ozark", "wn-Bluey"], "the watcher keeps it, the other profile loses it");
+  eq(ids(owners([r1], second.map, "a", ["a"]).mine([r1, r3], "b")), ["wn-Ozark", "wn-Lupin"], "one person in the house sees every row");
+  eq(third.changed, true, "a change is flagged so it is saved");
+  eq(owners([r3, r1b, r2], third.map, "a", ppl).changed, false, "nothing changed, nothing saved");
+}
+
 console.log("ok " + n + " checks");

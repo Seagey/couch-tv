@@ -11024,6 +11024,15 @@
     return picks.length ? window.KeepMerge.addPicks(cards, picks, Math.max(KEEP_MAX, cards.length), HOME.skip_watch_next || [], dismissed) : cards;
   }
 
+  // Android's Watch Next rows carry no person: each goes to whoever was on the couch when it came in or changed
+  // (KeepMerge.owners), so two profiles no longer show the same shows. A single person sees every row.
+  function wnByPerson(rows) {
+    if (!(window.KeepMerge && window.KeepMerge.owners) || PEOPLE.length < 2) return function (p, list) { return list; };
+    var o = window.KeepMerge.owners(rows, kept("tvhome.wn_owner"), who, PEOPLE.map(function (x) { return x.id; }));
+    if (o.changed) keep("tvhome.wn_owner", o.map);
+    return function (p, list) { return o.mine(list, p.id); };
+  }
+
   function sendWatchNext() {
     if (!TV || !TV.watchNext) return Promise.resolve();
     var rows = [];
@@ -11074,10 +11083,11 @@
           c.app = { package: it.app.package, name: "Stremio" };
           return c;
         });
-        var wnPicks = withPicks(wn, dismissed);
+        var wnFor = wnByPerson(wn);
         PEOPLE.forEach(function (p) {
           var kid = !!(window.KidsMode && window.KidsMode.isKid && window.KidsMode.isKid(p)) || !!p.kid;
-          data.showsBy[p.id] = kid ? wn : wnPicks;   // apps' picks never for a kids profile
+          var mine = wnFor(p, wn);
+          data.showsBy[p.id] = kid ? mine : withPicks(mine, dismissed);   // apps' picks never for a kids profile
         });
       }
       detectNew();
@@ -11109,7 +11119,7 @@
             if (HOME.watch_next_with_bridge === true && !kid && TV && TV.watchNext && window.KeepMerge) {
               var wn = [];
               try { wn = JSON.parse(TV.watchNext()) || []; } catch (e) {}
-              items = window.KeepMerge.merge(items, wn, KEEP_MAX, HOME.skip_watch_next || [], dismissed);
+              items = window.KeepMerge.merge(items, wnByPerson(wn)(p, wn), KEEP_MAX, HOME.skip_watch_next || [], dismissed);
             }
             if (!kid) items = withPicks(items, dismissed);
             data.showsBy[p.id] = items.slice(0, KEEP_MAX);
@@ -12118,7 +12128,7 @@
     var shared = OFFLINE ? data.showsBy[PEOPLE[0].id] : null, was = who, dirty = SET.dirty;
     if (zone === "pmenu") closePop();
     setPeople(list);
-    if (shared) PEOPLE.forEach(function (p) { data.showsBy[p.id] = shared; });
+    if (shared) PEOPLE.forEach(function (p) { if (!(data.showsBy[p.id] || []).length) data.showsBy[p.id] = shared; });   // only someone with no list yet; each person keeps their own
     if (who !== was) s = 0;
     savePeopleList();
     if (zone !== "settings") SET.dirty = dirty;
