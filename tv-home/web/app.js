@@ -1126,6 +1126,8 @@
     document.documentElement.classList.toggle("glass-icons", GLASS_ICONS);
     GLASS_AMT = glassAmount();
     CLOCK_LIQUID = (ST.clock_style || HOME.clock_style) === "liquid";
+    var rawHold = Number(ST.hold_ms != null ? ST.hold_ms : HOME.hold_ms);
+    HOLD_MS = isFinite(rawHold) && rawHold > 0 ? Math.max(400, Math.min(1500, Math.round(rawHold))) : 600;
     START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "keep_watching";   // main content first (emu-send 1128 finding 5); people stays a choice in Home settings
     glassClasses();
     // a link set in Home settings wins over home.video_url; one from config.json alone means on
@@ -3519,7 +3521,8 @@
     var playing = !!(on && music && music.state === "playing");
     var isMiniOn = !!(NIGHT && on && SPOTIFY.card_style === "mini");
     var isMiniSquare = isMiniOn && (SPOTIFY.mini_art || "wide") === "square";
-    document.documentElement.classList.toggle("waveform-on", !!(on && playing && SPOTIFY.waveform !== false));
+    var showWave = !!(on && playing && SPOTIFY.waveform !== false && !(document.documentElement.classList.contains("cd-on") && SPOTIFY.waveform !== true));
+    document.documentElement.classList.toggle("waveform-on", showWave);
     document.documentElement.classList.toggle("np-mini-mode", isMiniOn);
     document.documentElement.classList.toggle("np-mini-square", isMiniSquare);
     if (!on) {
@@ -6046,7 +6049,20 @@
     setTimeout(function () { el.classList.remove("hop"); }, 560);
   }
 
+  var lastAnnounced = "";
+  function announceFocus() {
+    var box = $("a11y-announce");
+    if (!box) return;
+    var el = document.querySelector(".focus");
+    var label = el ? (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim() : "";
+    if (label && label !== lastAnnounced) {
+      lastAnnounced = label;
+      box.textContent = label;
+    }
+  }
+
   function paintFocus() {
+    setTimeout(announceFocus, 0);
     if (DOCK_MAC) setTimeout(magnify, 0);   // after this paint has put the focus class where it belongs
     saveFocusSoon();
     followSync();   // the row follows the app tile the remote is on (home.shelf_follows_app)
@@ -9936,7 +9952,11 @@
       box.style.scrollBehavior = "";
     }, { passive: false });
     document.addEventListener("click", function (e) {
-      if (!HAS_POINTER) return;   // a click with no pointer moved first (a remote's OK) is not a pointer's
+      if (!HAS_POINTER) {
+        if (!e.detail) return;   // a click with no pointer moved first and detail 0 (a remote's OK) is not a pointer's
+        HAS_POINTER = true;
+        document.documentElement.classList.add("has-pointer");
+      }
       if (screenOffActive) {
         e.preventDefault();
         e.stopPropagation();
