@@ -72,6 +72,21 @@ body {
     linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 26%),
     linear-gradient(180deg, rgba(0, 0, 0, 0) 32%, rgba(0, 0, 0, 0.5) 55%, rgba(0, 0, 0, 0.86) 100%);
 }
+/* #290: home.high_contrast raises secondary text and darkens photo scrims for readability */
+html.high-contrast {
+  --text-2: #ffffff;
+  --text-3: rgba(255, 255, 255, 0.92);
+}
+html.high-contrast .scrim {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.22) 30%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.12) 32%, rgba(0, 0, 0, 0.72) 55%, rgba(0, 0, 0, 0.94) 100%);
+}
+html.high-contrast .top,
+html.high-contrast .scene-meta,
+html.high-contrast .date {
+  text-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.9);
+}
 
 /* ================= Ambient Weather & Solar Color Grading ================= */
 .ambient-lighting {

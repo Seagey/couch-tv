@@ -1179,6 +1179,8 @@
     var rawScale = Number(ST.text_scale != null ? ST.text_scale : HOME.text_scale);
     var TEXT_SCALE = isFinite(rawScale) && rawScale > 0 ? Math.max(1, Math.min(1.3, Math.round(rawScale * 100) / 100)) : 1;
     document.documentElement.style.setProperty("--text-scale", String(TEXT_SCALE));
+    var HIGH_CONTRAST = typeof ST.high_contrast === "boolean" ? ST.high_contrast : HOME.high_contrast === true;
+    document.documentElement.classList.toggle("high-contrast", HIGH_CONTRAST);
     START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "keep_watching";   // main content first (emu-send 1128 finding 5); people stays a choice in Home settings
     glassClasses();
     // a link set in Home settings wins over home.video_url; one from config.json alone means on
