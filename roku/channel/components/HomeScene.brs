@@ -15,6 +15,8 @@ sub init()
     sc = readJson("pkg:/scenes.json")
     m.scenes = []
     if sc <> invalid then m.scenes = sc.scenes
+    m.logoSet = readJson("pkg:/images/logos.json")
+    if m.logoSet = invalid then m.logoSet = {}
     m.order = []
     for each s in m.scenes
         m.order.push(s.id)
@@ -761,7 +763,11 @@ end sub
 function logoFor(a as Object) as String
     if a.package <> invalid and a.package <> ""
         file = "pkg:/images/logos/" + a.package + ".png"
-        if CreateObject("roFileSystem").exists(file) then return file
+        if m.logoSet <> invalid and m.logoSet.count() > 0
+            if m.logoSet.DoesExist(a.package) then return file
+        else if CreateObject("roFileSystem").exists(file)
+            return file
+        end if
     end if
     if a.icon <> invalid and a.icon <> ""
         if Left(a.icon, 4) = "http" or Left(a.icon, 5) = "pkg:/" then return a.icon
