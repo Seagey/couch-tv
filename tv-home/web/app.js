@@ -1229,7 +1229,11 @@
     newApps = kept("tvhome.apps.new") || [];
   }
   function lookSetting() {
-    var l = ST.look || kept("tvhome.look") || HOME.look || "night";
+    var saved = ST.look || kept("tvhome.look");
+    if (saved && HOME.look && saved !== HOME.look && typeof console !== "undefined" && console.info) {
+      console.info("couch-tv: saved Home setting look=" + saved + " overrides config.json home.look=" + HOME.look);
+    }
+    var l = saved || HOME.look || "night";
     return (l === "classic" || l === "oled" || l === "loop") ? l : "night";
   }
   // The Loop look (docs/TV-HOME.md, "The Loop look") is laid out like Night (the dock, the row of
