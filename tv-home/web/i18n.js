@@ -13,6 +13,7 @@
   // one (else 12 hour). country: where the place search looks first.
   var LANGS = [
     { id: "en", name: "English", locale: "en-AU" },
+    { id: "en-GB", name: "English (UK)", locale: "en-GB", base: "en", clock: "24h", country: "GB" },
     { id: "es", name: "Español", locale: "es-ES" },
     { id: "es-MX", name: "Español (México)", locale: "es-MX", base: "es" },
     { id: "it", name: "Italiano", locale: "it-IT", clock: "24h", country: "IT" },
@@ -16132,8 +16133,8 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
   }
 
   function t(key, vars) {
-    var l = find(lang), s = S[lang][key];
-    if (s == null && l.base) s = S[l.base][key];
+    var l = find(lang), tbl = S[lang] || {}, s = tbl[key];
+    if (s == null && l.base && S[l.base]) s = S[l.base][key];
     if (s == null) s = S.en[key];
     if (s == null) s = key;
     if (vars) s = s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; });
@@ -16142,8 +16143,8 @@ np_note_offline: "Nécessite l'ordinateur à la maison ou l'appli sur la TV : sa
 
   function tBridge(key, vars, fallback) {
     if (!key) return fallback || "";
-    var l = find(lang), s = S[lang][key];
-    if (s == null && l.base) s = S[l.base][key];
+    var l = find(lang), tbl = S[lang] || {}, s = tbl[key];
+    if (s == null && l.base && S[l.base]) s = S[l.base][key];
     if (s == null) return fallback || "";
     if (vars) s = s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; });
     return s;
