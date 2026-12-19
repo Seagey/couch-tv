@@ -86,11 +86,39 @@ def _remove(*paths):
 
 
 def _alive(pid):
+    """Whether the pairing run with this pid is still there, without signalling it."""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if sys.platform == "win32":
+        return _alive_windows(pid)
     try:
         os.kill(pid, 0)
         return True
     except (OSError, ValueError):
         return False
+
+
+def _alive_windows(pid):
+    """os.kill(pid, 0) is no check on Windows: signal 0 is CTRL_C_EVENT there, so it sends a console
+    Ctrl+C event instead, and returned normally for a run that had already ended. Ask Windows instead:
+    the process opens and has not exited yet (the same check as setup-app's helper/single.py, plus the
+    exit code, since a process that has ended can still be opened while something holds a handle)."""
+    import ctypes
+    from ctypes import wintypes
+    PROCESS_QUERY_LIMITED_INFORMATION, STILL_ACTIVE = 0x1000, 259
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    k32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return False
+    try:
+        code = wintypes.DWORD()
+        return bool(k32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == STILL_ACTIVE
+    finally:
+        k32.CloseHandle(handle)
 
 
 def give_code(cfg, code):
