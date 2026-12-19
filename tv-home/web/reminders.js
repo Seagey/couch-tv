@@ -201,6 +201,7 @@
   }
 
   function listen() {
+    if (st && st.listening) return;   // ignore duplicate trigger while speech screen is open (#407)
     msg = "";
     var ok = false;
     if (ctx.canListen()) {
