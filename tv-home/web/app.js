@@ -1191,6 +1191,8 @@
     DOCK_APPS = Math.max(1, Math.min(10, parseInt(HOME.dock_size, 10) || 10));
     DOCK_BANNERS = NIGHT && !LOOP && (typeof ST.dock_banners === "boolean" ? ST.dock_banners : HOME.dock_banners === true);
     document.documentElement.classList.toggle("dock-banners", DOCK_BANNERS);
+    var DOCK_GLIDE = typeof ST.dock_glide === "boolean" ? ST.dock_glide : HOME.dock_glide === true;
+    document.documentElement.classList.toggle("dock-glide", DOCK_GLIDE);
     initSoundscape();
     if (smartOn()) DOCK_APPS = Math.min(DOCK_APPS, 9);   // the Smart home tile takes one place in the dock
     CLOCK24 = clock24();
