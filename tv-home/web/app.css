@@ -1215,6 +1215,17 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
   background-image: linear-gradient(165deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.08) 26%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0) 76%, rgba(255, 255, 255, 0.3) 100%);
 }
 .clock-liquid .scene .gclock { opacity: 1; filter: drop-shadow(0 0.625rem 1.5rem rgba(0, 0, 0, 0.3)); }
+/* Opt-in crisper liquid glass clock (#260): enabled by home.clock_crisp = true. */
+html.clock-crisp.clock-liquid .scene .gclock .edge {
+  -webkit-text-stroke: 0.55rem rgba(0, 0, 0, 0.24);
+  filter: blur(0.09rem);
+}
+html.clock-crisp.clock-liquid .scene .gclock .fill {
+  filter: brightness(1.2) saturate(1.15) contrast(1.22);
+}
+html.clock-crisp.clock-liquid .scene .gclock .rim {
+  -webkit-text-stroke: 0.21rem rgba(255, 255, 255, 0.97);
+}
 /* light scenes (fog, a light own scene): a darker edge and a slightly darker glass, so the
    digits still stand out from a pale sky at every amount */
 .clock-liquid .s-fog .gclock .edge, .clock-liquid .s-mine.t-dark .gclock .edge { -webkit-text-stroke: 0.8rem rgba(0, 0, 0, 0.3); }
