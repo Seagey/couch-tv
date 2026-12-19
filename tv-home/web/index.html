@@ -138,13 +138,13 @@
       <p class="status" id="status"></p>
     </header>
     <!-- Night look: Now playing (#31) moves into this slot, the first card of the row -->
-    <div class="shelf-row"><div class="np-slot" id="np-slot"></div><div class="shelf-clip"><div class="shelf-track" id="shelf"></div></div></div>
+    <div class="shelf-row"><div class="np-slot" id="np-slot"></div><div class="shelf-clip"><div class="shelf-track" id="shelf" role="listbox" aria-labelledby="shelf-title"></div></div></div>
   </section>
 
   <section class="apps" id="apps-section" aria-label="Apps">
     <p class="hint" id="hint" aria-live="polite"></p>
     <!-- the Loop look: More apps scrolls the grid by whole rows inside this plain rectangular clip (app.css) -->
-    <div class="grid-clip" id="grid-clip"><div class="grid" id="grid"></div></div>
+    <div class="grid-clip" id="grid-clip"><div class="grid" id="grid" role="listbox" aria-label="Apps"></div></div>
   </section>
 </main>
 
