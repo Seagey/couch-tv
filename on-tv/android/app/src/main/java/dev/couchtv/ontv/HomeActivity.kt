@@ -61,6 +61,7 @@ class HomeActivity : Activity() {
         shown = java.lang.ref.WeakReference(this)
         setContentView(w)
         hideBars()
+        registerScreenOn()
         load()
     }
 
@@ -173,6 +174,23 @@ class HomeActivity : Activity() {
     // the video background stops while an app is in front
     override fun onPause() { super.onPause(); front = false; js("window.tv && tv.pause && tv.pause()") }
     @Volatile private var front = false
+
+    /** Force a WebView redraw and clear away/idle state when the TV wakes from deep standby (#442). */
+    private fun registerScreenOn() {
+        val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_ON)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(screenOnReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screenOnReceiver, filter)
+    }
+
+    private val screenOnReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            if (i.action != Intent.ACTION_SCREEN_ON || !front) return
+            web?.resumeTimers()
+            web?.onResume()
+            web?.invalidate()
+            js("window.couchAway && couchAway(false); window.tv && tv.resume && tv.resume()")
+        }
+    }
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
         runCatching { WakeReturn.noteStart(this, i) }
@@ -407,6 +425,7 @@ class HomeActivity : Activity() {
 
     override fun onDestroy() {
         Auth.offPin(pinListener)
+        runCatching { unregisterReceiver(screenOnReceiver) }
         if (shown?.get() === this) shown = null
         web?.let { web = null; it.stopLoading(); it.destroy() }
         super.onDestroy()
