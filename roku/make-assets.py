@@ -83,9 +83,14 @@ def scenes():
 
 def logos():
     d = os.path.join(OUT, "images", "logos")
+    names = []
     for n in sorted(os.listdir(LOGOS)):
         if n.endswith(".png"):
             run("magick", os.path.join(LOGOS, n), "-resize", "128x128", "-strip", "PNG8:" + os.path.join(d, n))
+            names.append(n[:-4])
+    with open(os.path.join(OUT, "images", "logos.json"), "w") as f:
+        json.dump({name: 1 for name in names}, f, indent=1, sort_keys=True)
+        f.write("\n")
 
 
 def panel(path, fill, stroke, stroke_w, radius=28, size=96):
