@@ -411,6 +411,11 @@ own settings either way. Home settings, Updates offers the releases of `Seagey/c
 your own build cannot take (another key): a fork with releases of its own builds with
 `UPDATE_REPO=owner/name sh scripts/build-apk.sh`, and `UPDATE_REPO=` (empty) switches updates off.
 
+If a TV already has a downloaded release APK installed, replacing it with a self-built APK fails
+with `INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match`. Uninstall the old app first
+(`adb shell pm uninstall app.couchtv.launcher` — this also resets saved app order and layout), then
+run `apply.sh` again.
+
 ## Undo: put the Google home screen back
 
 The full guide, with the TV-remote-only way and what to do if something is stuck:
