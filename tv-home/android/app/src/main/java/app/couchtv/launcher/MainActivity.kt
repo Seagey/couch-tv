@@ -87,6 +87,7 @@ class MainActivity : Activity() {
     }
     private var wakeFrame: WakeFrame? = null
     private var wakeFrameRequest = 0L
+    @Volatile private var listeningSpeech = false   // #407: prevent overlapping speech intents
     private var waitingForNet = false   // just switched on, no Wi-Fi yet: the first load waits for it
     private val retry = Runnable { if (!pageReady || offline) connect() }
 
@@ -1691,12 +1692,15 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun listen(prompt: String): Boolean {
+            if (listeningSpeech) return true   // already waiting on the speech screen (#407)
             val i = speechIntent(prompt)
             if (packageManager.resolveActivity(i, 0) == null) return false
+            listeningSpeech = true
             main.post {
                 try {
                     startActivityForResult(i, LISTEN)
                 } catch (e: Exception) {
+                    listeningSpeech = false
                     js("window.tv && tv.heard && tv.heard(null)")
                 }
             }
@@ -1708,6 +1712,7 @@ class MainActivity : Activity() {
         Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             .apply { if (prompt.isNotBlank()) putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, prompt.take(80)) }
 
     // ---------------------------------------------------------------- the household's own photos
@@ -1745,6 +1750,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == HomeRole.REQUEST) { js("window.tv && tv.homeAnswered && tv.homeAnswered(" + HomeRole.held(this) + ")"); return }
         if (requestCode == LISTEN) {
+            listeningSpeech = false
             val said = if (resultCode == RESULT_OK) data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null
             js("window.tv && tv.heard && tv.heard(" + (said?.let { JSONObject.quote(it.take(300)) } ?: "null") + ")")
             return
