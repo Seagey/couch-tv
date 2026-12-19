@@ -265,6 +265,9 @@ object Adb {
                 lastError = null
                 mapOf("ok" to true, "paired_port" to p)
             }
+        } catch (e: javax.net.ssl.SSLHandshakeException) {
+            Log.w(TAG, "pair tls handshake", e)
+            mapOf("ok" to false, "error" to "The TV closed the pairing handshake. Make sure the pairing code dialog is still open and the port matches; if this TV has no Wireless debugging switch, enable USB debugging and run adb tcpip 5555 from a computer instead.")
         } catch (e: Exception) {
             Log.w(TAG, "pair", e)
             mapOf("ok" to false, "error" to "That didn't work. Check the code and try again.")
