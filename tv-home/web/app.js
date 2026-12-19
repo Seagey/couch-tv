@@ -452,6 +452,7 @@
   var BANNER_ROW_REM = 10;    // one row of banners and the gap under it (7rem tile + 3rem), for the slide
   var SETTINGS_PKG = "com.android.tv.settings";
   var HOLD_MS = 600;    // how long OK is held to pick something up
+  var MSG_MS = 0;       // #290: home.message_ms (0 = keep built-in note/toast durations)
 
   var ICONS = {
     livetv: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="13" rx="2.5"/><path d="M9 2.5l3 2.5 3-2.5M8 21.5h8"/><circle cx="12" cy="11.5" r="2.2"/></svg>',
@@ -1176,6 +1177,8 @@
     CLOCK_LIQUID = (ST.clock_style || HOME.clock_style) === "liquid";
     var rawHold = Number(ST.hold_ms != null ? ST.hold_ms : HOME.hold_ms);
     HOLD_MS = isFinite(rawHold) && rawHold > 0 ? Math.max(400, Math.min(1500, Math.round(rawHold))) : 600;
+    var rawMsg = Number(ST.message_ms != null ? ST.message_ms : HOME.message_ms);
+    MSG_MS = isFinite(rawMsg) && rawMsg > 0 ? Math.max(4000, Math.min(30000, Math.round(rawMsg))) : 0;
     var rawScale = Number(ST.text_scale != null ? ST.text_scale : HOME.text_scale);
     var TEXT_SCALE = isFinite(rawScale) && rawScale > 0 ? Math.max(1, Math.min(1.3, Math.round(rawScale * 100) / 100)) : 1;
     document.documentElement.style.setProperty("--text-scale", String(TEXT_SCALE));
@@ -4599,7 +4602,7 @@
   function note(text) {
     clearTimeout(noteTimer);
     $("quick-note").textContent = text || "";
-    if (text) noteTimer = setTimeout(function () { $("quick-note").textContent = ""; }, 6000);
+    if (text) noteTimer = setTimeout(function () { $("quick-note").textContent = ""; }, MSG_MS || 6000);
   }
   // A short confirmation in the middle of the top of the screen, for something that happened by
   // itself (the weekly Developer Mode extend) rather than a key press.
@@ -4611,7 +4614,7 @@
     clearTimeout(toastTimer);
     // and its words go once it has faded, so the page does not keep saying it (a Frame's page read later still
     // had "This TV is a bit slow" in it, long after it was shown once)
-    toastTimer = setTimeout(function () { el.classList.remove("on"); toastTimer = setTimeout(function () { el.innerHTML = ""; }, 1000); }, 9000);
+    toastTimer = setTimeout(function () { el.classList.remove("on"); toastTimer = setTimeout(function () { el.innerHTML = ""; }, 1000); }, MSG_MS || 9000);
   }
   function bedtimeOn() { return HOME.bedtime_dim === true; }   // off unless config.json home.bedtime_dim is true
   function refreshBedtimeDim() {
