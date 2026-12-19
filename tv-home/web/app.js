@@ -1734,16 +1734,18 @@
       // waterline scene; with the date below, the date must fit too.
       var y = share(c.y, 0.12, 0.6, 0.14);
       y = Math.max(0.12, Math.min(y, 0.62 - (inter ? 0.77 : 0.92) * size - (below ? 0.06 : 0)));
+      // Optional web URL (http/https) lets own scenes load without rebuilding the APK (#198).
+      var src = typeof m.url === "string" && /^https?:\/\/\S+$/i.test(m.url.trim()) ? m.url.trim() : "";
       // cutout: true only when make-scene.py made the cut-out (scene-<id>-fg.webp); without it the
       // clock is simply drawn over the photo
-      out.push({ id: m.id, photo: "mine/scene-" + m.id, fg: m.cutout === true, glass: true, mine: true, n: out.length + 1,
+      out.push({ id: m.id, photo: src ? "" : "mine/scene-" + m.id, src: src, fg: !src && m.cutout === true, glass: !src, mine: true, n: out.length + 1,
         name: typeof m.name === "string" ? m.name.slice(0, 40) : "",
         x: ["left", "right"].indexOf(c.x) >= 0 ? c.x : "centre", y: y, size: size,
         inter: inter, weight: Math.round(share(c.weight, 100, 900, 600) / 100) * 100,
         below: below, dark: m.text === "dark",
         // video: true plays backgrounds/mine/scene-<id>.mp4 (muted, looping) over the photo, under
         // the cut-out and the clock, while this scene is the one on screen
-        video: m.video === true,
+        video: !src && m.video === true,
         // when: dawn, day, dusk or night. With Follow the sun, an own scene tagged like this joins the built-in
         // scene for that time of day, and the home steps through the group (home.sun_rotate_minutes)
         when: ["dawn", "day", "dusk", "night"].indexOf(m.when) >= 0 ? m.when : "" });
