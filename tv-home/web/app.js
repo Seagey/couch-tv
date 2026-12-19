@@ -1212,6 +1212,8 @@
     CLOCK_SECONDS = typeof ST.clock_seconds === "boolean" ? ST.clock_seconds : HOME.clock_seconds === true;
     CLOCK_IN_FRONT = typeof ST.clock_in_front === "boolean" ? ST.clock_in_front : HOME.clock_in_front === true;
     document.documentElement.classList.toggle("clock-in-front", CLOCK_IN_FRONT);
+    var CLOCK_CRISP = typeof ST.clock_crisp === "boolean" ? ST.clock_crisp : HOME.clock_crisp === true;
+    document.documentElement.classList.toggle("clock-crisp", CLOCK_CRISP);
     DIGITS = (ST.digits || HOME.digits) === "arab";
     if (window.I18N && window.I18N.setDigits) window.I18N.setDigits(DIGITS);
     (Array.isArray(HOME.hide_packages) ? HOME.hide_packages : []).forEach(function (p) {
