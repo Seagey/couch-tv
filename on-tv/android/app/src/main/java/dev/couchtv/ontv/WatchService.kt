@@ -11,7 +11,7 @@ import android.view.accessibility.AccessibilityEvent
  * FireHome switches this service on with the secure-settings grant, and Android keeps it bound
  * across reboots, so the Home key keeps landing on this app's home with no computer involved.
  *
- * On Xiaomi with "Couch TV in PatchWall's place" on, it also filters keys, for one key only (see
+ * On Xiaomi with "Couch TV in PatchWall's place" on, and on a Fire TV, it also filters keys (see
  * onKeyEvent). Key filtering is requested at run time only then, so on every other TV, and on a
  * Xiaomi with the switch off, no key passes through this app.
  */
@@ -71,6 +71,11 @@ class WatchService : AccessibilityService() {
             if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) App.openHome()
             return true
         }
+        // #300: Fire OS starts Amazon's home from the Home key, and its search and Appstore share that
+        // activity. The key arrives here first, so it is noted; it is never swallowed, Fire OS still opens
+        // its home and FireHome puts couch-tv back on top.
+        if (FireHome.isFireTv && e.keyCode == KeyEvent.KEYCODE_HOME && e.action == KeyEvent.ACTION_UP && !e.isCanceled)
+            FireHome.noteHomeKey()
         if (e.keyCode != KeyEvent.KEYCODE_BUTTON_5 || !FireHome.replacePatchWall) return false
         if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) App.openHome()
         return true
@@ -80,7 +85,9 @@ class WatchService : AccessibilityService() {
 
     private fun applyKeyFilter() {
         val info = serviceInfo ?: return
-        val want = FireHome.replacePatchWall || isHisense
+        // Fire TV too: the Home key tells Amazon's search and Appstore apart from its home (#300). Every
+        // key is then handed straight on, as on any other TV (onKeyEvent returns false for it).
+        val want = FireHome.replacePatchWall || isHisense || FireHome.isFireTv
         val has = info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS != 0
         if (want == has) return
         info.flags = if (want) info.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
