@@ -116,11 +116,19 @@
   function normSmartIdle(raw) {
     var d = raw && typeof raw === "object" ? raw : {};
     var qh = d.quiet_hours && typeof d.quiet_hours === "object" ? d.quiet_hours : {};
+    var homeIdle = SMART_IDLE_HOME_STEPS.indexOf(d.home_idle_minutes) >= 0 ? d.home_idle_minutes : 15;
+    var pausedIdle = SMART_IDLE_PAUSED_STEPS.indexOf(d.paused_idle_minutes) >= 0 ? d.paused_idle_minutes : 30;
+    if (d.home_idle_minutes != null && homeIdle !== d.home_idle_minutes && typeof console !== "undefined" && console.warn) {
+      console.warn("smart_idle.home_idle_minutes=" + d.home_idle_minutes + " is not supported (allowed: " + SMART_IDLE_HOME_STEPS.join(", ") + "); using " + homeIdle);
+    }
+    if (d.paused_idle_minutes != null && pausedIdle !== d.paused_idle_minutes && typeof console !== "undefined" && console.warn) {
+      console.warn("smart_idle.paused_idle_minutes=" + d.paused_idle_minutes + " is not supported (allowed: " + SMART_IDLE_PAUSED_STEPS.join(", ") + "); using " + pausedIdle);
+    }
     return {
       enabled: !!d.enabled,
-      home_idle_minutes: SMART_IDLE_HOME_STEPS.indexOf(d.home_idle_minutes) >= 0 ? d.home_idle_minutes : 15,
+      home_idle_minutes: homeIdle,
       home_action: SMART_IDLE_ACTIONS.indexOf(d.home_action) >= 0 ? d.home_action : "ambient_clock",
-      paused_idle_minutes: SMART_IDLE_PAUSED_STEPS.indexOf(d.paused_idle_minutes) >= 0 ? d.paused_idle_minutes : 30,
+      paused_idle_minutes: pausedIdle,
       quiet_hours: {
         enabled: !!qh.enabled,
         start: typeof qh.start === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(qh.start) ? qh.start : "23:00",
