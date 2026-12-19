@@ -6749,8 +6749,23 @@
   }
 
   // ---------------- focus ----------------
+  // Expose Keep watching and dock tiles as listbox options for screen readers (#290).
+  function markTile(el, focused) {
+    if (!el) return;
+    el.setAttribute("role", "option");
+    el.setAttribute("aria-selected", focused ? "true" : "false");
+    if (!el.getAttribute("aria-label")) {
+      var lbl = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (lbl) el.setAttribute("aria-label", lbl);
+    }
+  }
   function clearFocus() {
-    shelfEls.concat(gridEls, quickEls, liveEls).forEach(function (el) { if (el) el.classList.remove("focus"); });
+    shelfEls.concat(gridEls, liveEls).forEach(function (el) {
+      if (!el) return;
+      el.classList.remove("focus");
+      markTile(el, false);
+    });
+    quickEls.forEach(function (el) { if (el) el.classList.remove("focus"); });
     $("people").classList.remove("focus");
     if ($("football-scores")) $("football-scores").classList.remove("focus");
     Array.prototype.forEach.call($("people").children, function (el) { el.classList.remove("focus"); });
@@ -6882,9 +6897,9 @@
     renderHint();
     slideDock();
     if (npVisible()) renderNp();   // its buttons carry the focus only while zone is "np"
-    if (zone === "gear") { if (gridEls[g]) gridEls[g].classList.add("focus"); renderGear(); return; }
-    if (zone === "appmenu") { if (gridEls[g]) gridEls[g].classList.add("focus"); renderAppMenu(); return; }
-    if (zone === "shelfmenu") { if (shelfEls[s]) shelfEls[s].classList.add("focus"); renderShelfMenu(); return; }
+    if (zone === "gear") { if (gridEls[g]) { gridEls[g].classList.add("focus"); markTile(gridEls[g], true); } renderGear(); return; }
+    if (zone === "appmenu") { if (gridEls[g]) { gridEls[g].classList.add("focus"); markTile(gridEls[g], true); } renderAppMenu(); return; }
+    if (zone === "shelfmenu") { if (shelfEls[s]) { shelfEls[s].classList.add("focus"); markTile(shelfEls[s], true); } renderShelfMenu(); return; }
     if (zone === "updask") { renderAsk(); return; }
     if (zone === "menu") { renderMenu(); return; }
     if (zone === "inputs") {
@@ -6921,12 +6936,14 @@
       if (!liveReach()) { zone = shelfReach() ? "shelf" : "grid"; paintFocus(); return; }
       li = Math.max(0, Math.min(li, liveEls.length - 1));
       liveEls[li].classList.add("focus");
+      markTile(liveEls[li], true);
       scrollLive();
       renderHint();
       return;
     }
     if (zone === "shelf" && shelfEls[s]) {
       shelfEls[s].classList.add("focus");
+      markTile(shelfEls[s], true);
       scrollShelf();
       if (NIGHT) return;   // the cards carry the titles; the photo stays put under the clock
       var cc = cardAt(s);
@@ -6943,7 +6960,7 @@
     } else {
       zone = "grid";
       g = Math.max(0, Math.min(g, gridEls.length - 1));
-      if (gridEls[g]) gridEls[g].classList.add("focus");
+      if (gridEls[g]) { gridEls[g].classList.add("focus"); markTile(gridEls[g], true); }
       hero(null);
       $("place").style.visibility = "";
       showPhoto();
