@@ -1312,7 +1312,7 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 .np-art.gone { visibility: hidden; }
 .np-art svg { width: 2rem; height: 2rem; fill: none; stroke: rgba(255, 255, 255, 0.8); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .np-t { flex: 1; min-width: 0; }
-.np-app { display: block; font-size: 0.9375rem; line-height: 1.25rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-app { display: block; font-size: 1.0625rem; line-height: 1.25rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-t b, .np-title { display: block; margin-top: 0.125rem; font-size: 1.375rem; line-height: 1.75rem; font-weight: 620; white-space: nowrap; }
 .np-title-wrap { display: block; width: 100%; overflow: hidden; position: relative; margin-top: 0.125rem; line-height: 1.75rem; }
 .np-title-wrap.overflowing:not(.mode-dots) {
@@ -1621,7 +1621,7 @@ html.idle-photo.waveform-on .amb-wave { opacity: 0.85; height: 6rem; }
 .np-up-next {
   min-width: 0;
   flex: 1;
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
   line-height: 1.25rem;
   color: rgba(255, 255, 255, 0.72);
   white-space: nowrap;
@@ -2634,7 +2634,7 @@ html.dock-mac.theme-night .grid {
 }
 html.dock-mac.theme-night .app .label {
   top: auto; bottom: calc(100% - 0.15rem); left: 50%; right: auto; width: max-content; max-width: 13rem;
-  overflow: visible; font-size: 0.95rem; line-height: 1.2rem; font-weight: 500; color: rgba(255, 255, 255, 0.95);
+  overflow: visible; font-size: 1.0625rem; line-height: 1.25rem; font-weight: 500; color: rgba(255, 255, 255, 0.95);
   transform: translateX(-50%) translateY(0.3rem); transition: opacity 200ms var(--ease), transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 html.dock-mac.theme-night .app.focus .label { transform: translateX(-50%); }
