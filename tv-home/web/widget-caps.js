@@ -474,6 +474,15 @@
       setup: setup("nothing", ["Nothing to set up. OK on it opens the TV's own settings."]),
       until: "Always shows", build: "",
       ok: "Opens the TV's own settings", platforms: plat("works", "computer:partial", "works:partial", { web: "On a TV without the Couch TV app it says to press the remote's own Settings key.", vidaa: "On Vidaa it says to press the remote's own Settings key." }), sizes: sz(["tile", "wtile"], [2, 2]) },
+    // VPN: whether any VPN app on this TV is connected, read from Android by the Couch TV app
+    // (on-tv and tv-home Vpn.kt, TVOS.vpn): only on or off, never which VPN, its server or an address
+    vpn: { name: "VPN", status: "works", what: "Whether a VPN is on for this TV: On in green, Off in grey", needs: ["The Couch TV app on a Google TV, Android TV or Fire TV"],
+      setup: setup("nothing", {
+        android: ["Nothing to set up. It says On while a VPN app on the TV is connected, and Off when none is.", "If you like, hold OK on it and pick Add app, then your VPN app: the widget shows its name, and OK on it opens the app."],
+        web: ["Shows on Google TV, Android TV and Fire TV: only the Couch TV app there can see the TV's VPN."],
+        vidaa: ["Shows on Google TV, Android TV and Fire TV: only the Couch TV app there can see the TV's VPN."] }),
+      until: "\"Not on this TV\" where the Couch TV app cannot see the VPN", build: "",
+      ok: "Opens your VPN app, if one is picked", platforms: plat("works", "no", "no", { android: "Any VPN app on the TV: OpenVPN, WireGuard and the rest.", web: "This TV does not share whether a VPN is on.", vidaa: "This TV does not share whether a VPN is on." }), sizes: sz(["tile", "wtile"], [2, 2]) },
     quick: { name: "Quick buttons", status: "works", what: "Sleep timer, picture mode, look, input and more", needs: ["Nothing: buttons this TV does not have are left out"],
       setup: setup("tv", { android: [OPEN, "Go down to Quick buttons and press OK.", "OK shows or hides a button. Hold OK on one to move it along.", "Or pick this widget's own buttons in Couch TV Studio."],
         web: [OPEN, "Go down to Quick buttons and press OK.", "OK shows or hides a button. Picture mode and input need a Google TV, Android TV or Fire TV."],
@@ -772,6 +781,7 @@
       st("volume", "Volume", "number", 50, "How loud this widget plays its sound.", "design", ALL, true, { min: 10, max: 100, step: 10 })],
     games: [APPS_IN("Games", "Hold OK on a game to change, move or remove it."), HEADING("Empty shows Play.")],
     app: [APPS_IN("App", "Hold OK on it and pick Change app.")],
+    vpn: [APPS_IN("VPN app", "Optional. Pick your VPN app and the widget shows its name, and OK on it opens the app. Hold OK on it and pick Add app or Change app.")],
     folder: [st("label", "Folder name", "text", "", "Shown above the apps. On a tile it shows when the folder is opened. Empty shows no name.", "design", ALL, true, { max: 40 }),
       APPS_IN("Apps in the folder", "Hold OK on an app to change, move or remove it."), ACROSS("A tile always shows four small apps."),
       st("names", "Names under icons", "toggle", false, "Each app's name under its icon. Not on a tile.", "design", ALL, true)],
