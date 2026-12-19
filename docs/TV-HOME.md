@@ -570,6 +570,7 @@ They win over `config.json` on that TV; About, Reset home settings goes back to 
 | Language | Code | Clock by default | TV home | Phone remote |
 |---|---|---|---|---|
 | English | `en` | 12 hour | Yes | Yes |
+| English (UK) | `en-GB` | 24 hour | Yes (with PR #469) | Uses `en` |
 | Spanish, for Spain and everyone else | `es` | 12 hour | Yes | Yes |
 | Mexican Spanish | `es-MX` | 12 hour | Yes | Yes |
 | Italian | `it` | 24 hour | Yes | Yes |
