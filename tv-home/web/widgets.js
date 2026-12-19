@@ -3402,6 +3402,37 @@
       words ? E("div", "", "margin-top:" + px(clamp(s * 0.05, 6, 16)) + ";font-size:" + px(clamp(s * 0.15, 23, 40)) + ";font-weight:700;line-height:1.1;color:var(--ink)", [words]) : null]));
     stop(root, "quick", "tvsettings", "TV settings");
   };
+  // VPN: whether a VPN app on this TV is connected, read from Android by the Couch TV app (Vpn.kt,
+  // TVOS.vpn): "on", "off" or "" when Android could not tell. Asked again every 10 seconds while it is on
+  // screen. Only on or off reaches the page, never which VPN, its server or an address.
+  function vpnOf(env) {
+    if (env.demo) return "on";
+    var T = window.TVOS;
+    if (!T || typeof T.vpn !== "function") return null;
+    try { var v = String(T.vpn()); return v === "on" || v === "off" ? v : ""; } catch (e) { return ""; }
+  }
+  var VPN_WORD = { on: "On", off: "Off", "": "Not sure" }, VPN_INK = { on: "#30d158", off: "#8e8e93", "": "#8e8e93" };
+  R.vpn = function (root, o, b, env) {
+    var v = vpnOf(env);
+    if (v === null) return empty(root, b, "shield", "Not on this TV", "");
+    var name = op(o).label || "VPN", s = Math.min(b.w, b.h), wide = b.w >= b.h * 1.6;
+    var g = clamp(s * (wide ? 0.42 : 0.3), 34, 110), fs = clamp(s * (wide ? 0.24 : 0.17), 25, 64), ls = clamp(s * 0.11, 24, 34);
+    var mark = E("div", "", "flex:none;display:flex"), word = E("div", "", "font-size:" + px(fs) + ";font-weight:740;line-height:1.05"),
+      label = E("div", "cw-ell", "max-width:100%;font-size:" + px(ls) + ";font-weight:650;color:var(--sub)", [name]);
+    function draw(x) {
+      if (x === null) x = "";
+      while (mark.firstChild) mark.removeChild(mark.firstChild);
+      add(mark, ic("shield", g, VPN_INK[x]));
+      word.textContent = VPN_WORD[x];
+      word.style.color = x === "on" ? VPN_INK.on : "var(--ink)";
+      root.setAttribute("data-vpn", x || "unknown");
+    }
+    draw(v);
+    root.style.padding = "12px";
+    var words = E("div", "cw-col", "min-width:0;" + (wide ? "margin-left:" + px(clamp(s * 0.1, 12, 28)) + ";align-items:flex-start" : "margin-top:" + px(clamp(s * 0.04, 4, 12)) + ";align-items:center"), [label, word]);
+    add(root, E("div", wide ? "cw-row" : "cw-col", "height:100%;align-items:center;justify-content:center;text-align:" + (wide ? "left" : "center"), [mark, words]));
+    if (!env.demo) live(root, 10000, function () { draw(vpnOf(env)); });
+  };
   R.quick = function (root, o, b, env) {
     var q = op(o), mine = setting(o, env, "quick");
     mine = Object.prototype.toString.call(mine) === "[object Array]" ? mine.filter(function (x) { return !!QNAMES[x]; }).slice(0, 6) : [];

@@ -474,6 +474,15 @@
       setup: setup("nothing", ["Nothing to set up. OK on it opens the TV's own settings."]),
       until: "Always shows", build: "",
       ok: "Opens the TV's own settings", platforms: plat("works", "computer:partial", "works:partial", { web: "On a TV without the Couch TV app it says to press the remote's own Settings key.", vidaa: "On Vidaa it says to press the remote's own Settings key." }), sizes: sz(["tile", "wtile"], [2, 2]) },
+    // VPN: whether any VPN app on this TV is connected, read from Android by the Couch TV app
+    // (on-tv and tv-home Vpn.kt, TVOS.vpn): only on or off, never which VPN, its server or an address
+    vpn: { name: "VPN", status: "works", what: "Whether a VPN is on for this TV: On in green, Off in grey", needs: ["The Couch TV app on a Google TV, Android TV or Fire TV"],
+      setup: setup("nothing", {
+        android: ["Nothing to set up. It says On while a VPN app on the TV is connected, and Off when none is."],
+        web: ["Shows on Google TV, Android TV and Fire TV: only the Couch TV app there can see the TV's VPN."],
+        vidaa: ["Shows on Google TV, Android TV and Fire TV: only the Couch TV app there can see the TV's VPN."] }),
+      until: "\"Not on this TV\" where the Couch TV app cannot see the VPN", build: "",
+      ok: "Nothing: it is to look at", platforms: plat("works", "no", "no", { android: "Any VPN app on the TV: OpenVPN, WireGuard and the rest.", web: "This TV does not share whether a VPN is on.", vidaa: "This TV does not share whether a VPN is on." }), sizes: sz(["tile", "wtile"], [2, 2]) },
     quick: { name: "Quick buttons", status: "works", what: "Sleep timer, picture mode, look, input and more", needs: ["Nothing: buttons this TV does not have are left out"],
       setup: setup("tv", { android: [OPEN, "Go down to Quick buttons and press OK.", "OK shows or hides a button. Hold OK on one to move it along.", "Or pick this widget's own buttons in Couch TV Studio."],
         web: [OPEN, "Go down to Quick buttons and press OK.", "OK shows or hides a button. Picture mode and input need a Google TV, Android TV or Fire TV."],

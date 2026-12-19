@@ -1466,6 +1466,10 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun batteries(): String = Batteries.read(this@MainActivity)
 
+        // couch-tv Studio's VPN widget (Vpn.kt): "on", "off" or "" when Android could not tell
+        @JavascriptInterface
+        fun vpn(): String = Vpn.state(this@MainActivity)
+
         // Android 12 and newer: Android's own "Nearby devices" question, once, from the widget's OK
         @JavascriptInterface
         fun askBatteries(): Boolean {

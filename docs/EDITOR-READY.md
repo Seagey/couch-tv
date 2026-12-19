@@ -122,6 +122,7 @@ Sizes are columns x rows of half cells on the 18 x 10 grid (each big tile is 2 x
 | `agent` | From your AI | Messages from your own AI agent, shown on the TV | wtile 4x2, small 4x4, medium 8x4, wide |
 | `stack` | Smart stack | Two to five widgets taking turns in one place | any |
 | `tvsettings` | TV settings | Opens your TV's own settings. 1 by 1. | tile, wtile 4x2 |
+| `vpn` | VPN | Whether a VPN app on the TV is connected: On or Off. Google TV, Android TV and Fire TV | tile, wtile 4x2 |
 
 ## A widget the editor does not have
 

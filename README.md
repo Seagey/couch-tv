@@ -315,7 +315,7 @@ gains a permission these tables do not explain.
 | Permission | Granted | Why |
 |---|---|---|
 | `INTERNET` | On install | The home's own page: your bridge on the home network (option B), the weather, posters, the update check and the widgets you add |
-| `ACCESS_NETWORK_STATE` | On install | To tell whether the TV is online before it asks for anything |
+| `ACCESS_NETWORK_STATE` | On install | To tell whether the TV is online before it asks for anything, and for the VPN widget: whether a VPN app on the TV is connected (only on or off) |
 | `READ_TV_LISTINGS` | By `apply.sh` | Keep watching: reads Android's Watch Next list (what each app says you are part way through). Read only |
 | `READ_EXTERNAL_STORAGE` (Android 12 and older), `READ_MEDIA_VIDEO` (13 and newer) | By `apply.sh`, only when `config.json` has `home.aerials` | Aerial backgrounds: reads the video clips in the one folder you name (Apple's aerial screen savers, say) to play them behind the home. Read only. Android grants it for all the shared videos on the TV, not one folder; the home itself lists and opens only the files directly in the folder you name, no sub folders. A later `apply.sh` run without `aerials` takes it back |
 | Notification access (`AppPicksListener`) | Only with `APP_PICKS=1`, or the `adb shell cmd notification allow_listener` line in docs/CONFIG.md | Keep watching on a Fire TV: reads the recommendation notifications apps post (title, text, picture), kept in memory on the TV and sent nowhere. Off unless you grant it. `undo.sh` takes it back |
@@ -334,7 +334,7 @@ gains a permission these tables do not explain.
 | Permission | Granted | Why |
 |---|---|---|
 | `INTERNET` | On install | The phone remote's server on your home network, and finding shows |
-| `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | On install | To see the network and Wi-Fi connection the phone remote uses |
+| `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | On install | To see the network and Wi-Fi connection the phone remote uses, and for the VPN widget whether a VPN app on the TV is connected (only on or off) |
 | `CHANGE_WIFI_MULTICAST_STATE` | On install | Hears the TV's own wireless debugging port being announced on the network, so the app can connect to the TV's ADB |
 | `WAKE_LOCK` | On install | Keeps Wi-Fi awake so the phone remote can still reach the TV |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | On install | Keeps the phone remote's server running, declared to Android as "Local-network server for a phone remote control of this TV" |
