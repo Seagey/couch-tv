@@ -122,6 +122,28 @@ Reported by users. Each line is what someone said worked on their own device.
   reported by Prabhakar92 on 0.12. The TV's own Google TV home shows for a few seconds at power on before
   the Home button watch brings couch-tv forward, which is the documented behaviour
   ([#187](https://github.com/Seagey/couch-tv/issues/187)).
+- **Hisense SmartTV 4K FFM (Google TV, Android 12, MediaTek MT5896, 32-bit, 1.8 GB RAM): works with
+  option B**, reported by KMFSousa on 0.13.38. Build `STT2.230929.001.102` (device `lushan`), security
+  patch 2026-02-05.
+  - *Home.* `apply.sh` switched the Home button watch on. The remote's Home button, a full restart and a
+    night in standby all came back to couch-tv.
+  - *Waking up.* With Settings, System, Power & Energy, **Power on behavior** on `Google TV home screen`
+    (the default), the TV opens Google's home itself on every wake
+    (`launcherx/.coreservices.bootmode.DispatchActivity`), and couch-tv takes over about 2 seconds later.
+    On `Last used input` the same activity opens nothing (`result is null, finish`), so the app in front
+    before standby stays: no flash when that was couch-tv, but Jellyfin stayed in front when Jellyfin was
+    open, and `open_on_power_on` rightly leaves an app alone. The setting is not in
+    `settings global/secure/system`; only the TV's Settings screen changes it.
+  - *Smoothness.* Moving along the dock (`dumpsys gfxinfo`): default 29% janky frames, 90th percentile
+    69 ms; `"lighter": true` alone 27%, 69 ms; with `"render_height": 720` as well, 8%, 36 ms. The median
+    stayed about 32 ms (30 fps).
+  - *Hey Google.* With hands-free listening on, `com.google.android.katniss:interactor` used 21 to 31%
+    CPU all the time. Settings, Privacy, Google Assistant, **Hands-free mic** off took it to 0%; Voice
+    control, the remote's mic button, can stay on. Only the Settings screen can do it: adb's
+    `HOTWORD_DISABLE` intent is refused ("Calling pkg is not settings app").
+  - *Suggested settings for this model:* `"render_height": 720` and `"lighter": true` under `home`, and
+    Hands-free mic off. Power on behavior is a choice: `Google TV home screen` always ends on couch-tv
+    after the flash; `Last used input` has no flash but wakes into the last app.
 - **Hisense VIDAA, older firmware P0218: connects, pairs and opens couch-tv from a browser bookmark**, reported
   by trentosc. Navigation there is point and click, because the older TV Browser never passes the D pad to a
   page. Details: [VIDAA.md](VIDAA.md) (thanks trentosc, [#131](https://github.com/Seagey/couch-tv/issues/131)).
