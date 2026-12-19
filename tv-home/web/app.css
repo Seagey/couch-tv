@@ -2653,6 +2653,19 @@ html.dock-mac.theme-night .app .label {
   transform: translateX(-50%) translateY(0.3rem); transition: opacity 200ms var(--ease), transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 html.dock-mac.theme-night .app.focus .label { transform: translateX(-50%); }
+/* Opt-in smoother Mac dock glide (#260): enabled by home.dock_glide = true. */
+html.dock-glide.dock-mac.theme-night .app {
+  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+  backface-visibility: hidden;
+}
+html.dock-glide.dock-mac.theme-night .grid {
+  transition-duration: 380ms;
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+html.dock-glide.dock-mac.theme-night .app .label {
+  transition: opacity 200ms var(--ease), transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
 html.dock-mac.theme-night .app .label span,
 html.dock-mac.theme-night .app .label::after {
   background: rgba(38, 40, 48, 0.55); -webkit-backdrop-filter: blur(1rem) saturate(170%); backdrop-filter: blur(1rem) saturate(170%);
