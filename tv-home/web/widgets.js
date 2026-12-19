@@ -115,7 +115,7 @@
   var DEMO_APPS = ["com.google.android.youtube.tv", "com.netflix.ninja", "au.net.abc.iview", "com.disney.disneyplus", "au.com.stan.and", "com.amazon.amazonvideo.livingroom", "com.sbs.ondemand.tv", "au.com.streamotion.ares.tv", "com.apple.atve.androidtv.appletv", "com.spotify.tv.android"];
   var GAME_APPS = ["com.microsoft.xcloud", "com.nvidia.geforcenow", "com.valvesoftware.steamlink", "com.retroarch"];
   // the containers of apps a person can change on the TV (Hold OK): their most apps
-  var APP_KINDS = ["app", "folder", "dock", "appgrid", "games"], APP_MAX = { app: 1, folder: 12, dock: 12, appgrid: 16, games: 8 };
+  var APP_KINDS = ["app", "folder", "dock", "appgrid", "games", "vpn"], APP_MAX = { app: 1, folder: 12, dock: 12, appgrid: 16, games: 8, vpn: 1 };
   function dataOf(env) { return (env && env.data) || {}; }
   function demoImg(k) { return CW.base + "demo/" + k + ".jpg"; }
   function bgImg(k) { return CW.base + "backgrounds/" + k + ".jpg"; }
@@ -160,6 +160,8 @@
   // app the TV has. In the designer, the ids themselves. out.keys holds what each one was in the design.
   function appsFor(o, env, max) {
     var want = wantOf(o, env), have = installed(env), out = [], keys = [];
+    // the VPN widget's app is optional: none picked is none, never every app on the TV
+    if (o.kind === "vpn" && !want.length) { out.keys = []; return out; }
     if (env.demo || env.designer) { out = want.length ? want : (o.kind === "games" ? GAME_APPS : DEMO_APPS).slice(); keys = out.slice(); }
     else if (want.length || want.edited) {
       want.forEach(function (k) {
@@ -3412,10 +3414,14 @@
     try { var v = String(T.vpn()); return v === "on" || v === "off" ? v : ""; } catch (e) { return ""; }
   }
   var VPN_WORD = { on: "On", off: "Off", "": "Not sure" }, VPN_INK = { on: "#30d158", off: "#8e8e93", "": "#8e8e93" };
+  // Its VPN app (optional, the one app the "apps" setting holds, changed with Hold OK like an App tile):
+  // the widget is named after it and OK opens it. None picked: "VPN", and OK opens the Hold OK menu.
   R.vpn = function (root, o, b, env) {
     var v = vpnOf(env);
     if (v === null) return empty(root, b, "shield", "Not on this TV", "");
-    var name = op(o).label || "VPN", s = Math.min(b.w, b.h), wide = b.w >= b.h * 1.6;
+    var pkg = appsFor(o, env, 1)[0], missing = !!pkg && pkg.indexOf("missing:") === 0, key = missing ? pkg.slice(8) : pkg;
+    var appLabel = key ? appName(key, env) : "";
+    var name = op(o).label || appLabel || "VPN", s = Math.min(b.w, b.h), wide = b.w >= b.h * 1.6;
     var g = clamp(s * (wide ? 0.42 : 0.3), 34, 110), fs = clamp(s * (wide ? 0.24 : 0.17), 25, 64), ls = clamp(s * 0.11, 24, 34);
     var mark = E("div", "", "flex:none;display:flex"), word = E("div", "", "font-size:" + px(fs) + ";font-weight:740;line-height:1.05"),
       label = E("div", "cw-ell", "max-width:100%;font-size:" + px(ls) + ";font-weight:650;color:var(--sub)", [name]);
@@ -3431,6 +3437,8 @@
     root.style.padding = "12px";
     var words = E("div", "cw-col", "min-width:0;" + (wide ? "margin-left:" + px(clamp(s * 0.1, 12, 28)) + ";align-items:flex-start" : "margin-top:" + px(clamp(s * 0.04, 4, 12)) + ";align-items:center"), [label, word]);
     add(root, E("div", wide ? "cw-row" : "cw-col", "height:100%;align-items:center;justify-content:center;text-align:" + (wide ? "left" : "center"), [mark, words]));
+    // the app's place, so Hold OK offers Change app and Remove (an App tile does the same)
+    if (key) { stop(root, missing ? "missing" : "app", key, appLabel); root.setAttribute("data-slot", "0"); }
     if (!env.demo) live(root, 10000, function () { draw(vpnOf(env)); });
   };
   R.quick = function (root, o, b, env) {

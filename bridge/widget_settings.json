@@ -1066,6 +1066,16 @@
     }
    ]
   },
+  "vpn": {
+   "name": "VPN",
+   "settings": [
+    {
+     "key": "apps",
+     "label": "VPN app",
+     "type": "apps"
+    }
+   ]
+  },
   "quick": {
    "name": "Quick buttons",
    "settings": [

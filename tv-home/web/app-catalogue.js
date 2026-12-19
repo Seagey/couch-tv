@@ -170,6 +170,13 @@
   a("jellyfin", "Jellyfin", "Tools", WORLD, false, ["org.jellyfin.androidtv"], { colour: "#00a4dc" });
   a("stremio", "Stremio", "Tools", WORLD, false, ["com.stremio.one"], { lg: "io.strem.tv", colour: "#8a5aab" });
   a("nuvio", "Nuvio", "Tools", WORLD, true, ["com.nuvio.tv"], { colour: "#111111" });
+  // VPN apps, for the VPN widget's own app (widgets.js R.vpn) and any dock: from public store listings
+  a("openvpn", "OpenVPN", "Tools", WORLD, false, ["de.blinkt.openvpn", "net.openvpn.openvpn"], { names: ["OpenVPN for Android", "OpenVPN Connect"], colour: "#ea7e20" });
+  a("wireguard", "WireGuard", "Tools", WORLD, false, ["com.wireguard.android"], { colour: "#88171a" });
+  a("nordvpn", "NordVPN", "Tools", WORLD, false, ["com.nordvpn.android"], { colour: "#4687ff" });
+  a("protonvpn", "Proton VPN", "Tools", WORLD, false, ["ch.protonvpn.android"], { names: ["ProtonVPN"], colour: "#6d4aff" });
+  a("expressvpn", "ExpressVPN", "Tools", WORLD, false, ["com.expressvpn.vpn"], { colour: "#da3940" });
+  a("surfshark", "Surfshark", "Tools", WORLD, false, ["com.surfshark.vpnclient.android"], { colour: "#178a9e" });
   // the TV's own settings as an app in a dock, row or folder (Phase 3 item 17). Every TV has them, so the TV
   // never says "Not on this TV": OK opens them the way the TV settings quick button does (widgets.js TVSET)
   a("tvsettings", "TV settings", "Tools", WORLD, false, ["com.android.tv.settings"], { fire: ["com.amazon.tv.settings"], names: ["Settings"], colour: "#3a3a44" });

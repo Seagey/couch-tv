@@ -378,7 +378,7 @@
   var WACT = ["keep", "keeprow", "upnext", "picks", "app", "folder", "dock", "appgrid", "games", "nowplaying", "soundscape", "aircon", "scenes", "controls", "people", "quick", "stack",
     "clock", "tallclock", "glassclock", "analog", "flipclock", "wordclock", "timer", "solar", "worldclock", "date", "month", "agenda",
     "weather", "bigtemp", "hourly", "week", "rain", "uv", "sun", "moon", "air", "surf", "photo", "slideshow", "mosaic", "artframe",
-    "camera", "doorbell", "card", "news", "sports", "memory", "speakers", "energy", "sensor", "battery", "pool", "note", "list", "stocks", "commute", "wifi", "guide", "screentime", "ask", "agent", "tvsettings"];
+    "camera", "doorbell", "card", "news", "sports", "memory", "speakers", "energy", "sensor", "battery", "pool", "note", "list", "stocks", "commute", "wifi", "guide", "screentime", "ask", "agent", "tvsettings", "vpn"];
   var WSIZES = ["line", "wline", "tile", "wtile", "small", "tall", "medium", "wide", "large", "xl", "hero", "full", "row8", "row12", "row18"];
   // Box behind it (Phase 3 item 15): Glass, Solid or None in Couch TV Studio. "colour" and "paper" stay in the
   // list because every TV out there reads them: Studio shows both as Solid (a colour, or the Paper texture with
@@ -469,7 +469,7 @@
     bins: "label weekday alt anchor lid_a lid_b bin_a bin_b", people: "names", agenda: "label align days", note: "align byline", list: "label icon align done",
     card: "label text icon", quote: "text sub mood", word: "lang meaning", news: "feed label align count", sports: "label league team align games", stocks: "label tickers align price", commute: "label arrive_h arrive_m buffer weekdays align",
     welcome: "kicker text sub align source times", quick: "quick align", wifi: "align hidepass", guide: "align", screentime: "align appcount", ask: "label align keep", agent: "label align keep who", stack: "",
-    tvsettings: "words", vpn: "label"
+    tvsettings: "words", vpn: "label apps"
   };
   // The smart home and music widgets: which of the TV's own Home Assistant things a widget shows,
   // named by entity id only (never a reading, a state or an address). A TV shows one only when it is
