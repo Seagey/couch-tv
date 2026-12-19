@@ -107,7 +107,7 @@ RESOLVE="cmd package resolve-activity --brief -a android.intent.action.MAIN -c a
 needed() {
   case " $NEVER_OFF " in *" $1 "*) return 0 ;; esac
   case "$1" in
-    android|app.couchtv.*|com.android.*|com.google.android.gms|com.google.android.gsf|*webview*|com.google.android.trichromelibrary|com.google.android.tv.remote.service|com.google.android.katniss|com.google.android.permissioncontroller|com.google.android.packageinstaller|com.google.android.networkstack*|com.google.android.ext.*|com.google.android.providers.*|com.sony.dtv.sonysystemservice|com.sony.dtv.tvx|*setupwizard*|*.setup|*provision*) return 0 ;;
+    android|app.couchtv.*|com.android.*|com.google.android.gms|com.google.android.gsf|*webview*|com.google.android.trichromelibrary|com.google.android.tv.remote.service|com.google.android.katniss|com.google.android.permissioncontroller|com.google.android.packageinstaller|com.google.android.networkstack*|com.google.android.ext.*|com.google.android.providers.*|com.sony.dtv.sonysystemservice|com.sony.dtv.tvx|com.vewd.*|*setupwizard*|*.setup|*provision*) return 0 ;;
     # The remote (Bluetooth, pairing, voice, the Assistant, HDMI CEC, the keyboard) and Keep watching
     # (the TV provider that holds Watch Next, TV inputs and listings) always stay on.
     *bluetooth*|*pair*|*.ble*|*remote*|*rcu*|*voice*|*assistant*|*katniss*|*vizzini*|*cec*|*inputmethod*|*.ime|*inputdevice*|*providers.tv*|*tvinput*|*tvprovider*|*listings*|*watchnext*) return 0 ;;
