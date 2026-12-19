@@ -5119,6 +5119,7 @@
         "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</span></div>";
     }).join("");
     pop.classList.add("on");
+    markMenu(pop, inI);
     hintFlash = t("inputs_hint"); renderHint();
     // under the Input button, or above the Inputs tile, kept inside the screen's safe area
     var rem = innerWidth / 120;
@@ -6218,6 +6219,7 @@
       return '<div class="grow' + (i === amI ? " focus" : "") + '" role="menuitem" aria-selected="' + (i === amI ? "true" : "false") + '">' + glyph + "<span><b>" + esc(it.label) + "</b></span></div>";
     }).join("");
     pop.classList.add("on");
+    markMenu(pop, amI);
     document.documentElement.classList.add("apping");
     hintFlash = t("ctx_hint"); renderHint();
     var el = gridEls[g], rem = innerWidth / 120;
@@ -6327,6 +6329,7 @@
       return '<div class="grow' + (i === smI ? " focus" : "") + '" role="menuitem" aria-selected="' + (i === smI ? "true" : "false") + '"><span><b>' + esc(it.label) + "</b></span></div>";
     }).join("");
     pop.classList.add("on");
+    markMenu(pop, smI);
     document.documentElement.classList.add("shelfmenu");
     var el = shelfEls[s], rem = innerWidth / 120;
     if (el) {
@@ -6839,6 +6842,22 @@
       lastAnnounced = label;
       box.textContent = label;
     }
+  }
+  // Mark the highlighted entry in a popup menu for screen readers (aria-current + aria-activedescendant).
+  function markMenu(pop, at) {
+    if (!pop) return;
+    var rows = pop.querySelectorAll(".grow"), activeId = "";
+    for (var i = 0; i < rows.length; i++) {
+      if (i === at) {
+        if (!rows[i].id) rows[i].id = (pop.id || "menu") + "-item-" + i;
+        rows[i].setAttribute("aria-current", "true");
+        activeId = rows[i].id;
+      } else {
+        rows[i].removeAttribute("aria-current");
+      }
+    }
+    if (activeId) pop.setAttribute("aria-activedescendant", activeId);
+    else pop.removeAttribute("aria-activedescendant");
   }
 
   function paintFocus() {
@@ -7571,6 +7590,7 @@
       return '<div class="grow' + (i === gi ? " focus" : "") + '" role="menuitem" aria-selected="' + (i === gi ? "true" : "false") + '"><i>' + it.ic + "</i><span><b>" + esc(it.ti) +
         "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</span></div>";
     }).join("");
+    markMenu(pop, gi);
     pop.classList.add("on");
     document.documentElement.classList.add("gearing");
     // above the gear tile (wherever the focus is, so the Settings key always opens it in the same place),
