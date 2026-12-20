@@ -12,6 +12,7 @@ TVs, see their pages, and so has Hisense VIDAA; Philips Titan OS has answered a 
 | Platform | A. Home | B. Computer bridge | C. On the TV |
 |---|---|---|---|
 | Google TV (Chromecast with Google TV, Google TV Streamer, Sony, TCL, Hisense) | Yes | Yes | Partial |
+| Fire TV on Fire OS 5 (Fire TV 2nd gen, AFTT) and any Android 5.x TV (API 22 or lower) | No | No | No |
 | Older Android TV (Android 7.1 to 11) | Yes | Yes | Yes |
 | Android 7.0 TV | Yes. Couch TV Studio designs need a release after 0.13.24: older ones do not reach the design server or download updates on Android 7.0 ([why](TROUBLESHOOTING.md#a-design-code-says-could-not-reach-the-design-server-or-check-the-tv-is-online)) | Not reported | Not reported |
 | Android 6 TV (Xiaomi Mi TV 4A, PatchWall) | Works with couch-tv 0.13 or later | Not reported | Works with couch-tv 0.13 or later, set up from a computer |

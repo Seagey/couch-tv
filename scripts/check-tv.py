@@ -194,6 +194,17 @@ FIRE_ADB_WARNING = {
 }
 
 
+MIN_SDK = 23  # minSdk in tv-home and on-tv build.gradle.kts: Android 6.0
+
+
+def adb_sdk_too_old(facts):
+    """True when --adb read an API level below what the Couch TV apps install on (Android 6.0, API 23)."""
+    if not facts or facts.get("error"):
+        return False
+    sdk = str(facts.get("sdk", "")).strip()
+    return sdk.isdigit() and int(sdk) < MIN_SDK
+
+
 def adb_facts(ip):
     try:
         from adb_shell.adb_device import AdbDeviceTcp
@@ -345,6 +356,11 @@ def main():
                           "scripts/tivo-check.py, it only reads). Or plug in a Google TV box for everything."}
     elif not android:
         verdict = {"A": "no", "B": "no", "C": "no", "why": "Not an Android TV as far as the network shows (no Android TV remote, no ADB)."}
+    elif adb_sdk_too_old(facts):
+        verdict = {"A": "no", "B": "no", "C": "no",
+                   "why": f"Not supported: this TV runs Android {facts['android']} (API {facts['sdk']}) and the Couch TV apps need Android 6.0 (API 23) or newer, "
+                          "so the APK would be refused. On Fire TV that means Fire OS 5 (for example the Fire TV 2nd gen, AFTT). "
+                          "Plug in a newer stick or a Google TV box instead."}
     else:
         fire = bool(facts and not facts.get("error") and (facts.get("fire_os") or "amazon" in facts.get("maker", "").lower()))
         sdk = int(facts["sdk"]) if facts and facts.get("sdk", "").isdigit() else None

@@ -66,5 +66,20 @@ class Verdict(unittest.TestCase):
         self.assertNotIn("option B", text.split("A. TV home only")[0])
 
 
+class TooOld(unittest.TestCase):
+    def test_android_5_is_not_supported(self):
+        f = facts(fire_os="5.2.9.5", model="AFTT")
+        f["android"], f["sdk"] = "5.1.1", "22"
+        out = run_check(f)
+        self.assertIn("Not supported", out)
+        self.assertIn("C. Lives on the TV:         no", out)
+        self.assertNotIn("C. Lives on the TV:         yes", out)
+
+    def test_api_23_still_goes_on(self):
+        f = facts()
+        f["android"], f["sdk"] = "6.0", "23"
+        self.assertNotIn("Not supported", run_check(f))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -88,6 +88,8 @@ accessibility watcher did not hold, so option C (`couch-tv-ontv-watch.apk`) is t
 Home back. Option C needs three one-off ADB grants: [on-tv/README.md](../on-tv/README.md#fire-tv-fire-os).
 Fire OS 6 sticks (Android 7.1) need a release newer than 0.3.
 
+Fire OS 5 (for example the Fire TV 2nd gen, AFTT, Android 5.1.1) is not supported. Both apps need Android 6.0 (API 23) or newer, so the install is refused. `scripts/check-tv.py --adb` now says so.
+
 ## Samsung
 
 **At a glance.** Works as: a Samsung app that the bridge opens every time the TV is switched on. Needs: a computer that stays on, a free tool and your own Samsung sign-in. Home button: still opens Samsung's menu.
