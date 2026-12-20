@@ -60,6 +60,15 @@ the TV may need to start: a home screen, a setup app, a persistent system app or
 
 On an older Android TV, such as a Sony Bravia KD-55X8508C on Android 7.0, Google's Leanback home (`com.google.android.leanbacklauncher`) keeps the Home button. Couch TV counts it as Google's home, so in the on-TV app press **Make Home open Couch TV** (after Settings, Phone remote, Set it up), or run `apply.sh` from a computer. Couch TV never switches Google's home off.
 
+## Holding volume moves it only one step
+
+While an accessibility service listens to the remote's keys, Android on a TV sends the volume keys to the speakers straight from that listener, so Android never repeats a held volume key. Unless the remote repeats it itself, that is one step per press (seen on a Sony Bravia). Couch TV services that listen to keys:
+
+- **Home button watch** on Sony, Xiaomi, KTC/JVC, Nokia, Skyworth, Hisense, Panasonic and NVIDIA Shield, to catch the Home key as it is pressed. Since 21 December 2026 (in the release after 0.13.38) a Sony listens only while couch-tv or the Google home is on screen, so holding volume works in every app. Holding it on couch-tv's own screen still moves one step.
+- **Home gear button**, on any TV where you switch it on, to catch the gear button.
+
+If holding volume matters more to you, press volume a few times instead, or switch the service off: the TV's Settings, Accessibility, then Home button watch or Home gear button. With the Home button watch off, the Home button opens the TV's own home and you open Couch TV from the apps row.
+
 ## Sony Bravia: the TV turns very slow after switching off "unused" Sony apps
 
 Seen on a Sony Bravia XBR-65X850G (Android TV 10, 2.3 GB of memory). Switching off Sony's browser engine, `com.vewd.core.service`, and its three `com.sony.dtv.browser.*` packages looks safe: they belong to Sony's web browser and web apps, which most people never open. But Sony's AirPlay app, `com.sony.dtv.airplayapp`, binds to `com.vewd.core.service` when it starts, so with the engine off AirPlay crashes and Android restarts it several times a second. The log shows `Unable to bind to com.vewd.core.service/.BrowserServiceImpl`, the CPU load climbs past 30, and poster pictures stop loading on the home.

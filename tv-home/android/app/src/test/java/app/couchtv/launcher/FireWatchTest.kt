@@ -10,6 +10,27 @@ class FireWatchTest {
     private fun again(stockInFront: Boolean, stockAt: Long, ownAt: Long, otherAt: Long) =
         FireWatch.shouldRecheckBringBack(stockInFront, stockAt, ownAt, otherAt)
 
+    // Key filtering (Raihan, Sony, 16 Dec 2026): Sony filters only at home; the other Home key TVs always; the rest never.
+    @Test fun sonyFiltersKeysOnlyAtHome() {
+        assertTrue(FireWatch.keyFilterWanted(catchesHome = true, onlyAtHome = true, ownOrStockHomeInFront = true))
+        assertFalse(FireWatch.keyFilterWanted(catchesHome = true, onlyAtHome = true, ownOrStockHomeInFront = false))
+    }
+
+    @Test fun otherHomeKeyTvsAlwaysFilterKeys() {
+        assertTrue(FireWatch.keyFilterWanted(catchesHome = true, onlyAtHome = false, ownOrStockHomeInFront = false))
+        assertTrue(FireWatch.keyFilterWanted(catchesHome = true, onlyAtHome = false, ownOrStockHomeInFront = true))
+    }
+
+    @Test fun tvsThatDoNotCatchHomeNeverFilterKeys() {
+        assertFalse(FireWatch.keyFilterWanted(catchesHome = false, onlyAtHome = false, ownOrStockHomeInFront = true))
+        assertFalse(FireWatch.keyFilterWanted(catchesHome = false, onlyAtHome = true, ownOrStockHomeInFront = true))
+    }
+
+    @Test fun volumeKeysAreKnown() {
+        assertTrue(FireWatch.isVolumeKey(24)); assertTrue(FireWatch.isVolumeKey(25)); assertTrue(FireWatch.isVolumeKey(164))
+        assertFalse(FireWatch.isVolumeKey(3))   // Home
+    }
+
     @Test fun homeStillTheLatestWindowBringsCouchTvBack() {
         assertTrue(again(true, 1000, 0, 0))
     }

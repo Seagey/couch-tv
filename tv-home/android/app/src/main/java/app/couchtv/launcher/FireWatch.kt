@@ -58,8 +58,33 @@ class FireWatch : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    /** Whether key filtering is switched on for this service now ([setKeyFilter]); and what the window in front last asked for. */
+    @Volatile var keyFilterOn = false
+        private set
+    @Volatile var keyFilterAsked = false
+        private set
+
+    /**
+     * Switches key filtering on or off, only when that changes (each change makes Android rebuild its input filter).
+     * The service info is null before Android has bound the service: then nothing changes and the next call tries again.
+     */
+    private fun setKeyFilter(want: Boolean) {
+        keyFilterAsked = want
+        if (want == keyFilterOn) return
+        runCatching {
+            val info = serviceInfo ?: return
+            info.flags = if (want) info.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+                else info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
+            serviceInfo = info
+            keyFilterOn = want
+            Log.i("couchtv.firewatch", "key filtering ${if (want) "on" else "off"}")
+        }
+    }
+
     /** Xiaomi TVs (issue #54) and KTC/JVC TVs (a double press of Home left the Google home up): every other TV's Home key is left exactly as before. */
-    override fun onKeyEvent(event: KeyEvent): Boolean {
+    public override fun onKeyEvent(event: KeyEvent): Boolean {   // public for the unit tests (FireWatchKeysTest)
+        // Volume keys are never ours. On a TV they do not even get here (see [keyFilterWanted]); this keeps it so on any other build.
+        if (isVolumeKey(event.keyCode)) return false
         if (!catchesHomeKey()) return false
         val homeKey = event.keyCode == KeyEvent.KEYCODE_HOME ||
             (event.keyCode == KeyEvent.KEYCODE_BUTTON_5 && event.scanCode == XIAOMI_MI_SCAN)
@@ -72,10 +97,10 @@ class FireWatch : AccessibilityService() {
     override fun onServiceConnected() {
         connected = true
         runCatching { clearDeclined(applicationContext) }   // bound again: the person switched it on (we never switch it on against a no)
-        // Key filtering is switched on at run time and only on Xiaomi and KTC/JVC, so no other TV sees key presses here.
-        if (catchesHomeKey()) runCatching {
-            serviceInfo = serviceInfo.also { it.flags = it.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS }
-        }
+        // Key filtering is switched on at run time and only on the TVs in [catchesHomeKey], so no other TV sees key presses here.
+        // On Sony it then follows the window in front (see [keyFilterWanted]); at bind it starts on, as before, since a
+        // Home press with the TV's own home already in front sends no window event and only the key catch sees it.
+        if (catchesHomeKey()) setKeyFilter(keyFilterWanted(true, filtersOnlyAtHome(), true))
         homeClasses = homeActivitiesOf(this)
         Log.i("couchtv.firewatch", "the Home button watch is connected")
         // The TV's own home can come up before this service is bound, and then its window event is
@@ -132,6 +157,12 @@ class FireWatch : AccessibilityService() {
         // comes forward, after the launch has settled, Fibe is only ever replaced again by a new open.
         if (pkg != BELL_FIBE_HOME && pkg != null && fibeOpenedOnPurpose && !fibeInGrace()) fibeOpenedOnPurpose = false
         val cls = e.className?.toString()
+        // Sony: the Home key is caught only while couch-tv or the TV's own home is in front, so a held volume key works in apps.
+        // Set before the bring back below, so a quick second Home press is caught. couch-tv still resumed counts as home: a
+        // panel or the volume bar over it does not pause it, an app opening does (Android pauses couch-tv before the app's
+        // window comes forward, and both run on this process's main thread).
+        if (pkg != null && filtersOnlyAtHome())
+            setKeyFilter(keyFilterWanted(catchesHomeKey(), true, pkg == packageName || isStockHome(pkg, cls) || MainActivity.isInFront()))
         WakeReturn.seen(this, pkg)
         wakeMask?.windowChanged(pkg, cls)
         stockInFront = isStockHome(pkg, cls) &&
@@ -366,6 +397,26 @@ class FireWatch : AccessibilityService() {
         /** NVIDIA Shield (Android TV 11): the system starts tvlauncher by name on Home, so the stock home flashed up for about a second before the watch brought couch-tv back. */
         private fun isNvidia() = Build.MANUFACTURER.equals("NVIDIA", ignoreCase = true)
         private fun catchesHomeKey() = isXiaomi() || isKtc() || isSony() || isNokiaMy() || isSkyworth() || isHisense() || isPanasonic() || isNvidia()
+        /** The TVs whose key filtering follows the window in front (see [keyFilterWanted]): Sony only. */
+        private fun filtersOnlyAtHome() = isSony()
+
+        /**
+         * Should key filtering be on? While any accessibility service filters keys, a TV moves the volume one step for a
+         * held volume key (Raihan, Sony BRAVIA, 16 Dec 2026). Android's key filter (KeyboardInterceptor) hands Volume up and
+         * down to the TV's policy, which on a TV sends them to the audio straight away and drops them there, so they never
+         * reach [onKeyEvent], and the press never reaches the input dispatcher, which is what repeats a held key. Returning
+         * false for volume cannot help: only having the filter off does.
+         *
+         * So on Sony ([onlyAtHome]) the Home key is caught only while couch-tv or the TV's own home is in front, which is where
+         * the quick double press of #258 starts. In any other app the filter is off, a held volume key works, and a Home press
+         * goes the window way as on every other Google TV (a single press that way worked on the Sony of #258); once the TV's
+         * own home comes forward the filter is on again for the next press. Every other TV in [catchesHomeKey] keeps it on.
+         */
+        fun keyFilterWanted(catchesHome: Boolean, onlyAtHome: Boolean, ownOrStockHomeInFront: Boolean): Boolean =
+            catchesHome && (!onlyAtHome || ownOrStockHomeInFront)
+
+        fun isVolumeKey(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
         const val GOOGLE_TV_HOME = "com.google.android.apps.tv.launcherx"
         const val ANDROID_TV_HOME = "com.google.android.tvlauncher"
         /** Google's older Leanback launcher (Android TV 7 and 8, e.g. a Sony Bravia on Android 7.0). */
