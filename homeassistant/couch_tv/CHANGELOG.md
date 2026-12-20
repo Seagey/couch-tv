@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.39
+
+- The bridge lists every Home Assistant entity (no 400 cut), and the smart home page searches all of them by name or
+  entity id. Roku logo and weather unit fixes, and the TV home's server carries the new optional looks.
+
 ## 0.13.38
 
 - Keep watching reads Jellyfin and RTP Play. The TV home's server carries the simpler Couch TV Studio designs

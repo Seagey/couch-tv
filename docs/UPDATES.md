@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.38**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.39**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 21 December 2026: release 0.13.39, every Home Assistant device, held volume on Sony, a steadier wake up and many fixes from the community
+
+Every Home Assistant device now shows in the smart home list, with search by name or entity id, and a Sensor widget shows only its own sensor. On a Sony Bravia holding volume works with the Home button watch on. The home and the on-TV app redraw after a deep standby, so a box no longer stays black until Back is pressed. It also carries everything below marked "in the next release": Fire TV fixes and opt in update pausing, Keep watching picks and new episode badges, Roku and LG fixes, optional glass and Mac looks, easier reading settings and many community fixes. [Release notes](../RELEASE-NOTES-0.13.39.md).
 
 ### 21 December 2026: Sony Bravia, holding volume works with the Home button watch on (on main, in the next release)
 
