@@ -3837,6 +3837,14 @@
     nBtn.classList.toggle("focus", zone === "ambient" && ambI === 2);
   }
 
+  function waveformSeen() {
+    if (typeof CouchDesign !== "undefined" && CouchDesign.on()) {
+      var u = CouchDesign.unit && CouchDesign.unit();
+      if (u && u.background) return false;
+    }
+    return !document.documentElement.classList.contains("cd-on");
+  }
+
   function renderAmbientMusic() {
     var wasActive = document.documentElement.classList.contains("ambient-active");
     var on = npVisible() && AMBIENT_MUSIC && ambientOpen;
@@ -4034,8 +4042,8 @@
     var playing = !!(on && music && music.state === "playing");
     var isMiniOn = !!(NIGHT && on && SPOTIFY.card_style === "mini");
     var isMiniSquare = isMiniOn && (SPOTIFY.mini_art || "wide") === "square";
-    var showWave = !!(on && playing && SPOTIFY.waveform !== false && !document.documentElement.classList.contains("cd-on"));
-    document.documentElement.classList.toggle("waveform-on", showWave);
+    var showWave = !!(on && playing && SPOTIFY.waveform !== false);
+    document.documentElement.classList.toggle("waveform-on", showWave && waveformSeen());
     document.documentElement.classList.toggle("np-mini-mode", isMiniOn);
     document.documentElement.classList.toggle("np-mini-square", isMiniSquare);
     if (!on) {
