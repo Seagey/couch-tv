@@ -765,8 +765,12 @@ function logoFor(a as Object) as String
         file = "pkg:/images/logos/" + a.package + ".png"
         if m.logoSet <> invalid and m.logoSet.count() > 0
             if m.logoSet.DoesExist(a.package) then return file
-        else if CreateObject("roFileSystem").exists(file)
-            return file
+        else
+            if m.logoCache = invalid then m.logoCache = {}
+            if not m.logoCache.DoesExist(a.package)
+                m.logoCache[a.package] = CreateObject("roFileSystem").exists(file)
+            end if
+            if m.logoCache[a.package] then return file
         end if
     end if
     if a.icon <> invalid and a.icon <> ""
