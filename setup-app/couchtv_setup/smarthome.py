@@ -45,6 +45,9 @@ ALWAYS_OUT = re.compile(r"(lock|alarm_control_panel)\.[a-z0-9_]+")
 HOUSE_OPENERS = {"garage", "gate", "door"}
 OPENING_SENSORS = {"door", "garage_door", "lock", "opening", "window"}
 PICKABLE = re.compile(r"(climate|scene|script|light|switch|fan|cover|camera|sensor|media_player|event|binary_sensor|input_boolean)\.[a-z0-9_]{1,64}")
+# every entity a home has, so a search finds all of them (400 cut a big home off part way through its sensors and
+# left out every switch, 12 Dec 2026; the same in HomeAssistant.kt and bridge/smarthome.py)
+MOST_LISTED = 5000
 ENTITY = re.compile(r"[a-z_]{1,32}\.[a-z0-9_]{1,64}")
 TOKEN = re.compile(r"[A-Za-z0-9._-]{20,1024}")
 HUE_USER = re.compile(r"[A-Za-z0-9_-]{20,64}")
@@ -124,7 +127,7 @@ def pickable(states):
             o["unit"] = u
         out.append(o)
     out.sort(key=lambda o: (o["domain"], o["name"].lower()))
-    return out[:400]
+    return out[:MOST_LISTED]
 
 
 def room_allows(room, entity):

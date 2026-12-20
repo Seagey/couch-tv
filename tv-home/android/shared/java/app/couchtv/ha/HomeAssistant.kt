@@ -539,7 +539,10 @@ object HomeAssistant {
     // nothing that opens the house: a cover, switch, script or scene named for a garage, gate, door,
     // lock or alarm is never listed, kept or switched (HaReadings.OPENS_HOUSE, the one test)
     private val OPENS_HOUSE = HaReadings.OPENS_HOUSE
-    private const val MOST_LISTED = 400
+    // every entity a home has, so a search finds all of them: 400 cut a big home off part way through
+    // its sensors (sorted by kind, then name) and left out every switch (a Philips TV, 12 Dec 2026).
+    // The page shows a few of each kind and finds the rest by search (ha-phone.html, app.js).
+    internal const val MOST_LISTED = 5000
 
     /** Home Assistant's /api/states, cut to what couch-tv can show: entity, name, and for a sensor its unit. */
     internal fun pickable(states: JSONArray): JSONArray {

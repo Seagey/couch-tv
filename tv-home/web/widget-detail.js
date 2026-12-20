@@ -808,6 +808,8 @@
     var H = kit().ha, ha = H.haOf(env), demo = !!env.demo, names = (ha.info || {}).sensors || [];
     var first = H.sensorPick(env, o);
     if (!first) return B.setup(o, env);
+    // the sensor this widget names is not picked on this TV: say so, never another sensor in its place
+    if (first.missing) { S.body.appendChild(head("temperature", first.name, H.SENSOR_MISSING, "#5e5ce6")); return; }
     var sel = first.entity, hist = {}, sensors = ha.sensors;
     if (first.hist) hist[sel] = first.hist;
     S.body.appendChild(head(H.SENSOR_ICON[first.s && first.s.cls] || "temperature", first.name, "", "#5e5ce6"));
