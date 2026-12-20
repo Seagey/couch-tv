@@ -26,6 +26,7 @@ sub init()
     m.clock24 = false
     m.keepOn = true
     m.fahrenheit = false
+    m.wxUnitBySettings = false
     m.people = []
     m.who = ""
     m.weather = invalid
@@ -268,6 +269,11 @@ sub onFetched(event as Object)
             if j.home.keep_watching = false then setKeepOn(false)
             if j.home.clock = "24h" then m.clock24 = true
             if j.home.clock = "12h" then m.clock24 = false
+            if not m.wxUnitBySettings
+                if j.home.wx_unit = "f" then m.fahrenheit = true
+                if j.home.wx_unit = "c" then m.fahrenheit = false
+                if j.home.wx_unit = "f" or j.home.wx_unit = "c" then drawDate()
+            end if
             if j.home.scene_seconds <> invalid then setTurn(j.home.scene_seconds)
             if j.home.scenes <> invalid then setSceneOrder(j.home.scenes, [])
         end if
@@ -346,6 +352,7 @@ sub applySettings(s as Object)
     if s.clock = "24h" or s.clock = "12h" then m.clockBySettings = true
     if s.clock = "24h" then m.clock24 = true
     if s.clock = "12h" then m.clock24 = false
+    if s.wx_unit = "f" or s.wx_unit = "c" then m.wxUnitBySettings = true
     if s.wx_unit = "f" then m.fahrenheit = true
     if s.wx_unit = "c" then m.fahrenheit = false
     if s.scene_seconds <> invalid then setTurn(s.scene_seconds)
