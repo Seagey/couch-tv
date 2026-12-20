@@ -172,6 +172,23 @@ class HomeAssistantTest {
         assertEquals("Bedroom", p.getJSONObject(0).getString("name"))   // no friendly name: from the id
     }
 
+    // a big home (a Philips TV, 12 Dec 2026): sorted by kind then name and cut at 400, the list stopped part way
+    // through the sensors and left out every switch, so the room temperatures and the plugs could not be ticked
+    @Test fun pickableListsEveryEntityOfABigHome() {
+        val all = JSONArray()
+        for (i in 0 until 1100) all.put(JSONObject().put("entity_id", "sensor.livebox_stat_%04d".format(i)).put("attributes", JSONObject().put("friendly_name", "Livebox stat %04d".format(i)).put("unit_of_measurement", "B")))
+        all.put(JSONObject().put("entity_id", "sensor.salon_temperature_salon_temperature").put("attributes", JSONObject().put("friendly_name", "Salon Temperature").put("unit_of_measurement", "°C")))
+        all.put(JSONObject().put("entity_id", "sensor.salon_humidite_salon_humidite").put("attributes", JSONObject().put("friendly_name", "Salon Humidité").put("unit_of_measurement", "%")))
+        all.put(JSONObject().put("entity_id", "switch.prise_1_prise").put("attributes", JSONObject().put("friendly_name", "Prise 1")))
+        val p = HomeAssistant.pickable(all)
+        val byId = (0 until p.length()).associate { p.getJSONObject(it).getString("entity") to p.getJSONObject(it) }
+        assertEquals(1103, p.length())
+        assertEquals("°C", byId["sensor.salon_temperature_salon_temperature"]?.getString("unit"))
+        assertEquals("%", byId["sensor.salon_humidite_salon_humidite"]?.getString("unit"))
+        assertTrue(byId.containsKey("switch.prise_1_prise"))
+        assertTrue(HomeAssistant.MOST_LISTED >= 5000)
+    }
+
     @Test fun checkSaysWhatIsWrongInPlainWords() {
         assertEquals("address", HomeAssistant.check("ftp://ha.example", "abcdefghijklmnopqrstuvwxyz0123").getString("error"))
         assertEquals("address", HomeAssistant.check("http://user:pw@192.0.2.5:8123", "abcdefghijklmnopqrstuvwxyz0123").getString("error"))

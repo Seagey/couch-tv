@@ -51,5 +51,18 @@
     cur.push(id);
     return true;
   }
-  root.HaPicks = { GROUPS: GROUPS, have: have, fromStatus: fromStatus, section: section, toggle: toggle };
+  // What one group's list shows. The TV hands over every entity Home Assistant has (HomeAssistant.kt
+  // MOST_LISTED), so a big home can have thousands: the search looks through all of them (name and
+  // entity id, so sensor.salon_temperature finds it), the ticked ones always show, and the rest stop
+  // at SHOWN with how many more a search would find. Rows keep the list's own order. { rows, more }
+  var SHOWN = 60;
+  function shown(have, cur, q) {
+    q = String(q || "").trim().toLowerCase();
+    cur = cur || [];
+    var hit = (have || []).filter(function (e) { return e && (!q || (String(e.name || "") + " " + e.entity).toLowerCase().indexOf(q) >= 0); });
+    var room = Math.max(0, SHOWN - hit.filter(function (e) { return cur.indexOf(e.entity) >= 0; }).length);
+    var rows = hit.filter(function (e) { return cur.indexOf(e.entity) >= 0 || room-- > 0; });
+    return { rows: rows, more: hit.length - rows.length };
+  }
+  root.HaPicks = { GROUPS: GROUPS, SHOWN: SHOWN, have: have, shown: shown, fromStatus: fromStatus, section: section, toggle: toggle };
 })(typeof window !== "undefined" ? window : this);

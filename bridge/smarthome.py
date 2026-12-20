@@ -44,6 +44,9 @@ SENSOR = re.compile(r"sensor\.[a-z0-9_]{1,64}")
 SPEAKER = re.compile(r"media_player\.[a-z0-9_]{1,64}")
 TOKEN = re.compile(r"[A-Za-z0-9._-]{20,1024}")
 PICKABLE = re.compile(r"(climate|scene|script|light|switch|fan|cover|camera|sensor|media_player|event|binary_sensor|input_boolean)\.[a-z0-9_]{1,64}")
+# every entity a home has, so a search finds all of them (400 cut a big home off part way through its sensors and
+# left out every switch, 12 Dec 2026; the same in HomeAssistant.kt and setup-app smarthome.py)
+MOST_LISTED = 5000
 # nothing that opens the house: a cover, switch, script or scene named for a garage, gate, door, lock or
 # alarm (or disarm) is never listed, kept, switched or run. Joined words count (frontgate, backdoor,
 # garagedoor, doorlock, smartlock, unlock, garage2), harmless ones do not: outdoor, indoor, gateway,
@@ -460,7 +463,7 @@ def pickable(states):
             o["cls"] = c
         out.append(o)
     out.sort(key=lambda o: (o["entity"].split(".")[0], o["name"].lower()))
-    return out[:400]
+    return out[:MOST_LISTED]
 
 
 # ---------------------------------------------------------------- talking to Home Assistant

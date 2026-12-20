@@ -177,11 +177,11 @@
     box.innerHTML = "";
     var any = false;
     HaPicks.GROUPS.forEach(function (g) {
-      var have = HaPicks.have(list, g).filter(function (e) { return !q || (e.name + " " + e.entity).toLowerCase().indexOf(q) >= 0; });
+      // every entity Home Assistant has is here; a big home shows the ticked ones and the first few, and the search finds the rest
+      var cur = picks[g[0]] || [], sh = HaPicks.shown(HaPicks.have(list, g), cur, q), have = sh.rows;
       if (!have.length) return;
       any = true;
       var card = el("div", { "class": "card" });
-      var cur = picks[g[0]] || [];
       var h = el("h2", {}, g[1] + " "); h.appendChild(el("span", { "class": "count" }, g[3] === 1 ? "pick one" : cur.length + " of up to " + g[3]));
       card.appendChild(h);
       have.forEach(function (e) {
@@ -196,6 +196,7 @@
         var s = el("span", {}, e.name); s.appendChild(el("small", {}, e.entity + (e.unit ? ", " + e.unit : "")));
         row.appendChild(box2); row.appendChild(s); card.appendChild(row);
       });
+      if (sh.more) card.appendChild(el("p", { "class": "dim more" }, sh.more + (q ? " more match. Type more of the name or the entity id." : " more. Search for a name or an entity id to find them.")));
       box.appendChild(card);
     });
     if (!any) box.appendChild(el("p", { "class": "dim" }, q ? "Nothing matches that." : "Home Assistant has nothing the TV can show yet."));

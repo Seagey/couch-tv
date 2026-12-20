@@ -12010,13 +12010,19 @@
     SET.keyFocus = null; SET.ri = 0;
   }
   function openSmartGroup(g, have) {
-    var up = SET.sub;
+    var up = SET.sub, query = "";
     SET.sub = { up: up, back: "sh-g:" + g[0], crumb: "Smart home", title: function () { return g[1]; }, rows: function () {
       var cur = SH.picks[g[0]] = SH.picks[g[0]] || [];
       var rows = [info("sh-g-most", "", "", g[3] === 1 ? "Pick one." : "Pick up to " + g[3] + ". They show in this order.")];
       // nothing that opens the house is offered (bridge/smarthome.py and HomeAssistant.kt pickable): say so
       if (g[0] === "controls" || g[0] === "scenes") rows.push(info("sh-g-house", "", "", "Locks, alarms, garage doors and gates are left out. So is anything Home Assistant names for a garage, gate, door, lock or alarm."));
-      have.forEach(function (e) {
+      // a big home: every entity is listed, so the ticked ones and the first few show and a search finds the rest (ha-picks.js shown)
+      var sh = HP().shown ? HP().shown(have, cur, query) : { rows: have, more: 0 };
+      if (query || sh.more) rows.push({ kind: "input", key: "sh-g-find", label: "Search", value: query, sub: query ? "Showing what matches. Clear it to see the rest." : "A name or an entity id, like sensor.living_room_temperature", act: function () {
+        ahType("Search " + g[1].toLowerCase(), query, function (v) { query = String(v || "").trim(); });
+      } });
+      if (sh.more) rows.push(info("sh-g-more", "", "", sh.more + (query ? " more match. Type more of the name or the entity id." : " more. Search for a name or an entity id to find them.")));
+      sh.rows.forEach(function (e) {
         rows.push({ kind: "check", key: "sh-e:" + e.entity, label: e.name, sub: e.unit || "", checked: cur.indexOf(e.entity) >= 0, act: function () {
           var i = cur.indexOf(e.entity);
           if (i >= 0) cur.splice(i, 1);

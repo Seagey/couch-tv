@@ -2423,13 +2423,25 @@
     var pp = dataOf(env).previewPicks, l = pp && o && o.id !== undefined ? pp[String(o.id).replace("/", "_")] : null;
     return Array.isArray(l) ? l.filter(function (e) { return typeof e === "string" && e.split(".")[0] === domain; }) : [];
   }
+  // the editor's sample reading for a picked sensor, by the words in its id (the account keeps ids only): a humidity
+  // sensor in %, power in W, energy in kWh, a battery in %, else a temperature in °C. On the TV the unit is always
+  // the entity's own (unit_of_measurement, HaReadings.sensor); a humidity sample with a degree sign was wrong (12 Dec 2026).
+  var SAMPLE_SENSORS = [[/humid|hygro|feucht|humed|umidit|vocht|wilgot|vlhk/, [55, "%", "humidity"]],
+    [/batter|bateri|akku|accu/, [86, "%", "battery"]],
+    [/energ|kwh|consum|verbrauch|consommation|yield|production|_today|daily/, [12.6, "kWh", "energy"]],
+    [/power|puissance|leistung|potenc|vermogen|moc|watt|_w$|pv/, [1250, "W", "power"]]];
+  function sampleSensor(e) {
+    var id = String(e || "").toLowerCase();
+    for (var i = 0; i < SAMPLE_SENSORS.length; i++) if (SAMPLE_SENSORS[i][0].test(id)) return SAMPLE_SENSORS[i][1];
+    return [23.4, "°C", "temperature"];
+  }
   function previewHa(env, o) {
     var d = DEMO_HA, any = false, out = assign2(d, {}), info = assign2(d.info, {});
     var ctl = [], doms = { light: 1, "switch": 1, fan: 1, cover: 1 };
     ["light", "switch", "fan", "cover"].forEach(function (dm) { pickedEntities(env, o, dm).forEach(function (e) { var i = ctl.length, on = i % 2 === 0; ctl.push({ entity: e, name: entityName(e), ok: true, kind: dm, on: on, level: dm === "light" && on ? 80 : undefined, state: dm === "cover" ? (on ? "open" : "closed") : undefined }); }); });
     if (ctl.length) { out.controls = ctl; any = true; }
     var sn = pickedEntities(env, o, "sensor");
-    if (sn.length) { out.sensors = sn.map(function (e) { return { entity: e, name: entityName(e), ok: true, value: "23.4", num: 23.4, unit: "°C", cls: "temperature" }; }); info.sensors = sn.map(function (e) { return { entity: e, name: entityName(e) }; }); out.hist = {}; sn.forEach(function (e) { out.hist[e] = d.hist["sensor.bedroom"]; }); any = true; }
+    if (sn.length) { out.sensors = sn.map(function (e) { var x = sampleSensor(e); return { entity: e, name: entityName(e), ok: true, value: String(x[0]), num: x[0], unit: x[1], cls: x[2] }; }); info.sensors = sn.map(function (e) { return { entity: e, name: entityName(e) }; }); out.hist = {}; sn.forEach(function (e) { out.hist[e] = d.hist["sensor.bedroom"]; }); any = true; }
     var cm = pickedEntities(env, o, "camera");
     if (cm.length) { info.cameras = cm.map(function (e) { return { entity: e, name: entityName(e) }; }); any = true; }
     var sp = pickedEntities(env, o, "media_player");
@@ -2446,6 +2458,8 @@
     return (sh && sh.live && sh.live()) || {};
   }
   var NOT_ANSWERING = "Home Assistant is not answering";
+  // the sensor a widget names is not ticked in Smart home on this TV (Settings, More, Designs, Smart home)
+  var SENSOR_MISSING = "This sensor is not picked in Smart home on this TV";
 
   // Control Centre: lights, switches, fans and blinds
   function ctlIcon(c) { return c.kind === "cover" ? "blinds" : c.kind === "fan" ? "fan" : c.kind === "switch" ? "outlet" : c.on ? "light" : "light-off"; }
@@ -2642,7 +2656,15 @@
   }
   function sensorPick(env, o) {
     var ha = haOf(env, o), names = (ha.info && ha.info.sensors) || [], want = setting(o, env, "reading");
-    var n = names.filter(function (s) { return s.entity === want; })[0] || names[0];
+    var n = names.filter(function (s) { return s.entity === want; })[0];
+    // a widget that names its sensor shows that one or says it is not set up here: never another sensor under
+    // its place (several room temperature widgets all showed one solar reading, a Philips TV, 12 Dec 2026).
+    // Only a widget that names none shows the first one picked. The designer's sample still fills in.
+    if (!n && want && !env.demo && names.length) {
+      var typed = tvSet(o, env, "label"), own = ((o && o.__design) || op(o || {})).label;
+      return { entity: String(want), name: String(typed || own || entityName(want)), missing: true, read: true };
+    }
+    n = n || names[0];
     if (!n) return null;
     var s = (ha.sensors || []).filter(function (x) { return x.entity === n.entity; })[0];
     return { entity: n.entity, name: devName(o, env, n.entity === want ? "reading" : null, (s && s.name) || n.name, "Sensor"), s: s, read: !!ha.sensors, hist: (ha.hist || {})[n.entity] };
@@ -2656,6 +2678,7 @@
   R.sensor = function (root, o, b, env) {
     var p = sensorPick(env, o), al = alignOf(o), W = b.w - ed(b), H = b.h - ed(b);
     if (!p) return soonFit(root, b, "temperature", "sensor");
+    if (p.missing) return haWait(root, b, o, "temperature", p.name, SENSOR_MISSING);
     var iconName = SENSOR_ICON[p.s && p.s.cls] || "temperature";
     if (!p.read) return haWait(root, b, o, iconName, p.name, "Checking Home Assistant");
     if (!p.s || p.s.ok === false) return haWait(root, b, o, iconName, p.name, NOT_ANSWERING);
@@ -4172,7 +4195,7 @@
       athome: athome, listOf: listOf, wifiOf: wifiOf, guideOf: guideOf, guidePart: guidePart, agendaEvents: agendaEvents, memoryList: memoryList, memoryWeek: memoryWeek, mixed: mixed, guideIcon: guideIcon, qrNode: qrNode, demoEvents: demoEvents, evDay: evDay, hhmm: hhmm, EV_COL: EV_COL, yearsAgo: yearsAgo }
   };
   // the smart home and music widgets' readers, for their detail layers (widget-detail.js)
-  window.CouchWidgets.kit.ha = { haOf: haOf, controlsOf: controlsOf, ctlIcon: ctlIcon, ctlWord: ctlWord, speakersOf: speakersOf, airplayOf: airplayOf, apSpeakers: apSpeakers, pickedOf: pickedOf, houseSafe: houseSafe, opensHouse: opensHouse, spkWord: spkWord, spkSong: spkSong, sensorPick: sensorPick, sensorText: sensorText, poolOf: poolOf, poolRoles: poolRoles, C10_MODE: C10_MODE, spark: spark, hourBars: hourBars, kwh: kwh, ringWords: ringWords, coverOk: coverOk, stillWidth: stillWidth, SENSOR_ICON: SENSOR_ICON };
+  window.CouchWidgets.kit.ha = { haOf: haOf, controlsOf: controlsOf, ctlIcon: ctlIcon, ctlWord: ctlWord, speakersOf: speakersOf, airplayOf: airplayOf, apSpeakers: apSpeakers, pickedOf: pickedOf, houseSafe: houseSafe, opensHouse: opensHouse, spkWord: spkWord, spkSong: spkSong, sensorPick: sensorPick, sensorText: sensorText, SENSOR_MISSING: SENSOR_MISSING, sampleSensor: sampleSensor, poolOf: poolOf, poolRoles: poolRoles, C10_MODE: C10_MODE, spark: spark, hourBars: hourBars, kwh: kwh, ringWords: ringWords, coverOk: coverOk, stillWidth: stillWidth, SENSOR_ICON: SENSOR_ICON };
   // what the web widgets' detail layers share with them (widget-detail.js)
   window.CouchWidgets.webKit = { webOf: webOf, agoOf: agoOf, DEMO_NEWS: DEMO_NEWS, demoScores: demoScores, gameStatus: gameStatus, shortScore: shortScore, demoQuote: demoQuote, upDown: upDown, commuteOf: commuteOf, picksOf: picksOf, picksFor: picksFor };
 })();
