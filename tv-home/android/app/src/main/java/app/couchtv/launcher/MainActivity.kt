@@ -1418,12 +1418,22 @@ class MainActivity : Activity() {
 
         /**
          * Switch the TV to one input: Android's passthrough channel for it, which the TV's own input
-         * app plays. If nothing on this TV takes that, its input list screen instead (false: neither).
+         * app plays. On Fire TV, try scoping the passthrough intent to the input's own package first
+         * so Amazon's Live TV app does not swallow it (#265). If nothing on this TV takes that, its
+         * input list screen instead (false: neither).
          */
         @JavascriptInterface
         fun openInput(id: String): Boolean {
             if (id.isBlank()) return false
-            val view = Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id))
+            val uri = TvContract.buildChannelUriForPassthroughInput(id)
+            if (FireWatch.connected && id.contains('/')) {
+                val inputPkg = id.substringBefore('/')
+                if (inputPkg.isNotBlank()) {
+                    val direct = Intent(Intent.ACTION_VIEW, uri).setPackage(inputPkg)
+                    if (packageManager.resolveActivity(direct, 0) != null && start(direct)) return true
+                }
+            }
+            val view = Intent(Intent.ACTION_VIEW, uri)
             if (packageManager.resolveActivity(view, 0) != null) return start(view)
             return inputsIntent()?.let { start(it) } ?: false
         }
