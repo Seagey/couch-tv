@@ -196,6 +196,7 @@ Reported by users. Each line is what someone said worked on their own device.
   (Fire OS 7 and 8 only: on Fire OS 6, confirmed on an AFTMM with Android 7.1.2, the accessibility
   watcher did not hold), and the on-TV app (option C, `couch-tv-ontv-watch.apk`) does it on Fire OS
   6, 7 and 8 once three one-off ADB grants are given (`on-tv/README.md`, "Fire TV (Fire OS)").
+  Fire OS 5 (Android 5.1, the Fire TV 2nd gen AFTT) is not supported: both apps need Android 6.0 (API 23) or newer.
   Fire OS 6 is Android 7.1 (Fire TV Stick 4K 1st gen, AFTMM); both apps run on it from the
   release after 0.3, and option C's Home watch is confirmed on a real AFTMM with Android 7.1.2. ADB from a computer works. Fire OS
   Current Fire OS (6.7.1.1, 7.6.6.9, 8.1.0.3 and newer) blocks an app on the TV from using the TV's own ADB, so on an up to

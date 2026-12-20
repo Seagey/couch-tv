@@ -87,6 +87,7 @@ on by itself on Fire OS 7 and 8; on Fire OS 6 (confirmed on an AFTMM with Androi
 accessibility watcher did not hold, so option C (`couch-tv-ontv-watch.apk`) is the one that brings
 Home back. Option C needs three one-off ADB grants: [on-tv/README.md](../on-tv/README.md#fire-tv-fire-os).
 Fire OS 6 sticks (Android 7.1) need a release newer than 0.3.
+Fire OS 5 (Android 5.1, for example the Fire TV 2nd gen, AFTT) is not supported: the apps need Android 6.0 (API 23) or newer and will not install. check-tv.py says so when the API level is below 23.
 
 Fire OS 5 (for example the Fire TV 2nd gen, AFTT, Android 5.1.1) is not supported. Both apps need Android 6.0 (API 23) or newer, so the install is refused. `scripts/check-tv.py --adb` now says so.
 

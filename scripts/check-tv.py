@@ -375,6 +375,9 @@ def main():
             verdict["why"] += FIRE_ADB_WARNING[blocks]
             if blocks:
                 verdict["C"] = "yes, with option B (a computer left on at home) for the phone remote to press keys and type"
+        if sdk is not None and sdk < 23:
+            verdict["A"] = verdict["B"] = verdict["C"] = "no"
+            verdict["why"] += f" Not supported: this TV runs Android API {sdk} and the Couch TV apps need Android 6.0 (API 23) or newer, so they will not install."
         if not adb_open:
             verdict["why"] += " ADB on a fixed port is off for now: every option needs Developer options and debugging switched on (docs/SETUP.md step 1)."
     print(f"A. TV home only:            {verdict['A']}")
