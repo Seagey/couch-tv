@@ -24,7 +24,7 @@ _smart_idle_told = set()   # (field, value) clamps already logged
 def _load_dotenv():
     """Read KEY=value lines from .env in the repo root into the environment (never overrides)."""
     try:
-        with open(os.path.join(ROOT, ".env")) as f:
+        with open(os.path.join(ROOT, ".env"), encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if line and not line.startswith("#") and "=" in line:
@@ -45,7 +45,7 @@ DATA = os.environ.get("COUCH_DATA") or os.path.join(HERE, "data")
 def _load():
     for path in (CONFIG_FILE, EXAMPLE_FILE):
         try:
-            with open(path) as f:
+            with open(path, encoding="utf-8") as f:
                 return json.load(f), path
         except FileNotFoundError:
             continue
@@ -158,7 +158,7 @@ def clean_people(items):
 
 def _saved_people():
     try:
-        with open(PEOPLE_FILE) as f:
+        with open(PEOPLE_FILE, encoding="utf-8") as f:
             data = json.load(f)
         return clean_people(data.get("people") if isinstance(data, dict) else data)
     except (FileNotFoundError, json.JSONDecodeError, AttributeError):
@@ -182,7 +182,7 @@ def set_people(items):
     cleaned = clean_people(items)
     os.makedirs(DATA, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=DATA, suffix=".tmp")
-    with os.fdopen(fd, "w") as f:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump({"people": cleaned}, f, indent=1)
     os.replace(tmp, PEOPLE_FILE)
     PEOPLE[:] = cleaned
@@ -784,7 +784,7 @@ def _tv_designs(v):
     for tid, d in (v.items() if isinstance(v, dict) else []):
         if isinstance(d, str):
             try:
-                with open(os.path.expanduser(d)) as f:
+                with open(os.path.expanduser(d), encoding="utf-8") as f:
                     d = json.load(f)
                 d = d.get("design") if isinstance(d.get("design"), dict) else d
             except (OSError, ValueError, AttributeError):
@@ -999,7 +999,7 @@ def save_tvs():
     """Write the TV list back (used by pair_tv.py after pairing). Writes config.json."""
     data = dict(CONFIG)
     data["tvs"] = TVS
-    with open(CONFIG_FILE, "w") as f:
+    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
 
