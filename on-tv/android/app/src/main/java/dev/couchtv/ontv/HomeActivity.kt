@@ -203,6 +203,11 @@ class HomeActivity : Activity() {
             }
             return true
         }
+        // The remote's power key sleeps the TV, through the same ADB link the other keys use
+        if (e.keyCode == KeyEvent.KEYCODE_POWER) {
+            if (e.action == KeyEvent.ACTION_UP) Thread { runCatching { Adb.quick("input keyevent KEYCODE_SLEEP") } }.start()
+            return true
+        }
         return super.dispatchKeyEvent(e)
     }
     private var menuHeld = false
