@@ -233,6 +233,40 @@ function updater(version, mem, xhr) {
   assert.strictEqual(b.TVOS.iconUrl("WSRedi0001.WorkspaceRedi"), "logos/Workspace.png", "an own logo, by the TV's app name, before the look-up");
 }
 
+// ---- tizen.js: a store app couch-tv knows by name only gets its bundled logo (an Instagram report from a
+// Samsung: "apps show as text not icons"), and the home knows it is on a Samsung ----
+{
+  const apps = [
+    { id: "Xq3TnB0aQe.ABCiview", packageId: "Xq3TnB0aQe", name: "ABC iview", show: true, iconPath: "/opt/usr/apps/Xq3TnB0aQe/icon.png" },
+    { id: "Dz4NkP9wTb.DAZN", packageId: "Dz4NkP9wTb", name: "DAZN - Live Sports", show: true, iconPath: "/opt/usr/apps/Dz4NkP9wTb/icon.png" },
+    { id: "Kd1AbcKids.ABCKids", packageId: "Kd1AbcKids", name: "ABC Kids", show: true, iconPath: "/opt/usr/apps/Kd1AbcKids/icon.png" },
+    { id: "WSRedi0001.WorkspaceRedi", packageId: "WSRedi0001", name: "Workspace", show: true, iconPath: "/opt/usr/apps/WSRedi0001/icon.png" }
+  ];
+  const base = {
+    COUCH_TIZEN: {}, COUCH_TIZEN_APPS: {}, COUCH_TIZEN_OWN_LOGOS: ["Workspace"],
+    COUCH_TIZEN_LOGO_NAMES: { abciview: "au.net.abc.iview", dazn: "dazn", workspace: "com.example.wrong" },
+    localStorage: storage({ "couch.tizen.apps": JSON.stringify(apps) }),
+    setTimeout() { return 0; }, clearTimeout() {}, JSON,
+    tizen: { application: { getAppsInfo() {} }, tvinputdevice: { registerKey() { throw new Error("no"); } } },
+    document: { hidden: false, addEventListener() {} },
+    addEventListener() {},
+    XMLHttpRequest: function () { this.open = () => {}; this.setRequestHeader = () => {}; this.send = () => {}; }
+  };
+  for (const search of ["", "?api=http%3A%2F%2Fpi%3A5400"]) {
+    const s = Object.assign({}, base, { location: { search } });
+    s.window = s;
+    run("tizen.js", s);
+    const how = search ? " (with a bridge)" : " (no bridge)";
+    assert.strictEqual(s.TVOS.iconUrl("Xq3TnB0aQe.ABCiview"), "logos/au.net.abc.iview.png", "ABC iview by its name" + how);
+    assert.strictEqual(s.TVOS.iconUrl("Dz4NkP9wTb.DAZN"), "logos/dazn.png", "DAZN by its name, the store tagline left off" + how);
+    assert.strictEqual(s.TVOS.iconUrl("WSRedi0001.WorkspaceRedi"), "logos/Workspace.png", "an own logo comes first" + how);
+    assert.strictEqual(s.TVOS.platform(), "samsung");
+    // only the same name counts: ABC Kids is not ABC iview
+    assert.strictEqual(s.TVOS.iconUrl("Kd1AbcKids.ABCKids"), search
+      ? "http://pi:5400/api/tizen/icon?name=ABC%20Kids" : "file:///opt/usr/apps/Kd1AbcKids/icon.png", "ABC Kids gets no other app's logo" + how);
+  }
+}
+
 // ---- tizen.js: an input tile from home.inputs opens that HDMI port ----
 {
   const shown = [], sources = [{ type: "TV", number: 1 }, { type: "HDMI", number: 1 }, { type: "HDMI", number: 3 }];

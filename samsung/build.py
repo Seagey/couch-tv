@@ -132,6 +132,34 @@ def legacy_css(folder):
                 f.write(out)
 
 
+def plain_name(name):
+    """A name as tizen.js compares it: lower case letters and digits only ("Disney+" is "disney")."""
+    return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
+
+
+def logo_names(logos):
+    """{plain app name: logo file} for every bundled logo, so tizen.js can find the logo of a store app
+    the TV lists under an id couch-tv does not know (Samsung has no checked id for ABC iview or SBS On
+    Demand; DAZN, Crunchyroll and RaiPlay are only in the LG list). The names are the ones couch-tv
+    already knows each app by: its catalogue name, the other titles the LG and Roku lists give it,
+    and the LG-only apps' names. A name two logos claim is left out, so no app gets another's logo."""
+    seen = {}
+
+    def add(name, key):
+        p = plain_name(name)
+        if p and key in logos:
+            seen.setdefault(p, set()).add(key)
+    for app in apps.APPS:
+        key = app["package"]
+        add(app["name"], key)
+        for table in (apps.WEBOS, apps.ROKU):
+            for n in (table.get(app["id"]) or {}).get("names", []):
+                add(n, key)
+    for lg_id, name in apps.WEBOS_ONLY.items():
+        add(name, lg_id)
+    return {p: next(iter(keys)) for p, keys in seen.items() if len(keys) == 1}
+
+
 def couch_version():
     """couch-tv's version (the TV home's versionName), also the Samsung app's version."""
     with open(GRADLE) as f:
@@ -246,6 +274,7 @@ def main():
     with open(os.path.join(stage, "tizen-apps.js"), "w") as f:
         f.write("window.COUCH_TIZEN_APPS = " + json.dumps(table, indent=1) + ";\n")
         f.write("window.COUCH_TIZEN_OWN_LOGOS = " + json.dumps(own_logos) + ";\n")
+        f.write("window.COUCH_TIZEN_LOGO_NAMES = " + json.dumps(logo_names(logos), indent=1, sort_keys=True) + ";\n")
 
     wgt = os.path.join(OUT, "CouchTV.wgt")
     if os.path.exists(wgt):

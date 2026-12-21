@@ -6211,11 +6211,20 @@
     $("hint").classList.toggle("on", !!text);
     document.documentElement.classList.toggle("hinting", !!text);
   }
-  function flash(text) {
+  function flash(text, ms) {
     clearTimeout(hintTimer);
     hintFlash = text;
     renderHint();
-    hintTimer = setTimeout(function () { hintFlash = ""; renderHint(); }, 4000);
+    hintTimer = setTimeout(function () { hintFlash = ""; renderHint(); }, ms || 4000);
+  }
+  // "On home" means the Couch TV home. On a Samsung someone read it as Samsung's own home screen, which
+  // the remote's Home button still opens (Samsung lets no app take its place, docs/SAMSUNG.md), so there
+  // a second line says so. The hint shows each line on its own (app.css, .hint white-space: pre).
+  function homeFlash(text) {
+    var samsung = false;
+    try { samsung = !!(TV && TV.platform && TV.platform() === "samsung"); } catch (e) {}
+    if (samsung) flash(text + "\n" + t("home_key_samsung"), 9000);
+    else flash(text);
   }
   // Holding OK on a dock app opens a small menu (Move, Hide, Uninstall, App info). "Move" is the
   // old pick-up-to-reorder behaviour, now in startMove(). Gear/smart/screen tiles stay put.
@@ -6443,7 +6452,18 @@
       renderGrid(); paintFocus();
       return true;
     }
-    if (idx < arr.line) { flash(t("already_home", { name: a.name })); return true; }
+    // Move on an app that is already on the home (More apps lists every app): close More apps and pick it
+    // up there, so Move still moves it, and say so in plain words
+    if (idx < arr.line) {
+      materialise();
+      expanded = false;
+      lift = { pkg: a.package };
+      renderGrid();
+      g = Math.max(0, gridItems.map(function (it) { return it.package; }).indexOf(a.package));
+      paintFocus();
+      homeFlash(t("already_home", { name: a.name }));
+      return true;
+    }
     // More apps: add it to the end of the dock; a full dock sends its last app behind More apps
     var o = materialise() && data.order, msg = t("now_home", { name: a.name });
     o.packages.splice(idx, 1);
@@ -6457,7 +6477,7 @@
     renderGrid();
     g = o.packages.indexOf(a.package);
     paintFocus();
-    flash(msg);
+    homeFlash(msg);
     return true;
   }
   function moveLift(dx, dy) {
