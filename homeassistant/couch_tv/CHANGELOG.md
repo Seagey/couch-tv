@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.40
+
+- The TV home's server carries two fixes: a design too big for the TV's storage says so instead of No internet,
+  and Move says it puts an app on the Couch TV home.
+
 ## 0.13.39
 
 - The bridge lists every Home Assistant entity (no 400 cut), and the smart home page searches all of them by name or

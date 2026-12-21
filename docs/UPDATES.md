@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.39**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.40**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 21 December 2026: release 0.13.40, samsung app logos and clearer messages
+
+On a Samsung, apps couch-tv has a logo for show it even when the TV lists them under an id couch-tv did not know, and Move says it puts an app on the Couch TV home, not on Samsung's own home. A design too big for the TV's storage now says so, with what to change in Couch TV Studio, instead of No internet. [Release notes](../RELEASE-NOTES-0.13.40.md).
 
 ### 21 December 2026: release 0.13.39, every Home Assistant device, held volume on Sony, a steadier wake up and many fixes from the community
 
