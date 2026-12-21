@@ -51,19 +51,22 @@ const ok = (c, m) => { assert.ok(c, m); n++; console.log("  ok  " + m); };
 // What a Samsung's tizen.application.getAppsInfo gives: Tizen ids, 10 character store package ids, the
 // name as the TV shows it and an icon file the page may not read. Twelve apps, so two sit behind More apps.
 const store = (pkgId, app, name) => ({ id: pkgId + "." + app, name, packageId: pkgId, iconPath: "/opt/usr/apps/" + pkgId + "/shared/res/" + app + ".png", show: true });
+// an app couch-tv knows: its Tizen app id as samsung/build.py wrote it (from bridge/apps.py)
+const MAP = JSON.parse(fs.readFileSync(path.join(APP, "tizen-apps.js"), "utf8").split("window.COUCH_TIZEN_OWN_LOGOS")[0].replace("window.COUCH_TIZEN_APPS = ", "").trim().replace(/;$/, ""));
+const known = (pkg, name) => { const id = MAP[pkg].app; return { id, name, packageId: id.split(".")[0], iconPath: "/opt/usr/apps/" + id + "/icon.png", show: true }; };
 const TIZEN_APPS = [
   { id: "org.tizen.netflix-app", name: "Netflix", packageId: "org.tizen", iconPath: "/usr/apps/org.tizen.netflix-app/shared/res/icon.png", show: true },
-  store("9Ur5IzDKqV", "TizenYouTube", "YouTube"),
-  store("73iTZRTc34", "Stan", "Stan"),
-  store("Xq3TnB0aQe", "ABCiview", "ABC iview"),        // no checked Tizen id: known by name only
-  store("Lm7RcW2sPd", "SBSOnDemand", "SBS On Demand"),  // the same
-  store("Dz4NkP9wTb", "DAZN", "DAZN - Live Sports"),    // an LG-only entry, with a store tagline
-  store("3KA0pm7a7V", "TubiTV", "Tubi - Free Movies & TV"),   // no bundled logo anywhere
-  store("Kc8VbN1mQr", "Plex", "Plex"),                  // no bundled logo
-  store("MCmYXNxgcu", "DisneyPlus", "Disney+"),
-  store("icp4AvUPiA", "7plus", "7plus"),
-  store("Ne2ZsPWdKl", "9NOW", "9Now"),
-  store("KaLitts8bq", "tenplaySamsungTizen", "10play"),
+  known("com.google.android.youtube.tv", "YouTube"),
+  known("au.com.stan.and", "Stan"),
+  store("AbcIview01", "ABCiview", "ABC iview"),        // no checked Tizen id: known by name only
+  store("SbsOnDem01", "SBSOnDemand", "SBS On Demand"),  // the same
+  store("DaznSport1", "DAZN", "DAZN - Live Sports"),    // an LG-only entry, with a store tagline
+  store("TubiFreeTV", "TubiTV", "Tubi - Free Movies & TV"),   // no bundled logo anywhere
+  store("PlexMedia1", "Plex", "Plex"),                  // no bundled logo
+  known("com.disney.disneyplus", "Disney+"),
+  known("com.swm.live", "7plus"),
+  known("au.com.ninenow.ctv", "9Now"),
+  known("au.com.tenplay", "10play"),
 ];
 
 function pretendTizen(apps) {

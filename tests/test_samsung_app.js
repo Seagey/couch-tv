@@ -237,8 +237,8 @@ function updater(version, mem, xhr) {
 // Samsung: "apps show as text not icons"), and the home knows it is on a Samsung ----
 {
   const apps = [
-    { id: "Xq3TnB0aQe.ABCiview", packageId: "Xq3TnB0aQe", name: "ABC iview", show: true, iconPath: "/opt/usr/apps/Xq3TnB0aQe/icon.png" },
-    { id: "Dz4NkP9wTb.DAZN", packageId: "Dz4NkP9wTb", name: "DAZN - Live Sports", show: true, iconPath: "/opt/usr/apps/Dz4NkP9wTb/icon.png" },
+    { id: "AbcIview01.ABCiview", packageId: "AbcIview01", name: "ABC iview", show: true, iconPath: "/opt/usr/apps/AbcIview01/icon.png" },
+    { id: "DaznSport1.DAZN", packageId: "DaznSport1", name: "DAZN - Live Sports", show: true, iconPath: "/opt/usr/apps/DaznSport1/icon.png" },
     { id: "Kd1AbcKids.ABCKids", packageId: "Kd1AbcKids", name: "ABC Kids", show: true, iconPath: "/opt/usr/apps/Kd1AbcKids/icon.png" },
     { id: "WSRedi0001.WorkspaceRedi", packageId: "WSRedi0001", name: "Workspace", show: true, iconPath: "/opt/usr/apps/WSRedi0001/icon.png" }
   ];
@@ -257,8 +257,8 @@ function updater(version, mem, xhr) {
     s.window = s;
     run("tizen.js", s);
     const how = search ? " (with a bridge)" : " (no bridge)";
-    assert.strictEqual(s.TVOS.iconUrl("Xq3TnB0aQe.ABCiview"), "logos/au.net.abc.iview.png", "ABC iview by its name" + how);
-    assert.strictEqual(s.TVOS.iconUrl("Dz4NkP9wTb.DAZN"), "logos/dazn.png", "DAZN by its name, the store tagline left off" + how);
+    assert.strictEqual(s.TVOS.iconUrl("AbcIview01.ABCiview"), "logos/au.net.abc.iview.png", "ABC iview by its name" + how);
+    assert.strictEqual(s.TVOS.iconUrl("DaznSport1.DAZN"), "logos/dazn.png", "DAZN by its name, the store tagline left off" + how);
     assert.strictEqual(s.TVOS.iconUrl("WSRedi0001.WorkspaceRedi"), "logos/Workspace.png", "an own logo comes first" + how);
     assert.strictEqual(s.TVOS.platform(), "samsung");
     // only the same name counts: ABC Kids is not ABC iview
