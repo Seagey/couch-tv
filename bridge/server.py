@@ -1263,6 +1263,15 @@ async def h_tizen_next(request):
     return ok(job=await tv.tizen_next())
 
 
+async def h_tizen_left(request):
+    """The couch-tv app on a Samsung says it went to the background (Home pressed, most likely).
+    With "home_button": true on that TV the bridge puts it back (bridge/samsung.py left_app)."""
+    if tv.kind != "samsung":
+        raise ApiError(400, "only for Samsung TVs", key="err_only_samsung")
+    asyncio.ensure_future(tv.left_app())
+    return ok()
+
+
 async def h_webos_apps(request):
     """The couch-tv app on an LG TV asks here for the TV's apps (webOS may not tell the app)."""
     if tv.kind != "lg":
@@ -6260,6 +6269,7 @@ def make_app():
     r.add_post("/api/say/scene", h_say_scene)
     r.add_get("/api/tizen/next", h_tizen_next)
     r.add_post("/api/tizen/answer", h_tizen_answer)
+    r.add_post("/api/tizen/left", h_tizen_left)
     r.add_get("/api/tizen/icon", h_tizen_icon)
     r.add_get("/api/webos/apps", h_webos_apps)
     r.add_get("/api/webos/icon/{id}", h_webos_icon)

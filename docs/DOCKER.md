@@ -42,6 +42,48 @@ After you change `config.json` or the bridge's code, restart the container:
 Everything in [HOW-IT-WORKS.md](HOW-IT-WORKS.md#privacy-and-safety) about who can reach the bridge still applies: it has no password, so keep
 it on your home network and never forward a port to it.
 
+## Samsung TV with a Linux home server (no PC left on)
+
+The bridge is the part that has to stay on: it opens Couch TV when the Samsung comes on, watches
+for the Home button ([SAMSUNG.md](SAMSUNG.md#the-home-button)) and serves the phone remote. A
+Linux server, NAS or Raspberry Pi (x86_64 or arm64) can be that machine, so no PC has to stay on.
+Docker needs nothing Samsung specific: no Tizen tools and no `ares`, and `TV_IP` stays empty.
+
+1. **Once, on any computer:** put the Couch TV app on the TV (SAMSUNG.md, steps 1 to 3, or the
+   release's `couch-tv-samsung-setup.zip`), built with `--bridge http://<server address>:5400`.
+   The app is installed from a computer with Samsung's tools; Docker cannot do that part. After it,
+   that computer can be switched off for good.
+2. **On the server:**
+
+   ```sh
+   git clone https://github.com/Seagey/couch-tv && cd couch-tv
+   cp config.example.json config.json    # then edit it, see below
+   cp examples/docker/.env.example examples/docker/.env
+   docker compose -f examples/docker/compose.yaml up -d --build
+   docker compose -f examples/docker/compose.yaml logs -f   # first start builds the phone remote
+   ```
+
+   In `config.json` set `bridge.host` to the server's address (a fixed one, from a DHCP
+   reservation) and give the TV its entry:
+
+   ```json
+   { "id": "lounge", "name": "Lounge", "kind": "samsung", "ip": "<tv address>",
+     "mac": "<tv mac>", "home_button": true }
+   ```
+
+   Restart the container after any change to `config.json`.
+3. **At the TV, once:** the first key from the phone, or the first "open Couch TV", makes the TV
+   ask **Allow**. Press it. The token is kept in `bridge/data/`, which the container mounts, so it
+   survives rebuilds and updates.
+4. Open `http://<server>:5400/api/tvs` to check, then switch the TV off and on.
+
+The container's first start builds the phone remote with Node (already in the image) when
+`remote/dist` is missing, so you do not need to build it elsewhere. To update: `git pull`, delete
+`remote/dist` if the remote changed, and rebuild with `up -d --build`.
+
+If the TV and the server are on different networks or VLANs, Wake-on-LAN and the TV's REST port
+(8001) will not reach each other; keep them on the same one.
+
 ## Matter devices in Docker
 
 The bridge can join Matter devices shared from Google Home, Apple Home, SmartThings or Alexa

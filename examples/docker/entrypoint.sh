@@ -1,8 +1,22 @@
 #!/bin/sh
-# For an LG: give LG's ares tools the TV's Developer Mode key, then start the bridge.
-# Other TVs need none of this; leave TV_IP unset and the bridge just starts.
+# Start the bridge. Before that:
+#  - no config.json yet: say so and stop, rather than crash-looping
+#  - no phone remote yet (remote/dist): build it once, so a Linux server needs no other computer
+#  - for an LG: give LG's ares tools the TV's Developer Mode key
+# A Samsung, Google TV or Android TV needs none of the LG part; leave TV_IP unset.
 # Based on a setup by ChrisFWCB (issue #56).
 set -e
+if [ ! -f /app/config.json ]; then
+  echo "couch-tv: /app/config.json is missing. Copy config.example.json to config.json in the repo"
+  echo "folder and edit it (docs/DOCKER.md, step 1), then restart this container."
+  sleep 30
+  exit 1
+fi
+if [ ! -f /app/remote/dist/index.html ] && [ -f /app/remote/package.json ]; then
+  echo "couch-tv: building the phone remote (first start only, a minute or two)"
+  ( cd /app/remote && npm ci --no-audit --no-fund && npm run build ) \
+    || echo "couch-tv: the phone remote did not build; the bridge still starts (see docs/DOCKER.md)"
+fi
 ARES_DEVICE="${ARES_DEVICE:-lounge}"
 KEY="/app/lg-key/${ARES_DEVICE}_webos"
 if [ -n "$TV_IP" ]; then

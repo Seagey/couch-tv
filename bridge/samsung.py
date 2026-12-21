@@ -50,6 +50,10 @@ VISIBLE_FRESH = 30
 # for this long (#53: a 20 second dropout opened couch-tv over a football game).
 GONE_MEANS_OFF = 120
 
+# Keys sent from the phone that take the TV away from couch-tv on purpose.
+LEAVE_KEYS = {"KEY_HOME", "KEY_SOURCE", "KEY_TV", "KEY_HDMI", "KEY_EXIT", "KEY_MENU", "KEY_TOOLS",
+              "KEY_CH_LIST", "KEY_GUIDE", "KEY_POWER"}
+
 KEYS = {
     "up": "KEY_UP", "down": "KEY_DOWN", "left": "KEY_LEFT", "right": "KEY_RIGHT",
     "ok": "KEY_ENTER", "select": "KEY_ENTER", "enter": "KEY_ENTER",
@@ -114,6 +118,13 @@ class SamsungTV:
         self._tv_answers = {}
         # Open couch-tv when the TV comes on ("open_on_power_on": false to stop it).
         self.open_on_power_on = cfg.get("open_on_power_on", True) is not False
+        # Samsung lets no app take over its Home button, so with "home_button": true the app tells the
+        # bridge when it is sent to the background, and the bridge puts couch-tv back if nothing
+        # else is on screen (docs/SAMSUNG.md, "The Home button"). Off unless asked for: from the
+        # bridge's side a Source press to HDMI or Live TV looks the same as Home.
+        self.home_button = cfg.get("home_button") is True
+        self._left_at = -60.0
+        self._left_ok_until = 0.0   # a key sent from the phone that leaves couch-tv on purpose
         self.remote_name = cfg.get("remote_name") or config.CLIENT_NAME
         self.token_file = os.path.join(config.DATA, f"samsung-{self.id}-token.txt")
         # Paired means the TV has said Allow once (a token is kept). Keys need it; the rest does not.
@@ -453,7 +464,30 @@ class SamsungTV:
             return
         await self._open_couch()
 
-    async def _open_couch(self):
+    async def left_app(self):
+        """The couch-tv app says it was sent to the background without opening anything itself: the
+        Home button (or Source, Exit, an input). If nothing else is on screen afterwards, it was
+        Samsung's own home, so put couch-tv back."""
+        if not self.home_button or not self.is_on:
+            return "off"
+        now = time.monotonic()
+        if now - self._left_at < 5:
+            return "again"
+        self._left_at = now
+        if now < self._left_ok_until:
+            self._note("Home pressed, left alone (a phone key sent the TV away)")
+            return "phone"
+        await asyncio.sleep(1.2)   # let the TV show whatever it is going to
+        front = await self._front()
+        if front == self.app_id:
+            return "open"
+        if front:
+            self._note(f"Home pressed, {self._package_of(front)} is on screen, left alone")
+            return "app"
+        await self._open_couch("Home pressed")
+        return "reopened"
+
+    async def _open_couch(self, why="TV came on"):
         """The hook's last step: nothing else is on screen, so open couch-tv. Just after a TV
         wakes or a Frame leaves Art Mode it can refuse the launch, or drop off the network for a
         moment. Seen on a 2021 Frame on 20 Nov 2026: one try failed with "not answering on the
@@ -464,21 +498,21 @@ class SamsungTV:
                 await asyncio.sleep(3)
                 front = await self._front()
                 if front == self.app_id:
-                    self._note(f"TV came on, opened couch-tv (on screen after try {attempt})")
+                    self._note(f"{why}, opened couch-tv (on screen after try {attempt})")
                     return
                 if front:
-                    self._note(f"TV came on in {self._package_of(front)}, left alone")
+                    self._note(f"{why} in {self._package_of(front)}, left alone")
                     return
             try:
                 how = await self._launch_tizen(self.app_id)
                 await asyncio.sleep(3)
                 if await self._front() == self.app_id:
-                    self._note(f"TV came on, opened couch-tv ({how}{', try %d' % (attempt + 1) if attempt else ''})")
+                    self._note(f"{why}, opened couch-tv ({how}{', try %d' % (attempt + 1) if attempt else ''})")
                     return
                 last = f"asked it to open couch-tv ({how}) but it is not on screen"
             except Exception as e:
                 last = f"could not open couch-tv: {e}"
-        self._note(f"TV came on, {last}")
+        self._note(f"{why}, {last}")
 
     async def _art_loop(self):
         """Frame TVs: keep the art channel open and follow Art Mode on and off."""
@@ -618,6 +652,8 @@ class SamsungTV:
         code = resolve_key(name)
         if not code:
             raise messages.with_key(ValueError(f"unknown key: {name}"), "err_unknown_key", key=name)
+        if code in LEAVE_KEYS:
+            self._left_ok_until = time.monotonic() + 15   # not a Home press on the TV's remote
         # Power is never held (docs/SAMSUNG.md): on a Frame a held power switches it fully off, so a
         # held power from the phone or the MCP tool is one press, which goes to Art Mode on a Frame.
         if hold and code != "KEY_POWER":
