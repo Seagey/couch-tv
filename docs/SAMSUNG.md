@@ -288,6 +288,32 @@ says "Connection reset by peer" on port 8002, try again and the prompt shows.
 - Arrows and OK move around and open an app. Back inside couch-tv goes back to the start.
 - On the phone remote: volume, Home (opens couch-tv), and "put on" a YouTube video or a Netflix show.
 
+## The Home button
+
+Samsung gives no app the Home button, and Couch TV cannot take it over: pressing it still opens
+Samsung's own Smart Hub. What Couch TV can do, with the bridge running (option B, on a computer
+or a Linux server that stays on, see [DOCKER.md](DOCKER.md)), is put itself back a moment later.
+
+Add `"home_button": true` to the TV in `config.json` and restart the bridge. Then:
+
+1. The Couch TV app on the TV notices it was sent to the background without opening anything
+   itself (opening an app or an HDMI tile from Couch TV does not count) and tells the bridge.
+2. The bridge waits about a second, asks the TV what is on screen, and if nothing is, opens Couch
+   TV again with the same call the power-on hook uses. If an app is in front (you left for Netflix
+   from the phone, say), it leaves the TV alone. Keys sent from the phone that leave on purpose
+   (Source, Tools, Exit, Smart Hub and similar) also win for 15 seconds.
+
+What to expect: Samsung's bar flashes on screen for a second or two before Couch TV comes back.
+It is not instant, and without the bridge running nothing brings it back.
+
+**Why it is off unless you ask:** from the bridge's side, the Source button going to an HDMI input
+or Live TV looks the same as Home (nothing it can see is on screen). With `home_button` on, those
+get pulled back to Couch TV too. Use Couch TV's own HDMI tiles (`home.inputs`) for inputs, or leave
+this off if you switch inputs with the remote a lot.
+
+This was written from the TV's documented behaviour and checked with simulated TVs
+(`tests/test_samsung_home_button.py`), not on a real Samsung yet: tell us how it goes on yours.
+
 ## How the hook works
 
 `bridge/samsung.py` asks the TV every 2 seconds, on its own network ports, which need no pairing:
@@ -474,6 +500,8 @@ told at once: "turn it on with its remote". It never waits half a minute.
 ## Limits to know
 
 - Samsung's Home button and the app row are Samsung's. Samsung's ads and menu stay Samsung's.
+  With the bridge running, `"home_button": true` brings Couch TV back after Home (see "The Home
+  button" above); it is not a true home screen.
 - **Developer Mode can switch itself off** after a firmware update, and some updates remove
   sideloaded apps. Then turn Developer Mode on again and rerun step 3 (or the Samsung setup from
   the release). Your settings live on the bridge, so nothing is lost.

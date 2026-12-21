@@ -384,6 +384,7 @@
   }
 
   function openHdmi(port, name) {
+    leaving();
     hdmiName = name;
     function failed(step, e) { skyOn = false; skyNote(name + " did not open (" + step + "). " + errText(e)); }
     try {
@@ -424,7 +425,24 @@
     x.send(JSON.stringify(TV_ID ? { app: pkg, tv: TV_ID } : { app: pkg }));
   }
 
+  // Samsung gives no app the Home button. When this page is sent to the background and it did not
+  // open anything itself, tell the bridge: with "home_button": true on this TV it puts couch-tv back
+  // if nothing else is on screen (docs/SAMSUNG.md, "The Home button").
+  var leavingAt = 0;
+  function leaving() { leavingAt = Date.now(); }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden || !BRIDGE || skyOn || Date.now() - leavingAt < 10000) return;
+    try {
+      var x = new XMLHttpRequest();
+      x.open("POST", BRIDGE + "/api/tizen/left" + (TV_ID ? "?tv=" + TV_ID : ""));
+      x.setRequestHeader("Content-Type", "application/json");
+      if (S.key) x.setRequestHeader("Authorization", "Bearer " + S.key);
+      x.send(TV_ID ? JSON.stringify({ tv: TV_ID }) : "{}");
+    } catch (e) {}
+  });
+
   function launch(pkg) {
+    leaving();
     if (pkg === SKY) return openSky();
     var a = byPkg[pkg], m = MAP[pkg];
     var ids = a ? [a.id] : [];
