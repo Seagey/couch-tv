@@ -45,7 +45,7 @@ async function home(objects, opts) {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(String(e)));
   await page.goto(BASE + "?mock=1&reset=1");
-  const design = objects ? { v: 1, background: { colour: "#e9dcc6" }, objects } : null;
+  const design = objects ? { v: 1, background: { colour: "#e9dcc6" }, home: opts.gear ? { gear: opts.gear } : undefined, objects } : null;
   await page.evaluate(([d, athome]) => {
     localStorage.clear();
     if (d) localStorage.setItem("tvdesigner.design", JSON.stringify(d));
@@ -54,6 +54,7 @@ async function home(objects, opts) {
   await page.goto(BASE + "?mock=1" + (design ? "&design=local" : "") + (opts.q || ""));
   if (design) await page.waitForFunction(() => document.querySelector(".cw-o .cw") && window.CouchDesign);
   else await page.waitForFunction(() => document.getElementById("date") && document.getElementById("date").textContent.length > 0);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("home-wait"), null, { timeout: 15000 });   // the clean start's black has lifted
   await page.waitForTimeout(600);
   return page;
 }
@@ -91,9 +92,9 @@ console.log("Running beginner fixes browser tests...");
   await page.close();
 }
 
-// 2. the Settings button on a design
+// 2. the Settings button on a design that asks for one (home.gear; without it there is none, 0.13.41)
 {
-  const page = await home(welcome);
+  const page = await home(welcome, { gear: { where: "auto" } });
   const g = await page.evaluate(() => { const e = document.querySelector(".cw-gearchip"); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, vis: getComputedStyle(e).display }; });
   ok(g && g.vis !== "none" && g.w > 30, "a Settings button shows on the design (" + JSON.stringify(g) + ")");
   ok(g && g.x > 1700 && g.y < 120, "it sits at the top right");
@@ -111,7 +112,7 @@ console.log("Running beginner fixes browser tests...");
   await page.close();
 }
 { // the tip: every time the home opens, until the way in has been used once
-  const page = await home(welcome);
+  const page = await home(welcome, { gear: { where: "auto" } });
   await page.keyboard.press("ArrowRight"); await page.waitForTimeout(300);
   const tip = await page.evaluate(() => (document.querySelector(".cw-tip") || {}).textContent || "");
   ok(/gear/.test(tip) && /Settings button opens the TV's menu/.test(tip), "the tip says how to reach settings and what the remote's Settings button does (" + tip + ")");

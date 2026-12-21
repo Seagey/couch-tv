@@ -52,6 +52,7 @@ async function home(objects) {
   await page.evaluate((d) => { localStorage.clear(); localStorage.setItem("tvdesigner.design", JSON.stringify(d)); }, design);
   await page.goto(BASE + "?mock=1&demo=1&design=local");
   await page.waitForFunction(() => document.querySelector(".cw-o .cw") && window.CouchDesign && window.CouchDesign.nav);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("home-wait"), null, { timeout: 15000 });   // the clean start's black has lifted
   await page.waitForTimeout(600);
   return page;
 }
@@ -97,7 +98,7 @@ try {
   await page.close();
 
   // the tv-designer check's own home: a stack, a small folder and an 8 by 4 folder of 4 apps marked Start
-  // here, on the right: Right walks apps 0 to 3, then Settings
+  // here, on the right: Right walks apps 0 to 3 and stays on the last (no Settings button unless the design has one, 0.13.41)
   const p2 = await home([
     W("folder", "folder", [4, 0, 2, 2], { label: "Streaming", apps: apps(5) }),
     W("apps", "folder", [8, 0, 8, 4], { label: "Free to air", apps: ["au.net.abc.iview", "com.sbs.ondemand.tv", "au.com.ninenow.ctv", "com.swm.live"] }, { start: true }),
@@ -106,9 +107,9 @@ try {
   await p2.evaluate(() => window.CouchDesign.nav.focus("apps", 0));
   const walk = [await focused(p2)];
   for (let i = 0; i < 6; i++) { await press(p2, "ArrowRight"); walk.push(await focused(p2)); }
-  const inner = walk.filter((x) => /^apps:\d/.test(x || ""));
+  const inner = [...new Set(walk.filter((x) => /^apps:\d/.test(x || "")))];
   ok(inner.join() === "apps:0,apps:1,apps:2,apps:3", "apps inside a folder are each a stop: " + walk.join(" "));
-  ok(walk[walk.length - 1] === "__gear:-1", "Right past the last app at the screen's edge goes to Settings: " + walk[walk.length - 1]);
+  ok(walk[walk.length - 1] === "apps:3", "Right past the last app at the screen's edge stays there: " + walk[walk.length - 1]);
   ok(p2.errors.length === 0, "no errors: " + p2.errors.slice(0, 2).join(" | "));
   await p2.close();
 

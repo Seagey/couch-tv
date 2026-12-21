@@ -2531,8 +2531,9 @@
   // the Settings button on a design (html.cd-wmode only, widgets.css .cw-gearchip). Small by default (the
   // size of a Quick buttons icon), and the design's home.gear says where it goes (0.13.37): "auto" a free
   // corner, "free" at x, y, "apps" a tile at the end of the dock, "quick" a button at the end of Quick
-  // buttons, "in" inside a named widget. Never two on one screen, never none: a place that cannot be met
-  // (no dock, no Quick buttons, no such widget, a box too small) is "auto". OK on any of them opens Home
+  // buttons, "in" inside a named widget. Only when the design asks for one (home.gear is there): a design
+  // without it has no button, and Hold OK, Settings is the way in on every TV. Never two on one screen: a
+  // place that cannot be met (no dock, no Quick buttons, no such widget, a box too small) is "auto". OK on any of them opens Home
   // settings, like the gear tile on the classic home. On the TV it is a remote stop; in Couch TV Studio
   // (DESIGNER) it is drawn with data-obj="__gear" and never focusable; in a preview it is not drawn.
   // (The classic home's own gear tile sits in #apps-section, hidden in widget mode, so auto never
@@ -2543,11 +2544,11 @@
   var GEAR_SZ = { s: { box: 60, icon: 26, w: 200 }, m: { box: 64, icon: 40, w: 220 } };
   var GEAR_ICON_NAME = { "cog": "gear", "cog-round": "gear_round", "sliders": "gear_sliders", "dots": "gear_dots", "menu": "gear_menu", "house": "gear_house" };
   function gearCfg(d) {
-    var g = obj(obj((d === undefined ? D : d) && (d === undefined ? D : d).home).gear);
-    return { where: g.where || "auto", x: g.x, y: g.y, "in": g["in"], size: g.size === "m" ? "m" : "s", icon: GEAR_ICON_NAME[g.icon] ? g.icon : "cog", style: g.style === "light" || g.style === "clear" ? g.style : "dark" };
+    var raw = obj((d === undefined ? D : d) && (d === undefined ? D : d).home).gear, g = obj(raw);
+    return { on: !!raw, where: g.where || "auto", x: g.x, y: g.y, "in": g["in"], size: g.size === "m" ? "m" : "s", icon: GEAR_ICON_NAME[g.icon] ? g.icon : "cog", style: g.style === "light" || g.style === "clear" ? g.style : "dark" };
   }
   // pure: where the button goes for a design, as { where, id, size, icon, style, x, y }; where is what it
-  // really is after the fallbacks ("auto" when the choice cannot be met)
+  // really is after the fallbacks ("auto" when the choice cannot be met, "none" when the design has no button)
   // pure: does a visible widget already stand for the Settings button? A TV settings widget, or "tvsettings"
   // in a widget's Quick buttons or apps (editor fixes, 9 Dec 2026). Then the corner chip is not drawn.
   function settingsTile(objs) {
@@ -2562,7 +2563,8 @@
     var out = { where: "auto", id: "", size: c.size, icon: c.icon, style: c.style, x: 0, y: 0, tile: settingsTile(objs) };
     function first(kind) { return objs.filter(function (o) { return o.kind === kind; })[0]; }
     var t;
-    if (c.where === "free" && typeof c.x === "number" && typeof c.y === "number") { out.where = "free"; out.x = c.x; out.y = c.y; }
+    if (!c.on) out.where = "none";
+    else if (c.where === "free" && typeof c.x === "number" && typeof c.y === "number") { out.where = "free"; out.x = c.x; out.y = c.y; }
     else if (c.where === "apps" && (t = first("dock"))) { out.where = "apps"; out.id = t.id; }
     else if (c.where === "quick" && (t = first("quick"))) { out.where = "quick"; out.id = t.id; }
     else if (c.where === "in" && c["in"] && (t = objs.filter(function (o) { return o.id === c["in"]; })[0])) { out.where = "in"; out.id = t.id; }
@@ -2577,9 +2579,17 @@
       return n;
     } };
   }
+  // drawn or not, also under the clean start's black (html.home-wait hides the whole page, home-in.js): there only
+  // what a widget hides itself counts. Reading the page's own hiding put a corner button next to a Settings tile
+  // and over widgets, and it stayed there after the home faded in (0.13.39 and 0.13.40).
+  function drawn(n) {
+    if (!ROOT.classList.contains("home-wait")) return getComputedStyle(n).visibility !== "hidden";
+    for (; n && n !== document.body; n = n.parentNode) if (n.style && n.style.visibility === "hidden") return false;
+    return true;
+  }
   function settingsTileShown() {
     var all = document.querySelectorAll('[data-act="quick"][data-arg="tvsettings"]'), i;
-    for (i = 0; i < all.length; i++) { if (getComputedStyle(all[i]).visibility !== "hidden") return true; }
+    for (i = 0; i < all.length; i++) { if (drawn(all[i])) return true; }
     return false;
   }
   function gearTileThere() { return !!document.querySelector('[data-gear-tile="1"]'); }
@@ -2593,11 +2603,12 @@
   function gearChip() {
     if (PREVIEW || !document.body || !ON || !ROOT.classList.contains("cd-wmode")) { gearAway(); return null; }
     var p = gearPlan();
+    if (p.where === "none") { gearAway(); return null; }   // the design did not ask for one: never added by itself
     // a Settings tile is on screen (a TV settings widget, or one in a dock or Quick buttons): no corner chip.
     // Looked for in the page too, so a tile hidden under "+3" or left out for room still gets the chip back.
     if (p.tile && settingsTileShown()) { gearAway(); return null; }
     if ((p.where === "apps" || p.where === "quick") && gearTileThere()) { gearAway(); return null; }
-    if (p.where === "apps" || p.where === "quick") p = gearPlan({ home: {}, objects: [] });   // the tile did not draw (no room, or an empty dock): the corner
+    if (p.where === "apps" || p.where === "quick") p = gearPlan({ home: { gear: { where: "auto", size: p.size, icon: p.icon, style: p.style } }, objects: [] });   // the tile did not draw (no room, or an empty dock): the corner
     var key = p.size + "|" + p.icon + "|" + p.style;
     if (GEAR && GEAR.getAttribute("data-key") !== key) { if (GEAR.parentNode) GEAR.parentNode.removeChild(GEAR); GEAR = null; GEAR_SIG = ""; }
     if (!GEAR) { GEAR = gearBuild(p); GEAR.setAttribute("data-key", key); }
@@ -2621,8 +2632,7 @@
       if (!L) return;
       [].forEach.call(L.children, function (n) {
         if (!n.classList || !n.classList.contains("cd-o")) return;
-        var cs = getComputedStyle(n);
-        if (cs.visibility === "hidden" || cs.display === "none") return;
+        if (!drawn(n) || getComputedStyle(n).display === "none") return;
         var b = (n.querySelector(".cw") || n).getBoundingClientRect();
         // a picture across the whole screen is a background, not something the button could cover
         if (b.width < 4 || b.height < 4 || (b.width * b.height > innerWidth * innerHeight * 0.85)) return;
@@ -2717,7 +2727,7 @@
       // a home of things only to look at (a bedside clock): every widget is a stop, and OK on one
       // opens the Hold OK menu, so the remote always shows where it is and always reaches the apps
       if (!out.length) look.forEach(function (s) { if (!s.el.hasAttribute("data-act")) { s.el.setAttribute("data-act", "menu"); s.el.setAttribute("data-name", "Home menu"); } out.push(s); });
-      // the Settings button in the top corner: on every design, always there and always reachable
+      // the Settings button, when the design has one: always reachable
       var g = DESIGNER ? null : gearChip();   // never a remote stop in Couch TV Studio
       if (g && g.offsetWidth > 0) out.push({ id: GEAR_ID, wrap: g, el: g, box: rectOf(g), inner: [] });
       return out;
@@ -3263,7 +3273,10 @@
       var tucked = GEAR && GEAR.classList.contains("cw-gear-tuck");
       // the button is a tile in the dock or Quick buttons, or placed by the design (Where I put it, inside a widget): not at the edge
       var inTile = !(GEAR && GEAR.parentNode) && gearTileThere() || !!(GEAR && GEAR.parentNode && GEAR.getAttribute("data-at") === "set");
-      var t = h("div", "cw-tip cw-tip-settings", null, [inTile ?
+      // no Settings button on this design: Hold OK is the way in
+      var none = !(GEAR && GEAR.parentNode) && !gearTileThere();
+      var t = h("div", "cw-tip cw-tip-settings", null, [none ?
+        "Hold OK for apps and settings. The remote's own Settings button opens the TV's menu." : inTile ?
         "Hold OK for apps and settings, or find the Settings button on the screen. The remote's own Settings button opens the TV's menu." : tucked ?
         "Hold OK for apps and settings, or go Up or Right to the edge of the screen for the Settings gear. The remote's own Settings button opens the TV's menu." :
         "Hold OK for apps and settings, or go to the Settings gear at the edge of the screen. The remote's own Settings button opens the TV's menu."]);
@@ -3338,7 +3351,7 @@
       // wait a moment before acting: another down straight after means the OK is still held
       var heldFor = Date.now() - okStart;
       var tg = target();
-      okSoon = setTimeout(function () { okSoon = null; clearTimeout(okT); if (!okHeld) { var now = target(); act(now && now.isConnected ? now : tg); } okHeld = false; }, heldFor < 400 ? 140 : 90);
+      okSoon = setTimeout(function () { okSoon = null; clearTimeout(okT); if (!okHeld) { var now = target(), el = now && now.isConnected ? now : tg; if (el) act(el); else if (!DESIGNER && !stops().length) holdMenu(); } okHeld = false; }, heldFor < 400 ? 140 : 90);
     }
     var bound = false;
     return {

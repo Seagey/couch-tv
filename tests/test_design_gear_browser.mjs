@@ -53,6 +53,7 @@ async function tvPage(d, q) {
   await page.evaluate((dz) => { localStorage.clear(); localStorage.setItem("tvdesigner.design", JSON.stringify(dz)); }, d);
   await page.goto(HOME + "?mock=1&design=local" + (q || ""));
   await page.waitForFunction(() => window.CouchDesign && window.CouchDesign.on());
+  await page.waitForFunction(() => !document.documentElement.classList.contains("home-wait"), null, { timeout: 15000 });   // the clean start's black has lifted
   await page.waitForTimeout(1200);
   return page;
 }
@@ -71,8 +72,43 @@ async function one(name, gear, objects, check) {
   await page.close();
 }
 
-// 1. old design (no home.gear): auto, small, clear of the widgets
-await one("auto-default", undefined, FULL, (b) => { ok(b.chip && b.h === 60 && b.w === 60, "auto small is 60 x 60, got " + b.w + "x" + b.h); ok(/cw-gear-s/.test(b.cls) && /cw-gear-dark/.test(b.cls), "small and dark"); });
+// 1. no home.gear: no button at all, the remote never lands on one, and Hold OK still opens Settings (0.13.41)
+{
+  const page = await tvPage(base(undefined, FULL));
+  ok((await buttons(page)).length === 0, "no home.gear: no Settings button on the screen");
+  ok(await page.evaluate(() => !window.CouchDesign.nav.stops().some((s) => s.id === "__gear")), "no home.gear: the remote has no hidden button either");
+  const tipText = await page.evaluate(() => (document.querySelector(".cw-tip-settings") || {}).textContent || "");
+  ok(/^Hold OK for apps and settings\./.test(tipText) && !/gear|on the screen/.test(tipText), "the tip says Hold OK and names no button: " + tipText);
+  await shot(page, "none");
+  await page.keyboard.down("Enter"); await page.waitForTimeout(900); await page.keyboard.up("Enter"); await page.waitForTimeout(500);
+  const first = await page.evaluate(() => (document.querySelector(".cw-msheet .cw-mi.cw-ifocus") || {}).textContent || "");
+  ok(first === "Settings" || await page.evaluate(() => [...document.querySelectorAll(".cw-msheet .cw-mi")].some((n) => n.textContent === "Settings")), "Hold OK lists Settings, focus on " + first);
+  await shot(page, "none-hold-ok");
+  while ((await page.evaluate(() => (document.querySelector(".cw-msheet .cw-mi.cw-ifocus") || {}).textContent)) !== "Settings") { await page.keyboard.press("ArrowDown"); await page.waitForTimeout(80); }
+  await page.keyboard.press("Enter"); await page.waitForTimeout(700);
+  ok(await page.evaluate(() => document.querySelector("#gear-pop").classList.contains("on")), "and OK on it opens the settings menu");
+  ok(page.errors.length === 0, "no page errors " + page.errors.join("|"));
+  await page.close();
+  // the remote's own Settings key, where the TV passes it on
+  const p2 = await tvPage(base(undefined, FULL));
+  await p2.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Settings", bubbles: true }))); await p2.waitForTimeout(500);
+  ok(await p2.evaluate(() => document.querySelector("#gear-pop").classList.contains("on")), "the remote's Settings key opens the settings menu with no button on the design");
+  await p2.close();
+  // a design that had the button and is then changed to one without it: it goes at once
+  const p3 = await tvPage(base({ where: "auto" }, FULL));
+  ok((await buttons(p3)).length === 1, "with where auto it is there");
+  await p3.close();
+}
+// a design with its own Settings tile never gets a corner button as well, also when it was drawn under the
+// clean start's black (0.13.39 and 0.13.40 left one in the corner that Studio did not show)
+{
+  const tileDock = W("dk", "dock", 360, 880, 1200, 160, { opts: { apps: ["netflix", "youtube", "tvsettings"] } });
+  const page = await tvPage(base({ where: "auto" }, [clockW, tileDock]));
+  ok((await buttons(page)).length === 0, "a Settings tile in the dock: no corner button after the start");
+  await page.close();
+}
+// where auto: small, clear of the widgets
+await one("auto-default", { where: "auto" }, FULL, (b) => { ok(b.chip && b.h === 60 && b.w === 60, "auto small is 60 x 60, got " + b.w + "x" + b.h); ok(/cw-gear-s/.test(b.cls) && /cw-gear-dark/.test(b.cls), "small and dark"); });
 // medium is the old chip
 await one("auto-medium", { size: "m" }, FULL, (b) => { ok(b.h === 64 && b.w === 64, "medium is 64 x 64, got " + b.w + "x" + b.h); });
 // the icon of the small button is the size of a Quick buttons icon (26 px in a 60 px button)
@@ -81,9 +117,9 @@ await one("auto-medium", { size: "m" }, FULL, (b) => { ok(b.h === 64 && b.w === 
   const q = await page.evaluate(() => { const t = document.querySelector('[data-gear-tile]'), others = [...document.querySelectorAll('.cw[data-kind="quick"] [data-act="quick"]')]; const s = (e) => { const r = e.getBoundingClientRect(), v = e.querySelector("svg").getBoundingClientRect(); return [Math.round(r.width), Math.round(v.width)]; }; return { tile: s(t), first: s(others[0]) }; });
   ok(q.tile[0] === q.first[0] && q.tile[1] === q.first[1], "the Quick buttons tile matches the other Quick buttons " + JSON.stringify(q));
   await page.close();
-  const p2 = await tvPage(base(undefined, FULL));
+  const p2 = await tvPage(base({ where: "auto" }, FULL));
   const chip = await p2.evaluate(() => { const c = document.querySelector(".cw-gearchip"), q = document.querySelector('.cw[data-kind="quick"] [data-act="quick"]'); return { chip: Math.round(c.getBoundingClientRect().width), icon: Math.round(c.querySelector("svg").getBoundingClientRect().width), quick: Math.round(q.getBoundingClientRect().width), quickIcon: Math.round(q.querySelector("svg").getBoundingClientRect().width) }; });
-  ok(chip.chip === chip.quick && chip.icon === chip.quickIcon, "the small chip is the size of a Quick buttons button and its icon " + JSON.stringify(chip));
+  ok(Math.abs(chip.chip - chip.quick) <= 4 && Math.abs(chip.icon - chip.quickIcon) <= 2, "the small chip is about the size of a Quick buttons button and its icon (since 0.13.38 those fill their box) " + JSON.stringify(chip));
   await p2.close();
 }
 // 2. free: scaled from 1920 x 1080
@@ -95,6 +131,7 @@ await one("free", { where: "free", x: 960, y: 500 }, FULL, (b) => { ok(b.chip &&
   await page.evaluate((dz) => { localStorage.clear(); localStorage.setItem("tvdesigner.design", JSON.stringify(dz)); }, base({ where: "free", x: 960, y: 500 }, FULL));
   await page.goto(HOME + "?mock=1&design=local");
   await page.waitForFunction(() => window.CouchDesign && window.CouchDesign.on() && document.querySelector(".cw-gearchip"));
+  await page.waitForFunction(() => !document.documentElement.classList.contains("home-wait"), null, { timeout: 15000 });   // the clean start's black has lifted
   await page.waitForTimeout(600);
   const b = await buttons(page);
   ok(b.length === 1 && b[0].x === 480 && b[0].y === 250, "free scales to the screen: " + JSON.stringify(b));
@@ -164,7 +201,7 @@ for (const icon of ["cog", "cog-round", "sliders", "dots", "menu", "house"]) {
 // 9. a dock tile and a Quick tile are remote stops of their own and open Home settings
 {
   const page = await tvPage(base({ where: "apps" }, FULL));
-  await page.evaluate(() => { const t = document.querySelector("[data-gear-tile]"); window.CouchDesign.nav.focus("dk", [...document.querySelectorAll('.cw-o[data-obj="dk"] [data-act]')].indexOf(t)); });
+  await page.evaluate(() => { const t = document.querySelector("[data-gear-tile]"); window.CouchDesign.nav.focus("dk", [...document.querySelectorAll('.cw-o[data-obj="dk"] .cw [data-act]')].indexOf(t)); });
   await page.keyboard.press("Enter"); await page.waitForTimeout(600);
   ok(await page.evaluate(() => !!document.querySelector("#gear-pop") && document.querySelector("#gear-pop").getBoundingClientRect().width > 0), "OK on the dock tile opened Home settings");
   await page.close();
@@ -196,6 +233,11 @@ for (const icon of ["cog", "cog-round", "sliders", "dots", "menu", "house"]) {
   await page.waitForTimeout(700);
   const t = await frame.evaluate(() => ({ chip: !!document.querySelector(".cw-gearchip"), tile: !!document.querySelector("[data-gear-tile]") }));
   ok(!t.chip && t.tile, "Studio: apps draws the dock tile only " + JSON.stringify(t));
+  // the button taken off the design in Studio: gone from the picture straight away
+  await page.evaluate((d) => { document.getElementById("f").contentWindow.postMessage({ type: "couchtv:design", seq: 3, design: d }, location.origin); }, base(undefined, FULL));
+  await page.waitForTimeout(700);
+  const gone = await frame.evaluate(() => !document.querySelector(".cw-gearchip") && !document.querySelector("[data-gear-tile]"));
+  ok(gone, "Studio: no home.gear draws no button");
   await page.close();
 }
 await browser.close(); server.close();

@@ -35,6 +35,8 @@ let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 const PRESETS = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures/design-presets.json"), "utf8"));
 const preset = (id) => PRESETS.filter((p) => p.id === id)[0].design;
+// the button is only drawn when the design asks for it (0.13.41): these checks are about where it goes
+const withGear = (d) => Object.assign({}, d, { home: Object.assign({}, d.home, { gear: { where: "auto" } }) });
 
 const browser = await chromium.launch();
 async function home(design, q) {
@@ -46,6 +48,7 @@ async function home(design, q) {
   await page.goto(BASE + "?mock=1" + (design ? "&design=local" : "") + (q || ""));
   if (design) await page.waitForFunction(() => document.querySelector(".cw-o .cw") && window.CouchDesign);
   else await page.waitForFunction(() => window.tv && document.getElementById("date") && document.getElementById("date").textContent.length > 0);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("home-wait"), null, { timeout: 15000 });   // the clean start's black has lifted
   await page.waitForTimeout(800);
   return page;
 }
@@ -63,7 +66,7 @@ console.log("Running 0.13.6 fixes browser tests...");
 
 // 1. the gear never covers a widget: the two starter designs from the test, and one with room top right
 for (const id of ["welcome", "bento"]) {
-  const page = await home(preset(id));
+  const page = await home(withGear(preset(id)));
   const g = await gearCheck(page);
   ok(!g.shown || g.hits === 0, id + ": the gear covers no widget while you watch (" + JSON.stringify(g) + ")");
   // focused (Up or Right at the edge, as the tip says), with the word Settings: shown, and clear if it has a spot
@@ -78,7 +81,7 @@ for (const id of ["welcome", "bento"]) {
   await page.close();
 }
 { // a tucked gear (Packed Bento: hidden until reached) is no stop for the arrows, as in 0.13.6
-  const page = await home(preset("bento"));
+  const page = await home(withGear(preset("bento")));
   const go = async (id, i, key) => {
     await page.evaluate(([a, b]) => window.CouchDesign.nav.focus(a, b), [id, i]); await page.waitForTimeout(120);
     await page.keyboard.press(key); await page.waitForTimeout(150);
@@ -93,7 +96,7 @@ for (const id of ["welcome", "bento"]) {
   await page.close();
 }
 { // a gear on the right edge (Morning): Down onto it, then Up goes back the way it came
-  const page = await home(preset("morning"));
+  const page = await home(withGear(preset("morning")));
   await page.evaluate(() => window.CouchDesign.nav.focus("hourly", -1)); await page.waitForTimeout(120);
   await page.keyboard.press("ArrowDown"); await page.waitForTimeout(150);
   const on = await page.evaluate(() => window.CouchDesign.nav.current());
@@ -104,7 +107,7 @@ for (const id of ["welcome", "bento"]) {
 }
 { // room at the top right: it stays there, always shown
   const open = { v: 1, background: { colour: "#26303f" }, objects: [{ id: "w0", type: "widget", kind: "welcome", x: 80, y: 60, w: 1160, h: 260 }, { id: "w1", type: "widget", kind: "clock", x: 1380, y: 360, w: 460, h: 160 }] };
-  const page = await home(open);
+  const page = await home(withGear(open));
   const g = await gearCheck(page);
   ok(g.shown && !g.tucked && g.hits === 0 && g.x > 1700 && g.y < 120, "room top right: shown there, covering nothing (" + JSON.stringify(g) + ")");
   await page.evaluate(() => window.CouchDesign.nav.focus("__gear")); await page.waitForTimeout(200);
@@ -113,7 +116,7 @@ for (const id of ["welcome", "bento"]) {
 }
 { // a clock filling the top right corner: the gear moves to a clear corner
   const d = { v: 1, background: { colour: "#26303f" }, objects: [{ id: "c", type: "widget", kind: "clock", x: 1300, y: 20, w: 600, h: 300 }, { id: "a", type: "widget", kind: "dock", x: 80, y: 860, w: 1160, h: 160, opts: { apps: ["netflix", "stan"], more: false } }] };
-  const page = await home(d);
+  const page = await home(withGear(d));
   const g = await gearCheck(page);
   ok(g.shown && g.hits === 0 && g.x < 960 && g.y < 120, "top right taken: it goes to the top left, covering nothing (" + JSON.stringify(g) + ")");
   // the arrow pointing at it reaches it: Up from the apps under it (a TCL, 20 Nov 2026: only Up from

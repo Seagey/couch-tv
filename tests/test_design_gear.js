@@ -51,7 +51,11 @@ const W = (id, kind, extra) => Object.assign({ id, type: "widget", kind, x: 0, y
 const plan = (gear, objects) => CD.gearPlan({ v: 1, home: { gear }, objects });
 const objs = [W("d1", "dock"), W("q1", "quick"), W("c1", "clock")];
 let p = plan(undefined, objs);
-eq([p.where, p.size, p.icon, p.style], ["auto", "s", "cog", "dark"], "no gear: auto, small, cog, dark");
+eq(p.where, "none", "no gear: no button, it is never added by itself (0.13.41)");
+p = plan({ where: "auto" }, objs);
+eq([p.where, p.size, p.icon, p.style], ["auto", "s", "cog", "dark"], "where auto alone: small, cog, dark, in a free corner");
+eq(clean({ where: "auto" }), { where: "auto" }, "where auto alone is kept: it is how a design asks for the button");
+eq(plan({ where: "nonsense" }, objs).where, "none", "a gear with nothing valid in it is no gear");
 p = plan({ where: "free", x: 400, y: 300 }, objs); eq([p.where, p.x, p.y], ["free", 400, 300], "free at x, y");
 eq(plan({ where: "free", x: 400 }, objs).where, "auto", "free with no y falls back to auto");
 eq(plan({ where: "free" }, objs).where, "auto", "free with no x, y falls back to auto");
@@ -67,8 +71,8 @@ eq(plan({ where: "in" }, objs).where, "auto", "in with no id falls back to auto"
 eq(plan({ where: "in", in: "c1" }, [W("c1", "clock", { hidden: true })]).where, "auto", "in a hidden widget falls back to auto");
 p = plan({ where: "in", in: "t1" }, [{ id: "t1", type: "text", x: 0, y: 0 }]); eq(p.where, "auto", "in something that is not a widget falls back to auto");
 p = plan({ size: "m", icon: "dots", style: "clear" }, objs); eq([p.size, p.icon, p.style], ["m", "dots", "clear"], "look keys come through");
-// old designs: nothing about gear, the button is the same chip, small
-eq(plan(undefined, []).where, "auto", "an old design is auto");
+// old designs: nothing about gear, so no button
+eq(plan(undefined, []).where, "none", "an old design has no button");
 
 // 3. sizes: s is a Quick buttons button (60 px, icon 0.44 of it), m is the old chip (64 px, 40 px icon)
 const SZ = CD.gearSizes();
