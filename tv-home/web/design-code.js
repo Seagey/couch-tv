@@ -632,7 +632,7 @@
     paused: "Short codes are paused for a few minutes. Try again soon.",
     offline: "Could not reach the design server. Check the TV is online.",
     bad: "That design could not be used.",
-    full: "This TV has no room to keep that design."
+    full: "This TV has no room to keep that design. In Couch TV Studio, take a photo out of a widget or use a smaller one, then send again."
   };
   function fail(k) { var e = new Error(MSG[k]); e.kind = k; return e; }
 
