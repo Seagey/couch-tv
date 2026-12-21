@@ -8536,7 +8536,11 @@
       // used, gone or not a design is dropped.
       var again = !!e && ["offline", "slow", "paused", "full"].indexOf(e.kind) >= 0;
       inboxPending(again ? { code: a.code, title: a.title || "", at: Date.now() } : null);
-      if (ACCT_INBOX.shown) { ACCT_INBOX.shown = false; SET.msg = INBOX_SAID.fail; if (zone === "settings") renderSettings(); }
+      // what went wrong in words: "No internet" only when it was the internet. A design too big for this TV's storage
+      // ("full", a big photo on an older Samsung) said "No internet" when asked for, and nothing at all when it came by itself
+      var why = e && e.kind && e.kind !== "offline" && e.message ? String(e.message) : INBOX_SAID.fail;
+      if (ACCT_INBOX.shown) { ACCT_INBOX.shown = false; SET.msg = why; if (zone === "settings") renderSettings(); }
+      else if (e && e.kind === "full") toast(why);
     });
   }
   // a send whose design could not be fetched yet: {code, title, at}, kept up to 7 days, checked again as read
