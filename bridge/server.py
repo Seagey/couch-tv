@@ -2769,10 +2769,10 @@ def static_cache_control(folder, rel, ctype):
 def static_handler(folder, name):
     async def handler(request):
         rel = request.match_info.get("path", "")
-        base = os.path.normpath(folder)
-        target = os.path.normpath(os.path.join(folder, rel))
+        base = os.path.realpath(folder)
+        target = os.path.realpath(os.path.join(folder, rel))
         # base + os.sep, so a sibling folder whose name starts the same (dist_old next to dist) is
-        # outside too (#179)
+        # outside too (#179), and realpath blocks symlinks inside folder pointing outside.
         if target != base and not target.startswith(base + os.sep):
             raise web.HTTPForbidden()
         if os.path.isdir(target):

@@ -129,6 +129,21 @@ class TestStaticHandler(AioHTTPTestCase):
         resp = await self.client.get("/static/nonexistent.png")
         self.assertEqual(resp.status, 404)
 
+    @unittest_run_loop
+    async def test_blocks_symlink_escape(self):
+        link = os.path.join(self.static_dir, "escape.txt")
+        secret = os.path.join(self.sibling_dir, "secret.txt")
+        try:
+            os.symlink(secret, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks not supported in this environment")
+        handler = server.static_handler(self.static_dir, "TestApp")
+        from aiohttp.test_utils import make_mocked_request
+        req = make_mocked_request("GET", "/static/escape.txt",
+                                  match_info={"path": "escape.txt"})
+        with self.assertRaises(web.HTTPForbidden):
+            await handler(req)
+
 
 if __name__ == "__main__":
     unittest.main()
