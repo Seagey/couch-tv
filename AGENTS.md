@@ -163,7 +163,10 @@ Check the answer against [docs/TV-COMPATIBILITY.md](docs/TV-COMPATIBILITY.md):
   once on this computer, and press Allow on the TV once." Without a computer that stays on, only
   the app itself is possible (opened from Samsung's app row). Also offer the Google TV box as the
   way to get everything. If they choose Samsung, follow docs/SAMSUNG.md for steps 2 to 4 (most
-  questions in step 2 still apply; skip picture mode, apply.sh and ADB).
+  questions in step 2 still apply; skip picture mode, apply.sh and ADB). If a Samsung owner says
+  apps show as names, not icons: apps couch-tv has a logo for show it, others need the bridge
+  (docs/SAMSUNG.md, "App pictures"). If they say "move to home" did nothing: Move puts an app on the
+  Couch TV home, never on Samsung's own home, which the remote's Home button keeps opening.
 - **LG (webOS):** do not say no. Offer the LG path in [docs/LG.md](docs/LG.md) the way you offer
   the Samsung one, and say first, plainly, how few real TVs it has run on: "There is an LG version
   of couch-tv. It was built from LG's own documentation and has run on thirteen real LGs so far (from

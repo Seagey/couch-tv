@@ -142,7 +142,8 @@ TV on the computer:
 |---|---|
 | couch-tv home as an app, apps in your order, the remote's arrows, OK and Back | Yes |
 | Opens by itself when the TV is switched on | Yes, with the bridge running |
-| Samsung's own Home button | Still opens Samsung's menu. Press Back or open couch-tv from the app row |
+| Samsung's own Home button | Still opens Samsung's menu. Press Back or open couch-tv from the app row. Move on an app (hold OK) puts it on the Couch TV home, and the message says so and that the Home button stays Samsung's |
+| Choosing your apps | Hold OK on an app, Hide from home takes it off; More apps, hold OK on an app, Move puts it on the Couch TV home. Move on an app already there picks it up to change its place. Kept on the TV with no computer |
 | Phone remote: keys, volume, mute, open an app | Yes (the TV asks to Allow the remote once). Mute goes over UPnP |
 | More than one TV on one phone remote | Yes: one bridge runs Google TVs and Samsungs together (several entries in `config.json`), the remote's TV menu switches between them |
 | "Put on Bluey" (find and play) | Netflix: opens the show and presses Play (tested). YouTube: opens the video. Prime Video, Stan, Binge, Paramount+, Apple TV: the couch-tv app hands them the title, then Play is pressed by timing (Prime seen opening, the title page to check on your TV). Disney+ and others: open on their home page and the reply says to pick the show there |
@@ -437,7 +438,14 @@ The key is the app's package in `bridge/apps.py`.
 
 The TV hands couch-tv no other app's icon file, and a 2025 QN90F (Tizen 9.0) answers neither the
 remote channel's app list (`ed.installedApp.get`) nor its icon call (`ed.apps.icon`), so the icons
-come from the bridge, not the TV. An app couch-tv has no logo for gets one from the bridge
+come from couch-tv itself or the bridge, not the TV. An app couch-tv bundles a logo for shows that
+logo even when the TV lists it under an id `bridge/apps.py` does not have (ABC iview and SBS On
+Demand have no checked Samsung id, DAZN and Crunchyroll are only in the LG list, and a new TV year
+can give Netflix a new id): `samsung/build.py` writes the names each logo's app goes by into
+`tizen-apps.js` (`COUCH_TIZEN_LOGO_NAMES`), and the tile matches the app's name as the TV shows it,
+with or without a store tagline ("DAZN - Live Sports" is DAZN). Only the same name counts ("ABC
+Kids" is not ABC iview), and a name two logos could claim is left out, so no app gets another app's
+logo. This works with no bridge, in the release file. Any other app gets its picture from the bridge
 (`/api/tizen/icon?name=<the app's name on the TV>`, `bridge/appicons.py`): it looks the name up in
 Apple's public app search, takes only an app whose name is the same or starts with it ("Perplexity"
 for "Perplexity - Ask Anything"), or, for a name of two words or more, has it inside ("Xstream Play"
@@ -447,7 +455,8 @@ name not found is asked again after a week, and its tile shows the app's name. F
 look-up misses (Samsung's own Workspace is on no app store), put a picture of your own in
 `samsung/my-logos/` named after the app's name as the TV shows it (`Workspace.png`), its Tizen app id
 or package id, then rebuild and reinstall the app. Without a bridge the tile tries the TV's own icon
-file.
+file; a TV that will not hand it over (neither the 2016 TV on Tizen 2.4 nor the 2025 QN90F did) shows the app's name on the tile instead
+(Plex, Tubi and the US apps Peacock, Hulu and YouTube TV, which have no bundled logo).
 
 ## Turning it on
 

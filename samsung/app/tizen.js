@@ -449,6 +449,20 @@
     return true;
   }
 
+  // A store app couch-tv knows by name but not by this TV's id (ABC iview and SBS On Demand have no
+  // checked Tizen id; DAZN, Crunchyroll and RaiPlay are LG-only entries; a TV year can list Netflix
+  // under a new id): its bundled logo, found by the name the TV gives it, with or without a store
+  // tagline. Only the same name counts, so another app's logo is never shown. COUCH_TIZEN_LOGO_NAMES
+  // (build.py) maps a plain name to its logo file.
+  var LOGO_NAMES = window.COUCH_TIZEN_LOGO_NAMES || {};
+  function plain(n) { return String(n || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  function logoByName(name) {
+    if (!name) return "";
+    var head = String(name).split(/\s+[-–—|:]\s+|:\s+/)[0];
+    var hit = [name, head].map(plain).filter(function (p) { return p && Object.prototype.hasOwnProperty.call(LOGO_NAMES, p); })[0];
+    return hit ? LOGO_NAMES[hit] : "";
+  }
+
   function iconUrl(pkg) {
     if (pkg === SKY) return "logo-sky.png";
     var m = MAP[pkg];
@@ -456,6 +470,8 @@
     var a = byPkg[pkg];
     var own = [pkg].concat(a ? [a.id, a.packageId, a.name] : []).filter(function (n) { return n && OWN_LOGOS[n]; })[0];
     if (own) return "logos/" + own + ".png";
+    var named = logoByName((a && a.name) || (m && m.name));
+    if (named) return "logos/" + named + ".png";
     // the TV hands couch-tv no other app's icon file (a QN90F, Tizen 9.0): the bridge finds the app's
     // icon by its name (bridge/appicons.py). A picture that fails shows the app's name instead.
     var name = (a && a.name) || (m && m.name);
@@ -475,6 +491,9 @@
     iconUrl: iconUrl,
     openInput: openInput,
     bannerUrl: function () { return null; },
+    // Samsung keeps its own Home button and home screen for itself: app.js says so where a user may
+    // read "home" as Samsung's (Move on an app, docs/SAMSUNG.md)
+    platform: function () { return "samsung"; },
     // Home settings, About: couch-tv's version (it said "Web preview" on a Samsung, 20 Nov 2026)
     version: function () { return String(S.version || ""); },
     kept: function (k) { try { return localStorage.getItem("tvos." + k); } catch (e) { return null; } },
