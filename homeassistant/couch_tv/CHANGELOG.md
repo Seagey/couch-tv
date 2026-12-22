@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.41
+
+- The bridge never serves a file from outside its own folders, reads and writes its settings as UTF-8, and has an
+  optional `home_button` for Samsung TVs (off by default).
+
 ## 0.13.40
 
 - The TV home's server carries two fixes: a design too big for the TV's storage says so instead of No internet,
