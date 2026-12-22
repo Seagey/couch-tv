@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.42
+
+- The TV home's server carries one change: a design only has a Settings button when it asks for one.
+
 ## 0.13.41
 
 - The bridge never serves a file from outside its own folders, reads and writes its settings as UTF-8, and has an

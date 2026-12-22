@@ -2,13 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.41**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.42**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
 
-### 23 December 2026: the Settings button is optional (on main, in the next release)
+### 23 December 2026: release 0.13.42, the Settings button is up to you
 
-A design from Couch TV Studio only has a Settings button when you add one. Before, the TV put one on every design and it could not be removed. Without it, hold OK on the remote, then pick Settings. A design where you moved or styled the button keeps it. This also fixes a button that could sit over a widget, or show next to a Settings tile the design already had, since 0.13.39.
+A design from Couch TV Studio only has a Settings button when you add one. Before, the TV put one on every design and it could not be removed. Without it, hold OK on the remote, then pick Settings. A design where you moved or styled the button keeps it. This also fixes a button that could sit over a widget, or show next to a Settings tile the design already had, since 0.13.39. [Release notes](../RELEASE-NOTES-0.13.42.md).
 
 ### 23 December 2026: release 0.13.41, safer waking after a long standby
 
