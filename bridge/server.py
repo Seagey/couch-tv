@@ -565,6 +565,11 @@ async def middleware(request, handler):
     # 2. Origin check: requests from disallowed origins must not run (couch-tv#73)
     origin = request.headers.get("Origin")
     origin_ok = is_allowed_origin(request, origin) if origin else False
+    capture_api = (request.path in ("/api/captures", "/api/screenshot", "/api/screen-small")
+                   or request.path.startswith("/api/captures/"))
+    # A sandboxed page can send a null origin; no-key capture APIs must refuse it.
+    if capture_api and not config.PAIRING_KEY and origin and origin.rstrip("/").lower() == "null":
+        origin_ok = False
     if origin and not origin_ok:
         return web.Response(status=403, text="forbidden origin")
 

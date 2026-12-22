@@ -18,6 +18,7 @@ changes, the change is written here first, with a dated note at the bottom.
 - DNS rebinding: a request whose `Host` is a name the bridge does not know gets `403`. Any IP address, any `.local` name, `localhost`, `bridge.host` and `bridge.fallback_hosts` are known; a request with no `Host` header (a script) passes.
 - CORS is restricted to the bridge's own origin, local dev origins (5173), and the TV homes' origins (`null`, `file://`, `home.tvos.invalid`). A page served by the bridge under the address the request went to counts as the bridge's own origin. Requests from any other origin get `403` and never reach a handler.
 - **Why "null" in the origin list matters:** TV apps (Android WebView, webOS, Tizen) load from local files and send `Origin: null`. Browsers also send `Origin: null` for requests from sandboxed `<iframe>` elements. Because of this browser behavior, an origin allowlist alone cannot block a malicious web page from sending `Origin: null` requests. The pairing key (`pairing_key`) is what truly protects the bridge from malicious cross-origin requests.
+- Screenshot APIs (`/api/captures`, its image/finish routes, `/api/screenshot` and `/api/screen-small`) additionally reject `Origin: null` with `403` when no pairing key is configured, including preflight requests. Normal home-network origins and clients without an Origin header still work. With a configured key, existing owner authentication and image-scoped credentials still apply. This is not a password requirement for every device on the home network.
 - POST requests with a body must send `Content-Type: application/json` (otherwise rejected with `415`).
 - Use **relative URLs** (`/api/now`) in both front ends. Then they work from any device at home.
 - Static files are sent with `Cache-Control: no-cache`, so a rebuild shows on the next load. Pictures,
@@ -1175,4 +1176,5 @@ URLs. Credit "Data from JustWatch" somewhere quiet (their terms).
   `tvs[].picture_modes`, `ask` and `phone_remote`. Picture modes are any two names
   (`picture.modes`), and `GET /api/picture` lists them. App order documented; `dock_max` follows
   `home.dock_size`. `/api/ask` answers `409` when `ask.enabled` is `false`.
+- 2026-12-22: In no-pairing-key mode, screenshot APIs reject `Origin: null` before capture, retrieval, deletion or preflight handling. Other API origins and configured-key/scoped-link authentication retain their existing behavior.
 - Public export. The dated history of the private build is not included.

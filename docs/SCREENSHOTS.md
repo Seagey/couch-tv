@@ -37,6 +37,8 @@ The TV preview uses the available screen height without cropping the image. The 
 This does not change the bridge's normal Wi-Fi security. If the bridge has no pairing password,
 people on that Wi-Fi already have access to its remote. The image link never includes that password.
 
+Without a pairing password, screenshot requests from `Origin: null` pages are refused; normal home-network pages and agent requests still work. This minimum browser restriction does not stop another device on your Wi-Fi from using capture. Set `bridge.pairing_key` if you want password-protected access.
+
 Back closes the preview without deleting the pending image, so you can still retrieve it on your phone.
 
 The QR uses the host's configured home-network address, even if you opened the page through another local name or address. If the browser restores an image-only receiver page from memory, it restores the still-valid picture too. A full reload may require scanning the QR again; the image credential is not saved to device storage.

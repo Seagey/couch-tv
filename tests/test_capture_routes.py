@@ -101,6 +101,75 @@ class CaptureRoutesTests(unittest.IsolatedAsyncioTestCase):
             resp = await self.client.get("/api/captures")
             self.assertEqual(resp.status, 200)
 
+    async def test_no_key_null_origin_cannot_capture_arm_or_read_status(self):
+        with patch.object(config, "PAIRING_KEY", ""):
+            for method, payload in (
+                    ("GET", None), ("OPTIONS", None),
+                    ("POST", {"action": "capture", "preview_on_tv": False}),
+                    ("POST", {"action": "arm", "preview_on_tv": False}),
+                    ("POST", {"action": "cancel"})):
+                with self.subTest(method=method, payload=payload):
+                    resp = await self.client.request(method, "/api/captures", json=payload,
+                                                     headers={"Origin": "null"})
+                    self.assertEqual(resp.status, 403)
+                    self.assertNotIn("Access-Control-Allow-Origin", resp.headers)
+            self.assertEqual(self.tv.calls, 0)
+            self.assertIsNone(self.manager.status("one")["armed"])
+
+    async def test_no_key_null_origin_cannot_read_or_finish_existing_image(self):
+        picture = await self.take()
+        headers = {**self.receiver(picture), "Origin": "null"}
+        with patch.object(config, "PAIRING_KEY", ""):
+            for method, suffix in (("GET", ""), ("GET", "/image"), ("POST", "/finish")):
+                with self.subTest(method=method, suffix=suffix):
+                    resp = await self.client.request(
+                        method, f"/api/captures/{picture['id']}{suffix}",
+                        headers=headers, json={} if method == "POST" else None)
+                    self.assertEqual(resp.status, 403)
+                    self.assertNotIn("Access-Control-Allow-Origin", resp.headers)
+            self.assertEqual(self.manager.image("one", picture["id"]), self.tv.data)
+            self.assertEqual(self.tv.calls, 1)
+
+    async def test_no_key_null_origin_cannot_use_raw_capture_routes(self):
+        with patch.object(config, "PAIRING_KEY", ""):
+            for path in ("/api/screenshot", "/api/screen-small"):
+                with self.subTest(path=path):
+                    resp = await self.client.get(path, headers={"Origin": "null"})
+                    self.assertEqual(resp.status, 403)
+            self.assertEqual(self.tv.calls, 0)
+
+    async def test_no_key_normal_lan_and_nonbrowser_capture_flows_still_work(self):
+        with patch.object(config, "PAIRING_KEY", ""):
+            for headers in ({}, {"Origin": str(self.client.make_url("/")).rstrip("/")}):
+                with self.subTest(headers=headers):
+                    resp = await self.client.post("/api/captures", headers=headers, json={
+                        "action": "capture", "preview_on_tv": False})
+                    self.assertEqual(resp.status, 200)
+                    picture = (await resp.json())["capture"]
+                    resp = await self.client.get(f"/api/captures/{picture['id']}/image",
+                                                 headers=headers)
+                    self.assertEqual(resp.status, 200)
+                    self.assertEqual(await resp.read(), self.tv.data)
+                    resp = await self.client.post(f"/api/captures/{picture['id']}/finish",
+                                                  headers=headers, json={})
+                    self.assertEqual(resp.status, 200)
+            self.assertEqual(self.tv.calls, 2)
+
+    async def test_configured_key_keeps_null_origin_authenticated_flow(self):
+        resp = await self.client.get("/api/captures", headers={"Origin": "null"})
+        self.assertEqual(resp.status, 401)
+        resp = await self.client.post("/api/captures", headers={**self.owner(), "Origin": "null"},
+                                      json={"action": "capture", "preview_on_tv": False})
+        self.assertEqual(resp.status, 200)
+        picture = (await resp.json())["capture"]
+        headers = {**self.receiver(picture), "Origin": "null"}
+        resp = await self.client.get(f"/api/captures/{picture['id']}/image", headers=headers)
+        self.assertEqual(resp.status, 200)
+        self.assertEqual(await resp.read(), self.tv.data)
+        resp = await self.client.post(f"/api/captures/{picture['id']}/finish", headers=headers, json={})
+        self.assertEqual(resp.status, 200)
+        self.assertEqual(self.tv.calls, 1)
+
     async def test_links_are_scoped_to_exact_id_tv_and_method(self):
         first, other = await self.take(), await self.take("two")
         headers = self.receiver(first)

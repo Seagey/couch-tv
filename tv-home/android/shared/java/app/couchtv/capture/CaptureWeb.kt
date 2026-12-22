@@ -22,7 +22,11 @@ object CaptureWeb {
     fun trustedBase(raw: String?): String? = try {
         val u = URI(raw ?: "")
         val h = u.host?.lowercase() ?: ""
-        val p = h.split('.').mapNotNull { it.toIntOrNull() }
+        val labels = h.split('.')
+        // Never drop hostname labels or accept octets that a browser could interpret as octal.
+        val p = if (labels.size == 4 && labels.all {
+            it.length in 1..3 && it.all { c -> c in '0'..'9' } && (it.length == 1 || it[0] != '0')
+        }) labels.map { it.toInt() } else emptyList()
         val local = h == "localhost" || h == "::1" || h.endsWith(".local") || h.endsWith(".lan") || h.endsWith(".home.arpa") ||
             (p.size == 4 && p.all { it in 0..255 } && (p[0] == 10 || p[0] == 127 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && p[1] in 16..31) || (p[0] == 169 && p[1] == 254)))
         if (u.scheme !in setOf("http", "https") || !local || u.rawUserInfo != null || u.rawQuery != null || u.rawFragment != null ||

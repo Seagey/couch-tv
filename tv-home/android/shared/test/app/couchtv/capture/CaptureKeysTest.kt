@@ -87,6 +87,13 @@ class CaptureKeysTest {
             assertNull(it, CaptureWeb.trustedBase(it))
         }
     }
+    @Test fun nativeViewerRejectsNumericLookingHostnames() {
+        listOf(
+            "http://192.168.1.5.evil.example:5400",
+            "http://192.foo.168.1.5:5400",
+            "http://0172.20.1.5:5400"
+        ).forEach { assertNull(it, CaptureWeb.trustedBase(it)) }
+    }
     @Test fun nativeLearningDialogEnablesSavingOnlyAfterCompleteObservation() {
         var saved: String? = null
         val keys = CaptureKeys({ saved }, { saved = it }, { true }, { false }, {}, {})
