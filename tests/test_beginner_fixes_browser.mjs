@@ -92,7 +92,7 @@ console.log("Running beginner fixes browser tests...");
   await page.close();
 }
 
-// 2. the Settings button on a design that asks for one (home.gear; without it there is none, 0.13.41)
+// 2. the Settings button on a design that asks for one (home.gear; without it there is none, 0.13.42)
 {
   const page = await home(welcome, { gear: { where: "auto" } });
   const g = await page.evaluate(() => { const e = document.querySelector(".cw-gearchip"); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, vis: getComputedStyle(e).display }; });

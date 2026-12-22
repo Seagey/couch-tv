@@ -72,7 +72,7 @@ async function one(name, gear, objects, check) {
   await page.close();
 }
 
-// 1. no home.gear: no button at all, the remote never lands on one, and Hold OK still opens Settings (0.13.41)
+// 1. no home.gear: no button at all, the remote never lands on one, and Hold OK still opens Settings (0.13.42)
 {
   const page = await tvPage(base(undefined, FULL));
   ok((await buttons(page)).length === 0, "no home.gear: no Settings button on the screen");
@@ -100,7 +100,7 @@ async function one(name, gear, objects, check) {
   await p3.close();
 }
 // a design with its own Settings tile never gets a corner button as well, also when it was drawn under the
-// clean start's black (0.13.39 and 0.13.40 left one in the corner that Studio did not show)
+// clean start's black (0.13.39 to 0.13.41 left one in the corner that Studio did not show)
 {
   const tileDock = W("dk", "dock", 360, 880, 1200, 160, { opts: { apps: ["netflix", "youtube", "tvsettings"] } });
   const page = await tvPage(base({ where: "auto" }, [clockW, tileDock]));

@@ -35,7 +35,7 @@ let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 const PRESETS = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures/design-presets.json"), "utf8"));
 const preset = (id) => PRESETS.filter((p) => p.id === id)[0].design;
-// the button is only drawn when the design asks for it (0.13.41): these checks are about where it goes
+// the button is only drawn when the design asks for it (0.13.42): these checks are about where it goes
 const withGear = (d) => Object.assign({}, d, { home: Object.assign({}, d.home, { gear: { where: "auto" } }) });
 
 const browser = await chromium.launch();

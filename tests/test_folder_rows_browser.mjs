@@ -98,7 +98,7 @@ try {
   await page.close();
 
   // the tv-designer check's own home: a stack, a small folder and an 8 by 4 folder of 4 apps marked Start
-  // here, on the right: Right walks apps 0 to 3 and stays on the last (no Settings button unless the design has one, 0.13.41)
+  // here, on the right: Right walks apps 0 to 3 and stays on the last (no Settings button unless the design has one, 0.13.42)
   const p2 = await home([
     W("folder", "folder", [4, 0, 2, 2], { label: "Streaming", apps: apps(5) }),
     W("apps", "folder", [8, 0, 8, 4], { label: "Free to air", apps: ["au.net.abc.iview", "com.sbs.ondemand.tv", "au.com.ninenow.ctv", "com.swm.live"] }, { start: true }),

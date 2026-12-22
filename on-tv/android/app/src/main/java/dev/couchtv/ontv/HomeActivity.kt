@@ -127,6 +127,21 @@ class HomeActivity : Activity() {
                     // The server may still be starting: try again shortly.
                     if (req.isForMainFrame) { ready = false; view.loadUrl("about:blank"); main.postDelayed({ load() }, 700) }
                 }
+                /**
+                 * Android took the page's process away (memory, usually while the TV sleeps) or it crashed. Not handled,
+                 * that ends the whole app. Drop the dead page; in front it is built again at once, else when the home shows.
+                 */
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    android.util.Log.w("couchtv.home", "home page process gone (crashed=${detail.didCrash()})")
+                    if (web === view) {
+                        web = null; ready = false
+                        banners.clear(); icons.clear()
+                        setContentView(View(this@HomeActivity).apply { setBackgroundColor(GROUND) })
+                        main.postDelayed({ if (front) rebuildIfReleased() }, 1000)
+                    }
+                    view.destroy()
+                    return true
+                }
                 // Only the home page itself may load here: its restart() (a new look, scenes, timer)
                 // reloads it with location.replace, which was cancelled along with everything else.
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = !req.url.toString().startsWith("$base/tv/")

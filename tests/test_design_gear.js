@@ -51,7 +51,7 @@ const W = (id, kind, extra) => Object.assign({ id, type: "widget", kind, x: 0, y
 const plan = (gear, objects) => CD.gearPlan({ v: 1, home: { gear }, objects });
 const objs = [W("d1", "dock"), W("q1", "quick"), W("c1", "clock")];
 let p = plan(undefined, objs);
-eq(p.where, "none", "no gear: no button, it is never added by itself (0.13.41)");
+eq(p.where, "none", "no gear: no button, it is never added by itself (0.13.42)");
 p = plan({ where: "auto" }, objs);
 eq([p.where, p.size, p.icon, p.style], ["auto", "s", "cog", "dark"], "where auto alone: small, cog, dark, in a free corner");
 eq(clean({ where: "auto" }), { where: "auto" }, "where auto alone is kept: it is how a design asks for the button");

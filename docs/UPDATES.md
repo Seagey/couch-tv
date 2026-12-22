@@ -2,13 +2,17 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.40**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.41**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
 
-### 22 December 2026: the Settings button is optional (on main, in the next release)
+### 23 December 2026: the Settings button is optional (on main, in the next release)
 
 A design from Couch TV Studio only has a Settings button when you add one. Before, the TV put one on every design and it could not be removed. Without it, hold OK on the remote, then pick Settings. A design where you moved or styled the button keeps it. This also fixes a button that could sit over a widget, or show next to a Settings tile the design already had, since 0.13.39.
+
+### 23 December 2026: release 0.13.41, safer waking after a long standby
+
+If the TV takes the home's page away to save memory while it sleeps, the on-TV app builds it again instead of closing. The black start cover always lifts after 6 seconds, also when the home starts while the TV sleeps, and the next Night scene is not loaded while nobody sees it. The Home button watch also catches the Home key on Skyworth TVs. On a Samsung, `home_button` (off unless you switch it on) brings Couch TV back after Home. The bridge reads and writes its settings as UTF-8, so accented names survive on Windows, and never serves a file from outside its own folders. [Release notes](../RELEASE-NOTES-0.13.41.md).
 
 ### 21 December 2026: release 0.13.40, samsung app logos and clearer messages
 
