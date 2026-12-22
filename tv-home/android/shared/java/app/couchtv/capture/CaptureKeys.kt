@@ -61,8 +61,7 @@ class CaptureKeys(
         val press = CapturePress(key, e.action == KeyEvent.ACTION_DOWN, e.eventTime, e.repeatCount, e.isCanceled)
         if (!available()) {
             val r = config() ?: return false
-            deliver(r.offer(press, false))
-            return lastConsume
+            return deliver(r.offer(press, false))
         }
         val escape = e.keyCode in CaptureGesture.ESCAPE
         if (reserved || escape || !replayable(e.keyCode)) {
@@ -79,16 +78,15 @@ class CaptureKeys(
             return true
         }
         val r = config() ?: return false
-        deliver(r.offer(press, global || armed()))
+        val consume = deliver(r.offer(press, global || armed()))
         startTick()
-        return lastConsume
+        return consume
     }
 
-    private var lastConsume = false
-    private fun deliver(r: CaptureRecognizer.Result) {
-        lastConsume = r.consume
+    private fun deliver(r: CaptureRecognizer.Result): Boolean {
         if (r.replay.isNotEmpty()) replay(r.replay)
         if (r.fire) trigger()
+        return r.consume
     }
 
     private val tick = object : Runnable {

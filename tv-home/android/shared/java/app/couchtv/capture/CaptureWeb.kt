@@ -1,10 +1,13 @@
 package app.couchtv.capture
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.net.Uri
 import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.JsResult
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -29,6 +32,11 @@ object CaptureWeb {
     fun show(a: Activity, base: String, tv: String, key: String, native: Any, controls: Any): WebView {
         require(trustedBase(base) != null)
         val target = "$base/capture?tv=${Uri.encode(tv)}&tvui=1"
+        val origin = Uri.parse(base)
+        fun own(url: String?): Boolean {
+            val u = Uri.parse(url.orEmpty())
+            return u.scheme == origin.scheme && u.host == origin.host && u.port == origin.port
+        }
         return WebView(a).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
@@ -39,11 +47,40 @@ object CaptureWeb {
             isFocusableInTouchMode = true
             addJavascriptInterface(native, "TVOS")
             addJavascriptInterface(controls, "CaptureNative")
-            webViewClient = object : WebViewClient() {
-                private fun own(url: String): Boolean {
-                    val u = Uri.parse(url); val b = Uri.parse(base)
-                    return u.scheme == b.scheme && u.host == b.host && u.port == b.port
+            var confirmation: AlertDialog? = null
+            webChromeClient = object : WebChromeClient() {
+                override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
+                    if (!own(url) || Uri.parse(url.orEmpty()).path != "/capture" || a.isFinishing || a.isDestroyed) {
+                        result.cancel()
+                        return true
+                    }
+                    confirmation?.dismiss()
+                    var answered = false
+                    fun answer(accept: Boolean) {
+                        if (answered) return
+                        answered = true
+                        if (accept) result.confirm() else result.cancel()
+                    }
+                    val dialog = AlertDialog.Builder(a)
+                        .setMessage(message)
+                        .setPositiveButton(android.R.string.ok) { _, _ -> answer(true) }
+                        .setNegativeButton(android.R.string.cancel) { _, _ -> answer(false) }
+                        .setOnCancelListener { answer(false) }
+                        .create()
+                    dialog.setOnDismissListener {
+                        answer(false)
+                        if (confirmation === dialog) confirmation = null
+                    }
+                    confirmation = dialog
+                    dialog.show()
+                    return true
                 }
+            }
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) {}
+                override fun onViewDetachedFromWindow(view: View) { confirmation?.dismiss() }
+            })
+            webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest) = !own(r.url.toString()) || r.url.path != "/capture"
                 override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse? {
                     val path = r.url.path ?: ""

@@ -11,7 +11,7 @@ import android.webkit.WebView
 import android.widget.Toast
 import app.couchtv.capture.CaptureWeb
 
-class CaptureActivity : Activity() {
+open class CaptureActivity : Activity() {
     private var web: WebView? = null
     private var afterStop: (() -> Unit)? = null
     override fun onCreate(b: Bundle?) {
@@ -32,11 +32,14 @@ class CaptureActivity : Activity() {
         @JavascriptInterface fun learnShortcut() { runOnUiThread { CaptureLink.keys.showSetup(this@CaptureActivity) } }
         @JavascriptInterface fun captureNow(replace: String) {
             runOnUiThread {
-                afterStop = { CaptureLink.captureAfterDismissal(replace.ifEmpty { null }) }
+                afterStop = deferredCapture(replace.ifEmpty { null })
                 finish()
             }
         }
     }
+    internal open fun deferredCapture(replace: String?): () -> Unit =
+        { CaptureLink.captureAfterDismissal(replace) }
+
     override fun onStop() {
         super.onStop()
         afterStop?.let { action -> afterStop = null; Handler(Looper.getMainLooper()).postDelayed({ action() }, 450) }

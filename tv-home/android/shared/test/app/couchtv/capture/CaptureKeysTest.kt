@@ -49,6 +49,21 @@ class CaptureKeysTest {
         assertFalse(keys.event(event(KeyEvent.ACTION_DOWN, at = 1000), false))
         keys.disconnect()
     }
+    @Test fun reentrantTriggerCannotChangeTheOriginalKeyConsumption() {
+        val config = JSONObject().put("global", true)
+            .put("gesture", CaptureKeys.json(CaptureGesture("single", listOf(CaptureKey(183, 200))))).toString()
+        lateinit var keys: CaptureKeys
+        var triggers = 0
+        keys = CaptureKeys({ config }, {}, { true }, { false }, {
+            triggers++
+            assertFalse(keys.event(event(KeyEvent.ACTION_DOWN, code = 184, scan = 201, at = 110), false))
+        }, {})
+        try {
+            assertTrue(keys.event(event(KeyEvent.ACTION_DOWN), false))
+            assertTrue(keys.event(event(KeyEvent.ACTION_UP, at = 100), false))
+            assertEquals(1, triggers)
+        } finally { keys.disconnect() }
+    }
     @Test fun conflictsAndEscapeKeysCannotBeLearned() {
         val keys = CaptureKeys({ null }, {}, { true }, { false }, {}, {})
         val page = keys.Page()

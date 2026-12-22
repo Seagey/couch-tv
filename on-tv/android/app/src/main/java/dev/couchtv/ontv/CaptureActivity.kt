@@ -9,7 +9,7 @@ import android.webkit.JavascriptInterface
 import android.widget.Toast
 import app.couchtv.capture.CaptureWeb
 
-class CaptureActivity : Activity() {
+open class CaptureActivity : Activity() {
     private var web: WebView? = null
     private var afterStop: (() -> Unit)? = null
     override fun onCreate(b: Bundle?) {
@@ -26,16 +26,20 @@ class CaptureActivity : Activity() {
         @JavascriptInterface fun learnShortcut() { runOnUiThread { Captures.keys.showSetup(this@CaptureActivity) } }
         @JavascriptInterface fun captureNow(replace: String) {
             runOnUiThread {
-                val host = Captures.host
-                afterStop = {
-                    if (host == null || Captures.host !== host) {
-                        Toast.makeText(applicationContext, "The capture host stopped. Open Couch TV again.", Toast.LENGTH_LONG).show()
-                    } else host.captureAfterDismissal(replace.ifEmpty { null })
-                }
+                afterStop = deferredCapture(replace.ifEmpty { null })
                 finish()
             }
         }
     }
+    internal open fun deferredCapture(replace: String?): () -> Unit {
+        val host = Captures.host
+        return {
+            if (host == null || Captures.host !== host) {
+                Toast.makeText(applicationContext, "The capture host stopped. Open Couch TV again.", Toast.LENGTH_LONG).show()
+            } else host.captureAfterDismissal(replace)
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         afterStop?.let { action ->
