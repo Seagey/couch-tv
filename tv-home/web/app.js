@@ -3019,6 +3019,9 @@
       // one only fetched and decoded a hidden photo and cut-out (340 ms of decoding), and with the page's timers held
       // while an app was in front, it landed on the way back, just as the clip was starting again.
       if (document.documentElement.classList.contains("aerial-mode")) return;
+      // The TV asleep or an app in front: no second full picture is decoded for a home nobody sees. The next turn
+      // (showScene) readies its own scene and waits for its photo.
+      if (covered()) return;
       var next = nextFrom(scene);
       if (SUN_SYNC) { var idx = SCENES.map(function (x) { return x.id; }).indexOf(sunTargetScene()); if (idx >= 0) next = idx; }
       if (next !== scene) readyScene(next);
