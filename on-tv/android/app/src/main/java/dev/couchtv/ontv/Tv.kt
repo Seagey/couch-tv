@@ -317,7 +317,7 @@ object Tv {
 
     fun screenshot(): ByteArray {
         needAdb("A screenshot")
-        return Adb.exec("exec:screencap -p", 20_000)
+        return Adb.exec("exec:screencap -p", 20_000, app.couchtv.capture.Png.MAX_BYTES).also { app.couchtv.capture.Png.check(it) }
     }
 
     // ---------- what is playing (dumpsys media_session, same parsing as the computer bridge) ----------

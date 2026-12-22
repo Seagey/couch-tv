@@ -24,12 +24,18 @@ import android.view.accessibility.AccessibilityEvent
  * undo.sh takes it away with couch-tv's other accessibility services.
  */
 class KeyWatch : AccessibilityService() {
+    override fun onCreate() { super.onCreate(); CaptureLink.ensure(this) }
+    override fun onServiceConnected() { connected = true; CaptureLink.ensure(this) }
+    override fun onUnbind(intent: Intent?): Boolean { CaptureLink.keys.disconnect(); connected = false; return super.onUnbind(intent) }
+    override fun onDestroy() { CaptureLink.keys.disconnect(); connected = false; super.onDestroy() }
     override fun onAccessibilityEvent(e: AccessibilityEvent) {}
     override fun onInterrupt() {}
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         // `gear` as the target of an app_keys entry makes that button the gear button too ("scan66:gear")
         val mapped = if (isGear(event)) null else appFor(this, event)
+        if (CaptureLink.keys.event(event, isGear(event) || mapped != null ||
+                (event.keyCode == KeyEvent.KEYCODE_BUTTON_5 && event.scanCode == 580))) return true
         if (!isGear(event) && mapped != "gear") {
             val pkg = mapped ?: return false   // not ours: Android gets it as usual
             Log.i("couchtv-keywatch", "app key keyCode=${event.keyCode} scan=${event.scanCode} -> $pkg")
@@ -55,6 +61,7 @@ class KeyWatch : AccessibilityService() {
     }
 
     companion object {
+        @Volatile var connected = false
         private var parsedFrom: String? = null
         private var parsed: List<Triple<Int, Int, String>> = emptyList()   // keyCode (or -1), scanCode (or -1), package
 

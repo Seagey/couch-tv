@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>TV screenshot - Couch TV</title>
+  <link rel="stylesheet" href="/tv/buttons.css">
+  <link rel="stylesheet" href="/tv/capture.css">
+  <script defer src="/tv/i18n.js"></script>
+  <script defer src="/tv/qr.js"></script>
+  <script defer src="/tv/capture.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <svg class="capture-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><rect x="7" y="7" width="10" height="10" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+      <h1 data-word="capture_title">TV screenshot</h1>
+    </header>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="error" role="alert" hidden></p>
+    <section id="owner" hidden>
+      <div class="actions">
+        <button id="take" data-word="capture_now" type="button">Capture now</button>
+        <button id="arm" data-word="capture_other" type="button">Capture another app</button>
+        <button id="countdown" data-word="capture_countdown" type="button">Capture in 10 seconds</button>
+        <button id="cancel" data-word="capture_cancel" type="button" hidden>Cancel armed capture</button>
+        <button id="shortcut" data-word="capture_shortcut" type="button" hidden>Set up controller shortcut</button>
+      </div>
+      <p data-word="capture_arm_help">Open the screen you want, then use your chosen shortcut or Capture on your phone. Arming expires after 2 minutes.</p>
+    </section>
+    <section id="result" hidden aria-label="Screenshot preview">
+      <div class="preview"><img id="image" alt="Captured TV screen"></div>
+      <div class="capture-footer">
+        <div id="handoff" class="handoff" hidden>
+          <div id="qr"></div>
+          <div class="handoff-copy">
+            <p data-word="capture_qr_help">Scan with a phone on your home Wi-Fi to retrieve just this image. This link does not give control of the TV.</p>
+            <p id="expires"></p>
+          </div>
+        </div>
+        <div id="exports" class="actions">
+          <a id="download" download="couch-tv.png" data-word="capture_download">Download PNG</a>
+          <a id="open-image" target="_blank" rel="noopener noreferrer" data-word="capture_open">Open image</a>
+          <button id="share" type="button" data-word="capture_share" hidden>Share image</button>
+          <button id="copy" type="button" data-word="capture_copy" hidden>Copy image</button>
+        </div>
+        <p id="export-help" data-word="capture_export_help">If Share is unavailable, download or open the image, then send it using your own apps.</p>
+        <div class="delete-summary">
+          <label class="delete-choice"><input id="delete" type="checkbox" checked><span data-word="capture_delete">Delete from Couch TV when I press Done</span></label>
+          <p data-word="capture_delete_help">This removes only Couch TV's temporary copy. It cannot remove a downloaded image, an agent's copy or an image already sent elsewhere.</p>
+        </div>
+        <button id="done" class="pill solid" type="button" data-word="capture_done">Done</button>
+      </div>
+    </section>
+    <p id="privacy" data-word="capture_privacy">One temporary image per TV, kept in memory for up to 15 minutes. Nothing is uploaded by Couch TV.</p>
+  </main>
+</body>
+</html>

@@ -29,6 +29,8 @@ class WatchService : AccessibilityService() {
      * (N2, 4 Dec review): the self repair puts the watch back. Our own rebind is told apart by its timestamp.
      */
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        Captures.keys.disconnect()
+        connected = false
         val screenOn = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive == true }.getOrDefault(false)
         val nowMs = android.os.SystemClock.elapsedRealtime(); val app = applicationContext
         val onSettings = lastWindowPkg != null && lastWindowPkg == accessibilitySettingsPackage(app)
@@ -38,7 +40,7 @@ class WatchService : AccessibilityService() {
             }, FireHomeWindow.CONFIRM_MS)
         return super.onUnbind(intent)
     }
-    override fun onDestroy() { connected = false; if (instance === this) instance = null; super.onDestroy() }
+    override fun onDestroy() { Captures.keys.disconnect(); connected = false; if (instance === this) instance = null; super.onDestroy() }
     override fun onInterrupt() {}
     private fun mayAct() = PlayRules.watchMayAct(BuildConfig.FLAVOR, Variant.agreed())
 
@@ -71,6 +73,7 @@ class WatchService : AccessibilityService() {
             if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) App.openHome()
             return true
         }
+        if (Captures.keys.event(e, e.keyCode == KeyEvent.KEYCODE_BUTTON_5 && FireHome.replacePatchWall)) return true
         if (e.keyCode != KeyEvent.KEYCODE_BUTTON_5 || !FireHome.replacePatchWall) return false
         if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) App.openHome()
         return true
@@ -80,7 +83,7 @@ class WatchService : AccessibilityService() {
 
     private fun applyKeyFilter() {
         val info = serviceInfo ?: return
-        val want = FireHome.replacePatchWall || isHisense
+        val want = FireHome.replacePatchWall || isHisense || Captures.keys.wantsKeys()
         val has = info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS != 0
         if (want == has) return
         info.flags = if (want) info.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS

@@ -81,6 +81,38 @@ for (const look of ["night", "classic"]) {
   await page.close();
 }
 ok(errors.length === 0, "no page errors: " + errors.join("; "));
+for (const look of ["night", "classic"]) {
+  const page = await home("&theme=" + look);
+  await page.evaluate(() => {
+    const original = window.MOCK_API;
+    window.MOCK_API = function (method, route, body) {
+      if (route.split("?")[0] === "/api/captures") return Promise.resolve({ ok: true, capabilities: { supported: true, ready: true } });
+      return original(method, route, body);
+    };
+    window.tv.resume();
+  });
+  await page.waitForTimeout(500);
+  const screenshot = page.locator(".tile").filter({ hasText: /^Screenshot$/ });
+  const more = page.locator(".tile").filter({ hasText: /^More apps$/ });
+  ok(await screenshot.count() === 0, look + ": screenshot does not alter the existing home dock");
+  await more.click();
+  await screenshot.waitFor();
+  ok(await screenshot.locator("svg").count() > 0, look + ": Screenshot is discoverable in More apps with its icon");
+  await screenshot.hover();
+  const box = await screenshot.boundingBox();
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.waitForFunction(() => [...document.querySelectorAll(".tile.focus")].some((node) => node.textContent === "Screenshot"));
+  await page.keyboard.down("Enter");
+  await page.waitForTimeout(800);
+  await page.keyboard.up("Enter");
+  await more.waitFor();
+  ok(await screenshot.count() === 1, look + ": holding OK pins Screenshot onto the home");
+  await page.keyboard.press("Escape");
+  await screenshot.click();
+  await page.waitForURL(/\/capture(?:\?|$)/);
+  ok(new URL(page.url()).pathname === "/capture", look + ": the tile opens the capture page instead of launching a package");
+  await page.close();
+}
 await browser.close();
 server.close();
 console.log("Inputs tile browser tests passed (" + n + " checks).");

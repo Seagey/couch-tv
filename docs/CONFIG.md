@@ -19,6 +19,10 @@ settings), and what is chosen there wins on that TV. See
 
 ## The TVs
 
+Screenshots use the existing TV connection, not a new token in this file. The temporary image and
+its image-only QR capability are never written to `config.json`. Choose and test controller
+shortcuts from the TV's Screenshot page; see [TV screenshots](SCREENSHOTS.md).
+
 `tvs` is a list, one entry per TV. `default_tv` is the `id` used when a request names no TV.
 
 | Key | What it does |

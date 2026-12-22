@@ -740,6 +740,13 @@ Opening the issue is theirs: never post it for them.
 
 ## Rules while you work
 
+**A screenshot requested from a computer is a picture of the TV, not the computer.** Follow
+[docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) and the [TV screenshot skill](.github/skills/tv-screenshot/SKILL.md).
+Reuse an already authorized capture connection. Do not restart the TV setup questions, discover or
+pair a TV, change debugging, or install anything merely because someone asked for a screenshot.
+The image-only QR works on home Wi-Fi; explicit Done deletes Couch TV's temporary copy, not a file
+already downloaded or sent elsewhere. Never commit a screenshot.
+
 - `config.json`, `.env` and `bridge/data/` hold their settings and history. Git ignores them.
   Never commit them, and never paste their contents into issues or chat logs.
 - If they want to share their own fork, run `scripts/privacy-scan.sh` first. It must find nothing.

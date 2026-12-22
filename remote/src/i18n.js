@@ -24,6 +24,24 @@ export const LANGS = [
 
 const S = {};
 S.en = {
+  err_bridge_http: "Couch TV returned an HTTP error.",
+  err_capture_action: "Choose capture, arm or cancel.",
+  err_capture_busy: "A screenshot is already being taken.",
+  err_capture_cancelled: "Screenshot cancelled.",
+  err_capture_countdown: "Choose no countdown or 10 seconds.",
+  err_capture_failed: "The screenshot failed.",
+  err_capture_invalid_png: "The TV did not return a valid PNG image.",
+  err_capture_missing: "The screenshot expired or was deleted.",
+  err_capture_preview: "TV preview must be on or off.",
+  err_capture_preview_failed: "The screenshot was taken, but TV preview could not open.",
+  err_capture_preview_unavailable: "TV preview is unavailable. Use the phone or computer instead.",
+  err_capture_replace_required: "Confirm replacement of the pending screenshot first.",
+  err_capture_timeout: "The TV did not finish its screenshot in time.",
+  err_capture_too_large: "The screenshot is too large to keep in memory.",
+  err_capture_unauthorized: "This screenshot link is not valid.",
+  err_capture_unready: "The existing screenshot connection is not ready.",
+  err_capture_unsupported: "This TV connection does not support screenshots.",
+  screenshot: "TV screenshot",
   ds_askLater: "Not now",
   ds_askSend: "Send",
   ds_ask: "Send this design to the TV?",
@@ -647,6 +665,24 @@ S.en = {
 };
 
 S.ko = {
+  err_bridge_http: "Couch TV가 HTTP 오류를 반환했습니다.",
+  err_capture_action: "캡처, 대기 또는 취소를 선택하세요.",
+  err_capture_busy: "이미 스크린샷을 촬영하고 있습니다.",
+  err_capture_cancelled: "스크린샷이 취소되었습니다.",
+  err_capture_countdown: "카운트다운 없음 또는 10초를 선택하세요.",
+  err_capture_failed: "스크린샷을 촬영하지 못했습니다.",
+  err_capture_invalid_png: "TV가 올바른 PNG 이미지를 반환하지 않았습니다.",
+  err_capture_missing: "스크린샷이 만료되었거나 삭제되었습니다.",
+  err_capture_preview: "TV 미리보기는 켜기 또는 끄기로 설정해야 합니다.",
+  err_capture_preview_failed: "스크린샷은 촬영했지만 TV 미리보기를 열지 못했습니다.",
+  err_capture_preview_unavailable: "TV 미리보기를 사용할 수 없습니다. 휴대전화나 컴퓨터를 사용하세요.",
+  err_capture_replace_required: "먼저 대기 중인 스크린샷 교체를 확인하세요.",
+  err_capture_timeout: "TV가 스크린샷을 제시간에 완료하지 못했습니다.",
+  err_capture_too_large: "스크린샷이 너무 커서 메모리에 보관할 수 없습니다.",
+  err_capture_unauthorized: "올바르지 않은 스크린샷 링크입니다.",
+  err_capture_unready: "기존 스크린샷 연결이 준비되지 않았습니다.",
+  err_capture_unsupported: "이 TV 연결은 스크린샷을 지원하지 않습니다.",
+  screenshot: "TV 스크린샷",
   ds_askLater: "나중에",
   ds_askSend: "보내기",
   ds_ask: "이 디자인을 TV로 보낼까요?",
@@ -1259,6 +1295,24 @@ S.ko = {
 };
 
 S['zh-CN'] = {
+  err_bridge_http: "Couch TV 返回了 HTTP 错误。",
+  err_capture_action: "请选择截图、待命或取消。",
+  err_capture_busy: "正在截取另一张图片。",
+  err_capture_cancelled: "截图已取消。",
+  err_capture_countdown: "请选择无倒计时或 10 秒。",
+  err_capture_failed: "截图失败。",
+  err_capture_invalid_png: "电视未返回有效的 PNG 图片。",
+  err_capture_missing: "截图已过期或已删除。",
+  err_capture_preview: "电视预览必须设为开启或关闭。",
+  err_capture_preview_failed: "截图已生成，但无法打开电视预览。",
+  err_capture_preview_unavailable: "无法在电视上预览，请使用手机或电脑。",
+  err_capture_replace_required: "请先确认替换待处理的截图。",
+  err_capture_timeout: "电视未能及时完成截图。",
+  err_capture_too_large: "截图过大，无法保存在内存中。",
+  err_capture_unauthorized: "此截图链接无效。",
+  err_capture_unready: "现有截图连接尚未就绪。",
+  err_capture_unsupported: "此电视连接不支持截图。",
+  screenshot: "电视截图",
   ds_askLater: "以后再说",
   ds_askSend: "发送",
   ds_ask: "把这个设计发送到电视吗？",
@@ -1882,6 +1936,7 @@ S['zh-CN'] = {
 };
 
 S.es = {
+  screenshot: "Captura del televisor",
   err_pairing_locked: "Demasiados códigos incorrectos. Espera {minutes} min y vuelve a intentarlo.",
   err_adb_not_on: "En la TV, activa Depuración por USB en Opciones para desarrolladores y luego pulsa Permitir.",
   err_tv_link_lost: "Couch TV perdió la conexión con este televisor. En el televisor, desactiva y vuelve a activar Network debugging (depuración por red) en Opciones para desarrolladores.",
@@ -2185,6 +2240,7 @@ S['es-MX'] = {
 };
 
 S.it = {
+  screenshot: "Istantanea della TV",
   err_pairing_locked: "Troppi codici sbagliati. Aspetta {minutes} min, poi riprova.",
   err_adb_not_on: "Sulla TV, attiva Debug USB in Opzioni sviluppatore, poi premi Consenti.",
   err_tv_link_lost: "Couch TV ha perso il collegamento con questa TV. Sulla TV, disattiva e riattiva Network debugging (debug di rete) in Opzioni sviluppatore.",
@@ -2400,6 +2456,24 @@ S.it = {
 };
 
 S.de = {
+  err_bridge_http: "Couch TV hat einen HTTP-Fehler gemeldet.",
+  err_capture_action: "Aufnehmen, Bereitstellen oder Abbrechen wählen.",
+  err_capture_busy: "Es wird bereits ein Bildschirmfoto aufgenommen.",
+  err_capture_cancelled: "Aufnahme abgebrochen.",
+  err_capture_countdown: "Keinen Countdown oder 10 Sekunden wählen.",
+  err_capture_failed: "Die Aufnahme ist fehlgeschlagen.",
+  err_capture_invalid_png: "Der TV hat kein gültiges PNG-Bild zurückgegeben.",
+  err_capture_missing: "Das Bildschirmfoto ist abgelaufen oder wurde gelöscht.",
+  err_capture_preview: "Die TV-Vorschau muss ein- oder ausgeschaltet sein.",
+  err_capture_preview_failed: "Aufnahme erstellt, aber die TV-Vorschau konnte nicht geöffnet werden.",
+  err_capture_preview_unavailable: "TV-Vorschau nicht verfügbar. Verwende Handy oder Computer.",
+  err_capture_replace_required: "Zuerst das Ersetzen des wartenden Bildschirmfotos bestätigen.",
+  err_capture_timeout: "Der TV hat die Aufnahme nicht rechtzeitig abgeschlossen.",
+  err_capture_too_large: "Das Bildschirmfoto ist zu groß für den temporären Speicher.",
+  err_capture_unauthorized: "Dieser Bildschirmfoto-Link ist ungültig.",
+  err_capture_unready: "Die bestehende Aufnahmeverbindung ist nicht bereit.",
+  err_capture_unsupported: "Diese TV-Verbindung unterstützt keine Bildschirmfotos.",
+  screenshot: "TV-Bildschirmfoto",
   ds_askLater: "Nicht jetzt",
   ds_askSend: "Senden",
   ds_ask: "Dieses Design an den Fernseher senden?",
@@ -3024,6 +3098,7 @@ S.de = {
 
 // Turkish. The words for the same things match the TV home's Turkish (tv-home/web/i18n.js).
 S.tr = {
+  screenshot: "TV ekran görüntüsü",
   err_pairing_locked: "Çok fazla yanlış kod. {minutes} dk bekle, sonra yeniden dene.",
   err_adb_not_on: "Televizyonda Geliştirici seçenekleri içinde USB hata ayıklamayı aç, sonra İzin ver'e bas.",
   err_tv_link_lost: "Couch TV bu televizyonla bağlantısını kaybetti. Televizyonda Geliştirici seçenekleri içinde Network debugging (ağ üzerinden hata ayıklama) seçeneğini kapatıp yeniden aç.",
@@ -3243,6 +3318,7 @@ S.tr = {
 };
 
 S['sr-Latn-RS'] = {
+  screenshot: "Snimak TV ekrana",
   err_pairing_locked: "Previše pogrešnih kodova. Sačekajte {minutes} min, pa pokušajte ponovo.",
   err_adb_not_on: "Na televizoru uključite Otklanjanje grešaka sa USB-a u Opcijama za programere, pa pritisnite Dozvoli.",
   err_tv_link_lost: "Couch TV je izgubio vezu sa ovim televizorom. Na televizoru, u Opcijama za programere isključite pa ponovo uključite Network debugging (otklanjanje grešaka preko mreže).",
@@ -3462,6 +3538,7 @@ S['sr-Latn-RS'] = {
 };
 
 S.cs = {
+  screenshot: "Snímek obrazovky TV",
   err_pairing_locked: "Příliš mnoho špatných kódů. Počkejte {minutes} min a zkuste to znovu.",
   err_adb_not_on: "Na televizi zapněte Ladění přes USB v Možnostech pro vývojáře a pak stiskněte Povolit.",
   err_tv_link_lost: "Couch TV ztratil spojení s touto televizí. Na televizi v Možnostech pro vývojáře vypněte a znovu zapněte Network debugging (ladění přes síť).",
@@ -3686,6 +3763,24 @@ S.cs = {
 // Polish. The words for the same things match the TV home's Polish (tv-home/web/i18n.js). No
 // counted noun right after a number (Polish plurals change with it): "{n} min", "{n} s".
 S.pl = {
+  err_bridge_http: "Couch TV zwrócił błąd HTTP.",
+  err_capture_action: "Wybierz zrzut, przygotowanie lub anulowanie.",
+  err_capture_busy: "Zrzut ekranu jest już wykonywany.",
+  err_capture_cancelled: "Zrzut anulowany.",
+  err_capture_countdown: "Wybierz brak odliczania lub 10 sekund.",
+  err_capture_failed: "Nie udało się zrobić zrzutu.",
+  err_capture_invalid_png: "Telewizor nie zwrócił prawidłowego obrazu PNG.",
+  err_capture_missing: "Zrzut wygasł lub został usunięty.",
+  err_capture_preview: "Podgląd na TV musi być włączony lub wyłączony.",
+  err_capture_preview_failed: "Zrzut wykonany, ale nie można otworzyć podglądu na TV.",
+  err_capture_preview_unavailable: "Podgląd na TV niedostępny. Użyj telefonu lub komputera.",
+  err_capture_replace_required: "Najpierw potwierdź zastąpienie oczekującego zrzutu.",
+  err_capture_timeout: "Telewizor nie ukończył zrzutu na czas.",
+  err_capture_too_large: "Zrzut jest zbyt duży do przechowania w pamięci.",
+  err_capture_unauthorized: "Ten link do zrzutu jest nieprawidłowy.",
+  err_capture_unready: "Istniejące połączenie do zrzutów nie jest gotowe.",
+  err_capture_unsupported: "To połączenie TV nie obsługuje zrzutów.",
+  screenshot: "Zrzut ekranu TV",
   ds_askLater: "Nie teraz",
   ds_askSend: "Wyślij",
   ds_ask: "Wysłać ten projekt na telewizor?",
@@ -4310,6 +4405,7 @@ S.pl = {
 
 // Portuguese (Brazil), translated locally from en.
 S.pt = {
+  screenshot: "Captura da TV",
   err_pairing_locked: "Muitos códigos errados. Espere {minutes} min e tente de novo.",
   err_adb_not_on: "Na TV, ative a Depuração USB nas Opções do desenvolvedor e depois aperte Permitir.",
   err_tv_link_lost: "A Couch TV perdeu a conexão com esta TV. Na TV, desative e ative de novo o Network debugging (depuração pela rede) nas Opções do desenvolvedor.",

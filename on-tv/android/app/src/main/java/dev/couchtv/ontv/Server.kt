@@ -3,6 +3,7 @@ package dev.couchtv.ontv
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import app.couchtv.capture.CaptureFailure
 import app.couchtv.ha.HaPhone
 import app.couchtv.ha.HomeAssistant
 import fi.iki.elonen.NanoHTTPD
@@ -25,6 +26,13 @@ import java.util.concurrent.TimeUnit
 class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
     private val assets = ctx.assets
     private val peerIp = ThreadLocal<String?>()
+    internal val captures = CaptureHost(ctx) { listeningPort.takeIf { it > 0 } ?: port }.also { Captures.host = it }
+
+    override fun stop() {
+        captures.close()
+        if (Captures.host === captures) Captures.host = null
+        super.stop()
+    }
 
     override fun createClientHandler(finalAccept: java.net.Socket, inputStream: InputStream): ClientHandler {
         // the socket's own address, written the way NanoHTTPD writes it (any loopback is "127.0.0.1"), so
@@ -58,6 +66,11 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         if (!isSameOrigin(s)) throw ApiError(403, "forbidden origin")
         when {
             uri.startsWith("/api/") -> api(s)
+            uri == "/capture" || uri == "/capture/" -> asset("www/tv/capture.html").apply {
+                addHeader("Cache-Control", "no-store")
+                addHeader("Referrer-Policy", "no-referrer")
+                addHeader("X-Content-Type-Options", "nosniff")
+            }
             uri == "/ha" || uri.startsWith("/ha/") -> haPhone(s)
             uri == "/setup" || uri == "/setup/" -> asset("www/ontv/setup.html")
             uri.startsWith("/ontv/") -> asset("www/ontv/" + uri.removePrefix("/ontv/"))
@@ -70,6 +83,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             uri.startsWith("/tv/") -> staticOrIndex("www/tv", uri.removePrefix("/tv/"), inject = false).apply { if (status == Response.Status.OK) addHeader("ETag", tvTag) }
             else -> staticOrIndex("www/remote", uri.removePrefix("/"), inject = true)
         }
+    } catch (e: CaptureFailure) {
+        json(e.status, err(e.message ?: "Capture failed").put("error_key", e.key))
     } catch (e: ApiError) {
         json(e.status, err(e.message ?: "error"))
     } catch (e: Exception) {
@@ -110,7 +125,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         return originAuthority == hostHdr
     }
 
-    private fun authed(s: IHTTPSession) = Auth.valid(tokenOf(s))
+    private fun hasCaptureAuth(s: IHTTPSession) = Regex("^Capture(?:\\s|$)", RegexOption.IGNORE_CASE).containsMatchIn(s.headers["authorization"].orEmpty().trim())
+    private fun authed(s: IHTTPSession) = !hasCaptureAuth(s) && Auth.valid(tokenOf(s))
 
     /**
      * After a phone or setup tool saves settings, the app order or people, the home shows them at
@@ -190,6 +206,8 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                 return json(200, ok().put("token", token))
             }
         }
+        if (path == "/api/captures" || path.startsWith("/api/captures/")) return captureApi(s, path)
+        // A scoped image credential must never be treated as an ordinary remote credential.
         if (!authed(s)) return json(401, err("pair this phone first: open this page on your phone and type the code from the TV"))
 
         if (path.startsWith("/api/matter/")) return matter("$m $path", s)
@@ -329,6 +347,10 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             "POST /api/power" -> power(body(s).optString("state"))
             "POST /api/volume" -> volume(body(s))
             "GET /api/screenshot" -> if (!PlayRules.screenshots(BuildConfig.FLAVOR)) json(404, err("no screenshots in this version")) else newFixedLengthResponse(Response.Status.OK, "image/png", Tv.screenshot().inputStream(), -1).noStore()
+            "GET /api/screen-small" -> if (!PlayRules.screenshots(BuildConfig.FLAVOR)) json(404, err("no screenshots in this version")) else {
+                val bytes = CaptureHost.compact()
+                newFixedLengthResponse(Response.Status.OK, "image/jpeg", bytes.inputStream(), bytes.size.toLong()).noStore()
+            }
             "GET /api/weather" -> json(200, ok(Weather.get() ?: throw ApiError(503, "No weather right now.")))
             // the web widgets' relay (WebData.kt): news feeds and share prices, by id only
             "GET /api/webdata" -> {
@@ -799,6 +821,35 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         }
         return newChunkedResponse(Response.Status.OK, "text/event-stream", input).apply {
             addHeader("Cache-Control", "no-cache"); addHeader("X-Accel-Buffering", "no")
+        }
+    }
+
+    private fun captureApi(s: IHTTPSession, path: String): Response {
+        val auth = s.headers["authorization"].orEmpty()
+        val scoped = hasCaptureAuth(s)
+        val owner = !scoped && authed(s)
+        if (path == "/api/captures") {
+            if (!owner) return json(401, err("Owner authentication is required."))
+            return when (s.method) {
+                Method.GET -> json(200, captures.status())
+                Method.POST -> json(200, captures.action(body(s)))
+                else -> json(405, err("Use GET or POST."))
+            }
+        }
+        if (!captures.supported()) return json(404, err("No screenshots in this version."))
+        val parts = path.removePrefix("/api/captures/").split('/')
+        if (parts.size !in 1..2 || !Regex("[a-f0-9]{48}").matches(parts[0])) return json(404, err("No such picture."))
+        val id = parts[0]
+        val image = captures.state.get(id)
+        if (!owner && (!scoped || !captures.state.scoped(id, auth.trim().split(Regex("\\s+"), limit = 2).getOrNull(1).orEmpty()))) return json(401, err("That picture link is not authorized."))
+        return when {
+            parts.size == 1 && s.method == Method.GET -> json(200, ok().put("capture", captures.metadata(image, owner)))
+            parts.getOrNull(1) == "image" && s.method == Method.GET ->
+                newFixedLengthResponse(Response.Status.OK, "image/png", image.bytes.inputStream(), image.bytes.size.toLong()).noStore().apply {
+                    addHeader("Referrer-Policy", "no-referrer"); addHeader("X-Content-Type-Options", "nosniff")
+                }
+            parts.getOrNull(1) == "finish" && s.method == Method.POST -> { captures.finish(id); json(200, ok()) }
+            else -> json(404, err("No such capture operation."))
         }
     }
 

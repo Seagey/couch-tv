@@ -76,6 +76,8 @@ class VegaError(RuntimeError):
 
 
 class VegaTV:
+    screenshot_supported = False
+
     kind = "vega"
     can_read_media = False
     native_media = True

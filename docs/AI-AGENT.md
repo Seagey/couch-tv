@@ -14,6 +14,10 @@ Your own AI app (Claude Desktop, Claude Code, Cursor, or any program that speaks
 
 It runs on your plan or your key, never couch-tv's.
 
+For **a screenshot of the TV requested by an agent on your computer**, see
+[TV screenshots](SCREENSHOTS.md#ask-an-agent-on-your-computer). It covers preview, local retrieval
+and explicit deletion. The computer is the requester, not the screen being photographed.
+
 ## What it needs
 
 The agent reaches the TV through couch-tv's own API, so one of:

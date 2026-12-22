@@ -3,6 +3,6 @@
     <string name="spotify_session_access">Spotify playback controls</string>
     <string name="app_picks_listener">Couch TV apps\' picks for Keep watching</string>
     <string name="spotify_listener">Couch TV Spotify Now playing</string>
-    <string name="key_watch_desc">Opens the home\'s settings menu when the remote\'s gear button is pressed. Passes every other key on and reads nothing else.</string>
+    <string name="key_watch_desc">Opens the home\'s settings menu for the gear button and your configured app buttons. If you explicitly learn and enable a screenshot shortcut, also watches those buttons, only while armed by default. Incomplete gestures replay their normal press with a short delay. Home, Back and power remain escape buttons. Reads no screen content.</string>
     <string name="fire_watch_desc">Brings this home screen back when the TV opens its own home. On a Xiaomi TV it also catches the Mi button. On some TCL TVs it shows a black screen for a moment while the TV wakes, so the TV\'s own home does not flash. Reads no screen content.</string>
 </resources>

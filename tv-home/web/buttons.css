@@ -1,0 +1,4 @@
+.solid { background: var(--solid, #fff); color: var(--on-solid, #0b0b0d); }
+button.solid:active { background: var(--solid-press, #d9d9de); }
+.pill { height: 50px; padding: 0 20px; border-radius: 25px; font-weight: 600; font-size: 16px; flex: 1; }
+.pill.big { height: 60px; font-size: 19px; }

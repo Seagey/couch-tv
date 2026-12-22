@@ -204,6 +204,8 @@ class Digest:
 
 
 class PhilipsTV:
+    screenshot_supported = False
+
     kind = "philips"
     can_read_media = False
 

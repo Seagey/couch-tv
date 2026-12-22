@@ -99,6 +99,8 @@ def netflix_id(link):
 
 
 class SamsungTV:
+    screenshot_supported = False
+
     kind = "samsung"
     can_read_media = False
 

@@ -217,6 +217,8 @@ class NeedsPairing(VizioError):
 
 
 class VizioTV:
+    screenshot_supported = False
+
     kind = "vizio"
     can_read_media = False      # the app in front only, never a title
     INPUT = re.compile(r"^(hdmi|comp|av|tv|ota|antenna)", re.I)

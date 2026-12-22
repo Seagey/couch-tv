@@ -994,6 +994,34 @@ before the title is open on the other TV, this TV plays on.
 PNG of the TV screen. Needs ADB (`/api/health` `adb: true`), otherwise `503`.
 For Claude and debugging, not for the front ends.
 
+### Temporary screenshots (`/capture`, `/api/captures`)
+
+See [the screenshot guide](../docs/SCREENSHOTS.md). The phone/computer/TV preview page is `/capture`;
+loading it does not take a screenshot. Owner calls use the usual authentication and TV selection.
+
+- `GET /api/captures`: `capabilities`, the pending `capture` metadata or `null`, and `armed` or `null`.
+- `POST /api/captures`: `{"action":"capture"}`, `{"action":"arm","countdown":0}` (or `10`), or
+  `{"action":"cancel"}`. Confirmed replacement supplies `replace` with the current capture ID.
+  `preview_on_tv` is false for ordinary agent/phone requests.
+- `GET /api/captures/<id>`: immutable capture metadata.
+- `GET /api/captures/<id>/image`: the captured PNG, not a new screenshot.
+- `POST /api/captures/<id>/finish` with `{}`: delete exactly that image and revoke its links.
+
+ID-specific calls also accept `Authorization: Capture <image-only capability>` from the QR page.
+That capability cannot capture, list other images, or control the TV. It stays out of query strings
+and is never a TV pairing key. A bad supplied capability is refused even on a bridge without a password.
+
+One pending image per TV, RAM only, expires after 15 minutes without extending on reads. Metadata times
+are epoch milliseconds. Unconfirmed replacement or a busy capture is `409`, an unavailable connection
+is `503`, missing/expired/deleted images are `404`, and invalid authorization is `401`. A failed replacement
+keeps the previous image. Share/download does not delete: explicit Finish does. Google Play restrictions
+apply to all capture routes.
+
+Each arm has a fresh `armed.id`. Armed-only controller requests pass it as `arm_id` with the capture
+action. The host checks and consumes it atomically; cancellation, expiry, consumption or re-arming
+makes an old ID fail with `409` without taking a picture. Manual capture and explicitly enabled
+global shortcuts do not require an arm ID.
+
 ## Agentic ask endpoints (`agentic.py`)
 What Claude uses to do whole jobs from one ask. All take the usual `?tv=`. Front ends can call
 them too, but none of them are needed by the phone remote or the TV home.

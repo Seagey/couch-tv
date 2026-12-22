@@ -355,12 +355,12 @@ object Adb {
     }
 
     /** Binary output, for `exec:screencap -p`. */
-    fun exec(service: String, timeoutMs: Long = 15_000): ByteArray {
+    fun exec(service: String, timeoutMs: Long = 15_000, maxBytes: Int = 64 * 1024 * 1024): ByteArray {
         if (!execLock.tryLock(timeoutMs, TimeUnit.MILLISECONDS)) throw IllegalStateException("ADB is busy")
-        try { return execLocked(service, timeoutMs) } finally { execLock.unlock() }
+        try { return execLocked(service, timeoutMs, maxBytes) } finally { execLock.unlock() }
     }
 
-    private fun execLocked(service: String, timeoutMs: Long): ByteArray {
+    private fun execLocked(service: String, timeoutMs: Long, maxBytes: Int): ByteArray {
         if (!connected && (!(everAllowed || paired) || !ensure())) throw IllegalStateException("ADB is not connected")
         val stream: AdbStream = try { mgr.openStream(service) } catch (e: Exception) {
             // The connection went stale (TV slept, adbd restarted). Reconnect once.
@@ -369,17 +369,13 @@ object Adb {
             mgr.openStream(service)
         }
         val f = io.submit<ByteArray> {
-            val out = ByteArrayOutputStream()
-            stream.openInputStream().use { inp ->
-                val buf = ByteArray(16384)
-                while (true) { val n = try { inp.read(buf) } catch (e: Exception) { -1 }; if (n < 0) break; out.write(buf, 0, n) }
-            }
-            out.toByteArray()
+            stream.openInputStream().use { inp -> AdbOutput.read(inp, { stream.isClosed }, maxBytes) }
         }
-        return try { f.get(timeoutMs, TimeUnit.MILLISECONDS) } catch (e: Exception) {
-            runCatching { stream.close() }
-            throw IllegalStateException("ADB command timed out: ${service.take(60)}")
-        }
+        return try { f.get(timeoutMs, TimeUnit.MILLISECONDS) }
+        catch (e: java.util.concurrent.ExecutionException) { throw (e.cause as? Exception) ?: e }
+        catch (e: java.util.concurrent.TimeoutException) { f.cancel(true); throw IllegalStateException("ADB command timed out: ${service.take(60)}") }
+        catch (e: InterruptedException) { f.cancel(true); Thread.currentThread().interrupt(); throw e }
+        finally { runCatching { stream.close() }.onFailure { Log.w(TAG, "could not close command stream", it) } }
     }
 
     /**

@@ -1,0 +1,71 @@
+:root { color-scheme: dark; font: 18px/1.5 system-ui, sans-serif; background: #101218; color: #f5f6fa; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 1100px; margin: auto; padding: 2rem; }
+header, .actions, .handoff { display: flex; align-items: center; gap: 1rem; }
+h1 { margin: 0; font-size: 2rem; }
+.capture-icon { width: 2.5rem; height: 2.5rem; flex: none; }
+p { color: #c7cbd7; }
+#error { color: #ffc9c9; padding: 1rem; background: #451f28; border-radius: .75rem; }
+.actions { flex-wrap: wrap; margin: 1rem 0; }
+button, .actions a { font: inherit; color: inherit; background: #303a50; border: 2px solid transparent; border-radius: .75rem; padding: .7rem 1rem; text-decoration: none; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #a9c5ff; outline-offset: 4px; }
+button:disabled { opacity: .5; cursor: wait; }
+#done { display: block; flex: 0 0 auto; margin: 1rem auto; border: 0; }
+.preview { background: #050608; border-radius: 1rem; overflow: hidden; text-align: center; }
+.preview img { display: block; max-width: 100%; max-height: 65vh; margin: auto; object-fit: contain; }
+.handoff { margin: 1rem 0; }
+#qr { flex: none; }
+#qr:not(:empty) { background: white; padding: .6rem; border-radius: .5rem; }
+#qr svg { display: block; width: 180px; height: 180px; }
+.delete-choice { display: flex; align-items: center; gap: .75rem; margin-top: 1.5rem; }
+input[type=checkbox] { width: 1.5rem; height: 1.5rem; }
+#privacy { border-top: 1px solid #444958; padding-top: 1rem; }
+@media (max-width: 600px) {
+  main { padding: 1rem; }
+  h1 { font-size: 1.6rem; }
+  .handoff { flex-direction: column; align-items: flex-start; }
+  .actions > * { flex: 1 1 auto; text-align: center; }
+}
+html.tvui { font-size: 24px; }
+html.tvui main { max-width: none; padding: 24px 32px; }
+html.tvui #done { height: 60px; border-radius: 30px; font-size: 26px; }
+html.tvui.has-picture main {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "heading status" "error error" "owner owner" "result result" "privacy privacy";
+  gap: 8px 16px;
+}
+html.tvui.has-picture header { grid-area: heading; gap: 12px; }
+html.tvui.has-picture h1 { font-size: 1.4rem; line-height: 1.25; }
+html.tvui.has-picture .capture-icon { width: 40px; height: 40px; }
+html.tvui.has-picture #status { grid-area: status; align-self: center; margin: 0; }
+html.tvui.has-picture #error { grid-area: error; margin: 0; padding: 8px 12px; }
+html.tvui.has-picture #owner { grid-area: owner; }
+html.tvui.has-picture #owner .actions { margin: 0; }
+html.tvui.has-picture #owner button { padding: .45rem .75rem; line-height: 1.3; }
+html.tvui.has-picture #owner > p { display: none; }
+html.tvui.has-picture #result { grid-area: result; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; }
+html.tvui.has-picture .preview { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+html.tvui.has-picture .preview img { width: 100%; height: 100%; max-height: 100%; }
+html.tvui.has-picture .capture-footer {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr) 196px;
+  grid-template-rows: auto auto minmax(60px, 1fr);
+  gap: 8px 16px;
+  min-height: 196px;
+}
+html.tvui.has-picture .handoff { display: contents; }
+html.tvui.has-picture #qr { grid-column: 1; grid-row: 1 / 4; width: 196px; padding: 8px; }
+html.tvui.has-picture #qr svg { width: 180px; height: 180px; }
+html.tvui.has-picture .handoff-copy { grid-column: 2 / 4; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
+html.tvui.has-picture .handoff-copy p { margin: 0; font-size: 16px; line-height: 1.4; }
+html.tvui.has-picture .delete-summary { grid-column: 2 / 4; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-size: 18px; line-height: 1.35; }
+html.tvui.has-picture .delete-choice { min-width: 0; gap: 8px; margin: 0; }
+html.tvui.has-picture .delete-choice input { flex: none; width: 26px; height: 26px; }
+html.tvui.has-picture .delete-summary p { margin: 0; }
+html.tvui.has-picture #done { grid-column: 2; grid-row: 3; align-self: end; justify-self: center; margin: 0; }
+html.tvui.has-picture #privacy { grid-area: privacy; margin: 0; padding-top: 8px; font-size: 16px; line-height: 1.35; }

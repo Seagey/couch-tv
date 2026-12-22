@@ -130,6 +130,7 @@ export const api = {
   savePeople: (people) => call('POST', '/api/people', { people }),
   settings: () => call('GET', '/api/settings'),   // the TV home's Home settings (its language)
   health: () => call('GET', '/api/health'),
+  captures: () => call('GET', '/api/captures'),
   athome: () => call('GET', '/api/athome', null, 15000),   // the TV home's At home view: the design's widgets with settings
   pair: (key) => call('POST', '/api/pair', { key }),
   find: (title) => call('GET', `/api/find?title=${encodeURIComponent(title)}`, null, 20000),
