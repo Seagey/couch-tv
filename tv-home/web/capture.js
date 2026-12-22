@@ -112,8 +112,10 @@
       el("qr").textContent = "";
       if (meta.share_url) {
         var link = new URL(meta.share_url, location.href);
-        if (link.origin !== location.origin && !tvui) throw new Error(t("capture_bad_link"));
-        if (link.pathname !== "/capture" || !/^https?:$/.test(link.protocol)) throw new Error(t("capture_bad_link"));
+        // The authenticated host chooses the trusted LAN address; its configured alias can differ from this page.
+        if (link.pathname !== "/capture" || !/^https?:$/.test(link.protocol) || link.username || link.password || link.search) {
+          throw new Error(t("capture_bad_link"));
+        }
         el("qr").appendChild(window.TVQR.svg(link.href, 180));
         el("handoff").hidden = false;
       } else if (!scoped) {
@@ -134,7 +136,7 @@
     el("shortcut").hidden = !(tvui && native && native.learnShortcut && cap.supported);
     if (!cap.ready && !scoped) say(cap.reason || t("capture_unavailable"));
     else if (data.armed) say(t("capture_armed"));
-    if (data.last_error) { say(""); fail(new Error(data.last_error)); }
+    if (data.last_error) { say(""); fail(new Error(words.tBridge(data.last_error_key, data.last_error_vars, data.last_error))); }
     if (!data.capture) { if (current) expired(); return Promise.resolve(); }
     return drawImage(data.capture);
   }
@@ -230,7 +232,7 @@
   function stop() { disposed = true; serial++; clearInterval(poll); clearTimeout(expiryTimer); release(); }
   window.addEventListener("pagehide", stop);
   window.addEventListener("pageshow", function (event) {
-    if (event.persisted && !scoped) { disposed = false; refresh(); poll = setInterval(refresh, 3000); }
+    if (event.persisted) { disposed = false; refresh(); poll = setInterval(refresh, 3000); }
   });
   if (invalidParams || (tv && !/^[A-Za-z0-9_-]{1,40}$/.test(tv)) ||
       (scoped && (!/^[A-Za-z0-9_-]{1,100}$/.test(id) || !/^[A-Za-z0-9_-]{16,128}$/.test(nonce)))) {

@@ -13,9 +13,9 @@ const { chromium } = require("playwright");
 const jsQR = require("jsqr");
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV7sAAAAASUVORK5CYII=", "base64");
 const KEY = "capture-test-owner-key";
-let image = null, sequence = 0, posts = [], requests = [], deadline = null, hostFailure = null;
+let image = null, sequence = 0, posts = [], requests = [], deadline = null, hostFailure = null, shareBase = null;
 const metadata = (base, owner) => image && ({
-  ...image, ...(owner ? { share_url: `${base}/capture#capture=${image.id}&share=${image.nonce}&tv=lounge` } : {}),
+  ...image, ...(owner ? { share_url: `${shareBase || base}/capture#capture=${image.id}&share=${image.nonce}&tv=lounge` } : {}),
   nonce: undefined,
 });
 const server = http.createServer(async (req, res) => {
@@ -69,6 +69,18 @@ await context.addInitScript((key) => {
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
+async function decodeQR(target) {
+  const pixels = await target.locator("#qr svg").evaluate(async (svg) => {
+    const img = new Image();
+    img.src = "data:image/svg+xml;base64," + btoa(new XMLSerializer().serializeToString(svg));
+    await img.decode();
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 600;
+    const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 600, 600);
+    ctx.drawImage(img, 20, 20, 560, 560);
+    return Array.from(ctx.getImageData(0, 0, 600, 600).data);
+  });
+  return jsQR(Uint8ClampedArray.from(pixels), 600, 600);
+}
 try {
   await page.goto(`${BASE}/capture?tv=lounge`);
   await page.locator("#take:enabled").waitFor();
@@ -90,19 +102,26 @@ try {
     const s = getComputedStyle(button); return [s.backgroundColor, s.color];
   });
   check(themed[0] === "rgb(32, 64, 96)" && themed[1] === "rgb(255, 238, 170)", "Done honors inherited project/theme color variables");
-  const qrPixels = await page.locator("#qr svg").evaluate(async (svg) => {
-    const img = new Image();
-    img.src = "data:image/svg+xml;base64," + btoa(new XMLSerializer().serializeToString(svg));
-    await img.decode();
-    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 600;
-    const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 600, 600);
-    ctx.drawImage(img, 20, 20, 560, 560);
-    return Array.from(ctx.getImageData(0, 0, 600, 600).data);
-  });
-  const decoded = jsQR(Uint8ClampedArray.from(qrPixels), 600, 600);
+  const decoded = await decodeQR(page);
   check(!!decoded, "QR is decodable");
   const link = decoded.data;
   check(link.includes("#capture=") && !link.includes(KEY), "QR grants image access, not owner key");
+  for (const base of [`http://localhost:${server.address().port}`, "http://example.local:5400"]) {
+    shareBase = base;
+    await page.reload();
+    await page.waitForFunction(() => document.getElementById("qr").children.length > 0 || !document.getElementById("error").hidden);
+    check(await page.locator("#handoff").isVisible() && await page.locator("#error").isHidden(), "the authenticated host's configured sharing alias is accepted: " + base);
+    check((await decodeQR(page)).data.startsWith(base + "/capture#"), "the QR preserves the configured sharing address: " + base);
+  }
+  for (const base of ["http://user:pass@example.local:5400", "file://", "http://example.local:5400/wrong"]) {
+    shareBase = base;
+    await page.reload();
+    await page.locator("#error:not([hidden])").waitFor();
+    check(await page.locator("#handoff").isHidden(), "unsafe credentials, protocol or path never produce a QR: " + base);
+  }
+  shareBase = null;
+  await page.reload();
+  await page.locator("#handoff:not([hidden])").waitFor();
   await page.click("#share");
   check(image !== null && posts.length === 1, "canceling share never deletes the image");
   const downloadWait = page.waitForEvent("download");
@@ -119,6 +138,13 @@ try {
   check(await receiver.evaluate(() => location.hash === ""), "capability is removed from visible URL");
   check(await receiver.locator("#owner").isHidden(), "image-only receiver gets no capture controls");
   check(requests.some(([method, route, auth]) => method === "GET" && route.endsWith("/image") && auth.startsWith("Capture ")), "fresh phone uses the scoped image capability");
+  const requestsBeforeRestore = requests.length, postsBeforeRestore = posts.length;
+  await receiver.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  check(await receiver.locator("#result").isHidden(), "leaving the cached receiver releases its visible image");
+  await receiver.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await receiver.waitForFunction(() => !document.getElementById("result").hidden && document.getElementById("image").naturalWidth === 1, null, { timeout: 3000 });
+  check(await receiver.locator("#owner").isHidden() && await receiver.evaluate(() => location.hash === ""), "a restored receiver keeps scoped access without exposing credentials or owner controls");
+  check(posts.length === postsBeforeRestore && requests.slice(requestsBeforeRestore).some(([method, route, auth]) => method === "GET" && route.endsWith("/image") && auth.startsWith("Capture ")), "back-forward restoration retrieves the same image without capturing or deleting");
   await receiver.click("#done");
   await receiver.locator("#result").waitFor({ state: "hidden" });
   check(image === null, "explicit Done deletes that image");
@@ -145,6 +171,7 @@ try {
     window.captureCalls = [];
     window.CaptureNative = {
       key: () => key,
+      captureNow: (replaceId) => window.captureCalls.push(["captureNow", replaceId]),
       armed: (until) => window.captureCalls.push(["armed", until]),
       leave: () => window.captureCalls.push(["leave"]),
       learnShortcut: () => {},
@@ -155,6 +182,15 @@ try {
   await tvPage.locator("#result:not([hidden])").waitFor();
   check(await centered(tvPage), "Done is centered on the RTL TV layout");
   check(await tvPage.locator("#exports").isHidden(), "TV preview never offers a download into TV storage");
+  const beforeNativeTake = posts.length, nativeReplacement = image.id;
+  tvPage.once("dialog", (dialog) => dialog.dismiss());
+  await tvPage.click("#take");
+  check(await tvPage.evaluate(() => window.captureCalls.length === 0) && posts.length === beforeNativeTake, "canceling native Capture now does not dismiss or capture");
+  tvPage.once("dialog", (dialog) => dialog.accept());
+  await tvPage.click("#take");
+  const nativeTake = await tvPage.evaluate(() => window.captureCalls);
+  check(nativeTake.length === 1 && nativeTake[0][0] === "captureNow" && nativeTake[0][1] === nativeReplacement && posts.length === beforeNativeTake, "native Capture now forwards only the exact confirmed replacement ID, not an HTTP capture");
+  await tvPage.evaluate(() => { window.captureCalls.length = 0; });
   await tvPage.locator("#delete").focus();
   await tvPage.keyboard.press("Enter");
   check(!(await tvPage.isChecked("#delete")), "the remote's OK key toggles the delete checkbox");

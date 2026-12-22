@@ -169,11 +169,11 @@ class Captures:
 
     def status(self, tv_id):
         slot = self._slot(tv_id)
-        if slot.error:
-            raise slot.error
         return {"capabilities": self.capabilities(tv_id),
                 "capture": self._metadata(tv_id, slot.picture, True) if slot.picture else None,
-                "armed": dict(slot.armed) if slot.armed else None}
+                "armed": dict(slot.armed) if slot.armed else None,
+                "last_error": str(slot.error) if slot.error else None,
+                "last_error_key": slot.error.key if slot.error else None}
 
     def _picture(self, tv_id, capture_id):
         picture = self._slot(tv_id).picture

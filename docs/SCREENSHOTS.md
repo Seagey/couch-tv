@@ -39,6 +39,8 @@ people on that Wi-Fi already have access to its remote. The image link never inc
 
 Back closes the preview without deleting the pending image, so you can still retrieve it on your phone.
 
+The QR uses the host's configured home-network address, even if you opened the page through another local name or address. If the browser restores an image-only receiver page from memory, it restores the still-valid picture too. A full reload may require scanning the QR again; the image credential is not saved to device storage.
+
 ### Choose a shortcut
 
 Open **Set up controller shortcut** on the TV's screenshot page. Follow the on-TV steps to choose and test a reported button gesture. Supported gestures include a single press, a double press, a hold and a short sequence. A simultaneous combination is offered only if the remote reports its buttons separately.

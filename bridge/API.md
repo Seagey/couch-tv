@@ -999,7 +999,8 @@ For Claude and debugging, not for the front ends.
 See [the screenshot guide](../docs/SCREENSHOTS.md). The phone/computer/TV preview page is `/capture`;
 loading it does not take a screenshot. Owner calls use the usual authentication and TV selection.
 
-- `GET /api/captures`: `capabilities`, the pending `capture` metadata or `null`, and `armed` or `null`.
+- `GET /api/captures`: `capabilities`, the pending `capture` metadata or `null`, `armed` or `null`,
+  and nullable `last_error` / `last_error_key` fields.
 - `POST /api/captures`: `{"action":"capture"}`, `{"action":"arm","countdown":0}` (or `10`), or
   `{"action":"cancel"}`. Confirmed replacement supplies `replace` with the current capture ID.
   `preview_on_tv` is false for ordinary agent/phone requests.
@@ -1016,6 +1017,14 @@ are epoch milliseconds. Unconfirmed replacement or a busy capture is `409`, an u
 is `503`, missing/expired/deleted images are `404`, and invalid authorization is `401`. A failed replacement
 keeps the previous image. Share/download does not delete: explicit Finish does. Google Play restrictions
 apply to all capture routes.
+
+A failed background countdown does not block status: `GET /api/captures` still returns `200` with
+`ok: true`, current capabilities, and any retained image. `last_error` is a display-safe message and
+`last_error_key` is its translation key; both are `null` when no background failure is recorded.
+Starting a capture, arming again, or canceling clears the recorded error, and successful collection
+POST responses include the same status fields. A failed countdown replacement preserves the previous
+image, image-only link, and original expiry. Immediate capture/arm errors and other invalid requests
+still return their normal typed, non-2xx errors.
 
 Each arm has a fresh `armed.id`. Armed-only controller requests pass it as `arm_id` with the capture
 action. The host checks and consumes it atomically; cancellation, expiry, consumption or re-arming

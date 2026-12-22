@@ -2,7 +2,8 @@
 
 Run from the repo: .venv\\Scripts\\python.exe tests\\capture_standin.py
 Owner key: capture-test-owner-key. TVs: lounge, bedroom. Prints PORT N when ready.
-Fixture-only controls: GET /__capture_test/state; POST /__capture_test/advance {"seconds": 900}.
+Fixture-only controls: GET /__capture_test/state; POST /__capture_test/advance {"seconds": 900};
+POST /__capture_test/failure {"tv": "bedroom", "enabled": true}.
 Image links deliberately point to this isolated loopback fixture, not a real phone/TV address.
 """
 import asyncio
@@ -30,9 +31,12 @@ class FixtureTV:
 
     def __init__(self, name, color):
         self.name, self.color, self.calls = name, color, 0
+        self.failure = False
 
     async def screenshot(self):
         self.calls += 1
+        if self.failure:
+            raise RuntimeError("controlled screenshot transport failure")
         image = Image.new("RGB", (960, 540), self.color)
         draw = ImageDraw.Draw(image)
         draw.rectangle((30, 30, 930, 130), fill="white")
@@ -88,8 +92,17 @@ async def main():
                 await task
         return await state(request)
 
+    async def failure(request):
+        data = await request.json()
+        tv_id, enabled = data.get("tv"), data.get("enabled")
+        if tv_id not in server.TVS or type(enabled) is not bool:
+            raise web.HTTPBadRequest()
+        server.TVS[tv_id].failure = enabled
+        return await state(request)
+
     app.router.add_get("/__capture_test/state", state)
     app.router.add_post("/__capture_test/advance", advance)
+    app.router.add_post("/__capture_test/failure", failure)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)

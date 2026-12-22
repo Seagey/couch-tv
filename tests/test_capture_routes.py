@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+from aiohttp import ClientSession
 from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 
@@ -224,18 +225,73 @@ class CaptureRoutesTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await resp.json())["error_key"], "err_capture_cancelled")
         self.assertEqual(self.tv.calls, 0)
 
-    async def test_background_failure_surfaces_as_typed_non_success_status(self):
-        self.tv.failure = TVUnavailable("connection unavailable", key="err_adb_not_on")
+    async def test_background_failure_status_stays_usable_with_typed_last_error(self):
+        self.tv.failure = TVUnavailable("untrusted diagnostic", key="err_adb_not_on")
         await self.client.post("/api/captures", headers=self.owner(),
                                json={"action": "arm", "countdown": 10, "preview_on_tv": False})
         await self.clock.advance(10)
         slot = self.manager._slots["one"]
         await (slot.background or slot.inflight)
         resp = await self.client.get("/api/captures", headers=self.owner())
-        self.assertEqual(resp.status, 503)
+        self.assertEqual(resp.status, 200)
         result = await resp.json()
-        self.assertFalse(result["ok"])
-        self.assertEqual(result["error_key"], "err_adb_not_on")
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["capabilities"]["ready"])
+        self.assertIsNone(result["capture"])
+        self.assertIsNone(result["armed"])
+        self.assertEqual(result["last_error_key"], "err_adb_not_on")
+        self.assertIsInstance(result["last_error"], str)
+        self.assertNotIn("untrusted", result["last_error"])
+
+    async def test_reopened_owner_status_exposes_retained_image_and_allows_cancel_retry(self):
+        picture = await self.take()
+        data = self.tv.data
+        self.tv.data = b"incomplete png"
+        resp = await self.client.post("/api/captures", headers=self.owner(), json={
+            "action": "arm", "countdown": 10, "replace": picture["id"], "preview_on_tv": False})
+        self.assertEqual(resp.status, 200)
+        await self.clock.advance(10)
+        slot = self.manager._slots["one"]
+        await (slot.background or slot.inflight)
+
+        resp = await self.client.get("/api/captures")
+        self.assertEqual(resp.status, 401)
+        async with ClientSession() as reopened:
+            async with reopened.get(self.client.make_url("/api/captures"), headers=self.owner()) as resp:
+                self.assertEqual(resp.status, 200)
+                status = await resp.json()
+            self.assertTrue(status["ok"])
+            self.assertTrue(status["capabilities"]["ready"])
+            self.assertIsNone(status["armed"])
+            self.assertEqual(status["last_error_key"], "err_capture_invalid_png")
+            self.assertIsInstance(status["last_error"], str)
+            self.assertEqual(status["capture"]["id"], picture["id"])
+            self.assertEqual(status["capture"]["expires_at"], picture["expires_at"])
+            self.assertTrue(status["capture"]["share_url"] == picture["share_url"], "The retained link changed")
+            async with reopened.get(self.client.make_url(f"/api/captures/{picture['id']}/image"),
+                                    headers=self.receiver(picture)) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertTrue(await resp.read() == data, "The retained image changed")
+
+            async with reopened.post(self.client.make_url("/api/captures"), headers=self.owner(),
+                                     json={"action": "capture"}) as resp:
+                self.assertEqual(resp.status, 409)
+                self.assertEqual((await resp.json())["error_key"], "err_capture_replace_required")
+            async with reopened.post(self.client.make_url("/api/captures"), headers=self.owner(),
+                                     json={"action": "cancel"}) as resp:
+                self.assertEqual(resp.status, 200)
+                cancelled = await resp.json()
+            self.assertIsNone(cancelled["last_error"])
+            self.assertIsNone(cancelled["last_error_key"])
+            self.assertEqual(cancelled["capture"]["id"], picture["id"])
+            self.tv.data = data
+            async with reopened.post(self.client.make_url("/api/captures"), headers=self.owner(),
+                                     json={"action": "capture", "replace": picture["id"]}) as resp:
+                self.assertEqual(resp.status, 200)
+                recovered = await resp.json()
+            self.assertNotEqual(recovered["capture"]["id"], picture["id"])
+            self.assertIsNone(recovered["last_error"])
+            self.assertIsNone(recovered["last_error_key"])
 
     async def test_android_native_viewer_discovery_and_countdown_use_real_adapter_hook(self):
         from test_capture_preview import StubTV

@@ -334,6 +334,7 @@ class CaptureLifecycleTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0)
         self.assertEqual(self.tv.calls, 0)
         self.manager.arm("one", countdown=10)
+        handle = self.manager._slots["one"].countdown
         self.clock.now += 120
         handle.fn(*handle.args)
         await asyncio.sleep(0)
@@ -350,11 +351,57 @@ class CaptureLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.manager.arm("one", countdown=10)
         await self.clock.advance(10)
         await self.wait_capture()
+        status = self.manager.status("one")
+        self.assertTrue(status["capabilities"]["ready"])
+        self.assertIsNone(status["capture"])
+        self.assertIsNone(status["armed"])
+        self.assertEqual(status["last_error_key"], "err_capture_failed")
+        self.assertIsInstance(status["last_error"], str)
+        self.assertNotIn("untrusted", status["last_error"])
+        self.tv.failure = None
+        recovered = await self.manager.capture("one")
+        self.assertIsNotNone(recovered["capture"])
+        self.assertIsNone(recovered["last_error"])
+        self.assertIsNone(recovered["last_error_key"])
+
+    async def test_failed_countdown_replacement_retains_image_link_and_original_expiry(self):
+        picture = await self.take()
+        data = self.tv.data
+        nonce = parse_qs(urlsplit(picture["share_url"]).fragment)["share"][0]
+        self.tv.data = b"incomplete png"
+        self.manager.arm("one", countdown=10, replace=picture["id"])
+        await self.clock.advance(10)
+        await self.wait_capture()
+
+        status = self.manager.status("one")
+        self.assertTrue(status["capabilities"]["ready"])
+        self.assertIsNone(status["armed"])
+        self.assertEqual(status["last_error_key"], "err_capture_invalid_png")
+        self.assertIsInstance(status["last_error"], str)
+        self.assertEqual(status["capture"]["id"], picture["id"])
+        self.assertEqual(status["capture"]["expires_at"], picture["expires_at"])
+        self.assertTrue(status["capture"]["share_url"] == picture["share_url"], "The retained link changed")
+        self.manager.authorize("one", picture["id"], nonce)
+        self.assertTrue(self.manager.image("one", picture["id"]) == data, "The retained image changed")
+
+        armed = self.manager.arm("one", replace=picture["id"])
+        self.assertIsNone(armed["last_error"])
+        self.assertIsNone(armed["last_error_key"])
+        await self.clock.advance(889)
+        self.manager.authorize("one", picture["id"], nonce)
+        await self.clock.advance(1)
+        with self.assertRaises(captures.CaptureError) as err:
+            self.manager.image("one", picture["id"])
+        self.assertEqual(err.exception.status, 404)
+
+    async def test_status_still_rejects_unknown_tv_and_closed_host(self):
+        with self.assertRaises(captures.CaptureError) as err:
+            self.manager.status("unknown")
+        self.assertEqual((err.exception.status, err.exception.key), (404, "err_unknown_tv"))
+        await self.manager.close()
         with self.assertRaises(captures.CaptureError) as err:
             self.manager.status("one")
-        self.assertEqual(err.exception.key, "err_capture_failed")
-        self.assertNotIn("untrusted", str(err.exception))
-        self.assertIsNone(self.manager.cancel("one")["capture"])
+        self.assertEqual((err.exception.status, err.exception.key), (503, "err_capture_unready"))
 
     async def test_old_expiry_callback_does_not_delete_replacement(self):
         first = await self.take()
