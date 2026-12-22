@@ -79,11 +79,11 @@ class WatchService : AccessibilityService() {
         return true
     }
 
-    private fun catchesHome() = isHisense && App.homeEnabled(App.instance)
+    private fun catchesHome() = (isHisense || isSkyworth) && App.homeEnabled(App.instance)
 
     private fun applyKeyFilter() {
         val info = serviceInfo ?: return
-        val want = FireHome.replacePatchWall || isHisense || Captures.keys.wantsKeys()
+        val want = FireHome.replacePatchWall || isHisense || isSkyworth || Captures.keys.wantsKeys()
         val has = info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS != 0
         if (want == has) return
         info.flags = if (want) info.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
@@ -104,6 +104,7 @@ class WatchService : AccessibilityService() {
             c.packageManager.resolveActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS), 0)?.activityInfo?.packageName
         }.getOrNull()
         private val isHisense = android.os.Build.MANUFACTURER.equals("Hisense", ignoreCase = true)
+        private val isSkyworth = android.os.Build.MANUFACTURER.equals("skyworth", ignoreCase = true)
         @Volatile private var instance: WatchService? = null
         /** After "patchwall_replace" changes: start or stop filtering keys straight away. */
         /** Undo Couch TV (Settings): the running watch switches itself off in Android's own list. False when it is not running. */
