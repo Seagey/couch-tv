@@ -61,8 +61,9 @@ APPS = [
      "jw": [], "deeplink": "app"},
     # Jellyfin and RTP Play (Portugal) are not on JustWatch either. Listed so what they play is read and
     # reaches Keep watching, named from their Watch Next rows when the media session has no title (#404).
+    # Jellyfin's row is the episode up next, not the one just watched, so a play it names has no episode.
     {"id": "jellyfin", "name": "Jellyfin", "package": "org.jellyfin.androidtv", "colour": "#00A4DC",
-     "jw": [], "deeplink": "app"},
+     "jw": [], "deeplink": "app", "watch_next_is_up_next": True},
     {"id": "rtp-play", "name": "RTP Play", "package": "pt.rtp.play", "colour": "#111111",
      "jw": [], "deeplink": "app"},
     {"id": "kayo", "name": "Kayo", "package": "au.com.kayosports.tv", "colour": "#00E676",

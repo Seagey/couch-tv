@@ -5163,15 +5163,19 @@ async def untitled_resolve():
         if not opened:   # a play couch-tv opened is already logged: nothing to say while it waits
             _why_no_row(u, rows, now)
         return
+    up_next = (apps.BY_PACKAGE.get(u["pkg"]) or {}).get("watch_next_is_up_next")
     if opened:
         season, episode = _wn_num(best.get("season")), _wn_num(best.get("episode"))
-        if not (season and episode) or (season, episode) == (_wn_num(opened.get("season")),
-                                                           _wn_num(opened.get("episode"))):
-            u["done"] = True   # the app agrees with what was logged when it was opened
+        if up_next or not (season and episode) or (season, episode) == (_wn_num(opened.get("season")),
+                                                                      _wn_num(opened.get("episode"))):
+            u["done"] = True   # the app agrees with what was logged when it was opened (an up next row cannot say)
             seen_playing["_untitled"] = u
             return
         # the app resumed (or moved on to) another episode than the one couch-tv logged
         best = {**best, "season": season, "episode": episode}
+    elif up_next:
+        # the row already points at the next episode, so the one watched is unknown: the show only
+        best = {**best, "season": None, "episode": None, "episode_title": None}
     u["done"], u["named_by"] = True, "watch-next"
     seen_playing["_untitled"] = u
     poster = best.get("poster") if str(best.get("poster") or "").startswith("https://") else None
