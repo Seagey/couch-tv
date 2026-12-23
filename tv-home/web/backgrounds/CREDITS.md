@@ -52,7 +52,7 @@ script again to change them (it is a heavy job: see the comment at its top).
 | loop-fire.mp4 | A low fire on two logs in a brick hearth | about 0.9 MB |
 | loop-ocean.mp4 | A calm sea at dusk with the sun's path on the water | about 2.8 MB |
 | loop-clouds.mp4 | Clouds drifting over two ridges of hills, late afternoon | about 0.5 MB |
-| loop-eclipse.mp4 | A black sun over a dark city in the fog, embers in the air; about 97% of its light is off, good for an OLED TV | about 2.5 MB |
+| loop-eclipse.mp4 | A black sun over a dark city in the fog, embers in the air; about 97% of its light is off, good for an OLED TV | about 0.5 MB |
 
 ## Your own photo with the clock behind it
 
