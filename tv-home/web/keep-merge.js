@@ -4,7 +4,8 @@
 // with no bridge shows that app's Watch Next row. Switched on, the rows join the bridge's cards the way the
 // on-TV app's watch_next_with_adb does (KeepMerge.kt, #392): one card per show, the newer wins (on a tie the
 // bridge's card stays), newest first. Rows from the apps the bridge leaves out of history (NOT_KEPT: YouTube,
-// Spotify, Twitch, Moonlight) stay out, and so do skip_watch_next's and the ones dismissed on this TV.
+// Spotify, Twitch, Moonlight) stay out, and so do skip_watch_next's, the apps hidden on this TV and the ones
+// dismissed on this TV.
 // addPicks below adds the apps' notification picks after the cards, for a Fire TV.
 (function (root) {
   var LEFT_OUT = ["com.google.android.youtube.tv", "com.spotify.tv.android", "tv.twitch.android.app", "com.limelight"];
@@ -18,6 +19,18 @@
     if (it.wn) return Number(it.engaged) || 0;
     var t = Date.parse(it.last_played || "");
     return isNaN(t) ? 0 : t;
+  }
+
+  // the packages kept out of Keep watching: home.skip_watch_next and the apps hidden on this TV (#504), so an app
+  // hidden from the dock (a box's own Netflix nobody signed in to) brings no rows either. Unhiding brings them back.
+  function skipped(skip, hidden) {
+    var out = [];
+    [skip, hidden].forEach(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (p) {
+        if (typeof p === "string" && p && out.indexOf(p) === -1) out.push(p);
+      });
+    });
+    return out;
   }
 
   function usable(rows, skip, dismissed) {
@@ -90,5 +103,5 @@
     };
   }
 
-  root.KeepMerge = { merge: merge, addPicks: addPicks, owners: owners, LEFT_OUT: LEFT_OUT };
+  root.KeepMerge = { merge: merge, addPicks: addPicks, owners: owners, skipped: skipped, LEFT_OUT: LEFT_OUT };
 })(window);

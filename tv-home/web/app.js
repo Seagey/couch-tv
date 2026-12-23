@@ -11120,13 +11120,18 @@
     });
   }
 
+  // home.skip_watch_next plus the apps hidden on this TV (keep-merge.js skipped, #504)
+  function keepSkip(skip) {
+    return window.KeepMerge ? window.KeepMerge.skipped(skip, HIDDEN_TV) : (Array.isArray(skip) ? skip : []);
+  }
+
   // The recommendation cards apps post as notifications (a Fire TV's Netflix; AppPicks.kt) come after the real
   // Keep watching cards, as many as fit. TV.appPicks() is empty until notification access is granted.
   function withPicks(cards, dismissed) {
     if (!(TV && TV.appPicks && window.KeepMerge)) return cards;
     var picks = [];
     try { picks = JSON.parse(TV.appPicks()) || []; } catch (e) {}
-    return picks.length ? window.KeepMerge.addPicks(cards, picks, Math.max(KEEP_MAX, cards.length), HOME.skip_watch_next || [], dismissed) : cards;
+    return picks.length ? window.KeepMerge.addPicks(cards, picks, Math.max(KEEP_MAX, cards.length), keepSkip(HOME.skip_watch_next), dismissed) : cards;
   }
 
   // Android's Watch Next rows carry no person: each goes to whoever was on the couch when it came in or changed
@@ -11172,7 +11177,7 @@
       if (TV && TV.watchNext && KW_ON) {
         var wn = [];
         try { wn = JSON.parse(TV.watchNext()) || []; } catch (e) {}
-        var skipPkgs = (window.COUCH_CONFIG && window.COUCH_CONFIG.home && window.COUCH_CONFIG.home.skip_watch_next) || [];
+        var skipPkgs = keepSkip(window.COUCH_CONFIG && window.COUCH_CONFIG.home && window.COUCH_CONFIG.home.skip_watch_next);
         var dismissed = kept("tvhome.dismissed_shows") || [];
         wn = wn.filter(function (it) {
           var pkg = (it.app && it.app.package) || it.package || "";
@@ -11224,7 +11229,7 @@
             if (HOME.watch_next_with_bridge === true && !kid && TV && TV.watchNext && window.KeepMerge) {
               var wn = [];
               try { wn = JSON.parse(TV.watchNext()) || []; } catch (e) {}
-              items = window.KeepMerge.merge(items, wnByPerson(wn)(p, wn), KEEP_MAX, HOME.skip_watch_next || [], dismissed);
+              items = window.KeepMerge.merge(items, wnByPerson(wn)(p, wn), KEEP_MAX, keepSkip(HOME.skip_watch_next), dismissed);
             }
             if (!kid) items = withPicks(items, dismissed);
             data.showsBy[p.id] = items.slice(0, KEEP_MAX);
