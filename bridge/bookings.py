@@ -65,8 +65,8 @@ def parse(raw):
         kind = "confirmed"
     else:
         return None
-    # "Reservation confirmed - Sarah Smith arrives Nov 2"
-    m = re.search(r"[-\u2013\u2014:]\s*([^-\u2013\u2014:]+?)\s+arrives\b(.*)$", subject, re.I)
+    # "Reservation confirmed - Sarah Smith arrives Nov 2"; a hyphen inside a name (Anne-Marie) is kept
+    m = re.search(r"[-\u2013\u2014:]\s*((?:[^-\u2013\u2014:]|\b-\b)+?)\s+arrives\b(.*)$", subject, re.I)
     name, when = (m.group(1), m.group(2)) if m else ("", "")
     if not name:
         m = re.search(r"\b([A-Z][\w'’-]+)(?:'s|’s| has)\s+(?:reservation|booking|trip)", body)

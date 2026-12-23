@@ -35,6 +35,16 @@ class BookingTest(unittest.TestCase):
         self.assertEqual(r.read(), first, "kept, not read again within 15 minutes")
         self.assertFalse(bookings.Reader({}, "").on(), "no emails and no mailbox: off")
 
+    def test_a_hyphen_in_a_first_name_is_kept(self):
+        mail = ("From: Airbnb <automated@example.com>\nSubject: %s\n"
+                "Content-Type: text/plain; charset=utf-8\n\n2 guests\nHMTEST9012\n")
+        for subject, guest in (("Reservation confirmed - Anne-Marie Dupont arrives Nov 2", "Anne-Marie"),
+                               ("Reservation confirmed: Jean-Pierre arrives 2 Nov", "Jean-Pierre"),
+                               ("Fwd: Reservation confirmed - Mary Smith-Jones arrives Nov 2", "Mary"),
+                               ("Reservation confirmed \u2013 Sarah Smith arrives Nov 2", "Sarah")):
+            b = bookings.parse((mail % subject).encode("utf-8"))
+            self.assertEqual((b["guest"], b["arrives"]), (guest, (11, 2)), subject)
+
     def test_cancel_by_code(self):
         a = {"kind": "confirmed", "guest": "Tom", "guests": 2, "code": "HMAAAA1111", "arrives": (12, 5), "date": ""}
         c = {"kind": "cancelled", "guest": "", "guests": 0, "code": "HMAAAA1111", "arrives": None, "date": ""}
