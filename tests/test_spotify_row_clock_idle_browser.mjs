@@ -1,6 +1,7 @@
 // The Night look with a song on the local music card, in a real browser.
 //   - the scene's clock keeps its own place: centred, below the date line, as with no song (the Spotify row
 //     layout used to move it to left: 23rem, top: 5rem, over the date line)
+//   - every button of the narrow card is inside it, however long the speaker's name is
 //   - Hide rows when idle: the music card stays beside the beats while Keep watching and the dock fade
 // COUCHTV_PLAYWRIGHT=<folder with Playwright> node tests/test_spotify_row_clock_idle_browser.mjs
 import { createRequire } from "node:module";
@@ -43,7 +44,8 @@ async function open(scene, spotify = {}) {
     window.spotifyNow = { available: false, state: "stopped" };
     window.TVOS = {
       spotifyState: () => JSON.stringify(window.spotifyNow), spotifyMusic: () => JSON.stringify(window.spotifyNow),
-      spotifyHasPermission: () => true, musicAccess: () => true, spotifyControl: () => true, apps: () => "[]"
+      spotifyHasPermission: () => true, musicAccess: () => true, spotifyControl: () => true, apps: () => "[]",
+      audioOutputInfo: () => JSON.stringify({ type: "bluetooth", name: "Living room soundbar 5.1" })
     };
   });
   await page.goto(BASE + "&reset=1");
@@ -94,6 +96,29 @@ try {
     await page.waitForTimeout(500);
     const box = await page.evaluate(() => { const r = document.getElementById("np").getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width }; });
     ok(box.width > 0 && box.left >= 0 && box.right <= 1920, align + ": the music card is on screen (" + box.left.toFixed(0) + " to " + box.right.toFixed(0) + ")");
+    await page.close();
+  }
+
+  // Every button of the narrow card is inside it, with a long speaker name and shuffle and repeat on
+  for (const more of [{}, { can_shuffle: true, can_repeat: true }]) {
+    const page = await open("night");
+    await play(page, { ...SONG, ...more });
+    await page.waitForTimeout(500);
+    const out = await page.evaluate(() => {
+      const c = document.getElementById("np").getBoundingClientRect();
+      const all = [...document.querySelectorAll("#np .nb")];
+      return { n: all.length, cut: all.filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.left < c.left || r.right > c.right || r.top < c.top || r.bottom > c.bottom;
+      }).map((b) => b.getAttribute("aria-label")) };
+    });
+    ok(out.n >= 6 && out.cut.length === 0, "the card's " + out.n + " buttons are all inside it (outside: " + (out.cut.join(", ") || "none") + ")");
+    // the button the remote is on is white, in both rows of buttons
+    const lit = await page.evaluate(() => [...document.querySelectorAll("#np .nb")].map((b) => {
+      b.style.transition = "none"; b.classList.add("focus");
+      const bg = getComputedStyle(b).backgroundColor; b.classList.remove("focus"); return bg;
+    }));
+    ok(lit.every((c) => c === "rgb(255, 255, 255)"), "the button the remote is on is white (" + [...new Set(lit)].join(" | ") + ")");
     await page.close();
   }
 

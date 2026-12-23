@@ -1494,6 +1494,20 @@ html.cd.spotify-row.theme-night #scenes .gclock { font-size: 21.25rem; }
 html.spotify-row.theme-night .np-slot.on { top: 3.25rem; left: -36.65rem; }
 html.spotify-row.theme-night .np { width: 13.95rem; height: 13.95rem; padding: .6rem; gap: .4rem; border-radius: 1.5rem; }
 html.spotify-row.theme-night .np-t b { font-size: 1.2rem; line-height: 1.45rem; margin-top: .1rem; }
+/* The card is narrow here, so its parts stack: the song, then previous / play / next, then the small buttons. Side by
+   side, the first three were drawn outside the card and clipped. A long speaker name ends in dots instead of running
+   off the edge and taking the button after it along; the small buttons keep their icons whole. */
+html.spotify-row.theme-night .np .np-main-row { flex-direction: column; align-items: stretch; gap: .35rem; }
+html.spotify-row.theme-night .np .np-ctl { gap: .3rem; }
+html.spotify-row.theme-night .np .np-ctl .nb { width: 2.25rem; height: 2.25rem; }
+html.spotify-row.theme-night .np .np-ctl .nb svg { width: 1.25rem; height: 1.25rem; }
+html.spotify-row.theme-night .np .np-extra { margin-top: 0; padding-top: .4rem; }
+html.spotify-row.theme-night .np .np-up-next { display: none; }
+html.spotify-row.theme-night .np .np-sub-ctl { flex: 1 1 auto; min-width: 0; margin-left: 0; justify-content: center; gap: .25rem; }
+html.spotify-row.theme-night .np .nb.nb-sm { flex: 0 1 auto; min-width: 1.75rem; height: 1.75rem; padding: 0 .3rem; box-sizing: border-box; overflow: hidden; }
+html.spotify-row.theme-night .np .nb-label { min-width: 0; }
+/* .nb above sets this layout's glass, which also hid the white of the button the remote is on */
+html.spotify-row.theme-night .np .nb.focus { background: #fff; color: #111; }
 html.spotify-row.theme-night .np-t small { font-size: 1rem; line-height: 1.25rem; }
 html.spotify-row.theme-night .ncard { background: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none; position: relative; overflow: hidden; display: block; box-sizing: border-box; width: 24.8rem; height: 13.95rem; padding: 0; border-radius: 1.5rem; }
 html.spotify-row.theme-night .ncard .thumb { opacity: .72; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
