@@ -5305,12 +5305,25 @@
     return parts.join("  ·  ");
   }
 
-  var NEW_EPS_KEY = "tvhome.neweps";
+  // entries carry the latest episode's airdate (#505); the old "tvhome.neweps" ones have none, so they are looked up again
+  var NEW_EPS_KEY = "tvhome.neweps2";
   var NEW_EPS_TTL = 6 * 3600 * 1000;
   var newEpsInFlight = false;
-  function isNewerEp(latest, curS, curE) {
-    if (!latest || !curS || !curE) return false;
-    return latest.season > curS || (latest.season === curS && latest.episode > curE);
+  // the day a card was last watched on this TV's clock ("2026-12-22"): a Watch Next row's engaged, a bridge card's
+  // last_played; "" when it has neither
+  function watchedDay(it) {
+    var ms = it && it.engaged ? Number(it.engaged) : Date.parse((it && it.last_played) || "");
+    if (!ms || isNaN(ms)) return "";
+    var d = new Date(ms), two = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+  }
+  // a badge only for an episode that came out after the show was last watched (#505), not the end of an older show
+  // someone is part way through. Whole days, as TVmaze gives only a date: out on the day it was watched is not new.
+  // No airdate or no watched day: no badge rather than a wrong one. Watch Next rows give season and episode as text.
+  function isNewerEp(latest, curS, curE, day) {
+    var s = Number(curS), e = Number(curE);
+    if (!latest || !s || !e || !latest.airdate || !day || !(latest.airdate > day)) return false;
+    return latest.season > s || (latest.season === s && latest.episode > e);
   }
   function checkNewEpisodes(shows, quiet) {
     if (HOME.new_episodes === false || !shows || !shows.length || newEpsInFlight || typeof fetch !== "function") return;
@@ -5325,7 +5338,7 @@
       seen[k] = true;
       var hit = cache[k];
       if (hit && now - hit.ts < NEW_EPS_TTL) {
-        if (isNewerEp(hit.ep, it.season, it.episode)) { it._newEp = hit.ep; changed = true; }
+        if (isNewerEp(hit.ep, it.season, it.episode, watchedDay(it))) { it._newEp = hit.ep; changed = true; }
       } else {
         queue.push({ key: k, title: it.title });
       }
@@ -5348,7 +5361,7 @@
               var e = eps[j];
               if (!e || !e.season || !e.number || (e.airdate && e.airdate > today)) continue;
               if (!latest || e.season > latest.season || (e.season === latest.season && e.number > latest.episode)) {
-                latest = { season: e.season, episode: e.number };
+                latest = { season: e.season, episode: e.number, airdate: e.airdate || null };
               }
             }
           }
@@ -5359,12 +5372,12 @@
     })).then(function () {
       newEpsInFlight = false;
       if (dirty) {
-        try { localStorage.setItem(NEW_EPS_KEY, JSON.stringify(cache)); } catch (e) {}
+        try { localStorage.setItem(NEW_EPS_KEY, JSON.stringify(cache)); localStorage.removeItem("tvhome.neweps"); } catch (e) {}
         var anyNew = false;
         for (var i = 0; i < shows.length; i++) {
           var it = shows[i], k = it && it.title ? it.title.toLowerCase().trim() : "";
           var hit = k && cache[k];
-          if (hit && isNewerEp(hit.ep, it.season, it.episode)) { it._newEp = hit.ep; anyNew = true; }
+          if (hit && isNewerEp(hit.ep, it.season, it.episode, watchedDay(it))) { it._newEp = hit.ep; anyNew = true; }
         }
         if (anyNew) renderShelf();
       }
