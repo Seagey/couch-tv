@@ -204,8 +204,45 @@ class KeepWatchingEpisode(unittest.IsolatedAsyncioTestCase):
             await server.untitled_resolve()
         seen.assert_awaited_once()
         self.assertEqual(seen.await_args.args[0], "Blue Bloods")
-        self.assertEqual((seen.await_args.args[3]["season"], seen.await_args.args[3]["episode"]), ("6", "7"))
+        # Jellyfin's row is up next (S6 E7), not the episode just watched: no episode rather than a wrong one
+        self.assertEqual(seen.await_args.args[3], {"season": None, "episode": None, "episode_title": None})
         self.assertEqual(seen.await_args.kwargs["method"], "watch-next")
+
+    async def test_an_opened_jellyfin_play_is_not_logged_again_from_its_up_next_row(self):
+        """A Keep watching card opened S6 E20 and logged it. Played to the end, Jellyfin's row moves on
+        to S6 E21, which was not watched."""
+        import apps
+        jellyfin = apps.describe_package("org.jellyfin.androidtv")
+        since = time.time() - 300
+        server.playing["item"] = {"title": "Blue Bloods", "season": 6, "episode": 20,
+                                  "package": "org.jellyfin.androidtv", "who": None, "ts": since - 5}
+        with patch.object(server, "cur_who", return_value=None):
+            server.untitled_step("org.jellyfin.androidtv", jellyfin, True, None)
+        u = server.seen_playing["_untitled"]
+        await self.send_rows([{"package": "org.jellyfin.androidtv", "title": "Blue Bloods", "season": "6",
+                               "episode": "21", "engaged": int(time.time() * 1000)}])
+        u.update(since=since, qualified=True)
+        server.seen_playing["_untitled"] = u
+        with patch.object(server, "log_seen", new=AsyncMock()) as seen, \
+                patch.object(server.tv, "adb_ready", new=AsyncMock(return_value=False)):
+            await server.untitled_resolve()
+        seen.assert_not_called()
+        self.assertTrue(server.seen_playing["_untitled"]["done"])
+
+    async def test_an_untitled_play_in_an_app_whose_row_is_not_up_next_keeps_the_episode(self):
+        rtp = server.apps.describe_package("pt.rtp.play")
+        since = time.time() - 300
+        with patch.object(server, "cur_who", return_value=None):
+            server.untitled_step("pt.rtp.play", rtp, True, None)
+        await self.send_rows([{"package": "pt.rtp.play", "title": "Cuidado com a Língua!", "season": "3",
+                               "episode": "4", "episode_title": "Ep. 4", "engaged": int(time.time() * 1000)}])
+        u = server.seen_playing["_untitled"]
+        u.update(since=since, qualified=True)
+        with patch.object(server, "log_seen", new=AsyncMock()) as seen, \
+                patch.object(server.tv, "adb_ready", new=AsyncMock(return_value=False)):
+            await server.untitled_resolve()
+        seen.assert_awaited_once()
+        self.assertEqual(seen.await_args.args[3], {"season": "3", "episode": "4", "episode_title": "Ep. 4"})
 
 
     # #404: Jellyfin's media session says NONE with no metadata while it plays; the audio service sees it
@@ -277,6 +314,7 @@ class KeepWatchingEpisode(unittest.IsolatedAsyncioTestCase):
         seen.assert_awaited_once()
         self.assertEqual(seen.await_args.args[0], "Blue Bloods")
         self.assertEqual(seen.await_args.kwargs["method"], "watch-next")
+        self.assertIsNone(seen.await_args.args[3]["episode"])
         self.assertTrue(server.seen_playing["_untitled"]["done"])
 
 
