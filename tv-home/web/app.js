@@ -7224,9 +7224,11 @@
       }
     } else if (zone === "shelf") {
       if (dx < 0 && s === 0 && footballEnabled && NIGHT && !LOOP) zone = "football";
-      else if (dx < 0 && s === 0 && NIGHT && !LOOP && npReach() && !LOCAL_SPOTIFY) {   // the TV's Spotify row: Now playing is above, not beside
+      else if (dx < 0 && s === 0 && NIGHT && !LOOP && npReach()) {
         zone = "np";
-        npI = Math.max(0, (currentNpBtns.length || npButtons().length) - 1);
+        npSub = "btns";
+        // the TV's Spotify row: the card is beside the first show too. Land on the last playback button, so Right goes straight back
+        npI = Math.max(0, (LOCAL_SPOTIFY ? npPrimaryCount : (currentNpBtns.length || npButtons().length)) - 1);
       }
       else if (dx < 0 && s === 0 && !expanded && GRID_COLS === 1 && gridEls.length > 1) { zone = "grid"; g = 0; }
       else if (dx) s = Math.max(0, Math.min(shelfEls.length - 1, s + dx));
