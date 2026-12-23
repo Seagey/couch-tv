@@ -39,4 +39,8 @@ assert "copyLeft()" in body(HOME, "override fun onPause()"), "the picture is tak
 assert "aerialFolder() != null" in body(HOME, "private fun copyLeft()"), "the aerial clips keep their own copy"
 assert "isInteractive == false" in body(HOME, "private fun layLeft()"), "no old clock after the TV was off"
 
+# both wait for the scene's photos to be decoded again, or a slow TV shows the plain page after the picture
+for name, src in (("on-TV app", ONTV), ("TV home app", HOME)):
+    assert "i.decode()" in src and "evaluateJavascript(pageShown(" in src, name + ": waits for the photos"
+
 print("test_no_flash_on_return.py passed.")

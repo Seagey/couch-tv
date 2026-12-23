@@ -2641,15 +2641,16 @@ class MainActivity : Activity() {
     // picture had a hole where the background was, with the app closing behind showing through it (Stremio's
     // grey launch screen and logo). Back in front, the page draws again under the copy, which then fades away.
     private var cover: android.widget.ImageView? = null
-    private fun coverWith(bmp: Bitmap) {
+    private fun coverWith(bmp: Bitmap, left: Boolean = false) {
         uncover(now = true)
+        coverLeft = left
         val v = android.widget.ImageView(this).apply {
             setImageBitmap(bmp); scaleType = android.widget.ImageView.ScaleType.FIT_XY
             isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         cover = v
-        main.postDelayed({ if (resumed && cover === v) uncover() }, 2500)   // no app came in front after all
+        if (!left) main.postDelayed({ if (resumed && cover === v) uncover() }, 2500)   // no app came in front after all
     }
     /**
      * The same for a home without the aerial clips (those make their own copy as an app opens, with the clip's frame in
@@ -2680,18 +2681,42 @@ class MainActivity : Activity() {
         val b = left ?: return
         left = null
         if (cover != null || getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) return
-        coverWith(b)
+        coverWith(b, left = true)
+    }
+    private var coverLeft = false   // the cover is that picture, not the aerial clips' copy
+    private var shownTurn = 0
+    /** Back in front with that picture up: it goes once the page has its photos and has drawn, at most [COVER_MAX_MS]. */
+    private fun uncoverWhenShown(v: View) {
+        val turn = ++shownTurn
+        val until = android.os.SystemClock.elapsedRealtime() + COVER_MAX_MS
+        main.postDelayed({ if (turn == shownTurn && resumed && cover === v) uncover() }, COVER_MAX_MS)
+        fun look() {
+            if (turn != shownTurn || !resumed || cover !== v) return
+            val again = { if (android.os.SystemClock.elapsedRealtime() < until) main.postDelayed({ look() }, 60) }
+            val w = web
+            if (w == null || !pageReady) { again(); return }
+            w.evaluateJavascript(pageShown(turn)) { r ->
+                if (turn != shownTurn || !resumed || web !== w) return@evaluateJavascript
+                if (r != "1") { again(); return@evaluateJavascript }
+                w.postVisualStateCallback(turn.toLong(), object : WebView.VisualStateCallback() {
+                    override fun onComplete(id: Long) { main.postDelayed({ if (turn == shownTurn && resumed && cover === v) uncover() }, 50) }
+                })
+            }
+        }
+        look()
     }
 
     private fun uncover(now: Boolean = false) {
         val v = cover ?: return
         cover = null
+        coverLeft = false
         if (now) { root.removeView(v); return }
         v.animate().alpha(0f).setDuration(220).withEndAction { root.removeView(v) }.start()
     }
     /** Back in front: the copy goes once the page has drawn under it. */
     private fun uncoverWhenDrawn() {
         val v = cover ?: return
+        if (coverLeft) { uncoverWhenShown(v); return }
         val w = web ?: run { uncover(); return }
         try {
             w.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
@@ -3042,6 +3067,17 @@ class MainActivity : Activity() {
         private const val AMBIENT_EARLY_MS = 4_000L   // a resume inside this long after a press is not the screensaver ending
         private const val MATCH_W = ViewGroup.LayoutParams.MATCH_PARENT
         private val MATCH = FrameLayout.LayoutParams(MATCH_W, MATCH_W)
+        /**
+         * 1 once the page can be looked at: its start cover gone, the scene showing done with its own fade in, and that
+         * scene's photos decoded again and drawn. Chromium lets decoded photos go while the home is out of sight, and on
+         * a TV with 2 GB (living room, 24 Dec 2026) the page was plain dark for 1.7 s until they were back.
+         */
+        private fun pageShown(turn: Int) = "(function(){var d=document,w=window,c=d.documentElement.classList;if(c.contains('home-wait'))return 0;c.remove('home-in');" +
+            "var s=d.querySelector('#scenes .scene.on');if(s&&+getComputedStyle(s).opacity<0.98)return 0;" +
+            "var k=w.__cover;if(!k||k.t!==$turn){k=w.__cover={t:$turn,ok:0};var a=s?[].slice.call(s.querySelectorAll('img')):[];" +
+            "Promise.all(a.map(function(i){return i.getAttribute('src')&&i.decode?i.decode().then(null,function(){}):0}))" +
+            ".then(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){k.ok=1})})})}return k.ok})()"
+        private const val COVER_MAX_MS = 9_000L   // past the page's own 6 s start limit (home-in.js)
         private val GROUND = Color.parseColor("#000000")
         private val FLAP = Color.parseColor("#131614")
         private val CREAM = Color.parseColor("#F2EAD8")

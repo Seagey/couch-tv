@@ -171,7 +171,7 @@ class HomeActivity : Activity() {
             if (w == null || !ready) { again(); return }
             // a page that loaded afresh is black until it has its photo and its apps (home-in.js): wait for that, and
             // skip its fade in from black, which the picture stands in for
-            w.evaluateJavascript(PAGE_SHOWN) { r ->
+            w.evaluateJavascript(pageShown(gen)) { r ->
                 if (gen != coverGen || !front || web !== w) return@evaluateJavascript
                 if (r != "1") { again(); return@evaluateJavascript }
                 w.postVisualStateCallback(gen.toLong(), object : WebView.VisualStateCallback() {
@@ -634,9 +634,16 @@ class HomeActivity : Activity() {
             if (a != null && a.front && !a.isFinishing && !a.isDestroyed) a.js("window.tv && tv.resume()")
         }
 
-        /** 1 once the page can be looked at: its start cover gone, and the scene showing done with its own fade in. */
-        private const val PAGE_SHOWN = "(function(){var d=document,c=d.documentElement.classList;if(c.contains('home-wait'))return 0;c.remove('home-in');" +
-            "var s=d.querySelector('#scenes .scene.on');return s&&+getComputedStyle(s).opacity<0.98?0:1})()"
+        /**
+         * 1 once the page can be looked at: its start cover gone, the scene showing done with its own fade in, and that
+         * scene's photos decoded again and drawn. Chromium lets decoded photos go while the home is out of sight, and on
+         * a TV with 2 GB (living room, 24 Dec 2026) the page was plain dark for 1.7 s until they were back.
+         */
+        private fun pageShown(turn: Int) = "(function(){var d=document,w=window,c=d.documentElement.classList;if(c.contains('home-wait'))return 0;c.remove('home-in');" +
+            "var s=d.querySelector('#scenes .scene.on');if(s&&+getComputedStyle(s).opacity<0.98)return 0;" +
+            "var k=w.__cover;if(!k||k.t!==$turn){k=w.__cover={t:$turn,ok:0};var a=s?[].slice.call(s.querySelectorAll('img')):[];" +
+            "Promise.all(a.map(function(i){return i.getAttribute('src')&&i.decode?i.decode().then(null,function(){}):0}))" +
+            ".then(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){k.ok=1})})})}return k.ok})()"
         private const val COVER_MAX_MS = 9_000L   // past the page's own 6 s start limit (home-in.js)
         private val GROUND = Color.BLACK
         private val FLAP = Color.parseColor("#131614")
