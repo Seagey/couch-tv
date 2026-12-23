@@ -4269,6 +4269,9 @@
     npLiftFit();
   }
 
+  // The card is drawn again on every look at the player (5 seconds) and on every push, which started a long title
+  // over each time. The new title takes up the scroll where the old one was: a negative delay, from when the title came.
+  var npTitleKey = "", npTitleAt = 0;
   function updateTitleMarquee() {
     var wrap = $("np") ? $("np").querySelector(".np-title-wrap") : null;
     if (!wrap) return;
@@ -4289,6 +4292,11 @@
     }
     var titleWidth = titleEl.scrollWidth;
     if (titleWidth > wrapWidth + 4) {
+      if (!wrap.classList.contains("overflowing")) {
+        var key = wrap.className + "\n" + titleEl.textContent, now = Date.now();
+        if (key !== npTitleKey || now < npTitleAt) { npTitleKey = key; npTitleAt = now; }
+        wrap.style.setProperty("--marquee-delay", (npTitleAt - now) + "ms");
+      }
       wrap.classList.add("overflowing");
       var overflow = titleWidth - wrapWidth;
       wrap.style.setProperty("--marquee-overflow", overflow + "px");

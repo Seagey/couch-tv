@@ -1363,7 +1363,7 @@ html.lighter .np-title-spacer {
   display: inline-block;
   white-space: nowrap;
   will-change: transform;
-  animation: np-pingpong var(--marquee-dur, 6s) ease-in-out infinite alternate;
+  animation: np-pingpong var(--marquee-dur, 6s) ease-in-out var(--marquee-delay, 0s) infinite alternate;
 }
 .np-title-wrap.mode-pingpong.overflowing .np-title {
   display: inline-block;
@@ -1378,7 +1378,7 @@ html.lighter .np-title-spacer {
   width: max-content;
   white-space: nowrap;
   will-change: transform;
-  animation: np-continuous var(--marquee-dur, 10s) linear infinite;
+  animation: np-continuous var(--marquee-dur, 10s) linear var(--marquee-delay, 0s) infinite;
 }
 .np-title-wrap.mode-continuous.overflowing .np-title {
   display: inline-block;
