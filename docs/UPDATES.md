@@ -2,9 +2,13 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.42**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.43**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 23 December 2026: release 0.13.43, a smoother home on slower TVs
+
+Moving along the Night look's dock draws fewer slow frames, with Lighter home on or off. The home no longer keeps itself busy while nobody touches it, the focused tile's sway waits until the remote rests, and Lighter home draws one full-screen layer less. Measured on Android TV emulators, not on a TV ([PERFORMANCE.md](PERFORMANCE.md)). The Night dock also sits where it did before 0.13.39, a little higher. In the Spotify row, every button stays inside the music card, the focused one is white, and Left on the first show goes to the card. Thanks decentralizeallengineering (#502) and IanMabans (#500, #501). [Release notes](../RELEASE-NOTES-0.13.43.md).
 
 ### 23 December 2026: release 0.13.42, the Settings button is up to you
 

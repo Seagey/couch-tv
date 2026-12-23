@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.43
+
+- The TV home's server carries a smoother home for slower TVs, and fixes to the Spotify row's music card.
+
 ## 0.13.42
 
 - The TV home's server carries one change: a design only has a Settings button when it asks for one.
