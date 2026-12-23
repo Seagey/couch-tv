@@ -3301,7 +3301,7 @@ def clean_settings(s):
         out["keep_watching_style"] = s["keep_watching_style"]
     sp = s.get("spotify")   # Home settings, Spotify (the local Now playing card): only the known keys
     if isinstance(sp, dict):
-        o = {k: sp[k] for k in ("enabled", "show_card", "controls", "show_app", "hide_idle") if isinstance(sp.get(k), bool)}
+        o = {k: sp[k] for k in ("enabled", "show_card", "controls", "show_app", "hide_idle", "wide_card") if isinstance(sp.get(k), bool)}
         if config.spotify_seek(sp.get("seek_seconds")):   # the one rule: config.SPOTIFY_SEEK_STEPS
             o["seek_seconds"] = sp["seek_seconds"]
         if sp.get("title_mode") in ("dots", "pingpong", "continuous"):

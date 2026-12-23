@@ -109,6 +109,51 @@ try {
   ok((await on()).startsWith("show 0"), "Right comes back to the first show (" + await on() + ")");
   await page.keyboard.press("ArrowUp"); await page.waitForTimeout(100);
   ok(!(await on()).startsWith("show"), "Up still goes to the card (" + await on() + ")");
+  // 5. "Wide card in the row" (spotify.wide_card, #510): the same song keeps the wide card in the row
+  await page.evaluate(() => {
+    const k = "mock:tvhome.settings", s = JSON.parse(localStorage.getItem(k));
+    s.s.spotify = { enabled: true, wide_card: true }; localStorage.setItem(k, JSON.stringify(s));
+  });
+  await page.addInitScript((s) => {   // access, shows and a song from the start, as after a restart of the TV
+    window.musicNow = s;
+    window.TVOS.watchNext = () => JSON.stringify([
+      { pkg: "com.netflix.ninja", title: "Dark", intent: "https://www.netflix.com/watch/1", pos: 600000, dur: 3000000, last: Date.now() },
+      { pkg: "com.netflix.ninja", title: "Ozark", intent: "https://www.netflix.com/watch/2", pos: 900000, dur: 3000000, last: Date.now() - 1000 }
+    ]);
+  }, { ...SONG, state: "paused" });
+  await page.goto(BASE);
+  await page.waitForFunction(() => document.querySelectorAll("#shelf .ncard").length === 2 && document.getElementById("np").classList.contains("on") &&
+    document.documentElement.classList.contains("scene-fog"), null, { timeout: 15000 });   // the opening is over
+  await page.waitForTimeout(300);
+  m = await measure();
+  ok(m.card && !m.row, "wide card: the card shows, without the Spotify row layout");
+  const inRow = await page.evaluate(() => {
+    const c = document.getElementById("np").getBoundingClientRect(), n = document.querySelector("#shelf .ncard").getBoundingClientRect();
+    return { wide: c.width > c.height * 2, gap: n.left - c.right, level: Math.abs(c.top - n.top) };
+  });
+  ok(inRow.wide && inRow.gap > 0 && inRow.gap < 60 && inRow.level < 40, "wide card: a wide card right beside the first show (" + JSON.stringify(inRow) + ")");
+  for (let i = 0; i < 8 && !(await on()).startsWith("show 0"); i++) { await page.keyboard.press(i < 4 ? "ArrowUp" : "ArrowDown"); await page.waitForTimeout(80); }
+  ok((await on()).startsWith("show 0"), "wide card: the remote is on the first show (" + await on() + ")");
+  await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(100);
+  ok(!(await on()).startsWith("show"), "wide card: Left goes to the card (" + await on() + ")");
+  await page.keyboard.press("ArrowRight"); await page.waitForTimeout(100);
+  ok((await on()).startsWith("show 0"), "wide card: Right comes back to the first show (" + await on() + ")");
+  await page.keyboard.press("ArrowUp"); await page.waitForTimeout(100);
+  ok(await page.evaluate(() => !document.querySelector("#np .nb.focus")), "wide card: Up from the first show does not go sideways into the card");
+  const withCard = await measure();
+  await music(STOPPED);
+  m = await measure();
+  ok(!m.card && !m.row, "wide card: nothing playing, no card and no Spotify row layout");
+  for (let i = 0; i < 8 && !(await on()).startsWith("show 0"); i++) { await page.keyboard.press(i < 4 ? "ArrowUp" : "ArrowDown"); await page.waitForTimeout(80); }
+  await page.keyboard.press("ArrowRight"); await page.waitForTimeout(100);
+  ok((await on()).startsWith("show 1"), "wide card, nothing playing: Right goes to the second show (" + await on() + ")");
+  await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(100);
+  ok((await on()).startsWith("show 0"), "wide card, nothing playing: Left comes back to the first show (" + await on() + ")");
+  await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(100);
+  ok((await on()).startsWith("show 1"), "wide card, nothing playing: Left again goes round to the last show, not to the hidden card (" + await on() + ")");
+  // the home settles by a few pixels when it comes back to the front; the Spotify row moves the clock by about 50
+  ok(Math.abs(m.clockTop - withCard.clockTop) < 8 && Math.abs(m.clockLeft - withCard.clockLeft) < 8,
+    "wide card: the clock keeps its place with the card on or off (" + withCard.clockTop.toFixed(0) + ", " + m.clockTop.toFixed(0) + ")");
   ok(errors.length === 0, "no page errors (" + errors.join(" | ").slice(0, 200) + ")");
   await page.close();
 } finally {
