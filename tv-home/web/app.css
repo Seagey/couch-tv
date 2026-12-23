@@ -3438,6 +3438,7 @@ html.lq-edge.dock-liquid.dock-mac:not(.lighter).theme-night .app.focus .label sp
 .tile.has-new .t i,
 .tile.has-new .caption span {
   color: #ffd60a;
+}
 .sr-only {
   position: absolute;
   width: 1px;
