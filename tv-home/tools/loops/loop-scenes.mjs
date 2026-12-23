@@ -349,33 +349,20 @@ const rain = {
 
 // ---------------------------------------------------------------- black sun
 // An eclipse over a dead city in the fog: a pulse in its corona, embers in the air, one small figure under it.
-// Near black, so an OLED TV rests. Light is printed as ink is: every pixel lit or not, by a blue noise screen that
-// holds still while the light moves under it, so dark tones come out as fine points instead of bands.
+// Near black, so an OLED TV rests.
 const hash = (x, y) => { let a = frac(x * 0.1031), b = frac(y * 0.1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return frac((a + b) * c); };
-let SCREEN = null;
-function blueNoise(n) {   // white noise with its soft part taken out, then every threshold equally often
-  const r = rng(77); let v = Float32Array.from({ length: n * n }, r);
-  for (let pass = 0; pass < 4; pass++) {
-    const soft = new Float32Array(n * n), K = [0.06, 0.24, 0.4, 0.24, 0.06], tmp = new Float32Array(n * n);
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let k = -2; k <= 2; k++) a += K[k + 2] * v[y * n + ((x + k + n) % n)]; tmp[y * n + x] = a; }
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let k = -2; k <= 2; k++) a += K[k + 2] * tmp[((y + k + n) % n) * n + x]; soft[y * n + x] = a; }
-    const order = Array.from(v.keys()).sort((a, b) => (v[a] - soft[a]) - (v[b] - soft[b]));
-    order.forEach((at, i) => { v[at] = (i + 0.5) / (n * n); });
-  }
-  return v;
-}
 const eclipse = {
-  id: "eclipse",
+  id: "eclipse", crf: 31,   // dark and soft: it stands more compression than the others, and the app has a size limit
   frame(t, W, H, out) {
-    const N = 256, scr = SCREEN || (SCREEN = blueNoise(N)), px = 2 / H, R = 0.43, wave = (k, ph = 0) => Math.sin(TAU * (k * t + ph));
+    const px = 2 / H, R = 0.43, wave = (k, ph = 0) => Math.sin(TAU * (k * t + ph));
     const fb = (x, y) => 0.9375 * fbm(x, y, 4), orb = (k) => [Math.cos(TAU * t) * k, Math.sin(TAU * t) * k];
     // noise that pours one way for ever: two copies half a turn apart, each faded out while it jumps back
     const pour = (n, at) => { let s = 0; for (let i = 0; i < 2; i++) { const a = frac(t * n + 0.5 * i); s += (1 - Math.abs(2 * a - 1)) * at(a, i); } return s; };
-    const ink = (l, th) => { l = clamp(l); return smooth(th - 0.14, th + 0.14, l * 1.22 - 0.11) * mix(0.5, 1, l); };
+    const tone = (l) => { l = clamp(l); return l * (0.35 + 0.65 * l); };
     const beat = (0.5 + 0.5 * wave(5)) ** 6 + 0.6 * (0.5 + 0.5 * wave(5, -0.175)) ** 6;
     const [ax, ay] = orb(0.5), [bx, by] = orb(0.8), [cx, cy] = orb(1.4), [dx, dy] = orb(0.9), gy = -0.5, base = gy - 0.02;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const qx = ((x + 0.5) / W * 2 - 1) * W / H - 0.74, qy = 1 - (y + 0.5) / H * 2 - 0.17, th = scr[(y & 255) * N + (x & 255)], i = (y * W + x) * 3;
+      const qx = ((x + 0.5) / W * 2 - 1) * W / H - 0.74, qy = 1 - (y + 0.5) / H * 2 - 0.17, i = (y * W + x) * 3;
       const zy = qy - 0.1, r = Math.hypot(qx, zy), nx = qx / Math.max(r, 1e-4), ny = zy / Math.max(r, 1e-4), e = Math.max(r - R, 0), rim = smooth(R - 0.004, R + 0.004, r);
       let l = 0, red = 0;
       if (rim > 0) {   // the corona, and the plasma at its rim
@@ -413,7 +400,7 @@ const eclipse = {
       const my = (qy - gy - 0.05) / 1.9, blow = clamp((0.02 - my) * 14), mx = (qx + 0.02) / 1.9 - blow * (0.0025 * wave(9, my * 8) + 0.0015 * wave(15, my * 11) + 0.007);
       const stand = 1 - smooth(-0.002, 0.002, Math.min(Math.hypot(mx, my - 0.052) - 0.0085, Math.max(Math.abs(mx) - 0.0095 - 0.011 * clamp((0.04 - my) * 9), Math.abs(my - 0.005) - 0.04)));
       l *= 1 - stand; red *= 1 - stand; glowR *= 1 - stand; glowG *= 1 - stand; glowB *= 1 - stand;
-      const g = ink(l, th), k = smooth(0.15, 0.95, g), rr = red * (0.3 + 0.7 * ink(red, th));
+      const g = tone(l), k = smooth(0.15, 0.95, g), rr = red * (0.3 + 0.7 * tone(red));
       let cr = g * mix(0.8, 1, k) + rr + glowR, cg = g * mix(0.52, 0.925, k) + 0.035 * rr + 0.3 * clamp(red - 0.55) ** 1.5 + glowG, cb = g * mix(0.2, 0.69, k) + glowB;
       if (r > R || qy < -0.35) for (let f = 0; f < 3; f++) {   // embers
         const s = 0.105 + 0.055 * f, n = 26 - 6 * f, ux = qx + 0.05 * wave(1, qy * 0.7 + f * 0.3) + 0.37 * f, uy = qy - t * n * s, ix = Math.floor(ux / s), iy = Math.floor(uy / s), id = ((iy % n) + n) % n + 53 * f + 400;

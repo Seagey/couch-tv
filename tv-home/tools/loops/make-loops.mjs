@@ -79,7 +79,7 @@ async function main() {
     const mp4 = path.join(outDir, `loop-${scene}.mp4`);
     let first = null;
     await run("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", String(FPS), "-i", "-",
-      "-c:v", "libx264", "-preset", "slow", "-tune", "film", "-crf", "24", "-maxrate", "2200k", "-bufsize", "4400k",
+      "-c:v", "libx264", "-preset", "slow", "-tune", "film", "-crf", String(SCENES[scene].crf || 24), "-maxrate", "2200k", "-bufsize", "4400k",
       "-profile:v", "main", "-level:v", "3.1", "-pix_fmt", "yuv420p", "-g", String(FPS * 2), "-keyint_min", String(FPS * 2), "-sc_threshold", "0",
       "-map_metadata", "-1", "-movflags", "+faststart", "-an", "-tag:v", "avc1", mp4], async (stdin) => {
       // frames go out in order; the workers draw ahead of the encoder, at most 2 each
