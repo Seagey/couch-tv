@@ -904,6 +904,7 @@ The Spotify rows in Home settings show only where the card works: the Couch TV h
   "align": "classic",
   "card_style": "compact",
   "separate_row": true,
+  "wide_card": false,
   "adaptive_tint": true,
   "waveform": true,
   "scrub_bar": true,
@@ -925,6 +926,7 @@ The Spotify rows in Home settings show only where the card works: the Couch TV h
 | `align` ["classic"] | Shelf layout alignment for the Spotify card and Keep watching items: `"classic"` aligns left starting from the screen safe margin; `"center"` centers inline with the dock/app bar. |
 | `card_style` ["compact"] | Layout style for the Now Playing card: `"compact"` (wide horizontal bar) or `"mini"` (square artwork-first mini-player). In the Night look, the mini player can overlap a full dock (for example 10 apps); use `"compact"` there. |
 | `separate_row` [true] | `true` labels and presents the Now Playing card in its own dedicated "Now playing" environment rather than under "Keep watching". |
+| `wide_card` [false] | Night look, with no computer at home: `true` keeps the wide Now Playing card in the Keep watching row and the clock in its place, instead of the small square card beside it. Also in Home settings, Picture and sound, **Wide card in the row**. |
 | `adaptive_tint` [true] | `true` extracts the dominant color from album art to subtly tint the frosted-glass card and progress glow. |
 | `waveform` [true] | (Also `home.waveform`, which a design may carry: `false` switches the waveform off for that design, default `true` so older designs are unchanged. `spotify.waveform` and the TV's own Audio waveform switch win over it.) `true` renders a subtle animated equalizer / ambient waveform while playing. |
 | `scrub_bar` [true] | `true` allows stepping onto the progress bar with the remote to scrub and seek to any timestamp. |

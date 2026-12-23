@@ -32,6 +32,7 @@ class TestSpotifyIntegration(unittest.TestCase):
             "show_sleep_timer": True,
             "show_audio_output": True,
             "separate_row": True,
+            "wide_card": False,
             "sync_theme_colors": False,
         }
         self.assertEqual(config._spotify(None), expected)
@@ -57,6 +58,7 @@ class TestSpotifyIntegration(unittest.TestCase):
             "show_sleep_timer": False,
             "show_audio_output": False,
             "separate_row": False,
+            "wide_card": True,
             "sync_theme_colors": True,
         }
         self.assertEqual(config._spotify(cfg), cfg)
@@ -155,7 +157,7 @@ Sessions Stack - have 1 sessions:
         # Home settings, Spotify is saved through /api/settings: the bridge keeps the known keys, so the
         # home's settings sync does not drop them and restart the home with the card off again
         import server
-        s = {"enabled": True, "show_card": False, "controls": True, "show_app": False, "hide_idle": True,
+        s = {"enabled": True, "show_card": False, "controls": True, "show_app": False, "hide_idle": True, "wide_card": True,
              "seek_seconds": 15, "title_mode": "dots", "align": "center"}
         self.assertEqual(server.clean_settings({"spotify": dict(s)})["spotify"], s)
         out = server.clean_settings({"spotify": {"enabled": "yes", "seek_seconds": 7, "title_mode": "x",
