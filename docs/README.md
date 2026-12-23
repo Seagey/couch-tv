@@ -23,13 +23,18 @@ Every couch-tv guide in one place, grouped by what you want to do.
 | Guide | What it is for |
 |---|---|
 | [TV-HOME.md](TV-HOME.md) | Every feature of the TV home and the Home settings |
+| [LOOP.md](LOOP.md) | The Loop look: a fourth look with a looping video background graded for four times of day (option B) |
 | [MAKE-A-SCENE.md](MAKE-A-SCENE.md) | Make your own home scene, with its own glass clock, from any picture |
 | [EDITOR-READY.md](EDITOR-READY.md) | Designing with your own AI: the rules a design meets to be sold or kept in your account, and every widget the editor has |
 | [OWN-WIDGETS.md](OWN-WIDGETS.md) | Make a widget of your own for your TV, and submit it so it can be sold |
 | [REMOTE.md](REMOTE.md) | The phone remote: how it is hosted and how to install it |
 | [REMOTES.md](REMOTES.md) | TV remotes, game controllers and keyboards: which keys do what |
+| [ASK-AI.md](ASK-AI.md) | Ask AI on the TV home: ask questions by voice or typing using your own AI key or plan |
 | [ASK-PROVIDERS.md](ASK-PROVIDERS.md) | Which AI services on-TV mode can use to answer "put on Bluey", and how to set one up |
+| [AI-AGENT.md](AI-AGENT.md) | Connect your own AI agent (MCP or HTTP) to show messages, send designs, and drive the TV |
 | [HOME-ASSISTANT-ASSIST.md](HOME-ASSISTANT-ASSIST.md) | Let the phone's Ask use a Home Assistant conversation agent, and the instructions to give that agent |
+| [MATTER.md](MATTER.md) | Show and control Matter smart devices from Google Home, Apple Home, SmartThings or Alexa (option B) |
+| [PRIVACY.md](PRIVACY.md) | Privacy clean: opt-in step in `apply.sh` to switch off known tracking and ad apps |
 | [IMPORT.md](../bridge/IMPORT.md) | Bring in your past Netflix and YouTube history so the picks start smart (option B) |
 | [SYNC.md](SYNC.md) | Two TVs, one show: play the same show on two TVs in step |
 | [MOVE.md](MOVE.md) | Move what is playing to another TV from the phone remote, and its limits (option B, new) |
@@ -61,12 +66,15 @@ Every couch-tv guide in one place, grouped by what you want to do.
 | VIZIO (SmartCast and VIZIO OS) | [VIZIO.md](VIZIO.md) | [VIZIO-TESTING.md](VIZIO-TESTING.md) |
 | Apple TV | [APPLE-TV.md](APPLE-TV.md) | [APPLE-TV-TESTING.md](APPLE-TV-TESTING.md) |
 | TiVo OS (JVC, Telefunken and other Vestel built sets) | [TIVO.md](TIVO.md) | `scripts/tivo-check.py` (read only, in TIVO.md) |
+| Epson LS projectors | [EPSON.md](EPSON.md) | |
 
 ## For developers
 
 | Guide | What it is for |
 |---|---|
 | [TEST-LAB.md](TEST-LAB.md) | Repeatable software/emulator checks, local compatibility reports, and what still needs a real TV |
+| [MATTER-TESTING.md](MATTER-TESTING.md) | Test a Matter controller with virtual devices and `tests/matter_contract.py` |
+| [WIDGET-SETTINGS-CONTRACT.md](WIDGET-SETTINGS-CONTRACT.md) | Contract for declaring per-widget settings in `tv-home/web/widget-caps.js` |
 | [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | How the parts fit together, privacy and safety, and the limits |
 | [bridge/API.md](../bridge/API.md) | The TV bridge API: the contract for the phone remote and the TV home |
 | [bridge/DEEPLINKS.md](../bridge/DEEPLINKS.md) | How the bridge opens a show on a Google TV, and what was tested on one TV |
