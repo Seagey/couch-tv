@@ -38,7 +38,8 @@
     { id: "rain", name: "Rain on glass", video: "backgrounds/loop-rain.mp4", image: "backgrounds/loop-rain.jpg" },
     { id: "fire", name: "Fireplace", video: "backgrounds/loop-fire.mp4", image: "backgrounds/loop-fire.jpg" },
     { id: "ocean", name: "Ocean at dusk", video: "backgrounds/loop-ocean.mp4", image: "backgrounds/loop-ocean.jpg" },
-    { id: "clouds", name: "Clouds over the hills", video: "backgrounds/loop-clouds.mp4", image: "backgrounds/loop-clouds.jpg", depth_image: "backgrounds/loop-clouds-fg.png" }
+    { id: "clouds", name: "Clouds over the hills", video: "backgrounds/loop-clouds.mp4", image: "backgrounds/loop-clouds.jpg", depth_image: "backgrounds/loop-clouds-fg.png" },
+    { id: "eclipse", name: "Black sun", video: "backgrounds/loop-eclipse.mp4", image: "backgrounds/loop-eclipse.jpg" }
   ];
   var SLOW_KEY = "couchtv.video.slow";
 

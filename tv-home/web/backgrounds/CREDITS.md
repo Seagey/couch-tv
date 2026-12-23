@@ -36,7 +36,7 @@ The files that go with them are made from those same generated scenes, so the sa
 
 ## Ambient loops (video backgrounds for designs)
 
-`loop-rain.mp4`, `loop-fire.mp4`, `loop-ocean.mp4` and `loop-clouds.mp4`, their still pictures
+`loop-rain.mp4`, `loop-fire.mp4`, `loop-ocean.mp4`, `loop-clouds.mp4` and `loop-eclipse.mp4`, their still pictures
 `loop-<name>.jpg` (each loop's first frame) and `loop-clouds-fg.png` (the clouds loop's hills with the
 sky see through, for the clock behind the hills) were drawn from code for couch-tv by
 `tv-home/tools/loops/make-loops.mjs` and `loop-scenes.mjs`: noise, waves and drops worked out pixel by
@@ -52,6 +52,7 @@ script again to change them (it is a heavy job: see the comment at its top).
 | loop-fire.mp4 | A low fire on two logs in a brick hearth | about 0.9 MB |
 | loop-ocean.mp4 | A calm sea at dusk with the sun's path on the water | about 2.8 MB |
 | loop-clouds.mp4 | Clouds drifting over two ridges of hills, late afternoon | about 0.5 MB |
+| loop-eclipse.mp4 | A black sun over a dark city in the fog, embers in the air; about 97% of its light is off, good for an OLED TV | about 2.5 MB |
 
 ## Your own photo with the clock behind it
 
