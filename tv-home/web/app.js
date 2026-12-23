@@ -375,12 +375,18 @@
 
   // The focused tile's sway and glint play for a few seconds after the focus moves, then hold still: a
   // running animation makes the TV draw the whole screen every frame (60 to 22 frames a second on a 2 GB
-  // TV with frosted panels), and a still home costs nothing. Any key or pointer move starts them again.
-  var SETTLE_MS = 6000, settleTimer = 0;
+  // TV with frosted panels), and a still home costs nothing. Any key or pointer move starts them again, but only
+  // once the remote has rested for HOLD_MS: started on the press itself, they drew the whole screen again on every
+  // frame of the move along the row (docs/PERFORMANCE.md, "The dock while the remote moves").
+  var SETTLE_MS = 6000, HOLD_MS = 900, settleTimer = 0;
   function unsettle() {
-    document.documentElement.classList.remove("settled");
+    var c = document.documentElement.classList;
+    if (!c.contains("settled")) c.add("settled");   // held still, in the pose the sway starts from
     clearTimeout(settleTimer);
-    settleTimer = setTimeout(function () { document.documentElement.classList.add("settled"); }, SETTLE_MS);
+    settleTimer = setTimeout(function () {
+      c.remove("settled");
+      settleTimer = setTimeout(function () { c.add("settled"); }, SETTLE_MS);
+    }, HOLD_MS);
   }
   // pointer events came in Chrome 55: webOS 4 (Chrome 53) reports the Magic Remote as a mouse only
   var PTR = window.PointerEvent ? "pointer" : "mouse";
@@ -6804,8 +6810,10 @@
   // Expose Keep watching and dock tiles as listbox options for screen readers (#290).
   function markTile(el, focused) {
     if (!el) return;
-    el.setAttribute("role", "option");
-    el.setAttribute("aria-selected", focused ? "true" : "false");
+    // only what changes is written: every arrow press goes over every tile, and a slow TV pays for each write
+    var sel = focused ? "true" : "false";
+    if (el.getAttribute("role") !== "option") el.setAttribute("role", "option");
+    if (el.getAttribute("aria-selected") !== sel) el.setAttribute("aria-selected", sel);
     if (!el.getAttribute("aria-label")) {
       var lbl = (el.textContent || "").replace(/\s+/g, " ").trim();
       if (lbl) el.setAttribute("aria-label", lbl);
@@ -6814,7 +6822,7 @@
   function clearFocus() {
     shelfEls.concat(gridEls, liveEls).forEach(function (el) {
       if (!el) return;
-      el.classList.remove("focus");
+      if (el.classList.contains("focus")) el.classList.remove("focus");
       markTile(el, false);
     });
     quickEls.forEach(function (el) { if (el) el.classList.remove("focus"); });
