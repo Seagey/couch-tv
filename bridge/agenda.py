@@ -15,6 +15,8 @@ import re
 import socket
 import urllib.parse
 
+import netread
+
 MAX_BYTES = 4 * 1024 * 1024
 URL_MAX = 2000
 TIMEOUT = 20
@@ -115,7 +117,7 @@ async def fetch(url, session=None, resolve=socket.getaddrinfo):
                     continue
                 if r.status < 200 or r.status >= 300:
                     raise CalendarError("http %d" % r.status)
-                data = await r.content.read(MAX_BYTES + 1)
+                data = await netread.up_to(r.content, MAX_BYTES + 1)
                 if len(data) > MAX_BYTES:
                     raise CalendarError("too big")
                 text = data.decode("utf-8", "replace")

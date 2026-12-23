@@ -18,6 +18,8 @@ import re
 import time
 import urllib.parse
 
+import netread
+
 FEEDS = {
     "abc": "https://www.abc.net.au/news/feed/45910/rss.xml",
     "abc-justin": "https://www.abc.net.au/news/feed/51120/rss.xml",
@@ -64,7 +66,7 @@ async def _fetch(url):
         async with s.get(url, allow_redirects=True) as r:
             if r.status != 200:
                 raise OSError("source answered %d" % r.status)
-            raw = await r.content.read(MAX_BYTES)
+            raw = await netread.up_to(r.content, MAX_BYTES)
     return raw.decode("utf-8", "replace")
 
 

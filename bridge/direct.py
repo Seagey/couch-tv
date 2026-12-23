@@ -22,6 +22,7 @@ import os
 import re
 import time
 
+import netread
 import rooms
 
 FILE = "direct.json"
@@ -135,7 +136,7 @@ class Direct:
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6, connect=3), cookie_jar=aiohttp.DummyCookieJar()) as s:
                 async with s.request(method, url, json=body, allow_redirects=False) as r:
-                    data = await r.content.read(limit + 1)
+                    data = await netread.up_to(r.content, limit + 1)
                     if r.status != 200 or len(data) > limit:
                         return None
                     return json.loads(data.decode("utf-8", "replace"))
