@@ -84,4 +84,25 @@ eq(ids(addPicks([], [pick("", 1 * H), { id: "z", title: "No app" }], 10)), [], "
   eq(owners([r3, r1b, r2], third.map, "a", ppl).changed, false, "nothing changed, nothing saved");
 }
 
+// apps hidden on this TV count as skipped (#504): a box's own Netflix, hidden from the dock, posts rows nobody watched
+{
+  const { skipped } = ctx.window.KeepMerge;
+  eq(Array.from(skipped(["com.tcl.browser"], ["com.netflix.ninja", "com.tcl.browser"])), ["com.tcl.browser", "com.netflix.ninja"],
+    "skip_watch_next and the hidden apps, once each");
+  eq(Array.from(skipped(undefined, ["com.netflix.ninja"])), ["com.netflix.ninja"], "no skip_watch_next: the hidden apps alone");
+  eq(Array.from(skipped(["a.b"], null)), ["a.b"], "nothing hidden: skip_watch_next alone");
+  eq(Array.from(skipped("a.b", [1, "", "c.d"])), ["c.d"], "anything but a list of package names is ignored");
+  const hidden = skipped([], ["com.netflix.ninja"]);
+  eq(ids(merge([card("Ozark", 2 * H, "org.jellyfin.androidtv")], [row("Grifters", 1 * H, "com.netflix.ninja"), row("Blue Bloods", 3 * H)], 10, hidden)),
+    ["h-Ozark", "wn-Blue Bloods"], "a hidden app's rows stay out of the merge");
+  eq(ids(addPicks([], [pick("Lupin", 1 * H), pick("Dark", 1 * H, "com.disney.disneyplus")], 10, hidden)), ["nt:Dark"],
+    "and its picks too");
+  eq(ids(merge([], [row("Grifters", 1 * H, "com.netflix.ninja")], 10, skipped([], []))), ["wn-Grifters"], "unhidden, its rows come back");
+
+  // all three places in app.js that keep rows out go through keepSkip, so none of them misses the hidden apps
+  const app = fs.readFileSync(path.join(ROOT, "tv-home/web/app.js"), "utf8");
+  eq((app.match(/keepSkip\(/g) || []).length, 4, "keepSkip is defined once and used in three places");
+  eq(/skip_watch_next\)? \|\| \[\]/.test(app), false, "no place reads skip_watch_next on its own any more");
+}
+
 console.log("ok " + n + " checks");
