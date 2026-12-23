@@ -960,6 +960,7 @@ def _spotify(raw):
         "show_sleep_timer": True,
         "show_audio_output": True,
         "separate_row": True,
+        "wide_card": False,
         "sync_theme_colors": False,
     }
     if not isinstance(raw, dict):
@@ -988,6 +989,7 @@ def _spotify(raw):
     out["show_sleep_timer"] = bool(raw.get("show_sleep_timer", True))
     out["show_audio_output"] = bool(raw.get("show_audio_output", True))
     out["separate_row"] = bool(raw.get("separate_row", True))
+    out["wide_card"] = bool(raw.get("wide_card", False))
     out["sync_theme_colors"] = bool(raw.get("sync_theme_colors", False))
     return out
 

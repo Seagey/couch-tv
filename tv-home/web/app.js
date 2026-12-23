@@ -152,7 +152,7 @@
       title_mode: "pingpong", show_app: true, align: "classic", mini_align: "classic", mini_art: "wide",
       scrub_bar: true, show_shuffle_repeat: true, adaptive_tint: true, waveform: true,
       card_style: "compact", show_up_next: true, show_jump_app: true,
-      show_sleep_timer: true, show_audio_output: true, separate_row: true, sync_theme_colors: false
+      show_sleep_timer: true, show_audio_output: true, separate_row: true, wide_card: false, sync_theme_colors: false
     };
   var KW_POSTER = false;   // Night: Keep watching as Classic poster tiles, not wide cards (home.keep_watching_style, #192)
   // Keep watching follows the app the remote is on (home.shelf_follows_app), off unless switched on
@@ -1142,7 +1142,6 @@
     // the song playing on this TV with no computer: Spotify when config.json asks (spotify_player), or any music app once the TV has
     // given Couch TV media session access (Couch TV Setup grants it from the computer; TV.musicAccess, lane D 28 Nov 2026)
     LOCAL_SPOTIFY = !!(OFFLINE && !STANDALONE && TV && TV.spotifyMusic && (HOME.spotify_player === true || musicAccess()));
-    spotifyRow();
     // config.json's spotify block, with each key Home settings saved on top: one saved row (Card alignment, say)
     // never hides the rest of config.json's block, such as enabled
     var spRaw = {}, spSrc = [(CFG && CFG.spotify) || {}, ST.spotify || {}];
@@ -1168,9 +1167,11 @@
       show_sleep_timer: typeof spRaw.show_sleep_timer === "boolean" ? spRaw.show_sleep_timer : true,
       show_audio_output: typeof spRaw.show_audio_output === "boolean" ? spRaw.show_audio_output : true,
       separate_row: (spRaw.separate_row === false || spRaw.separate_row === "kw") ? "kw" : (spRaw.separate_row === "none" ? "none" : "np"),
+      wide_card: spRaw.wide_card === true,
       sync_theme_colors: typeof spRaw.sync_theme_colors === "boolean" ? spRaw.sync_theme_colors : false
     };
     applySpotifyAlign();
+    spotifyRow();
     // the Keep watching row: Home settings win over home.keep_watching; off hides it and stops fetching it
     KW_ON = typeof ST.keep_watching === "boolean" ? ST.keep_watching : HOME.keep_watching !== false;
     // an Inputs tile first in the dock (#154): Home settings win over home.input_tile; off unless switched on
@@ -4011,9 +4012,11 @@
   // The TV's Spotify row layout (a smaller clock moved right, the row and the dock around the card) only
   // while its card is on screen. Music access alone turns LOCAL_SPOTIFY on (Lane D), so with nothing
   // playing the clock sat over the date and the row made room for a card that was not there (#361).
+  // spotify.wide_card (#510) keeps the wide card in the Keep watching row instead, as with a computer at home.
+  function splitRow() { return LOCAL_SPOTIFY && !SPOTIFY.wide_card; }
   function spotifyRow() {
     var np = $("np");
-    var root = document.documentElement, want = !!(LOCAL_SPOTIFY && np && np.classList.contains("on"));
+    var root = document.documentElement, want = !!(splitRow() && np && np.classList.contains("on"));
     if (root.classList.contains("spotify-row") === want) return;
     root.classList.toggle("spotify-row", want);
     fitDate();   // the date and the clock moved: check the top bar again
@@ -5625,7 +5628,7 @@
 
   // home.keep_watching_style "poster" (#192): the Night row uses the Classic tiles. Not in the Loop look
   // (its own thumbnails), the TV's own Spotify row (its own tiles) or a couch-tv Studio design (its own shapes).
-  function postersFit() { return NIGHT && !LOOP && !LOCAL_SPOTIFY && !(typeof CouchDesign !== "undefined" && CouchDesign.on()); }
+  function postersFit() { return NIGHT && !LOOP && !splitRow() && !(typeof CouchDesign !== "undefined" && CouchDesign.on()); }
   function nightPosters() { return postersFit() && KW_POSTER; }
 
   // Back from an app the outline stays on what was opened (tv.fromApp): a card that moved in its row (Keep watching
@@ -7239,7 +7242,7 @@
       else if (dy < 0) { if (peopleOn()) toPeople(); else if (hasQuick()) { zone = "quick"; qi = 0; } }
       else if (dy > 0) {
         var lx = cardMidX(liveEls[li]);
-        if (NIGHT && npReach() && !LOCAL_SPOTIFY && $("np") && lx < $("np").getBoundingClientRect().right) zone = "np";
+        if (NIGHT && npReach() && !splitRow() && $("np") && lx < $("np").getBoundingClientRect().right) zone = "np";
         else if (cards.length) { zone = "shelf"; s = nearestEl(cards, lx); }
         else if (gridEls.length) { zone = "grid"; g = nearestInRow(0, lx); }
       }
@@ -7249,13 +7252,13 @@
         zone = "np";
         npSub = "btns";
         // the TV's Spotify row: the card is beside the first show too. Land on the last playback button, so Right goes straight back
-        npI = Math.max(0, (LOCAL_SPOTIFY ? npPrimaryCount : (currentNpBtns.length || npButtons().length)) - 1);
+        npI = Math.max(0, (splitRow() ? npPrimaryCount : (currentNpBtns.length || npButtons().length)) - 1);
       }
       else if (dx < 0 && s === 0 && !expanded && GRID_COLS === 1 && gridEls.length > 1) { zone = "grid"; g = 0; }
       else if (dx) s = Math.max(0, Math.min(shelfEls.length - 1, s + dx));
       // Loop: Now playing sits straight above the row, under the people
-      else if (dy < 0 && liveReach() && !((LOOP || LOCAL_SPOTIFY) && npReach())) { zone = "live"; li = nearestEl(liveEls, cardMidX(shelfEls[s])); }
-      else if (dy < 0) { if ((LOOP || LOCAL_SPOTIFY) && npReach()) zone = "np"; else if (peopleOn()) toPeople(); else if (!NIGHT && npReach()) zone = "np"; else if (hasQuick()) { zone = "quick"; qi = 0; } }
+      else if (dy < 0 && liveReach() && !((LOOP || splitRow()) && npReach())) { zone = "live"; li = nearestEl(liveEls, cardMidX(shelfEls[s])); }
+      else if (dy < 0) { if ((LOOP || splitRow()) && npReach()) zone = "np"; else if (peopleOn()) toPeople(); else if (!NIGHT && npReach()) zone = "np"; else if (hasQuick()) { zone = "quick"; qi = 0; } }
       else if (dy > 0 && gridEls.length) {
         // land on the app under the show
         var b = shelfEls[s].getBoundingClientRect();
@@ -7288,7 +7291,7 @@
         // the Night look with shows in the row: Up from a tile under the Now playing card goes to its nearest
         // button, else to the nearest card. Not in the Loop look (a line at the top left), with the football
         // scores beside it, or the TV's Spotify row; with no shows, Up opens the full screen view as before.
-        if (NIGHT && !LOOP && !footballEnabled && !LOCAL_SPOTIFY && cards.length && npReach()) {
+        if (NIGHT && !LOOP && !footballEnabled && !splitRow() && cards.length && npReach()) {
           var nb = $("np") ? $("np").getBoundingClientRect() : null;
           var curTile = gridEls[g] ? gridEls[g].getBoundingClientRect() : null;
           var midTile = curTile ? (curTile.left + curTile.width / 2) : 0;
@@ -9350,6 +9353,10 @@
         keep("align", SPOTIFY.align); applySpotifyAlign(); renderGrid(); renderShelf();
       } });
     }
+    // only where the card would otherwise stand apart from the row (spotifyRow)
+    if (NIGHT && !LOOP && LOCAL_SPOTIFY) rows.push({ kind: "toggle", key: "spotify-wide-card", label: t("spotify_wide_card"), value: SPOTIFY.wide_card ? t("on") : t("off"), act: function () {
+      SPOTIFY.wide_card = !SPOTIFY.wide_card; keep("wide_card", SPOTIFY.wide_card); renderNp(); renderGrid(); renderShelf();
+    } });
     return rows.concat([
       { kind: "toggle", key: "spotify-show-app", label: t("spotify_show_app"), value: SPOTIFY.show_app !== false ? t("on") : t("off"), act: function () {
         SPOTIFY.show_app = SPOTIFY.show_app === false; keep("show_app", SPOTIFY.show_app); renderNp();
