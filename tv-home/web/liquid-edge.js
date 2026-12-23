@@ -74,7 +74,8 @@
   }
 
   function update() {
-    if (!on()) { root.classList.remove("lq-edge"); return; }
+    // Only touch the class when it really changes: any write to it calls this function again, for ever.
+    if (!on()) { if (root.classList.contains("lq-edge")) root.classList.remove("lq-edge"); return; }
     ensure();
     var R = rem(), grid = document.getElementById("grid");
     if (grid && grid.offsetWidth) {
@@ -89,9 +90,10 @@
       fit(parts.bub, sp.offsetWidth, sp.offsetHeight, function (w, h) { return drawMap(w, h, h - tail, 0.75 * R, 0.55 * R); });
       parts.bub.dm.setAttribute("scale", String(Math.round(1.1 * R)));
     }
-    root.classList.add("lq-edge");
+    if (!root.classList.contains("lq-edge")) root.classList.add("lq-edge");
   }
   function soon() {
+    if (!on() && !root.classList.contains("lq-edge")) return;
     for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
     // now, and again once the dock's wave (240 ms) has settled
     timers = [setTimeout(update, 0), setTimeout(update, 300)];
