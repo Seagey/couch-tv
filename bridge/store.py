@@ -13,6 +13,7 @@ cards removed by hand), who.json (who is on the couch), sleep.json, recs.json, a
 (the YouTube video id found for a video line's title and channel, with the video's length, so a
 bridge restart does not lose it; at most VIDEO_IDS_MAX entries, the oldest dropped first).
 """
+import contextlib
 import json
 import os
 import tempfile
@@ -42,7 +43,7 @@ _cache = {}  # path -> (mtime, size, items oldest first)
 
 def _read(path, default):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         return default
@@ -51,9 +52,14 @@ def _read(path, default):
 def _write(path, data):
     os.makedirs(DATA, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=DATA, suffix=".tmp")
-    with os.fdopen(fd, "w") as f:
-        json.dump(data, f, indent=1)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
 
 
 def _migrate():
@@ -61,7 +67,7 @@ def _migrate():
     if os.path.exists(HISTORY_OLD) and not os.path.exists(HISTORY):
         old = _read(HISTORY_OLD, [])
         os.makedirs(DATA, exist_ok=True)
-        with open(HISTORY, "w") as f:
+        with open(HISTORY, "w", encoding="utf-8") as f:
             for item in reversed(old):  # the old file was newest first
                 f.write(json.dumps(item) + "\n")
         os.replace(HISTORY_OLD, HISTORY_OLD + ".migrated")
@@ -73,11 +79,12 @@ def _lines(path):
         st = os.stat(path)
     except FileNotFoundError:
         return []
-    hit = _cache.get(path)
-    if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
-        return hit[2]
+    with _lock:
+        hit = _cache.get(path)
+        if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
+            return hit[2]
     items = []
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line:
@@ -85,13 +92,14 @@ def _lines(path):
                     items.append(json.loads(line))
                 except json.JSONDecodeError:
                     continue  # a half-written last line after a crash
-    _cache[path] = (st.st_mtime, st.st_size, items)
+    with _lock:
+        _cache[path] = (st.st_mtime, st.st_size, items)
     return items
 
 
 def _append(path, items):
     os.makedirs(DATA, exist_ok=True)
-    with _lock, open(path, "a") as f:
+    with _lock, open(path, "a", encoding="utf-8") as f:
         for item in items:
             f.write(json.dumps(item, ensure_ascii=False) + "\n")
         f.flush()
@@ -124,10 +132,7 @@ def add_history(item):
 
 def history_item(item_id):
     """One history line by its id (a show or a video), or None."""
-    for h in _all_history():
-        if h.get("id") == item_id:
-            return h
-    return None
+    return next((h for h in _all_history() if h.get("id") == item_id), None)
 
 
 def imported():
