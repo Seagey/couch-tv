@@ -251,7 +251,8 @@ html:not(.old-engine) .tile.focus .face::after { animation-name: glint-slide; }
 @keyframes glint-slide { from { transform: translateX(-60%); } to { transform: translateX(0); } }
 /* a few seconds after the focus last moved (app.js, unsettle), the sway and glint hold still where they
    are: while anything moves the TV draws the whole screen every frame, and on a 2 GB TV with frosted
-   panels that is 22 frames a second instead of 60. Any key or pointer move starts them again. */
+   panels that is 22 frames a second instead of 60. Any key or pointer move starts them again, about
+   a second after the last one: while the remote is moving along a row they hold still too. */
 html.settled .tile.focus .face, html.settled .tile.focus .face::after { animation-play-state: paused; }
 
 /* Keep watching tile */
@@ -699,6 +700,8 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 .theme-night .app:not(.focus) .face img { filter: brightness(0.82); }
 .theme-night .app.focus { transform: scale(1.16) translateY(-0.625rem); }
 .theme-night .app.focus .face { box-shadow: 0 0 0 0.25rem #fff, 0 1.125rem 2.5rem rgba(0, 0, 0, 0.4); }
+/* the ring and shadow switch at once, as on the cards: animating them painted the icon again on every frame of a move */
+.theme-night .app .face { transition: none; }
 .theme-night .app .face.tool { background: rgba(255, 255, 255, 0.14); }
 .theme-night .app .face.word { font-size: 1.125rem; padding: 0 0.5rem; background: #2a2a30; }
 .theme-night .app .label { top: calc(100% + 0.75rem); }
@@ -1762,6 +1765,14 @@ html.lighter .night .scene .sbg, html.lighter .night .scene .fg, html.lighter .n
 html.lighter .s-night .sbg, html.lighter .s-night .fg, html.lighter .gclock, html.lighter .s-water .gclock, html.lighter .s-dawn .gclock,
 html.lighter .s-night .gclock .fill, html.lighter .s-water .gclock.under .fill, html.lighter .clock-liquid.night .scene .gclock { filter: none; }
 html.lighter .night .scene.ready::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.28); pointer-events: none; }
+/* the dark foot of the screen is painted into the scene once, not laid over it as a second full-screen sheet on
+   every frame. The same gradient and the same picture, also halfway through a fade. Only where nothing is drawn
+   between the scenes and the scrim: not with a video, a design, Shabbat mode or the Christmas look. */
+html.lighter.theme-night:not(.theme-oled):not(.theme-loop):not(.high-contrast):not(.has-video):not(.aerial-mode):not(.cd):not(.shabbat-mode):not(.theme-christmas) .scrim { display: none; }
+html.lighter.theme-night:not(.theme-oled):not(.theme-loop):not(.high-contrast):not(.has-video):not(.aerial-mode):not(.cd):not(.shabbat-mode):not(.theme-christmas) .scene.ready::before {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 4; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.5) 100%);
+}
 html.lighter .s-water .gclock.under { filter: none; opacity: 0.6; }
 html.lighter .s-fog .gclock .fill { filter: none; background-image: none !important; color: rgba(22, 32, 29, 0.78); -webkit-text-fill-color: rgba(22, 32, 29, 0.78); }
 html.lighter .gclock .sheen { display: none; }

@@ -90,6 +90,35 @@ The top costs, found by switching one thing off at a time:
 These are browser figures, not a TV's: no TV was measured for this release. To check yours, run
 `tv-home/tools/bench-tv.py` (above) before and after, with Lighter home on and off.
 
+## The dock while the remote moves (23 December 2026)
+
+A viewer with a OnePlus TV Y1S Pro said the home felt laggy. Measured on an Android TV 12 emulator with 1.5 GB of memory
+and 2 processor cores, 1080p, every frame drawn by the processor (`-gpu swiftshader_indirect`), the Night look with 12 tiles
+in the dock, 48 presses for each figure, 260 ms apart. The frame times come from `dumpsys SurfaceFlinger --latency`, and a frame is slow
+over 25 ms. Two emulators ran side by side, one with the version before these changes and one with them, and then swapped.
+
+| Slow frames while moving along the dock | Before | Now |
+|---|---|---|
+| Lighter home off, computer otherwise idle | 11.6% | 5.3% |
+| Lighter home off, computer under load | 85.4%, swapped 87.3% | 74.5%, swapped 75.3% |
+| Lighter home on, computer under load | 50.6%, swapped 68.2% | 30.3%, swapped 66.8% |
+
+With Lighter home on and the computer idle both versions were smooth (under 1% slow). Page work for each press fell by 20 to 50 percent.
+The size of the gain moves a lot from run to run, so read it as "better", not as a number to expect on a TV. No real TV was measured.
+
+What changed:
+
+1. **An endless loop (#502).** `liquid-edge.js` took a class off the page that was not there. The browser reports that as a change,
+   which ran it again, about 60 to 200 times a second, on every look, since the liquid dock came. The home now does nothing at rest.
+2. **The sway waits.** The focused tile's sway and glint started on the press itself, so they were drawn all through a move. They now
+   hold still while the remote moves and start 0.9 s after the last press. They still stop 6 s later.
+3. **The dock icon's ring and shadow switch at once**, as the cards' already did. Fading them painted the icon again on every frame.
+4. **One full-screen layer less in Lighter home.** The dark foot of the screen is painted into the scene instead of laid over it on
+   every frame. The picture is the same to the pixel.
+5. **A press writes only to the tiles that change**, not to every tile in the dock.
+
+Tried and left out: a layer of its own for every dock icon (`will-change`) was a little faster, but the focused icon went soft.
+
 ## NVIDIA Shield, aerial backgrounds (perf/shield, Dec 2026)
 
 Measured on a 2019 NVIDIA Shield (Android 11, Tegra X1, 3 GB, 1080p, WebView 158) with 24 HEVC 1080p aerial
