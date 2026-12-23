@@ -2,13 +2,15 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.43**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.44**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
 
-### 24 December 2026: no green or black flash on Back and Home (on main, in the next release)
+### 24 December 2026: release 0.13.44, no green flash on Back and Home
 
 Coming back to Couch TV from an app, some TVs showed a plain dark green screen first, and since 0.13.39 a black one after it. It was worst in the on-TV app on a TV short of memory: Android asks the home to let its page go when an app opens, and the page then loads again on every return. Now both Android homes keep a small picture of the home as you leave it. It is there at once when you come back, and goes when the live page has drawn. After the TV itself was off, the picture is not used, so its clock is never hours old. Needs Android 8 or newer; on Android 6 and 7 the screen is black instead of green while the page loads.
+
+Also new: Black sun, a near black moving background for OLED TVs, and a setting to keep the wide Now playing card in the Night look's row. Long song titles no longer jump back. In Keep watching, apps you hid on the TV stay out, the new episode badge shows only for episodes that came out after you last watched, and Jellyfin's next episode no longer counts as watched. [Release notes](../RELEASE-NOTES-0.13.44.md).
 
 ### 23 December 2026: release 0.13.43, a smoother home on slower TVs
 

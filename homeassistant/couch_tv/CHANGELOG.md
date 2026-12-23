@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.44
+
+- Keep watching: apps hidden on the TV stay out, the new episode badge shows only for new episodes, and Jellyfin's up
+  next no longer logs the wrong episode. Settings are written more safely, and guest names keep their hyphen.
+
 ## 0.13.43
 
 - The TV home's server carries a smoother home for slower TVs, and fixes to the Spotify row's music card.
