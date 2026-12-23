@@ -85,6 +85,30 @@ try {
   m = await measure();
   ok(!m.card && !m.row, "card and layout go when the song stops");
   ok(Math.abs(m.clockTop - before.clockTop) < 1 && Math.abs(m.clockLeft - before.clockLeft) < 1, "the clock is back where it was");
+
+  // 4. the card is to the left of Keep watching: Left on the first show goes to it, Right comes back
+  await page.evaluate(() => {
+    window.TVOS.watchNext = () => JSON.stringify([
+      { pkg: "com.netflix.ninja", title: "Dark", intent: "https://www.netflix.com/watch/1", pos: 600000, dur: 3000000, last: Date.now() },
+      { pkg: "com.netflix.ninja", title: "Ozark", intent: "https://www.netflix.com/watch/2", pos: 900000, dur: 3000000, last: Date.now() - 1000 }
+    ]);
+  });
+  await music({ ...SONG, state: "paused" });
+  await page.waitForFunction(() => document.querySelectorAll("#shelf .ncard").length === 2, null, { timeout: 10000 });
+  const on = () => page.evaluate(() => {
+    const card = document.querySelector("#np .nb.focus"), shows = [...document.querySelectorAll("#shelf .ncard")];
+    return card ? card.getAttribute("aria-label") : "show " + shows.findIndex((x) => x.classList.contains("focus")) + " of " + shows.length;
+  });
+  for (let i = 0; i < 6 && !(await on()).startsWith("show 0"); i++) { await page.keyboard.press(i < 3 ? "ArrowUp" : "ArrowDown"); await page.waitForTimeout(80); }
+  ok((await on()).startsWith("show 0"), "the remote is on the first show (" + await on() + ")");
+  const beside = await page.evaluate(() => document.getElementById("np").getBoundingClientRect().right <= document.querySelector("#shelf .ncard").getBoundingClientRect().left);
+  ok(beside, "the card is to the left of the first show");
+  await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(100);
+  ok((await on()) === "Next", "Left goes to the card's last playback button (" + await on() + ")");
+  await page.keyboard.press("ArrowRight"); await page.waitForTimeout(100);
+  ok((await on()).startsWith("show 0"), "Right comes back to the first show (" + await on() + ")");
+  await page.keyboard.press("ArrowUp"); await page.waitForTimeout(100);
+  ok(!(await on()).startsWith("show"), "Up still goes to the card (" + await on() + ")");
   ok(errors.length === 0, "no page errors (" + errors.join(" | ").slice(0, 200) + ")");
   await page.close();
 } finally {
