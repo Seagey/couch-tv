@@ -1,4 +1,4 @@
-// The four built in ambient loops (rain on glass, fireplace, ocean at dusk, clouds over the hills),
+// The five built in ambient loops (rain on glass, fireplace, ocean at dusk, clouds over the hills, black sun),
 // drawn here from code, pixel by pixel: no footage, no photos, no AI model. Everything in them is
 // made by this file, so they carry couch-tv's own licence (see tv-home/web/backgrounds/CREDITS.md).
 //
@@ -347,4 +347,84 @@ const rain = {
   }
 };
 
-export const SCENES = { rain, fire, ocean, clouds };
+// ---------------------------------------------------------------- black sun
+// An eclipse over a dead city in the fog: a pulse in its corona, embers in the air, one small figure under it.
+// Near black, so an OLED TV rests. Light is printed as ink is: every pixel lit or not, by a blue noise screen that
+// holds still while the light moves under it, so dark tones come out as fine points instead of bands.
+const hash = (x, y) => { let a = frac(x * 0.1031), b = frac(y * 0.1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return frac((a + b) * c); };
+let SCREEN = null;
+function blueNoise(n) {   // white noise with its soft part taken out, then every threshold equally often
+  const r = rng(77); let v = Float32Array.from({ length: n * n }, r);
+  for (let pass = 0; pass < 4; pass++) {
+    const soft = new Float32Array(n * n), K = [0.06, 0.24, 0.4, 0.24, 0.06], tmp = new Float32Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let k = -2; k <= 2; k++) a += K[k + 2] * v[y * n + ((x + k + n) % n)]; tmp[y * n + x] = a; }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let k = -2; k <= 2; k++) a += K[k + 2] * tmp[((y + k + n) % n) * n + x]; soft[y * n + x] = a; }
+    const order = Array.from(v.keys()).sort((a, b) => (v[a] - soft[a]) - (v[b] - soft[b]));
+    order.forEach((at, i) => { v[at] = (i + 0.5) / (n * n); });
+  }
+  return v;
+}
+const eclipse = {
+  id: "eclipse",
+  frame(t, W, H, out) {
+    const N = 256, scr = SCREEN || (SCREEN = blueNoise(N)), px = 2 / H, R = 0.43, wave = (k, ph = 0) => Math.sin(TAU * (k * t + ph));
+    const fb = (x, y) => 0.9375 * fbm(x, y, 4), orb = (k) => [Math.cos(TAU * t) * k, Math.sin(TAU * t) * k];
+    // noise that pours one way for ever: two copies half a turn apart, each faded out while it jumps back
+    const pour = (n, at) => { let s = 0; for (let i = 0; i < 2; i++) { const a = frac(t * n + 0.5 * i); s += (1 - Math.abs(2 * a - 1)) * at(a, i); } return s; };
+    const ink = (l, th) => { l = clamp(l); return smooth(th - 0.14, th + 0.14, l * 1.22 - 0.11) * mix(0.5, 1, l); };
+    const beat = (0.5 + 0.5 * wave(5)) ** 6 + 0.6 * (0.5 + 0.5 * wave(5, -0.175)) ** 6;
+    const [ax, ay] = orb(0.5), [bx, by] = orb(0.8), [cx, cy] = orb(1.4), [dx, dy] = orb(0.9), gy = -0.5, base = gy - 0.02;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const qx = ((x + 0.5) / W * 2 - 1) * W / H - 0.74, qy = 1 - (y + 0.5) / H * 2 - 0.17, th = scr[(y & 255) * N + (x & 255)], i = (y * W + x) * 3;
+      const zy = qy - 0.1, r = Math.hypot(qx, zy), nx = qx / Math.max(r, 1e-4), ny = zy / Math.max(r, 1e-4), e = Math.max(r - R, 0), rim = smooth(R - 0.004, R + 0.004, r);
+      let l = 0, red = 0;
+      if (rim > 0) {   // the corona, and the plasma at its rim
+        const o1 = pour(3, (a, j) => fb(nx * 3.3 + e * 1.1 - a * 0.55 * nx + j * 9 + ax, ny * 3.3 + e * 1.1 - a * 0.55 * ny + j * 9 + ay));
+        const o2 = pour(3, (a, j) => fb(nx * 11 + (e * 3 - a * 1.5) * nx + j * 5 - bx, ny * 11 + (e * 3 - a * 1.5) * ny + j * 5 - by));
+        const fine = fb(nx * 34 + cx + nx * e * 4, ny * 34 + cy + ny * e * 4), st = o1 * 0.62 + o2 * 0.38;
+        l = Math.exp(-e * mix(2.5, 14, smooth(0.66, 0.36, st)) * (1 - 0.1 * beat)) * (0.18 + 1.15 * st) * (0.62 + 0.75 * fine) + 1.25 * Math.exp(-e * 62);
+        l = (l + 0.1 * Math.exp(-(((e - 0.8 * t) * 18) ** 2)) * (1 - t) * smooth(0, 0.1, t) * st * 2) * rim * 0.92;   // and once a loop a wave of it lets go
+        if (e < 0.25) { const f = pour(6, (a, j) => fb(nx * 9 + nx * (e * 22 - a * 1.6) + j * 13 + dx, ny * 9 + ny * (e * 22 - a * 1.6) + j * 13 + dy)); red = smooth(0.4, 0.72, f + 0.1 * beat) * Math.exp(-e * 26) * rim * 1.25; }
+        red += clamp(nx * Math.cos(TAU * t + 2.4) + ny * Math.sin(TAU * t + 2.4)) ** 14 * (Math.exp(-e * 7) * 0.55 + Math.exp(-e * 48) * 1.3) * rim;
+      }
+      // fog on the ground, and the land
+      const drift = (sx, sy, off, vx, vy, n) => { const a = frac(t * n), b = frac(t * n + 0.5); return mix(fb(qx * sx + off - vx * (a - 0.5), qy * sy + off - vy * (a - 0.5)), fb(qx * sx + off + 17.3 - vx * (b - 0.5), qy * sy + off + 17.3 - vy * (b - 0.5)), Math.abs(2 * a - 1)); };
+      const ridge = gy + 0.07 * fb(qx * 2.2, 3) + 0.018 * fb(qx * 11, 8) - 0.045, land = smooth(0.004, -0.004, qy - ridge);
+      let glowR = 0, glowG = 0, glowB = 0;
+      if (qy < gy + 0.42) l = l * (1 - land) + Math.max(smooth(gy + 0.42, gy - 0.08, qy) * (drift(1.3, 4.2, 2, 1.1, 0, 2) * 0.85 + drift(2.4, 7, 9, -1, 0.2, 3) * 0.45 - 0.3) * Math.exp(-1.1 * Math.abs(qx)) * (0.52 + 0.1 * beat), 0);
+      red *= 1 - land;
+      if (qy > ridge) {
+        for (let k = 0; k < 2; k++) {   // two searchlights
+          const ox = qx - (k ? 0.55 : -0.62), oy = qy - base + 0.05, a = (k ? 0.34 : -0.28) + 0.42 * wave(1, 0.3 * k), al = ox * Math.sin(a) + oy * Math.cos(a), ac = Math.abs(ox * Math.cos(a) - oy * Math.sin(a));
+          if (al > 0) l += Math.exp(-((ac / (0.01 + 0.06 * al)) ** 2)) * Math.exp(-1.5 * al) * 0.16;
+        }
+        if (qy < base + 0.62) for (let k = 0; k < 3; k++) {   // three rows of towers, few windows lit, red beacons
+          const w = 0.05 + 0.026 * k, c = Math.floor(qx / w + 31 * k), u = (frac(qx / w + 31 * k) - 0.5) * w, h = hash(c, k * 7 + 3), g = hash(c, k * 11 + 9), top = base - 0.05 * k + (0.05 + 0.4 * h * h * h) * (1.05 - 0.22 * k);
+          let hw = w * (0.3 + 0.2 * g); if (qy > top - 0.05 - 0.1 * g && g > 0.4) hw *= 0.65;
+          let on = smooth(px, -px, Math.max(Math.abs(u) - hw, qy - top)); const mast = h > 0.52 ? 0.07 + 0.08 * g : 0;
+          if (mast) on = Math.max(on, smooth(px * 1.2, 0, Math.max(Math.abs(u) - 0.0011, qy - top - mast)));
+          if (on > 0) { l = mix(l, 0.8 * (0.2 - 0.055 * k) * (0.35 + 1.1 * drift(1.6, 3, k * 5, 0.8, 0.3, 2)) * smooth(top + 0.02, base - 0.35, qy), on); red *= 1 - on; glowR *= 1 - on; glowG *= 1 - on; glowB *= 1 - on; }
+          const kx = Math.floor(u / 0.0062), ky = Math.floor(qy / 0.01), z = hash(kx + c * 13, ky + k * 29 + 900);
+          if (z > 0.945 && Math.abs(frac(u / 0.0062) - 0.5) < 0.26 && Math.abs(frac(qy / 0.01) - 0.5) < 0.22 && Math.abs(u) < hw - 0.004 && qy < top - 0.012) { const g2 = on * (0.75 - 0.16 * k) * 0.8 * (frac(z * 91 + t * (1 + Math.floor((z - 0.945) * 200))) > 0.12 ? 1 : 0.55); glowR += g2; glowG += 0.66 * g2; glowB += 0.22 * g2; }
+          if (h > 0.4) { const d2 = u * u + (qy - top - mast) ** 2, b = (0.5 + 0.5 * wave(6, g)) ** 10 * (Math.exp(-d2 / 9e-6) * 1.6 + 0.16 * Math.exp(-Math.sqrt(d2) * 42)); glowR += b; glowG += 0.03 * b; }
+        }
+      }
+      // the figure, its coat in the wind
+      const my = (qy - gy - 0.05) / 1.9, blow = clamp((0.02 - my) * 14), mx = (qx + 0.02) / 1.9 - blow * (0.0025 * wave(9, my * 8) + 0.0015 * wave(15, my * 11) + 0.007);
+      const stand = 1 - smooth(-0.002, 0.002, Math.min(Math.hypot(mx, my - 0.052) - 0.0085, Math.max(Math.abs(mx) - 0.0095 - 0.011 * clamp((0.04 - my) * 9), Math.abs(my - 0.005) - 0.04)));
+      l *= 1 - stand; red *= 1 - stand; glowR *= 1 - stand; glowG *= 1 - stand; glowB *= 1 - stand;
+      const g = ink(l, th), k = smooth(0.15, 0.95, g), rr = red * (0.3 + 0.7 * ink(red, th));
+      let cr = g * mix(0.8, 1, k) + rr + glowR, cg = g * mix(0.52, 0.925, k) + 0.035 * rr + 0.3 * clamp(red - 0.55) ** 1.5 + glowG, cb = g * mix(0.2, 0.69, k) + glowB;
+      if (r > R || qy < -0.35) for (let f = 0; f < 3; f++) {   // embers
+        const s = 0.105 + 0.055 * f, n = 26 - 6 * f, ux = qx + 0.05 * wave(1, qy * 0.7 + f * 0.3) + 0.37 * f, uy = qy - t * n * s, ix = Math.floor(ux / s), iy = Math.floor(uy / s), id = ((iy % n) + n) % n + 53 * f + 400;
+        if (hash(ix + 300 + f, id + 7) > 0.34) continue;
+        const h1 = hash(ix + 500, id), h2 = hash(ix + 700, id), ex = ux - (ix + 0.2 + 0.6 * h1) * s, ey = (uy - (iy + 0.2 + 0.6 * h2) * s) * 0.45, tw = (0.5 + 0.5 * wave(2 + Math.floor(4 * h1), h2)) ** 2 * Math.exp(-(ex * ex + ey * ey) / (4e-6 * (1 + 1.8 * f))) * 1.5 * (1 - stand);
+        cr += tw; cg += tw * mix(0.3, 0.86, h2); cb += tw * mix(0.03, 0.45, h2);
+      }
+      const calm = smooth(-0.92, -0.4, qy + 0.17) * mix(0.35, 1, smooth(-0.75, -0.05, qx + 0.74));   // quiet under the dock and behind the clock
+      put(out, i, cr * calm, cg * calm, cb * calm, x, y);
+    }
+  }
+};
+
+export const SCENES = { rain, fire, ocean, clouds, eclipse };
