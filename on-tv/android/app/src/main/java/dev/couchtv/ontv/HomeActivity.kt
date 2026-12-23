@@ -25,6 +25,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -56,10 +58,13 @@ class HomeActivity : Activity() {
         Auth.onPin(pinListener)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         CookieManager.getInstance().setCookie(base, "couchtv_token=${Auth.internalToken}; path=/")
+        window.setFormat(android.graphics.PixelFormat.OPAQUE)   // nothing below the home ever shows through it
+        root = FrameLayout(this).apply { setBackgroundColor(GROUND) }
+        setContentView(root)
         val w = makeWeb()
         web = w
         shown = java.lang.ref.WeakReference(this)
-        setContentView(w)
+        showPage(w)
         hideBars()
         registerScreenOn()
         load()
@@ -76,7 +81,7 @@ class HomeActivity : Activity() {
         if (front || isFinishing || isDestroyed) return
         web = null; ready = false
         banners.clear(); icons.clear()
-        setContentView(View(this).apply { setBackgroundColor(GROUND) })
+        root.removeView(w)   // the picture of the home (cover) stays in its place
         w.stopLoading(); w.removeAllViews(); w.destroy()
         android.util.Log.i("couchtv.home", "home page released (memory critical)")
     }
@@ -89,7 +94,7 @@ class HomeActivity : Activity() {
         if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE) release()
     }
 
-    override fun onStart() { super.onStart(); rebuildIfReleased() }
+    override fun onStart() { super.onStart(); stopped = false; rebuildIfReleased() }
 
     /** Also called from onResume: the page can be released while this activity is paused but not stopped
      *  (partly covered), and then onStart never runs again, so it would stay blank. */
@@ -97,10 +102,87 @@ class HomeActivity : Activity() {
         if (web != null || isFinishing || isDestroyed) return
         val w = makeWeb()
         web = w
-        setContentView(w)
+        showPage(w)
         hideBars()
         load()
     }
+
+    // ---------------------------------------------------------------- no coloured flash on the way back
+    //
+    // Coming back from an app, the page is not there at once: Chromium let its drawing go while the home was out of
+    // sight, and on a TV short of memory the whole page was released (release) and loads again. What showed meanwhile
+    // was the plain ground, a dark green, on every Home or Back. So a picture of the home is taken as it is left
+    // and laid over the page while it is out of sight; back in front it is there from the first frame, and goes once
+    // the live page has drawn under it.
+    private lateinit var root: FrameLayout
+    private var cover: ImageView? = null
+    private var copy: Bitmap? = null
+    private var stopped = false
+    private var leaving = 0      // which leave a copy belongs to: a late one from an earlier leave is dropped
+    private var coverGen = 0     // which return is waiting to uncover
+
+    private fun showPage(w: WebView) = root.addView(w, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+
+    /** The home as it is on screen now, small: 1280 wide, or 960 in 16 bit (1 MB) on a TV with little memory. */
+    private fun takeCopy() {
+        copy = null
+        val turn = ++leaving
+        val v = window.decorView
+        if (android.os.Build.VERSION.SDK_INT < 26 || !ready || cover != null || v.width <= 0 || v.height <= 0) return
+        val low = (getSystemService(android.app.ActivityManager::class.java))?.isLowRamDevice == true || TvReport.memoryMb(this) in 1..2100
+        val wide = minOf(if (low) 960 else 1280, v.width)
+        runCatching {
+            val b = Bitmap.createBitmap(wide, wide * v.height / v.width, if (low) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888)
+            android.view.PixelCopy.request(window, b, { res ->
+                if (res == android.view.PixelCopy.SUCCESS && turn == leaving && !front) { copy = b; if (stopped) layCover() } else b.recycle()
+            }, main)
+        }
+    }
+
+    /** Over the page while nobody sees it. Not when the screen went off: hours later its clock would be wrong. */
+    private fun layCover() {
+        val b = copy ?: return
+        copy = null
+        if (cover != null || (getSystemService(android.os.PowerManager::class.java))?.isInteractive == false) return
+        val v = ImageView(this).apply {
+            setImageBitmap(b); scaleType = ImageView.ScaleType.FIT_XY
+            isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        cover = v
+    }
+
+    private fun uncover() {
+        val v = cover ?: return
+        cover = null
+        v.animate().alpha(0f).setDuration(120).withEndAction { root.removeView(v) }.start()
+    }
+
+    /** Back in front: the picture goes once the live page has drawn, and in any case after [COVER_MAX_MS]. */
+    private fun uncoverWhenDrawn() {
+        if (cover == null) return
+        val gen = ++coverGen
+        val until = android.os.SystemClock.elapsedRealtime() + COVER_MAX_MS
+        main.postDelayed({ if (gen == coverGen && front) uncover() }, COVER_MAX_MS)
+        fun look() {
+            if (gen != coverGen || !front || cover == null) return
+            val again = { if (android.os.SystemClock.elapsedRealtime() < until) main.postDelayed({ look() }, 60) }
+            val w = web
+            if (w == null || !ready) { again(); return }
+            // a page that loaded afresh is black until it has its photo and its apps (home-in.js): wait for that, and
+            // skip its fade in from black, which the picture stands in for
+            w.evaluateJavascript(PAGE_SHOWN) { r ->
+                if (gen != coverGen || !front || web !== w) return@evaluateJavascript
+                if (r != "1") { again(); return@evaluateJavascript }
+                w.postVisualStateCallback(gen.toLong(), object : WebView.VisualStateCallback() {
+                    override fun onComplete(id: Long) { main.postDelayed({ if (gen == coverGen && front) uncover() }, 50) }
+                })
+            }
+        }
+        look()
+    }
+
+    override fun onStop() { super.onStop(); stopped = true; layCover() }
 
     private fun makeWeb(): WebView = WebView(this).apply {
             setBackgroundColor(GROUND)
@@ -136,7 +218,7 @@ class HomeActivity : Activity() {
                     if (web === view) {
                         web = null; ready = false
                         banners.clear(); icons.clear()
-                        setContentView(View(this@HomeActivity).apply { setBackgroundColor(GROUND) })
+                        root.removeView(view)
                         main.postDelayed({ if (front) rebuildIfReleased() }, 1000)
                     }
                     view.destroy()
@@ -185,9 +267,9 @@ class HomeActivity : Activity() {
         }.start()
     }
 
-    override fun onResume() { super.onResume(); front = true; rebuildIfReleased(); hideBars(); if (ready) js("window.tv && tv.resume()"); Update.resumed(this) }
+    override fun onResume() { super.onResume(); front = true; rebuildIfReleased(); hideBars(); if (ready) js("window.tv && tv.resume()"); uncoverWhenDrawn(); Update.resumed(this) }
     // the video background stops while an app is in front
-    override fun onPause() { super.onPause(); front = false; js("window.tv && tv.pause && tv.pause()") }
+    override fun onPause() { super.onPause(); front = false; takeCopy(); js("window.tv && tv.pause && tv.pause()") }
     @Volatile private var front = false
 
     /** Force a WebView redraw and clear away/idle state when the TV wakes from deep standby (#442). */
@@ -208,6 +290,8 @@ class HomeActivity : Activity() {
     }
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        // brought back over an app: the home is there at once, no fade through the window's ground
+        @Suppress("DEPRECATION") if (!front) runCatching { overridePendingTransition(0, 0) }
         runCatching { WakeReturn.noteStart(this, i) }
         js("window.tv && tv.home()")
     }
@@ -550,7 +634,11 @@ class HomeActivity : Activity() {
             if (a != null && a.front && !a.isFinishing && !a.isDestroyed) a.js("window.tv && tv.resume()")
         }
 
-        private val GROUND = Color.parseColor("#0D1E19")
+        /** 1 once the page can be looked at: its start cover gone, and the scene showing done with its own fade in. */
+        private const val PAGE_SHOWN = "(function(){var d=document,c=d.documentElement.classList;if(c.contains('home-wait'))return 0;c.remove('home-in');" +
+            "var s=d.querySelector('#scenes .scene.on');return s&&+getComputedStyle(s).opacity<0.98?0:1})()"
+        private const val COVER_MAX_MS = 9_000L   // past the page's own 6 s start limit (home-in.js)
+        private val GROUND = Color.BLACK
         private val FLAP = Color.parseColor("#131614")
     }
 }

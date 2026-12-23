@@ -6,6 +6,10 @@ The newest release is **0.13.43**. The TV apps come from [the Releases page](htt
 
 ## December 2026
 
+### 24 December 2026: no green or black flash on Back and Home (on main, in the next release)
+
+Coming back to Couch TV from an app, some TVs showed a plain dark green screen first, and since 0.13.39 a black one after it. It was worst in the on-TV app on a TV short of memory: Android asks the home to let its page go when an app opens, and the page then loads again on every return. Now both Android homes keep a small picture of the home as you leave it. It is there at once when you come back, and goes when the live page has drawn. After the TV itself was off, the picture is not used, so its clock is never hours old. Needs Android 8 or newer; on Android 6 and 7 the screen is black instead of green while the page loads.
+
 ### 23 December 2026: release 0.13.43, a smoother home on slower TVs
 
 Moving along the Night look's dock draws fewer slow frames, with Lighter home on or off. The home no longer keeps itself busy while nobody touches it, the focused tile's sway waits until the remote rests, and Lighter home draws one full-screen layer less. Measured on Android TV emulators, not on a TV ([PERFORMANCE.md](PERFORMANCE.md)). The Night dock also sits where it did before 0.13.39, a little higher. In the Spotify row, every button stays inside the music card, the focused one is white, and Left on the first show goes to the card. Thanks decentralizeallengineering (#502) and IanMabans (#500, #501). [Release notes](../RELEASE-NOTES-0.13.43.md).

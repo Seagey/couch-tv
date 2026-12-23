@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ground">#FF0D1E19</color>
+    <!-- black, as the TV home app's: a dark green here showed between an app and the home -->
+    <color name="ground">#FF000000</color>
     <style name="Couch" parent="android:Theme.DeviceDefault.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:colorBackground">@color/ground</item>
         <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
 </resources>

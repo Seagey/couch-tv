@@ -319,9 +319,14 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onStart() { super.onStart(); stopped = false }
+
+    override fun onStop() { super.onStop(); stopped = true; layLeft() }
+
     override fun onPause() {
         super.onPause()
         resumed = false
+        copyLeft()
         aerialLayer?.setResumed(false)
         WakeReturn.oursPaused(this)
         wakeFrame = null
@@ -2646,6 +2651,38 @@ class MainActivity : Activity() {
         cover = v
         main.postDelayed({ if (resumed && cover === v) uncover() }, 2500)   // no app came in front after all
     }
+    /**
+     * The same for a home without the aerial clips (those make their own copy as an app opens, with the clip's frame in
+     * it): a picture of the home as it is left, laid over the page once it is out of sight. Without it the plain
+     * ground showed on the way back from an app until the page had drawn again (a dark green before 0.13.39, black since).
+     */
+    private var stopped = false
+    private var left: Bitmap? = null
+    private var leaving = 0
+    private fun copyLeft() {
+        left = null
+        val turn = ++leaving
+        val v = window.decorView
+        if (Build.VERSION.SDK_INT < 26 || aerialFolder() != null || !pageReady || cover != null || v.width <= 0 || v.height <= 0) return
+        val mi = android.app.ActivityManager.MemoryInfo()
+        runCatching { getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mi) }
+        val low = mi.totalMem in 1..2_200_000_000L   // a 1 or 2 GB TV: 960 wide in 16 bit, 1 MB
+        val wide = minOf(if (low) 960 else 1280, v.width)
+        runCatching {
+            val b = Bitmap.createBitmap(wide, wide * v.height / v.width, if (low) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888)
+            android.view.PixelCopy.request(window, b, { res ->
+                if (res == android.view.PixelCopy.SUCCESS && turn == leaving && !resumed) { left = b; if (stopped) layLeft() } else b.recycle()
+            }, main)
+        }
+    }
+    /** Not when the screen went off: hours later the picture's clock would be wrong. */
+    private fun layLeft() {
+        val b = left ?: return
+        left = null
+        if (cover != null || getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) return
+        coverWith(b)
+    }
+
     private fun uncover(now: Boolean = false) {
         val v = cover ?: return
         cover = null
