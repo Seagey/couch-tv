@@ -511,9 +511,7 @@ async def body(request):
     if not request.body_exists:
         return {}
     if "_parsed_json" in request:
-        data = request["_parsed_json"]
-        if data is None:
-            raise ApiError(400, "body must be JSON", key="err_body_must_be_json")
+        data = request["_parsed_json"]  # read once by the middleware, "null" included
     else:
         try:
             data = await request.json()
@@ -593,9 +591,10 @@ async def middleware(request, handler):
                     data = await request.json()
                     request["_parsed_json"] = data
                     tv_id = data.get("tv") if isinstance(data, dict) else None
-                except (ValueError, UnicodeDecodeError) as e:
+                # LookupError: a made up charset. RecursionError: very deep nesting. body() then
+                # reads it again and answers 400, so neither turns into a 500 here
+                except (ValueError, LookupError, RecursionError) as e:
                     log.debug("ignoring invalid JSON while reading tv_id for %s: %s", request.path, e)
-                    request["_parsed_json"] = None
                     tv_id = None
             tv_id = tv_id or DEFAULT_TV
             if tv_id not in TVS:
