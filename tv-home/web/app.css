@@ -22,6 +22,18 @@
   font-family: "Cormorant Garamond"; font-weight: 300 700; font-display: block;
   src: url(fonts/cormorant-garamond-latin-wght.woff2) format("woff2");
 }
+/* The own-scene clock in Inter: the digits and colon only, one file per weight, with the variable
+   font's overlapping outlines merged (fontTools removeOverlaps). The glass clock outlines every
+   contour, so the variable font's 4 (a stem drawn over the diagonal) showed lines inside it. */
+@font-face { font-family: "Inter Clock"; font-weight: 100; font-display: block; src: url(fonts/inter-clock-100.woff2) format("woff2"); }
+@font-face { font-family: "Inter Clock"; font-weight: 200; font-display: block; src: url(fonts/inter-clock-200.woff2) format("woff2"); }
+@font-face { font-family: "Inter Clock"; font-weight: 300; font-display: block; src: url(fonts/inter-clock-300.woff2) format("woff2"); }
+@font-face { font-family: "Inter Clock"; font-weight: 400; font-display: block; src: url(fonts/inter-clock-400.woff2) format("woff2"); }
+@font-face { font-family: "Inter Clock"; font-weight: 500; font-display: block; src: url(fonts/inter-clock-500.woff2) format("woff2"); }
+@font-face { font-family: "Inter Clock"; font-weight: 600; font-display: block; src: url(fonts/inter-clock-600.woff2) format("woff2"); }
+@font-face { font-family: "Inter Clock"; font-weight: 700; font-display: block; src: url(fonts/inter-clock-700.woff2) format("woff2"); }
+@font-face { font-family: "Inter Clock"; font-weight: 800; font-display: block; src: url(fonts/inter-clock-800.woff2) format("woff2"); }
+@font-face { font-family: "Inter Clock"; font-weight: 900; font-display: block; src: url(fonts/inter-clock-900.woff2) format("woff2"); }
 
 :root {
   --bg: #0b0b0e;
@@ -791,7 +803,7 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 .s-mine .gclock { top: var(--my-top, 9.375rem); font-size: var(--my-size, 25rem); }
 .s-mine.x-left .gclock { left: 6rem; right: auto; text-align: left; }
 .s-mine.x-right .gclock { left: auto; right: 6rem; text-align: right; }
-.s-mine.f-inter .gclock { font-family: "Inter", sans-serif; font-weight: var(--my-weight, 600); letter-spacing: -0.05em; line-height: 0.8; }
+.s-mine.f-inter .gclock { font-family: "Inter Clock", "Inter", sans-serif; font-weight: var(--my-weight, 600); letter-spacing: -0.05em; line-height: 0.8; }
 .s-mine.t-dark .gclock { filter: none; }
 .s-mine.t-dark .gclock .fill { filter: brightness(0.46) saturate(0.8) contrast(1.1); opacity: 0.8; }
 .s-mine.t-dark .gclock .rim { color: transparent; -webkit-text-stroke-color: rgba(255, 255, 255, 0.6); }
@@ -802,6 +814,7 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 .scene-mine.mine-below.mine-inter .date { top: calc(var(--my-top, 9.375rem) + var(--my-size, 25rem) * 0.77 + 1rem); }
 .scene-mine.mine-left .date { left: 6.5rem; right: auto; text-align: left; }
 .scene-mine.mine-right .date { left: auto; right: 6.5rem; text-align: right; }
+.scene-mine.mine-dcentre .date { text-align: center; }
 .scene-mine.mine-dark .date { color: #16201d; text-shadow: none; }
 .scene-mine.mine-dark .date .wx { color: rgba(22, 32, 29, 0.72); }
 
