@@ -31,7 +31,7 @@ function load(extra, files) {
 // 1. every language
 const W = load().CouchMatterWords;
 const LANGS = W.langs;
-ok(LANGS.length === 15 && LANGS.indexOf("zh-CN") >= 0 && LANGS.indexOf("sr-Latn-RS") >= 0, "15 languages besides English");
+ok(LANGS.length === 16 && LANGS.indexOf("zh-CN") >= 0 && LANGS.indexOf("sr-Latn-RS") >= 0, "16 languages besides English");
 const keys = W.keys();
 ok(keys.length >= 80, "lines in the table: " + keys.length);
 const missing = [], gaps = [], dashes = [];
@@ -87,7 +87,7 @@ const NEWER = { err_busy: ["busy", "MT_ERR", "The TV is busy adding another devi
 Object.keys(NEWER).forEach((k) => {
   const [key, obj, en] = NEWER[k];
   ok(objKeys(appSec, obj).indexOf(key) >= 0 && objKeys(setupSec, obj).indexOf(key) >= 0, key + " is read on the TV and the phone");
-  ok(W.en(k) === en && LANGS.every((l) => { const v = W.t(k, null, l); return v && v !== en; }), key + " in plain English and in all 15 languages: " + W.t(k, null, "de"));
+  ok(W.en(k) === en && LANGS.every((l) => { const v = W.t(k, null, l); return v && v !== en; }), key + " in plain English and in all 16 languages: " + W.t(k, null, "de"));
 });
 // contract change 14: every reason key, worded on the TV (app.js's own mtSay, run here) and present on the phone
 const REASONS = ["blocked", "unsupported", "address", "port", "link_local", "offline", "not_answering", "opens_house", "off", "not_installed",
@@ -102,7 +102,7 @@ const tvSay = (() => {
 REASONS.forEach((k) => {
   ok(objKeys(appSec, "MT_WHY").indexOf(k) >= 0 && objKeys(setupSec, "MT_WHY").indexOf(k) >= 0, "reason " + k + " is read on the TV and the phone");
   const en = W.en("why_" + k);
-  ok(en && LANGS.every((l) => W.t("why_" + k, null, l) && (l === "es-MX" || W.t("why_" + k, null, l) !== en)), "reason " + k + " in plain English and all 15 languages");
+  ok(en && LANGS.every((l) => W.t("why_" + k, null, l) && (l === "es-MX" || W.t("why_" + k, null, l) !== en)), "reason " + k + " in plain English and all 16 languages");
   // worded before the error key it comes with, in English and in Polish
   ok(tvSay("en")({ ok: false, error: "unreachable", reason: k, note: "raw note" }) === en && tvSay("pl")({ ok: false, error: "not_allowed", reason: k }) === W.t("why_" + k, null, "pl"), "the TV words reason " + k);
 });

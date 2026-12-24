@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spotify_session_access">Управление на възпроизвеждането в Spotify</string>
+    <string name="app_picks_listener">Предложения от приложенията за „Продължете да гледате“ в Couch TV</string>
+    <string name="spotify_listener">Couch TV – „Сега звучи“ от Spotify</string>
+    <string name="key_watch_desc">Отваря менюто с настройки на началния екран, когато натиснете бутона със зъбно колело на дистанционното. Предава нататък всички други бутони и не чете нищо друго.</string>
+    <string name="fire_watch_desc">Връща този начален екран, когато телевизорът отвори собствения си. На телевизори Xiaomi улавя и бутона Mi. На някои телевизори TCL за миг показва черен екран, докато телевизорът се включва, за да не проблясва собственият му начален екран. Не чете съдържанието на екрана.</string>
+</resources>

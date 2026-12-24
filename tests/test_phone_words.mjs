@@ -19,7 +19,7 @@ const ok = (c, m) => { assert.ok(c, m); n++; };
 // the table, read out of phone-words.js
 const src = read("tv-home/web/phone-words.js");
 const WORDS = vm.runInNewContext("(" + src.slice(src.indexOf("var WORDS = {") + "var WORDS = ".length, src.indexOf("\n  };\n", src.indexOf("var WORDS = {")) + 4) + ")");
-const LANGS = ["es", "it", "de", "fr", "tr", "sr-Latn-RS", "pl", "nl", "cs", "he", "ar", "pt", "ro", "zh-CN"];
+const LANGS = ["es", "it", "de", "fr", "tr", "sr-Latn-RS", "pl", "nl", "cs", "he", "ar", "pt", "ro", "bg", "zh-CN"];
 const keys = Object.keys(WORDS);
 ok(keys.length >= 350, "lines in the table: " + keys.length);
 const holes = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join(",");
@@ -72,7 +72,7 @@ ok(typeof capsTable() === "object", "caps-words.js holds a table");
 ok(/window\.CouchCapsWords/.test(read("tv-home/web/tv-words.js")) && /window\.CouchCapsWords/.test(src), "the TV and the phone both read caps-words.js");
 ok(/<script src="caps-words\.js"><\/script>\s*<script src="tv-words\.js"><\/script>/.test(read("tv-home/web/index.html")), "the TV home loads caps-words.js");
 // Fable 0814 item 3: every widget settings word has its line, in all 14 languages (es-MX may follow es)
-const table = capsTable(), CAPS_LANGS = ["es", "it", "de", "fr", "tr", "sr-Latn-RS", "pl", "nl", "cs", "he", "ar", "pt", "ro", "zh-CN"];
+const table = capsTable(), CAPS_LANGS = ["es", "it", "de", "fr", "tr", "sr-Latn-RS", "pl", "nl", "cs", "he", "ar", "pt", "ro", "bg", "zh-CN"];
 const missing = [...lines.keys()].filter((en) => !table[en]);
 ok(missing.length === 0, "every widget settings word has a line in caps-words.js (" + lines.size + "), missing: " + missing.slice(0, 5).join(" | "));
 const wrongLines = [];

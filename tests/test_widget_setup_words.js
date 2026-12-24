@@ -17,7 +17,7 @@ const C = require(path.join(web, "widget-caps.js"));
 const ctx = { window: { I18N: { lang: () => "de" } } };
 vm.runInNewContext(read("widget-lines.js"), ctx);
 const W = ctx.window.CouchWidgetLines.words;
-const LANGS = ["es", "it", "de", "fr", "tr", "sr-Latn-RS", "pl", "nl", "cs", "he", "ar", "pt", "ro", "zh-CN"];
+const LANGS = ["es", "it", "de", "fr", "tr", "sr-Latn-RS", "pl", "nl", "cs", "he", "ar", "pt", "ro", "bg", "zh-CN"];
 const TV_NAMES = /Hisense|Samsung|Roku|Apple TV|Fire TV|Google TV|Android TV|website home/;
 const NEEDS = ["town", "photos", "calendar", "spotify", "wifi", "text", "team", "ha"];
 

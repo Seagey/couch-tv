@@ -53,6 +53,7 @@ LANG_NAMES = {
     "pt": "Brazilian Portuguese",
     "ar": "Arabic",
     "ro": "Romanian",
+    "bg": "Bulgarian",
     "zh-CN": "Simplified Chinese",
 }
 

@@ -585,6 +585,7 @@ They win over `config.json` on that TV; About, Reset home settings goes back to 
 | Brazilian Portuguese | `pt` | 24 hour | Yes, since 0.13 | Yes, since 0.13 |
 | Arabic, with full right-to-left layout | `ar` | 12 hour | Yes, since 0.13 | |
 | Romanian | `ro` | 24 hour | Yes | |
+| Bulgarian | `bg` | 24 hour | Yes | Yes |
 | Simplified Chinese | `zh-CN` | 24 hour | Yes | Yes |
 | Korean | `ko` | 12 hour (오전/오후) | Yes | Yes |
 
