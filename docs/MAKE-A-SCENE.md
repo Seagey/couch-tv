@@ -97,11 +97,12 @@ Add the scene to `home.my_scenes` in `config.json`:
 | `id` (needed) | The id from step 2. |
 | `name` | What Home settings calls it. Without it: "Your scene 1". |
 | `clock.x` ["centre"] | `left`, `centre` or `right`. |
-| `clock.y` [0.14] | Where the top of the clock sits, as a share of the screen's height (0.12 to 0.6). |
+| `clock.y` [0.14] | Where the top of the clock sits, as a share of the screen's height (0.07 to 0.6). |
 | `clock.size` [0.37] | How big the digits are, as a share of the screen's height (0.2 to 0.45). 0.37 is the built-in size. |
 | `clock.font` ["antonio"] | `antonio` (tall and narrow, the built-in clock) or `inter` (rounder and wider). |
 | `clock.weight` [600] | Only with `inter`: 100 (thin) to 900 (heavy). |
 | `date` ["above"] | The date and weather line: `above` the clock or `below` it. It lines up with the clock's side. |
+| `date_align` [none] | `centre`: the date line sits centred over a clock that is on the `left` or `right`. |
 | `text` ["light"] | `light`: white date, bright glass. `dark`: dark date and a smoky glass, for a pale picture. |
 | `cutout` [false] | `true` only when step 6 made `scene-<id>-fg.webp`. The tool prints it when it did. |
 | `video` [false] | `true` plays `scene-<id>.mp4`, a looping silent clip, over the photo ([step 7](#7-optional-a-moving-scene)). |

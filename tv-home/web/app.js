@@ -1764,8 +1764,8 @@
       // the top of the clock, as a share of the screen height. The digits' ink ends 0.92 of the
       // font size below it (Antonio; Inter 0.77), and must end above Keep watching, as on the
       // waterline scene; with the date below, the date must fit too.
-      var y = share(c.y, 0.12, 0.6, 0.14);
-      y = Math.max(0.12, Math.min(y, 0.62 - (inter ? 0.77 : 0.92) * size - (below ? 0.06 : 0)));
+      var y = share(c.y, 0.07, 0.6, 0.14);   // 0.07: the date line above still clears the top edge
+      y = Math.max(0.07, Math.min(y, 0.62 - (inter ? 0.77 : 0.92) * size - (below ? 0.06 : 0)));
       // Optional web URL (http/https) lets own scenes load without rebuilding the APK (#198).
       var src = typeof m.url === "string" && /^https?:\/\/\S+$/i.test(m.url.trim()) ? m.url.trim() : "";
       // cutout: true only when make-scene.py made the cut-out (scene-<id>-fg.webp); without it the
@@ -1775,6 +1775,8 @@
         x: ["left", "right"].indexOf(c.x) >= 0 ? c.x : "centre", y: y, size: size,
         inter: inter, weight: Math.round(share(c.weight, 100, 900, 600) / 100) * 100,
         below: below, dark: m.text === "dark",
+        // date_align: "centre" puts the date line centred over a left or right clock (fitDate)
+        dcentre: m.date_align === "centre" && ["left", "right"].indexOf(c.x) >= 0,
         // video: true plays backgrounds/mine/scene-<id>.mp4 (muted, looping) over the photo, under
         // the cut-out and the clock, while this scene is the one on screen
         video: !src && m.video === true,
@@ -3002,7 +3004,7 @@
     setTimeout(function () {
       var s = SCENES[i], root = document.documentElement, cls = " scene-" + sceneClass(s);
       if (s.mine) {   // the date follows your own scene's clock
-        cls += " mine-" + s.x + (s.below ? " mine-below" : "") + (s.inter ? " mine-inter" : "") + (s.dark ? " mine-dark" : "");
+        cls += " mine-" + s.x + (s.below ? " mine-below" : "") + (s.inter ? " mine-inter" : "") + (s.dark ? " mine-dark" : "") + (s.dcentre ? " mine-dcentre" : "");
         root.style.setProperty("--my-top", s.y * 100 + "vh");
         root.style.setProperty("--my-size", s.size * 100 + "vh");
       }
@@ -3050,6 +3052,13 @@
     if (!NIGHT || !line || !line.getBoundingClientRect) return;
     d.style.left = ""; d.style.right = ""; d.style.top = "";
     d.classList.remove("tight", "tighter");
+    // an own scene with date_align "centre": the line's middle sits over the clock's middle
+    var g = document.documentElement.classList && document.documentElement.classList.contains("mine-dcentre") && sceneEls[scene] && sceneEls[scene].querySelector(".gclock");
+    if (g) {
+      var gr = g.getBoundingClientRect(), lw = line.getBoundingClientRect().width;
+      var at = Math.max(innerWidth / 120 * 2, gr.left + gr.width / 2 - lw / 2);
+      d.style.left = at + "px"; d.style.right = Math.max(0, innerWidth - at - lw - 2) + "px";
+    }
     var b = line.getBoundingClientRect(), rem = innerWidth / 120;
     var near = function (r) { return r && r.width > 0 && r.bottom > b.top && r.top < b.bottom; };
     var q = $("quick").classList.contains("none") ? null : $("qbtns").getBoundingClientRect();

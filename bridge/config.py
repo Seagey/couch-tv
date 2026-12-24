@@ -308,12 +308,14 @@ def _my_scenes(items):
         c = m.get("clock") if isinstance(m.get("clock"), dict) else {}
         clock = {"x": c.get("x") if c.get("x") in ("left", "centre", "right") else "centre",
                  "font": "inter" if c.get("font") == "inter" else "antonio"}
-        for key, lo, hi in (("y", 0.12, 0.6), ("size", 0.2, 0.45), ("weight", 100, 900)):
+        for key, lo, hi in (("y", 0.07, 0.6), ("size", 0.2, 0.45), ("weight", 100, 900)):
             v = _share(c.get(key), lo, hi)
             if v is not None:
                 clock[key] = v
         item = {"id": m["id"], "clock": clock, "date": "below" if m.get("date") == "below" else "above",
                 "text": "dark" if m.get("text") == "dark" else "light", "cutout": m.get("cutout") is True}
+        if m.get("date_align") == "centre":   # the date line centred over a left or right clock
+            item["date_align"] = "centre"
         if m.get("video") is True:   # backgrounds/mine/scene-<id>.mp4 loops over the photo
             item["video"] = True
         if m.get("when") in ("dawn", "day", "dusk", "night"):   # Follow the sun shows it then (app.js)
