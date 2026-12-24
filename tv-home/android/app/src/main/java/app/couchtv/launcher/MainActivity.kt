@@ -161,6 +161,7 @@ class MainActivity : Activity() {
             root.pivotX = 0f; root.pivotY = 0f; root.scaleX = k; root.scaleY = k
             root.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         } else setContentView(root)
+        showStartBar()
         hideSystemBars()
         // smart home (app.couchtv.ha): a new or removed doorbell restarts its watch; a phone that signed
         // in or saved (HaPhone.kt) makes the page read what is set up again, at once
@@ -2674,6 +2675,29 @@ class MainActivity : Activity() {
     // picture had a hole where the background was, with the app closing behind showing through it (Stremio's
     // grey launch screen and logo). Back in front, the page draws again under the copy, which then fades away.
     private var cover: android.widget.ImageView? = null
+    /** The progress bar over the black start (StartBar.kt), only while the app starts: it goes when the page shows the
+     *  home, when another screen takes its place, or after [START_BAR_MAX_MS] whatever happens. */
+    private var startBar: StartBar? = null
+    private fun showStartBar() {
+        val b = StartBar(this)
+        startBar = b
+        val dm = resources.displayMetrics
+        root.addView(b, FrameLayout.LayoutParams((dm.widthPixels * 0.24f).toInt(), (dm.heightPixels / 180).coerceAtLeast(3), android.view.Gravity.CENTER))
+        main.postDelayed({ if (startBar === b) dropStartBar() }, START_BAR_MAX_MS)
+        fun look() {
+            if (startBar !== b || isDestroyed) return
+            val w = web
+            if (w == null) { main.postDelayed({ look() }, 200); return }
+            w.evaluateJavascript(StartBar.HOW_FAR) { r ->
+                if (startBar !== b) return@evaluateJavascript
+                val n = r?.toIntOrNull() ?: 0
+                if (n >= 4) b.finish { if (startBar === b) dropStartBar() }
+                else { b.step(n); main.postDelayed({ look() }, 200) }
+            }
+        }
+        look()
+    }
+    private fun dropStartBar() { startBar?.let { root.removeView(it) }; startBar = null }
     private fun coverWith(bmp: Bitmap, left: Boolean = false) {
         uncover(now = true)
         coverLeft = left
@@ -2925,6 +2949,7 @@ class MainActivity : Activity() {
     private var starting: View? = null
     private fun showStarting() {
         if (starting != null) return
+        dropStartBar()
         val v = TextView(this).apply { text = "Starting Couch TV"; setTextColor(CREAM_2); textSize = 20f; gravity = android.view.Gravity.CENTER; isFocusable = false }
         root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         starting = v
@@ -2933,6 +2958,7 @@ class MainActivity : Activity() {
 
     private fun showFallback() {
         removeStarting()
+        dropStartBar()
         if (fallback != null) return
         val dp = resources.displayMetrics.density
         fun px(v: Int) = (v * dp).toInt()
@@ -3122,6 +3148,7 @@ class MainActivity : Activity() {
             "var k=w.__cover;if(!k||k.t!==$turn){k=w.__cover={t:$turn,ok:0};var a=s?[].slice.call(s.querySelectorAll('img')):[];" +
             "Promise.all(a.map(function(i){return i.getAttribute('src')&&i.decode?i.decode().then(null,function(){}):0}))" +
             ".then(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){k.ok=1})})})}return k.ok})()"
+        private const val START_BAR_MAX_MS = 20_000L
         private const val COVER_MAX_MS = 9_000L   // past the page's own 6 s start limit (home-in.js)
         private val GROUND = Color.parseColor("#000000")
         private val FLAP = Color.parseColor("#131614")
