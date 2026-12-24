@@ -6,6 +6,10 @@ The newest release is **0.13.44**. The TV apps come from [the Releases page](htt
 
 ## December 2026
 
+### 24 December 2026: the TV home takes less storage with a computer (on main, in the next release)
+
+A TV that gets its home from a computer keeps a copy for when that computer is off. The copy held every background and clip a second time, though the app has them inside it already. Now it only keeps what differs, about 6 MB in place of 36 MB, and fetches that much less when the home changes. No picture changes.
+
 ### 24 December 2026: release 0.13.44, no green flash on Back and Home
 
 Coming back to Couch TV from an app, some TVs showed a plain dark green screen first, and since 0.13.39 a black one after it. It was worst in the on-TV app on a TV short of memory: Android asks the home to let its page go when an app opens, and the page then loads again on every return. Now both Android homes keep a small picture of the home as you leave it. It is there at once when you come back, and goes when the live page has drawn. After the TV itself was off, the picture is not used, so its clock is never hours old. Needs Android 8 or newer; on Android 6 and 7 the screen is black instead of green while the page loads.

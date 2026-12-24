@@ -925,12 +925,14 @@ class MainActivity : Activity() {
         try {
             val m = JSONObject(fetchText("$base/tv/manifest.json"))
             val version = m.getString("version")
-            if (version == prefs.getString("offline_version", null) && hasSynced()) return
+            // looked at again after an app update too: the copy leans on the pictures built into the app (inApp)
+            if (version == prefs.getString("offline_version", null) && prefs.getInt("offline_app", 0) == BuildConfig.VERSION_CODE && hasSynced()) return
             val tmp = java.io.File(filesDir, "offline/new").apply { deleteRecursively(); mkdirs() }
             val files = m.getJSONArray("files")
             for (i in 0 until files.length()) {
                 val rel = files.getJSONObject(i).getString("path")
                 if (rel.contains("..")) continue
+                if (inApp(rel, files.getJSONObject(i).optLong("size", -1L))) continue
                 val out = java.io.File(tmp, rel).apply { parentFile?.mkdirs() }
                 val c = URL("$base/tv/$rel").openConnection() as HttpURLConnection
                 c.connectTimeout = 3000
@@ -943,10 +945,20 @@ class MainActivity : Activity() {
                 }
             }
             offlineDir.deleteRecursively()
-            if (tmp.renameTo(offlineDir)) prefs.edit().putString("offline_version", version).apply()
+            if (tmp.renameTo(offlineDir)) prefs.edit().putString("offline_version", version).putInt("offline_app", BuildConfig.VERSION_CODE).apply()
         } catch (e: Exception) {
             // try again the next time the live page loads
         }
+    }
+
+    /**
+     * A picture, clip or font of the bridge's home that this app already has inside it, the same name and size: not kept a
+     * second time (about 30 of the copy's 36 MB, and as much less to fetch each time the home changes). offlineFileRaw
+     * takes it from the app. Never for the page's own code and settings, which are always the bridge's.
+     */
+    private fun inApp(rel: String, size: Long): Boolean {
+        if (size <= 0 || rel.substringAfterLast('.', "").lowercase() !in setOf("jpg", "jpeg", "png", "webp", "mp4", "woff2")) return false
+        return try { assets.open("$BUNDLED/$rel").use { it.available().toLong() == size } } catch (e: Exception) { false }
     }
 
     private fun fetchText(url: String): String {
@@ -991,7 +1003,8 @@ class MainActivity : Activity() {
             }
         }
         val f = java.io.File(offlineDir, rel)
-        if (!f.isFile) return notFound()
+        // not in the copy: a picture the app has itself (inApp)
+        if (!f.isFile) return if (text) notFound() else try { WebResourceResponse(type, null, assets.open("$BUNDLED/$rel")) } catch (e: Exception) { notFound() }
         return WebResourceResponse(type, if (text) "utf-8" else null, f.inputStream())
     }
 
