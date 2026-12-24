@@ -13,6 +13,8 @@ It is written so an AI agent can follow it end to end. If you are that agent: do
 order, look at the result yourself before going on, and ask the person only what the steps say to
 ask.
 
+Want one without making it? [extra-scenes](../extra-scenes/README.md) has five ready-made ones, clocks and all.
+
 ## What a scene is
 
 Files in `tv-home/web/backgrounds/mine/` (git ignores that folder, so they stay yours and are never
