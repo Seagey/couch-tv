@@ -35,6 +35,8 @@ import re
 import time
 import urllib.parse
 
+import netread
+
 CLIMATE = re.compile(r"climate\.[a-z0-9_]{1,64}")
 SCENE = re.compile(r"(scene|script)\.[a-z0-9_]{1,64}")
 BELL = re.compile(r"(binary_sensor|input_boolean|event)\.[a-z0-9_]{1,64}")
@@ -533,7 +535,7 @@ class Home:
                                      headers={"Authorization": "Bearer " + token}) as r:
                     if r.status < 200 or r.status >= 300:
                         return r.status, None
-                    data = await r.content.read(limit + 1)
+                    data = await netread.up_to(r.content, limit + 1)
                     return (-1, None) if len(data) > limit else (r.status, data)
         except Exception:
             return -1, None
@@ -544,7 +546,7 @@ class Home:
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8, connect=3), cookie_jar=aiohttp.DummyCookieJar()) as c:
                 async with c.post(url, data=form, allow_redirects=False) as r:
-                    data = await r.content.read(256 * 1024)
+                    data = await netread.up_to(r.content, 256 * 1024)
                     try:
                         return r.status, json.loads(data.decode("utf-8", "replace"))
                     except ValueError:
