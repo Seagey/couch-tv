@@ -593,7 +593,7 @@ const tick = () => new Promise((r) => setImmediate(r));
   assert(/no scrim\n[^\n]*baked in, so it looks brighter than the TV's/.test(mock), 'mock.js says its cut-out has no scrim');
   ['look_loop', 'live_card', 'video_card'].forEach(function (k) {
     const count = (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length;
-    assert.strictEqual(count, 17, `${k} must exist in all 17 languages (found ${count})`);
+    assert.strictEqual(count, 18, `${k} must exist in all 18 languages (found ${count})`);
   });
   assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 16, 'Loop is the name in every language except German');
   assert(/look_loop: "Endlosschleife"/.test(i18n), 'German calls the Loop look Endlosschleife');

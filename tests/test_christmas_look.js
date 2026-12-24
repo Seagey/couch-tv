@@ -1,6 +1,6 @@
 // Seasonal Christmas theme (home.christmas_look): off by default, toggle under Look,
 // OLED Cinema / Loop / Lighter home / Studio background safeguards, gentle snow in AmbientWeather,
-// and all 17 i18n languages.
+// and all 18 i18n languages.
 // Run: node tests/test_christmas_look.js
 const assert = require("assert");
 const fs = require("fs");
@@ -17,12 +17,12 @@ const share = fs.readFileSync(path.join(web, "share-home.js"), "utf8");
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 
-// 1. i18n: all 17 languages have the three keys without en/em-dashes
+// 1. i18n: all 18 languages have the three keys without en/em-dashes
 const sb = { window: {}, navigator: { language: "en" }, document: { documentElement: {} } };
 vm.runInNewContext(fs.readFileSync(path.join(web, "i18n.js"), "utf8"), sb);
-const langs = sb.window.I18N.langs.map((l) => l.id);
+const langs = Object.keys(sb.window.I18N.strings);
 const S = sb.window.I18N.strings;
-ok(langs.length === 17, "17 TV languages");
+ok(langs.length === 18, "18 TV languages");
 for (const lang of langs) {
   for (const k of ["christmas_look", "christmas_look_sub", "christmas_greet"]) {
     ok(typeof S[lang][k] === "string" && S[lang][k].length > 0, lang + " has " + k);

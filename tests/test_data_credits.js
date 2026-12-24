@@ -36,7 +36,7 @@ ok(Object.values(tr).every((s) => s.includes("Open-Meteo.com")), "every language
 // the TV's town search page (locationRows): the GeoNames credit in all 17 blocks, under the place note
 const i18n = read("tv-home/web/i18n.js");
 const notes = (i18n.match(/^    loc_note: /mg) || []).length, credits = i18n.match(/^    loc_credit: ".*GeoNames.*",$/mg) || [];
-ok(notes === 17 && credits.length === 17, "loc_credit in every language (" + credits.length + " of " + notes + ")");
+ok(notes === 18 && credits.length === 18, "loc_credit in every language (" + credits.length + " of " + notes + ")");
 ok(i18n.includes('    loc_credit: "Location data based on GeoNames",'), "the English line");
 const appJs = read("tv-home/web/app.js"), pr0 = appJs.indexOf("function placeRows("), pr1 = appJs.indexOf("function findWidgetPlace(");
 ok(pr0 > 0 && pr1 > pr0 && appJs.slice(pr0, pr1).includes('rows.push(info("loc-credit", t("loc_credit")));'), "the TV's town search (a widget's Place, Beach or Where to, placeRows) shows it");

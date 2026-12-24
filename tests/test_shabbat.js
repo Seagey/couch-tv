@@ -110,10 +110,10 @@ const html = fs.readFileSync(path.join(web, "index.html"), "utf8");
 ok(html.includes('id="shabbat-greet"') && html.includes('id="shabbat-glow"'), "the greeting and the glow are on the page");
 ok(html.indexOf('<script src="shabbat.js"></script>') > 0 && html.indexOf('<script src="shabbat.js"></script>') < html.indexOf('<script src="app.js"'), "loaded before app.js");
 
-// the words, in all 17 languages
+// the words, in all 18 languages
 const i18n = fs.readFileSync(path.join(web, "i18n.js"), "utf8");
 for (const k of ["shabbat_show", "shabbat_show_sub", "shabbat_candles", "shabbat_havdalah", "shabbat_shalom", "shabbat_look", "shabbat_look_sub"]) {
-  ok((i18n.match(new RegExp("^    " + k + ": ", "mg")) || []).length === 17, k + " in every language");
+  ok((i18n.match(new RegExp("^    " + k + ": ", "mg")) || []).length === 18, k + " in every language");
 }
 ok(i18n.includes("Hebcal.com"), "Hebcal credited (CC BY 4.0)");
 

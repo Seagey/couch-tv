@@ -71,8 +71,8 @@ for (const [where, S] of [["TV", TV], ["phone", R]]) {
 }
 
 // 6. today's TV words: every tw_ word in all 17 TV blocks (es-MX through ko)
-const tvLangs = ctx.window.I18N.langs.map((x) => x.id);
-ok(tvLangs.length === 17, "17 TV languages");
+const tvLangs = Object.keys(ctx.window.I18N.strings);
+ok(tvLangs.length === 18, "18 TV languages");
 const tw = Object.keys(TV.en).filter((k) => k.indexOf("tw_") === 0);
 ok(tw.length >= 85, "TV words: " + tw.length);
 for (const l of tvLangs) {

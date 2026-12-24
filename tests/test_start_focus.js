@@ -97,7 +97,7 @@ const keys = [
 
 keys.forEach(k => {
   const count = (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length;
-  assert.strictEqual(count, 17, `${k} must exist in all 17 languages (found ${count})`);
+  assert.strictEqual(count, 18, `${k} must exist in all 18 languages (found ${count})`);
 });
 
 // emu-send 1128 finding 5: in TV Settings "Get my new design" stays above the design banner's own buttons ("Show only what this design uses")
