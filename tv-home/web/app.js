@@ -811,8 +811,9 @@
         x.onload = function () {
           if (x.status !== 200 || !x.response || x.response.byteLength > 2 * 1024 * 1024) return;
           var up = new XMLHttpRequest();
-          up.open("POST", API + "/api/photos" + (KEY ? "?key=" + encodeURIComponent(KEY) : ""));
+          up.open("POST", API + "/api/photos");
           up.setRequestHeader("Content-Type", "image/jpeg");
+          if (KEY) up.setRequestHeader("X-API-Key", KEY);
           up.onload = function () { var r = null; try { r = JSON.parse(up.responseText); } catch (e) {} if (r && r.ok && r.photo && r.photo.id && r.photo.file) addAccountPhoto(pid, r.photo.id, r.photo.file, "", day); };
           up.send(x.response);
         };

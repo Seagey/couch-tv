@@ -1027,7 +1027,7 @@ accept `null`, and any web page can send `null` too (from a sandboxed frame). So
 alone cannot tell the TV from a hostile page. **Only the pairing key closes that gap.** With it on:
 
 - every `/api/` call except `/api/health`, `/api/pair` and `/api/pair/start` needs the key
-  (`Authorization: Bearer <key>`, `X-API-Key: <key>` or `?token=<key>`). Never a cookie;
+  (`Authorization: Bearer <key>`, `X-API-Key: <key>`, or `?token=<key>` on `GET` only). Never a cookie;
 - the phone's Home settings page (`/setup`) pairs with the 6 digit code from the TV's QR, or one asked for
   with `/api/pair/start` (the code shows only on the TV; asking again never swaps a live code). A code lasts
   3 minutes, works once, and 5 different wrong tries throw it away (the same wrong code again from the same

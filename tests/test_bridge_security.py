@@ -61,6 +61,12 @@ class TestOriginAndAuthHelpers(unittest.TestCase):
         req5 = make_mocked_request("GET", "/api/now")
         self.assertIsNone(server.extract_auth_key(req5))
 
+        # A key in the link does not work for a write, except the older web homes' photo upload
+        req6 = make_mocked_request("POST", "/api/key?key=mysecret6")
+        self.assertIsNone(server.extract_auth_key(req6))
+        req7 = make_mocked_request("POST", "/api/photos?key=mysecret7")
+        self.assertEqual(server.extract_auth_key(req7), "mysecret7")
+
     def test_is_authed_when_pairing_key_disabled(self):
         with patch.object(config, "PAIRING_KEY", ""):
             req = make_mocked_request("GET", "/api/now")

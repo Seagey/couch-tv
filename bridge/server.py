@@ -323,9 +323,12 @@ def extract_auth_key(request):
     api_key = (request.headers.get("X-API-Key") or "").strip()
     if api_key:
         return api_key
-    q_key = (request.query.get("key") or request.query.get("token") or "").strip()
-    if q_key:
-        return q_key
+    # A key in the link is for reads only. The one exception: web TV homes installed before this rule
+    # send their account photos with ?key=, and must keep working against a newer bridge.
+    if request.method in ("GET", "HEAD") or (request.method == "POST" and request.path == "/api/photos"):
+        q_key = (request.query.get("key") or request.query.get("token") or "").strip()
+        if q_key:
+            return q_key
     # (no cookie: the phone's Home settings page fetches its photos with the header, so the key is never in
     # a cookie, which every other web service on this computer would be sent too)
     return None
@@ -606,9 +609,9 @@ async def middleware(request, handler):
             resp = web.json_response({"ok": False, "error": str(e), **messages.err_fields(e)}, status=400)
         except web.HTTPException:
             raise
-        except Exception as e:
+        except Exception:
             log.exception("handler failed")
-            resp = web.json_response({"ok": False, "error": f"bridge error: {e}"}, status=500)
+            resp = web.json_response({"ok": False, "error": "bridge error"}, status=500)
 
     # Set CORS headers only when origin is allowed (couch-tv#73)
     if origin and origin_ok:
@@ -6436,5 +6439,12 @@ def make_app():
 
 
 if __name__ == "__main__":
-    web.run_app(make_app(), host=os.environ.get("BIND_HOST", "0.0.0.0"), port=PORT,
+    bind_host = os.environ.get("BIND_HOST", "0.0.0.0")
+    if not config.PAIRING_KEY and bind_host not in ("127.0.0.1", "localhost", "::1"):
+        log.warning(
+            "binding to %s without bridge.pairing_key set; "
+            "any device on the local network can call the bridge API",
+            bind_host,
+        )
+    web.run_app(make_app(), host=bind_host, port=PORT,
                 access_log=None, print=lambda *_: log.info("listening on %s", PORT))
