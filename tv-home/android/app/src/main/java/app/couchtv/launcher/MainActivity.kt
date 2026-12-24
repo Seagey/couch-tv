@@ -78,6 +78,8 @@ class MainActivity : Activity() {
             field = value
             if (!value) wakeFrame = null
         }
+    private var pageDrawn = false   // the page is on screen, its last pictures may still be loading (pageReady waits for those)
+    private var webTurn = 0         // which showWeb a slow page's timer belongs to
     private var loadFailed = false
     private var probing = false
     private var offline = false   // showing the saved copy because the computer is off
@@ -674,8 +676,17 @@ class MainActivity : Activity() {
         if (!key.isNullOrEmpty()) q.add("key=$key")
         val qs = if (q.isEmpty()) "" else "?" + q.joinToString("&")
         w.loadUrl("$base/tv/$qs")
-        // Never a blank screen: if the page is slow, show the app grid until it arrives.
-        main.postDelayed({ if (!pageReady) showFallback() }, SLOW_MS)
+        // A TV that has just started can take many seconds to draw its first page. The plain app grid used to come up
+        // after 2.5 s, also over a home that was already drawn and only waiting for its last pictures. Now a page that
+        // is on screen is left alone; one that is still not there after SLOW_MS makes way for the home's own saved
+        // copy, and the bridge is tried again from there. The grid is only for a home with no copy at all.
+        pageDrawn = false
+        val turn = ++webTurn
+        main.postDelayed({ if (turn == webTurn && !pageReady && !pageDrawn && !loadFailed && !offline && fallback == null) showStarting() }, STARTING_MS)
+        main.postDelayed({
+            if (turn != webTurn || pageReady || pageDrawn || loadFailed || offline) return@postDelayed
+            if (hasOffline()) { showOffline(); later(OFFLINE_RETRY_MS) } else showFallback()
+        }, SLOW_MS)
     }
 
     /**
@@ -777,9 +788,18 @@ class MainActivity : Activity() {
         addJavascriptInterface(MatterPage(this@MainActivity, this), "TVMATTER")   // Matter devices, see MatterPage.kt
         addJavascriptInterface(Updater.Page(this@MainActivity, this), "TVUP")   // updates from GitHub releases, see Updater.kt
         webViewClient = object : WebViewClient() {
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                if (loadFailed || !url.startsWith("http")) return
+                pageDrawn = true
+                removeStarting()
+                removeFallback()
+                view.visibility = View.VISIBLE
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 if (!loadFailed && url.startsWith("http")) {
                     pageReady = true
+                    removeStarting()
                     if (!resumed && (view as? HomeWebView)?.aerials == true) js("window.couchAway && couchAway(true)")   // loaded behind an app, the clips on (away.js)
                     removeFallback()
                     view.visibility = View.VISIBLE
@@ -2888,7 +2908,18 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- never stuck: the native grid
 
+    /** A line on the plain ground while the first page is on its way, so a slow start does not look like a TV that is off. */
+    private var starting: View? = null
+    private fun showStarting() {
+        if (starting != null) return
+        val v = TextView(this).apply { text = "Starting Couch TV"; setTextColor(CREAM_2); textSize = 20f; gravity = android.view.Gravity.CENTER; isFocusable = false }
+        root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        starting = v
+    }
+    private fun removeStarting() { starting?.let { root.removeView(it) }; starting = null }
+
     private fun showFallback() {
+        removeStarting()
         if (fallback != null) return
         val dp = resources.displayMetrics.density
         fun px(v: Int) = (v * dp).toInt()
@@ -3053,7 +3084,8 @@ class MainActivity : Activity() {
         private const val OFFLINE_RETRY_MS = 60_000L   // looking for the bridge while the saved copy shows
         private const val OFFLINE_HOST = "home.tvos.invalid"
         private const val BUNDLED = "www/tv"   // the built-in copy, in the app's assets
-        private const val SLOW_MS = 2_500L
+        private const val SLOW_MS = 15_000L
+        private const val STARTING_MS = 2_500L
         private const val NET_WAIT_MS = 15_000L   // at power-on, how long the first load waits for Wi-Fi
         private const val PICK_PHOTOS = 41
         private const val LISTEN = 43   // reminders: Android's speech screen
