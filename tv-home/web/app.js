@@ -1670,7 +1670,8 @@
     var c24 = CD ? CD.clock24(CLOCK24) : CLOCK24;   // a design's clock format wins (design.js)
     var hm = dg(c24 ? (h < 10 ? "0" : "") + h + ":" + mm : (h % 12 || 12) + ":" + mm);
     var clockText = hm + secondsMarkup(d) + (c24 ? "" : "<small>" + esc(h < 12 ? t("am") : t("pm")) + "</small>");
-    $("time").innerHTML = clockText;
+    var timeEl = $("time");
+    if (timeEl.innerHTML !== clockText) timeEl.innerHTML = clockText;
     var loc = window.I18N ? window.I18N.locale() : "en-AU";
     var lang = window.I18N ? window.I18N.lang() : "en";
     var day = d.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" });
@@ -1686,19 +1687,21 @@
     if (lang === "ro" && (place || w)) {
       var weatherParts = [place, w && tempText(w.temp), w && wxText(w)].filter(Boolean);
       date.classList.add("weather-lines");
-      date.innerHTML = '<span class="dline"><span class="date-label">' + esc(day) +
+      var roHtml = '<span class="dline"><span class="date-label">' + esc(day) +
         '</span><span class="wx">' + weatherParts.map(esc).join(DOT) + "</span></span>";
+      if (date.innerHTML !== roHtml) date.innerHTML = roHtml;
     } else {
       date.classList.remove("weather-lines");
       var bar = DATE_BARS ? '<i class="vbar"></i>' : "";
-      date.innerHTML = '<span class="dline">' + esc(day) + (w ? '<span class="wx">' + bar +
+      var dateHtml = '<span class="dline">' + esc(day) + (w ? '<span class="wx">' + bar +
         (place ? '<span class="wx-place">' + (DATE_BARS ? town(place) + bar : DOT + town(place) + DOT) + "</span>" : "") + wxIcon(w) + esc(tempText(w.temp)) +
         '<span class="ww">' + (DATE_BARS ? " " : DOT) + esc(wxText(w)) + "</span></span>" : "") +
         // no town yet (never a made up one): say once, in the weather's place, where to pick it
         (!w && NIGHT && WX_SHOW && !CD && !wxPlaceSet() ? '<span class="wx wx-ask">' + bar + (DATE_BARS ? "" : DOT) + esc(t("wx_ask", { home: t("gear_home"), loc: t("sec_phone") })) + "</span>" : "") + "</span>";
+      if (date.innerHTML !== dateHtml) date.innerHTML = dateHtml;
     }
     var ic = $("idle-clock"), idate = $("idle-date"), iwx = $("idle-wx");
-    if (ic) ic.innerHTML = clockText;
+    if (ic && ic.innerHTML !== clockText) ic.innerHTML = clockText;
     if (idate) idate.textContent = day;
     if (iwx) {
       var wIdle = WX_SHOW && data.weather && data.weather.temp != null ? data.weather : null;

@@ -510,10 +510,16 @@ def record_failed_attempt(ip, key, now=None):
 async def body(request):
     if not request.body_exists:
         return {}
-    try:
-        data = await request.json()
-    except Exception:
-        raise ApiError(400, "body must be JSON", key="err_body_must_be_json")
+    if "_parsed_json" in request:
+        data = request["_parsed_json"]
+        if data is None:
+            raise ApiError(400, "body must be JSON", key="err_body_must_be_json")
+    else:
+        try:
+            data = await request.json()
+        except Exception:
+            raise ApiError(400, "body must be JSON", key="err_body_must_be_json")
+        request["_parsed_json"] = data
     if not isinstance(data, dict):
         raise ApiError(400, "body must be a JSON object", key="err_body_must_be_json_object")
     return data
@@ -584,9 +590,12 @@ async def middleware(request, handler):
             tv_id = request.query.get("tv")
             if not tv_id and request.method == "POST" and request.body_exists and request.path not in RAW_POSTS:
                 try:
-                    data = await request.json()  # aiohttp keeps the body, handlers read it again
+                    data = await request.json()
+                    request["_parsed_json"] = data
                     tv_id = data.get("tv") if isinstance(data, dict) else None
-                except Exception:
+                except (ValueError, UnicodeDecodeError) as e:
+                    log.debug("ignoring invalid JSON while reading tv_id for %s: %s", request.path, e)
+                    request["_parsed_json"] = None
                     tv_id = None
             tv_id = tv_id or DEFAULT_TV
             if tv_id not in TVS:
