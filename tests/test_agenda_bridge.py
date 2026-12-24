@@ -29,7 +29,8 @@ class FakeContent:
         self.data = data
 
     async def read(self, n):
-        return self.data[:n]
+        piece, self.data = self.data[:n], self.data[n:]
+        return piece
 
 
 class FakeResponse:

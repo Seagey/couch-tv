@@ -22,6 +22,8 @@ import pathlib
 import re
 import time
 
+import netread
+
 MAX_CARDS = 8
 MAX_BYTES = 64 * 1024        # the whole file
 TITLE_MAX, SUBTITLE_MAX, VALUE_MAX = 40, 60, 24
@@ -121,7 +123,7 @@ async def _read(src):
             async with s.get(where, headers={"Accept": "application/json"}) as r:
                 if r.status != 200:
                     raise ValueError(f"HTTP {r.status}")
-                raw = await r.content.read(MAX_BYTES + 1)
+                raw = await netread.up_to(r.content, MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("larger than 64 KB")
     return json.loads(raw.decode("utf-8"))
