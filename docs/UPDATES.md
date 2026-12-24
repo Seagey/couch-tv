@@ -2,13 +2,15 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.44**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.45**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
 
-### 24 December 2026: no app list on top of the home after a restart (on main, in the next release)
+### 24 December 2026: release 0.13.45, your home comes up right after a restart
 
 With a computer running the bridge, a TV that had just started showed a plain list of apps with "The bridge isn't answering" when the home took more than 2.5 seconds, even on top of a home that was already drawn. Now the TV says Starting Couch TV, and shows the home as soon as it is drawn. If the computer does not answer within 15 seconds, the TV's own saved copy of the home comes up instead.
+
+That saved copy is also smaller. It held every background and clip a second time, though the app has them inside it already. Now it only keeps what differs, about 6 MB in place of 36 MB. No picture changes. The bridge also reads the whole answer from a calendar, a feed, Home Assistant or a Hue Bridge, not only its first piece. [Release notes](../RELEASE-NOTES-0.13.45.md).
 
 ### 24 December 2026: release 0.13.44, no green flash on Back and Home
 

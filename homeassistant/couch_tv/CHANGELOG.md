@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.45
+
+- The bridge reads the whole answer from a calendar, a feed, Home Assistant or a Hue Bridge, not only its first piece.
+
 ## 0.13.44
 
 - Keep watching: apps hidden on the TV stay out, the new episode badge shows only for new episodes, and Jellyfin's up
