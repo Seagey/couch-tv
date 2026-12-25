@@ -2447,6 +2447,15 @@ html.idle-photo.spotify-row .shelf-clip {
   transition: opacity 400ms ease, visibility 0s linear 400ms;
 }
 
+/* ================= Guest mode (/api/guest-mode): hide personal rows, smart home, and agenda ================= */
+html.guest-mode-on .smart,
+html.guest-mode-on #people,
+html.guest-mode-on #shelf-section,
+html.guest-mode-on [data-kind="agenda"],
+html.guest-mode-on [data-kind="note"],
+html.guest-mode-on [data-kind="list"],
+html.guest-mode-on [data-kind="memory"] { display: none !important; }
+
 /* ================= Kids mode (kids.js): one shelf of big posters, behind a parent PIN =================
    Drawn over everything. Flexbox and margins only (no gap), so an old TV WebView lays it out too. */
 html.kids-on .top, html.kids-on .home, html.kids-on .scenes, html.kids-on .ambient-music,
