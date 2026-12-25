@@ -211,8 +211,8 @@
   // ---------------- a calendar (.ics) ----------------
   // RFC 5545, the parts calendars at home use: events, all day or timed, in UTC, the TV's own time or
   // a named time zone; repeats daily, weekly, monthly or yearly with an interval, a count or an end,
-  // on given weekdays or month days; dates left out of a repeat; one changed date of a repeat; and
-  // cancelled events. Only the title and the times are kept.
+  // on given weekdays or month days, or the first, second or last of those in the month; dates left out
+  // of a repeat; one changed date of a repeat; and cancelled events. Only the title and the times are kept.
   function unfold(text) { return String(text || "").replace(/\r\n|\r/g, "\n").replace(/\n[ \t]/g, ""); }
   function unesc(v) { return String(v).replace(/\\[nN]/g, " ").replace(/\\([,;\\:])/g, "$1"); }
   // NAME;P=V;P2="V":VALUE, with a colon inside quotes kept in the parameter
@@ -269,6 +269,9 @@
     var out = [], freq = rule.FREQ, iv = Math.max(1, parseInt(rule.INTERVAL, 10) || 1), count = parseInt(rule.COUNT, 10) || 0;
     var until = rule.UNTIL ? when(rule.UNTIL, rule.UNTIL.length === 8 ? { VALUE: "DATE" } : null) : null, untilMs = until ? (until.allDay ? until.ms + 86399999 : until.ms) : Infinity;
     var byday = (rule.BYDAY || "").split(",").filter(Boolean), bymd = (rule.BYMONTHDAY || "").split(",").filter(Boolean).map(function (x) { return parseInt(x, 10); });
+    // which of a month's days to keep: Outlook writes "the second Thursday" as BYDAY=TH;BYSETPOS=2, and
+    // "the last weekday" is BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1
+    var pos = (rule.BYSETPOS || "").split(",").map(function (x) { return parseInt(x, 10); }).filter(Boolean);
     var keepFrom = from - 31 * 86400000;
     var d0 = new Date(start), n = 0, guard = 0, emit = function (d) {
       var t = d.getTime();
@@ -282,8 +285,11 @@
     if (freq === "DAILY") {
       for (var dd = d0; guard++ < 40000; dd = hms(addDays(dd, iv))) { if (byday.length && byday.indexOf(WD[dd.getDay()]) < 0) continue; if (!emit(dd)) break; }
     } else if (freq === "WEEKLY") {
-      var days = byday.length ? byday.map(function (x) { return WD.indexOf(x.slice(-2)); }).filter(function (x) { return x >= 0; }).sort() : [d0.getDay()];
-      var wk = addDays(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()), -d0.getDay());
+      // the day a week starts on (Monday when the calendar does not say) decides which Saturday and Sunday
+      // go together in "every second weekend"; days counts from it
+      var ws = Math.max(0, WD.indexOf(rule.WKST || "MO")), fromWs = function (wd) { return (wd - ws + 7) % 7; };
+      var days = (byday.length ? byday.map(function (x) { return WD.indexOf(x.slice(-2)); }).filter(function (x) { return x >= 0; }) : [d0.getDay()]).map(fromWs).sort();
+      var wk = addDays(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()), -fromWs(d0.getDay()));
       outer: for (; guard++ < 6000; wk = addDays(wk, 7 * iv)) {
         for (var i = 0; i < days.length; i++) { if (!emit(hms(addDays(wk, days[i])))) break outer; }
       }
@@ -302,6 +308,7 @@
         });
         else if (d0.getDate() <= last) hits.push(d0.getDate());
         hits.sort(function (a, b) { return a - b; });
+        if (pos.length) hits = hits.filter(function (x, i) { return pos.indexOf(i + 1) >= 0 || pos.indexOf(i - hits.length) >= 0; });
         for (var h = 0; h < hits.length; h++) { if (!emit(hms(new Date(base.getFullYear(), base.getMonth(), hits[h])))) break outer2; }
       }
     } else out.push(start);
