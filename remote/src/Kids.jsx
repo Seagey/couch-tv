@@ -46,6 +46,10 @@ export function KidsSheet({ open, onClose, onChanged }) {
   const [apps, setApps] = useState([]);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [btEnabled, setBtEnabled] = useState(false);
+  const [btTime, setBtTime] = useState('20:00');
+  const [btWake, setBtWake] = useState('07:00');
+  const [btWind, setBtWind] = useState('5');
   const search = useRef(null);
 
   const load = (keep) => api.kids().then((d) => {
@@ -66,6 +70,15 @@ export function KidsSheet({ open, onClose, onChanged }) {
   const kid = data?.kids?.find((k) => k.id === who) || null;
   const person = data?.people?.find((p) => p.id === who) || null;
   const isOpen = unlocked && unlocked.who === who;
+  const savedBt = kid?.bedtime || null;
+  const btStatus = kid?.bedtime_status || null;
+
+  useEffect(() => {
+    setBtEnabled(Boolean(savedBt?.enabled));
+    setBtTime(savedBt?.time || '20:00');
+    setBtWake(savedBt?.wake_time || '07:00');
+    setBtWind(String(savedBt?.wind_down_minutes ?? 5));
+  }, [who, savedBt?.enabled, savedBt?.time, savedBt?.wake_time, savedBt?.wind_down_minutes]);
 
   const change = (body, done) => {
     setBusy(true); setMsg('');
@@ -104,6 +117,37 @@ export function KidsSheet({ open, onClose, onChanged }) {
     .then(() => { setUnlocked({ who, pin: newPin }); setNewPin(''); }).catch(() => {});
   const turnOff = () => change({ action: 'off' }, t('kids_off_done', { name: person?.name || '' }))
     .then(() => { setUnlocked(null); setData((x) => ({ ...(x || {}), people: (x?.people || []).map((p) => (p.id === who ? { ...p, kids: false } : p)) })); }).catch(() => {});
+  const saveBedtime = (e) => {
+    e?.preventDefault?.();
+    const tRe = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    if (!tRe.test(btTime) || !tRe.test(btWake)) {
+      setMsg(t('kids_bedtime_invalid_time'));
+      return;
+    }
+    const mins = Math.max(1, Math.min(60, parseInt(btWind, 10) || 5));
+    setBtWind(String(mins));
+    tick();
+    const payload = {
+      enabled: btEnabled,
+      time: btTime,
+      wake_time: btWake,
+      wind_down_minutes: mins,
+      blocked_apps: savedBt?.blocked_apps || [],
+      grace_until: btEnabled ? (savedBt?.grace_until || 0) : 0,
+    };
+    change({ action: 'bedtime', bedtime: payload }, t(btEnabled ? 'kids_bedtime_saved' : 'kids_bedtime_saved_off', { name: kid?.name || '' })).catch(() => {});
+  };
+  const addGrace = () => {
+    tick();
+    change({ action: 'grace', minutes: 15 }, t('kids_bedtime_grace_done', { name: kid?.name || '' })).catch(() => {});
+  };
+  const btStatusText = (() => {
+    if (!savedBt?.enabled) return '';
+    if (btStatus?.grace) return t('kids_bedtime_status_grace');
+    if (btStatus?.state === 'wind_down') return t('kids_bedtime_status_wind', { time: savedBt.time, wake: savedBt.wake_time || '07:00' });
+    if (btStatus?.state === 'bedtime') return t('kids_bedtime_status_bed', { wake: savedBt.wake_time || '07:00' });
+    return t('kids_bedtime_status_active', { time: savedBt.time, wake: savedBt.wake_time || '07:00' });
+  })();
 
   const playable = (found && typeof found === 'object' ? found.providers || [] : []).filter((p) => p.playable && p.kind !== 'rent' && p.kind !== 'buy');
 
@@ -180,6 +224,40 @@ export function KidsSheet({ open, onClose, onChanged }) {
                   className={`chip glass ${allowed.includes(a.package) ? 'on' : ''}`} onClick={() => toggleApp(a.package)}>{a.name}</button>
               ))}
             </div>
+          </section>
+
+          <section className="more-block">
+            <h3>{t('kids_bedtime')}</h3>
+            <p className="note">{t('kids_bedtime_note', { name: kid.name })}</p>
+            <div className="chips-row chips-wrap">
+              <button type="button" role="switch" aria-checked={btEnabled} disabled={busy}
+                className={`chip glass ${btEnabled ? 'on' : ''}`} onClick={() => { tick(); setBtEnabled((v) => !v); }}>
+                {t(btEnabled ? 'kids_bedtime_on' : 'kids_bedtime_off')}
+              </button>
+            </div>
+            {btStatusText && <p className="note" style={{ marginTop: 8 }}>{btStatusText}</p>}
+            <form onSubmit={saveBedtime}>
+              <div className="kids-bedtime-grid">
+                <label className="kids-bedtime-field">
+                  <span>{t('kids_bedtime_time')}</span>
+                  <input type="time" value={btTime} disabled={busy} onChange={(e) => setBtTime(e.target.value)} required />
+                </label>
+                <label className="kids-bedtime-field">
+                  <span>{t('kids_bedtime_wake')}</span>
+                  <input type="time" value={btWake} disabled={busy} onChange={(e) => setBtWake(e.target.value)} required />
+                </label>
+                <label className="kids-bedtime-field wide">
+                  <span>{t('kids_bedtime_wind')}</span>
+                  <input type="number" min={1} max={60} value={btWind} disabled={busy} onChange={(e) => setBtWind(e.target.value)} required />
+                </label>
+              </div>
+              <div className="kids-bedtime-actions">
+                <button type="submit" className="pill glass" disabled={busy}>{t('kids_bedtime_save')}</button>
+                {savedBt?.enabled && (
+                  <button type="button" className="pill glass" disabled={busy} onClick={addGrace}>{t('kids_bedtime_grace')}</button>
+                )}
+              </div>
+            </form>
           </section>
 
           <section className="more-block">

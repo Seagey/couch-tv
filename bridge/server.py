@@ -2126,11 +2126,15 @@ async def kids_list():
             if isinstance(s.get("app"), dict) and s["app"].get("package"):
                 s["app"] = dict(s["app"], package=tv_build(s["app"]["package"]))
             shows.append(s)
-        out.append({"id": p["id"], "name": p["name"], "shows": shows,
-                    "apps": [{"package": tv_build(k), "name": names.get(k, k)} for k in pub["apps"]],
-                    # the same hash config.js carries, so a PIN changed on the phone reaches the TV
-                    # without a restart. Never the PIN itself.
-                    "pin_hash": pub["pin_hash"], "pin_salt": pub["pin_salt"], "pin_rounds": pub["pin_rounds"]})
+        item = {"id": p["id"], "name": p["name"], "shows": shows,
+                "apps": [{"package": tv_build(k), "name": names.get(k, k)} for k in pub["apps"]],
+                # the same hash config.js carries, so a PIN changed on the phone reaches the TV
+                # without a restart. Never the PIN itself.
+                "pin_hash": pub["pin_hash"], "pin_salt": pub["pin_salt"], "pin_rounds": pub["pin_rounds"]}
+        if pub.get("bedtime"):
+            item["bedtime"] = pub["bedtime"]
+            item["bedtime_status"] = pub["bedtime_status"]
+        out.append(item)
     return out
 
 
