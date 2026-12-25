@@ -2193,6 +2193,16 @@ async def h_kids_set(request):
             kids.set_shows(pid, [s for s in m["shows"] if s["id"] != data.get("id")])
         elif action == "apps":
             kids.set_apps(pid, data.get("apps"))
+        elif action == "bedtime":
+            try:
+                kids.set_bedtime(pid, data.get("bedtime"))
+            except ValueError as e:
+                raise ApiError(400, str(e))
+        elif action == "grace":
+            try:
+                kids.grant_grace(pid, data.get("minutes", 15))
+            except ValueError as e:
+                raise ApiError(400, str(e))
         elif action == "pin":
             if not kids.good_pin(data.get("new_pin")):
                 raise ApiError(400, "The PIN must be 4 to 8 digits.", key="err_pin_4_to_8_digits")

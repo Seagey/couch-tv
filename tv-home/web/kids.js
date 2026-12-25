@@ -68,7 +68,7 @@
   var row = 1, col = [0, 0, 0];   // focus: 0 the lock, 1 the shows, 2 the apps
   var pin = null;        // the number pad: {digits: [], i: focused key, msg, wrong, until}
   var wrongs = [];       // when wrong PINs were typed, for the wait after five
-  var root = null, noteTimer = null;
+  var root = null, noteTimer = null, lastBedtimeKey = "";
   var PAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "del", "0", "ok"];
   var LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>';
   var DEL = '<svg viewBox="0 0 24 24"><path d="M9 5h10.5A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5H9l-6-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>';
@@ -106,27 +106,86 @@
     if (X.clock24()) return h + ":" + (m < 10 ? "0" : "") + m;
     return ((h % 12) || 12) + ":" + (m < 10 ? "0" : "") + m;
   }
-  function posterHTML(s, i) {
+  function parseHM(s) {
+    var m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(s || ""));
+    return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) * 60 : null;
+  }
+  function bedtimeStatus() {
+    var bt = mode().bedtime;
+    if (!bt || !bt.enabled) return { state: "ok", seconds_left: null, blocked_apps: [], wake_time: null };
+    var wt = bt.wake_time || "07:00";
+    var wdS = Math.max(1, Math.min(60, parseInt(bt.wind_down_minutes, 10) || 5)) * 60;
+    var blocked = Array.isArray(bt.blocked_apps) ? bt.blocked_apps : [];
+    var nowMs = Date.now(), nowS = nowMs / 1000;
+    var graceS = (bt.grace_until || 0) / 1000;
+    if (graceS > nowS) {
+      var rem = Math.max(0, Math.floor(graceS - nowS));
+      return { state: rem <= wdS ? "wind_down" : "ok", seconds_left: rem, blocked_apps: blocked, wake_time: wt, grace: true };
+    }
+    var bedSec = parseHM(bt.time || "20:00");
+    var wakeSec = parseHM(wt);
+    if (bedSec === null || wakeSec === null || bedSec === wakeSec) {
+      return { state: "ok", seconds_left: null, blocked_apps: blocked, wake_time: wt };
+    }
+    var d = new Date(nowMs);
+    var curSec = (d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds();
+    var left;
+    if (bedSec > wakeSec) {
+      if (curSec >= bedSec || curSec < wakeSec) {
+        return { state: "bedtime", seconds_left: 0, blocked_apps: blocked, wake_time: wt };
+      }
+      left = bedSec - curSec;
+    } else {
+      if (curSec >= bedSec && curSec < wakeSec) {
+        return { state: "bedtime", seconds_left: 0, blocked_apps: blocked, wake_time: wt };
+      }
+      left = curSec < bedSec ? bedSec - curSec : (86400 - curSec) + bedSec;
+    }
+    return { state: left <= wdS ? "wind_down" : "ok", seconds_left: left, blocked_apps: blocked, wake_time: wt };
+  }
+  function isBlocked(pkg, st) {
+    if (!st || st.state !== "bedtime") return false;
+    if (!st.blocked_apps || !st.blocked_apps.length) return true;
+    return pkg ? st.blocked_apps.indexOf(pkg) !== -1 : true;
+  }
+  function bedtimeKey(st) {
+    if (!st || st.state === "ok") return "ok";
+    if (st.state === "bedtime") return "bedtime:" + (st.wake_time || "");
+    return "wind_down:" + Math.ceil((st.seconds_left || 0) / 60);
+  }
+  function bedtimeBannerHTML(st) {
+    if (!st || st.state === "ok") return "";
+    if (st.state === "wind_down") {
+      var mins = Math.ceil((st.seconds_left || 0) / 60);
+      var msg = (st.seconds_left || 0) < 60 ? t("kids_bedtime_soon") : t("kids_bedtime_wind_down", { m: mins });
+      return '<div class="kbedtime kbedtime-warn" role="status">' + esc(msg) + "</div>";
+    }
+    return '<div class="kbedtime kbedtime-on" role="status">' + esc(t("kids_bedtime_active", { time: st.wake_time || "07:00" })) + "</div>";
+  }
+  function posterHTML(s, i, st) {
     var art = s.poster || s.backdrop;
     var pkg = s.package || (s.app && s.app.package);
     var sub = s.season && s.episode ? t("kids_ep", { s: s.season, e: s.episode }) : s.season ? t("kids_season", { s: s.season }) : (s.app ? s.app.name : "");
     var icon = pkg && X.iconUrl(pkg);
-    return '<div class="ktile" data-row="1" data-i="' + i + '"><div class="kposter">' +
+    var blocked = isBlocked(pkg, st);
+    return '<div class="ktile' + (blocked ? " kblocked" : "") + '" data-row="1" data-i="' + i + '"><div class="kposter">' +
       (art ? '<img src="' + esc(art) + '" alt="" decoding="async" data-err="remove">' : "") +
       '<span class="kword">' + esc(s.title) + "</span>" +
       (icon ? '<span class="kbadge"><img src="' + esc(icon) + '" alt="" data-err="parent"></span>' : "") +
       '</div><b class="ktitle">' + esc(s.title) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>";
   }
-  function appHTML(a, i) {
+  function appHTML(a, i, st) {
     var icon = X.iconUrl(a.package);
-    return '<div class="kapp" data-row="2" data-i="' + i + '"><div class="kapp-face">' +
+    var blocked = isBlocked(a.package, st);
+    return '<div class="kapp' + (blocked ? " kblocked" : "") + '" data-row="2" data-i="' + i + '"><div class="kapp-face">' +
       (icon ? '<img src="' + esc(icon) + '" alt="" data-err="name" data-n="' + esc(a.name) + '">' : esc(a.name)) +
       '</div><span>' + esc(a.name) + "</span></div>";
   }
   function render() {
     if (!on) return;
     if (!root) build();
-    var list = shows(), apps = appsAllowed(), avail = rows();
+    var list = shows(), apps = appsAllowed(), avail = rows(), st = bedtimeStatus();
+    lastBedtimeKey = bedtimeKey(st);
     if (!avail[row]) row = avail[1] ? 1 : avail[2] ? 2 : 0;
     col[1] = Math.max(0, Math.min(col[1], list.length - 1));
     col[2] = Math.max(0, Math.min(col[2], apps.length - 1));
@@ -137,9 +196,10 @@
       "</b><small>" + esc(t("kids_mode")) + "</small></div></div>" +
       '<div class="kright"><span class="ktime">' + esc(timeText()) + "</span>" +
       '<div class="klock" data-row="0" data-i="0"><i>' + LOCK + "</i><span>" + esc(t("kids_grown_ups")) + "</span></div></div></header>" +
-      (list.length ? '<section class="kshelf"><div class="kclip"><div class="ktrack">' + list.map(posterHTML).join("") + "</div></div></section>"
+      bedtimeBannerHTML(st) +
+      (list.length ? '<section class="kshelf"><div class="kclip"><div class="ktrack">' + list.map(function (s, i) { return posterHTML(s, i, st); }).join("") + "</div></div></section>"
         : '<p class="kempty">' + esc(t("kids_empty")) + "</p>") +
-      (apps.length ? '<section class="kapps">' + apps.map(appHTML).join("") + "</section>" : "") +
+      (apps.length ? '<section class="kapps">' + apps.map(function (a, i) { return appHTML(a, i, st); }).join("") + "</section>" : "") +
       '<p class="knote" aria-live="polite"></p>' + (pin ? pinHTML() : "");
     paint();
   }
@@ -185,6 +245,7 @@
   // ---------------- doing things ----------------
   function openShow(s) {
     var pkg = s.package || (s.app && s.app.package) || "";
+    if (isBlocked(pkg, bedtimeStatus())) { note(t("kids_bedtime_blocked")); return; }
     note(t("opening", { title: s.title }));
     var native = function () {
       var T = X.TV;
@@ -209,6 +270,7 @@
     if (!native()) note(t("kids_cant_open", { title: s.title }));
   }
   function openApp(a) {
+    if (isBlocked(a.package, bedtimeStatus())) { note(t("kids_bedtime_blocked")); return; }
     note(t("opening", { title: a.name }));
     X.launch(a.package);
   }
@@ -332,7 +394,7 @@
 
   window.KidsMode = {
     pinHash: pinHash,
-    init: function (x) { X = x; setInterval(function () { if (on && root) { var el = root.querySelector(".ktime"); if (el) el.textContent = timeText(); if (pin && waitLeft()) render(); } }, 5000); },
+    init: function (x) { X = x; setInterval(function () { if (on && root) { var el = root.querySelector(".ktime"); if (el) el.textContent = timeText(); if (pin && waitLeft()) render(); else if (bedtimeKey(bedtimeStatus()) !== lastBedtimeKey) render(); } }, 5000); },
     isKid: function (p) { return !!modeOf(p); },
     active: function () { return on; },
     // app.js calls this whenever who is watching may have changed: in for a kids profile, out otherwise
