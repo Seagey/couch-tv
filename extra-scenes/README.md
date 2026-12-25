@@ -30,6 +30,17 @@ they add nothing to its size: take the ones you like.
 
 ## Where the photos come from
 
-Given by a contributor (syedhabibtirmizi), who says they are royalty free. The photographers and the pages they came
-from were not recorded, so they are not credited here. If one is yours, open an issue and it will be credited or
-taken out.
+All five are from Unsplash, used under the [Unsplash License](https://unsplash.com/license): free to use, change and
+share, with no permission needed. It does not allow selling a photo without changing it significantly, or collecting
+photos to build a service like Unsplash. Resized and cropped to 1920x1080 for the TV.
+
+| File | Photo | Photographer | Licence | Source |
+|---|---|---|---|---|
+| scene-nyc.jpg | Lower Manhattan at dusk, New York | NIR HIMI | Unsplash License | https://unsplash.com/photos/a-view-of-a-city-at-night-from-across-the-water-xok1MFQjjAk |
+| scene-dubai.jpg | Dubai skyline at sunset | Mohammed Nasim | Unsplash License | https://unsplash.com/photos/silhouette-of-city-buildings-during-sunset-mYBW4f27CU8 |
+| scene-autumn.jpg | Autumn trees over a pond, Takasaki, Japan | Lucas Calloch | Unsplash License | https://unsplash.com/photos/red-and-green-trees-beside-river-during-daytime-P-yzuyWFEIk |
+| scene-tahoe.jpg | Emerald Bay, Lake Tahoe, California | Fabian Quintero | Unsplash License | https://unsplash.com/photos/emerald-bay-state-park-aerial-view-UWQP2mh5YJI |
+| scene-sea.jpg | Waves at sunset | Justin Campbell | Unsplash License | https://unsplash.com/photos/seaside-city-during-daytime-j47OsrPXqro |
+
+`scene-<id>-fg.webp` (the cut-out drawn over the clock) and `scene-<id>-glass.jpg` (the blurred copy behind the clock's
+glass) are made from the same photos, so the same credits and licence apply.
