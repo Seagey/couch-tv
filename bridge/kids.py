@@ -249,6 +249,9 @@ def clean_bedtime(b):
     t = str(b.get("time") or "20:00").strip()
     if not TIME_RE.fullmatch(t):
         raise ValueError("bedtime time must be HH:MM (24-hour)")
+    wt = str(b.get("wake_time") or "07:00").strip()
+    if not TIME_RE.fullmatch(wt):
+        raise ValueError("wake_time must be HH:MM (24-hour)")
     try:
         wd = int(b.get("wind_down_minutes", 5))
     except (TypeError, ValueError):
@@ -261,10 +264,35 @@ def clean_bedtime(b):
     return {
         "enabled": enabled,
         "time": t,
+        "wake_time": wt,
         "wind_down_minutes": wd,
         "blocked_apps": clean_apps(b.get("blocked_apps")),
         "grace_until": max(0, grace_until),
     }
+
+
+def _bedtime_window(bt, now_s):
+    """Return (state, seconds_left) for the daily bedtime..wake_time schedule, ignoring grace."""
+    lt = time.localtime(now_s)
+    bh, bm = map(int, bt["time"].split(":"))
+    wh, wm = map(int, (bt.get("wake_time") or "07:00").split(":"))
+    now_sec = (lt.tm_hour * 60 + lt.tm_min) * 60 + lt.tm_sec
+    bed_sec = (bh * 60 + bm) * 60
+    wake_sec = (wh * 60 + wm) * 60
+    wd_s = bt.get("wind_down_minutes", 5) * 60
+    if bed_sec == wake_sec:
+        return "ok", None
+    if bed_sec > wake_sec:
+        # overnight window, e.g. 20:00 -> 07:00
+        if now_sec >= bed_sec or now_sec < wake_sec:
+            return "bedtime", 0
+        left = bed_sec - now_sec
+    else:
+        # same-day window, e.g. 13:00 -> 15:00
+        if bed_sec <= now_sec < wake_sec:
+            return "bedtime", 0
+        left = (bed_sec - now_sec) if now_sec < bed_sec else (86400 - now_sec) + bed_sec
+    return ("wind_down" if left <= wd_s else "ok"), int(left)
 
 
 def bedtime_status(m, now=None):
@@ -272,7 +300,8 @@ def bedtime_status(m, now=None):
     bt = m.get("bedtime") if isinstance(m, dict) else None
     if not isinstance(bt, dict) or not bt.get("enabled"):
         return {"state": "ok", "seconds_left": None, "enabled": False,
-                "time": None, "wind_down_minutes": 5, "blocked_apps": []}
+                "time": None, "wake_time": None, "wind_down_minutes": 5, "blocked_apps": []}
+    wt = bt.get("wake_time") or "07:00"
     now_s = time.time() if now is None else float(now)
     grace_until_s = (bt.get("grace_until") or 0) / 1000.0
     if grace_until_s > now_s:
@@ -280,22 +309,11 @@ def bedtime_status(m, now=None):
         wd_s = bt.get("wind_down_minutes", 5) * 60
         st = "wind_down" if rem <= wd_s else "ok"
         return {"state": st, "seconds_left": rem, "enabled": True,
-                "time": bt["time"], "wind_down_minutes": bt.get("wind_down_minutes", 5),
+                "time": bt["time"], "wake_time": wt, "wind_down_minutes": bt.get("wind_down_minutes", 5),
                 "blocked_apps": list(bt.get("blocked_apps") or []), "grace": True}
-    lt = time.localtime(now_s)
-    hh, mm = map(int, bt["time"].split(":"))
-    now_min = lt.tm_hour * 60 + lt.tm_min
-    now_sec = now_min * 60 + lt.tm_sec
-    target_sec = (hh * 60 + mm) * 60
-    wd_s = bt.get("wind_down_minutes", 5) * 60
-    if now_sec >= target_sec:
-        state, left = "bedtime", 0
-    elif target_sec - now_sec <= wd_s:
-        state, left = "wind_down", int(target_sec - now_sec)
-    else:
-        state, left = "ok", int(target_sec - now_sec)
+    state, left = _bedtime_window(bt, now_s)
     return {"state": state, "seconds_left": left, "enabled": True,
-            "time": bt["time"], "wind_down_minutes": bt.get("wind_down_minutes", 5),
+            "time": bt["time"], "wake_time": wt, "wind_down_minutes": bt.get("wind_down_minutes", 5),
             "blocked_apps": list(bt.get("blocked_apps") or []), "grace": False}
 
 
@@ -327,9 +345,18 @@ def grant_grace(pid, minutes=15, now=None):
     except (TypeError, ValueError):
         raise ValueError("minutes must be a whole number from 1 to 120")
     m = mode(pid)
-    bt = dict(m.get("bedtime") or {"enabled": True, "time": "20:00", "wind_down_minutes": 5, "blocked_apps": []})
-    base_ms = int((time.time() if now is None else float(now)) * 1000)
-    bt["grace_until"] = base_ms + mins * 60 * 1000
+    existing = m.get("bedtime") if isinstance(m, dict) else None
+    if not isinstance(existing, dict) or not existing.get("enabled"):
+        raise ValueError("bedtime is not enabled for this profile")
+    bt = dict(existing)
+    now_s = time.time() if now is None else float(now)
+    state, left = _bedtime_window(bt, now_s)
+    # Before bedtime, extend from the upcoming bedtime so extra time counts past bedtime.
+    base_s = now_s + left if state != "bedtime" and left is not None else now_s
+    cur_grace_s = (bt.get("grace_until") or 0) / 1000.0
+    if cur_grace_s > base_s:
+        base_s = cur_grace_s
+    bt["grace_until"] = int((base_s + mins * 60) * 1000)
     _save_person(pid, bedtime=bt, off=False)
     return bt
 
