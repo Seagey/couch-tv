@@ -50,17 +50,25 @@ def _tv(tv):
     return _state.setdefault(tv or "default", {})
 
 
-def message(tv, text, sender=None, seconds=None):
+KINDS = ("ai", "toast")
+
+
+def message(tv, text, sender=None, seconds=None, kind=None):
     text = plain(text, MAX_TEXT)
     if not text:
         raise ValueError("text is required: the words to show on the TV")
-    sender = plain(sender, MAX_FROM) if sender else "Your AI"
+    k = str(kind or "ai").strip().lower()
+    if k not in KINDS:
+        raise ValueError("kind must be ai or toast")
+    sender = plain(sender, MAX_FROM) if sender else ("Home" if k == "toast" else "Your AI")
+    default_s = 8 if k == "toast" else 30
     try:
-        seconds = int(seconds) if seconds is not None else 30
+        seconds = int(seconds) if seconds is not None else default_s
     except (TypeError, ValueError):
         raise ValueError("seconds must be a whole number from 5 to 600")
     seconds = max(5, min(600, seconds))
-    m = {"id": next(_ids), "text": text, "from": sender, "seconds": seconds, "at": int(time.time() * 1000)}
+    m = {"id": next(_ids), "text": text, "from": sender, "seconds": seconds,
+         "kind": k, "at": int(time.time() * 1000)}
     _tv(tv)["message"] = m
     return m
 

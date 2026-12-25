@@ -2443,7 +2443,8 @@ async def h_say(request):
 
 async def h_say_message(request):
     data = await body(request)
-    return ok(message=say.message(_current.get(), data.get("text"), data.get("from"), data.get("seconds")))
+    return ok(message=say.message(_current.get(), data.get("text"), data.get("from"), data.get("seconds"),
+                                  data.get("kind")))
 
 
 async def h_say_design(request):
