@@ -30,6 +30,7 @@ import agenda
 import custom_cards
 import finder
 import history_import
+import guest
 import kids
 import messages
 import move
@@ -2120,6 +2121,21 @@ async def kids_list():
                     # without a restart. Never the PIN itself.
                     "pin_hash": pub["pin_hash"], "pin_salt": pub["pin_salt"], "pin_rounds": pub["pin_rounds"]})
     return out
+
+
+async def h_guest_mode_get(request):
+    """Current Guest Mode state (never mutates personal profiles)."""
+    return ok(**guest.state())
+
+
+async def h_guest_mode_set(request):
+    """Toggle Guest Mode or update the guest app row: {enabled?: bool, apps?: [...]}."""
+    data = await body(request)
+    try:
+        st = guest.set_state(enabled=data.get("enabled"), guest_apps=data.get("apps"))
+    except ValueError as e:
+        raise ApiError(400, str(e))
+    return ok(**st)
 
 
 async def h_kids_get(request):
@@ -6305,6 +6321,8 @@ def make_app():
     r.add_get("/api/people", h_people_get)
     r.add_post("/api/people", h_people_set)
     r.add_get("/api/who", h_who_get)
+    r.add_get("/api/guest-mode", h_guest_mode_get)
+    r.add_post("/api/guest-mode", h_guest_mode_set)
     r.add_get("/api/kids", h_kids_get)
     r.add_post("/api/kids", h_kids_set)
     r.add_post("/api/who", h_who_set)
