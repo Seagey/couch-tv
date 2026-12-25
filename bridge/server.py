@@ -2135,6 +2135,8 @@ async def h_guest_mode_set(request):
         st = guest.set_state(enabled=data.get("enabled"), guest_apps=data.get("apps"))
     except ValueError as e:
         raise ApiError(400, str(e))
+    for tv_id in TVS:
+        with_tv(tv_id, push_now)
     return ok(**st)
 
 

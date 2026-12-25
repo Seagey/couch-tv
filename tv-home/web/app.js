@@ -5389,7 +5389,7 @@
 
   function renderPeople() {
     var el = $("people"), n = peopleCount();
-    el.classList.toggle("none", n < 2);
+    el.classList.toggle("none", n < 2 || guestModeOn());
     el.classList.toggle("head", n >= 3);
     if (n >= 3) {
       var cur = PEOPLE[whoIndex()];
@@ -5601,6 +5601,7 @@
   // YouTube tile, which showsBy never holds) or someone's shows. renderShelf and renderNp hide the row on
   // this, so a person whose only history is YouTube videos still sees their "Recently on YouTube".
   function rowHasCards() {
+    if (guestModeOn()) return false;
     return KW_ON && (data.shows.length > 0 || PEOPLE.some(function (p) { return (data.showsBy[p.id] || []).length > 0; }));
   }
 
@@ -5623,6 +5624,15 @@
     var track = $("shelf");
     if (document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // new cards: the frost finds them again
     document.documentElement.classList.toggle("kw-poster", nightPosters());
+    if (guestModeOn()) {
+      data.shows = [];
+      if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("shows", [who, []]);
+      $("shelf-section").classList.add("empty");
+      if (track) track.innerHTML = "";
+      shelfEls = [];
+      shelfShown = "";
+      return;
+    }
     data.shows = KW_ON ? visibleShows() : [];   // the whole row, or one app's cards while the remote follows it
     checkNewEpisodes(data.shows, true);   // badge from the cache now; a fresh look-up re-draws once
     if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("shows", [who, data.shows.map(function (x) { return x.title + (x.progress || ""); })]);
@@ -6029,14 +6039,23 @@
   function tileFace(it) { return '<div class="face tool input-ic ic-' + esc(it.tileIcon) + '">' + ICONS[it.tileIcon] + "</div>"; }
   function isNew(pkg) { return newApps.indexOf(pkg) >= 0; }
   // The TV's apps less the ones hidden in Home settings (they come back from the Apps list there).
-  function shownApps() { return data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) < 0; }); }
+  // In Guest Mode with an explicit app list, show only those apps in that order.
+  function shownApps() {
+    var list = data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) < 0; });
+    if (guestModeOn() && GUEST_MODE.apps && GUEST_MODE.apps.length) {
+      var allow = GUEST_MODE.apps;
+      list = list.filter(function (a) { return allow.indexOf(a.package) !== -1; })
+        .sort(function (a, b) { return allow.indexOf(a.package) - allow.indexOf(b.package); });
+    }
+    return list;
+  }
   // The gear tile: always there, whatever the TV calls its own settings app. OK opens a small menu,
   // Home settings (this page's own) or TV settings (Android's).
   function gearItem() { return { kind: "gear", name: t("settings"), package: SETTINGS_PKG }; }
   function moreItem() { return { kind: "more", name: t("more_apps") }; }
   // Smart home (optional, smarthome.js): its tile sits just before the gear tile, only when
-  // config.json has a home_assistant section with rooms or scenes. Otherwise nothing changes.
-  function smartOn() { return !!(window.smartHome && window.smartHome.available()); }
+  // config.json has a home_assistant section with rooms or scenes. Hidden in Guest Mode.
+  function smartOn() { return !guestModeOn() && !!(window.smartHome && window.smartHome.available()); }
   function smartItem() { return { kind: "smart", name: t("smart_home"), package: "smart:home" }; }
   // LG's own Developer Mode app, in More apps: it opens the app itself, so the Extend button and
   // the remaining days are there to use by hand (the quick button does the Extend for you).
@@ -7613,7 +7632,7 @@
   }
 
   // ---------------- Smart home: the rooms and scenes screen (smarthome.js) ----------------
-  function openSmart() { zone = "smart"; clearFocus(); window.smartHome.open(); }
+  function openSmart() { if (guestModeOn()) return; zone = "smart"; clearFocus(); window.smartHome.open(); }
   function closeSmart() { window.smartHome.close(); zone = "grid"; }
 
   // ---------------- the gear tile's menu: Home settings, the TV's own settings, and quick controls ----------------
@@ -11018,6 +11037,8 @@
   }
 
   function render() {
+    document.documentElement.classList.toggle("guest-mode-on", guestModeOn());
+    renderPeople();
     renderShelf();
     renderGrid();
     if (!touched && zone !== "updask" && zone !== "welcome" && !restoreFocus()) startFocus();
@@ -11245,6 +11266,8 @@
       window.KidsMode ? window.KidsMode.refresh() : Promise.resolve(),
       // the guest's name, if the phone remote changed it
       guestSync(),
+      // one-tap Guest Mode privacy toggle (/api/guest-mode, separate from guest stays above)
+      guestModeSync(),
       // the on-TV app's own ADB link: Quit app and Restart app need it
       ON_TV && !OFFLINE ? api("GET", "/api/adb", null, 6000).then(function (j) { ON_TV_ADB = !!(j && j.connected); }, function () { ON_TV_ADB = false; }) : Promise.resolve()
     ];
@@ -11461,9 +11484,15 @@
     // each photo's id, at the same place as data().photos, for a Photo or Art frame picked on this TV
     out.photoIds = (Array.isArray(ST.photos) ? ST.photos : []).filter(function (p) { return p && (p.file || p.url); }).map(function (p) { return p.id || ""; });
     if (r.wifi) out.wifi = { ssid: r.wifi.ssid, pass: r.wifi.pass, sec: r.wifi.sec, hidden: r.wifi.hidden, qr: CouchAtHome.wifiQr(r.wifi) };
-    // a calendar link with nothing read yet: read it now, not at the next minute
-    if (r.cal && !CAL.events && !CAL.busy && !CAL.err && ahWants("agenda")) setTimeout(function () { calRefresh(false); }, 0);
-    out.cal = { set: !!r.cal, events: CAL.events, err: CAL.err, at: CAL.at, can: calCan() };
+    if (guestModeOn()) {
+      out.note = null;
+      out.lists = [];
+      out.cal = { set: false, events: [], err: "", at: 0, can: false };
+    } else {
+      // a calendar link with nothing read yet: read it now, not at the next minute
+      if (r.cal && !CAL.events && !CAL.busy && !CAL.err && ahWants("agenda")) setTimeout(function () { calRefresh(false); }, 0);
+      out.cal = { set: !!r.cal, events: CAL.events, err: CAL.err, at: CAL.at, can: calCan() };
+    }
     // the Welcome widget's guest (name source "calendar" in a design): the stay now, from this TV's link
     if (stayLink(r) && !STAY.events && !STAY.busy && !STAY.err && ahWants("welcome")) setTimeout(function () { stayRefresh(false); }, 0);
     out.stay = { set: !!stayLink(r), view: stayView(r), err: STAY.err, at: STAY.at, can: calCan() };
@@ -11471,7 +11500,9 @@
     if (booksSet(r) && !STAY.events && !STAY.busy && !STAY.err && ahWants("agenda")) setTimeout(function () { stayRefresh(false); }, 0);
     out.books = { set: booksSet(r), events: booksSet(r) ? booksEvents(r) : null, err: STAY.err };
     var ps = photoDates();
-    out.memory = { photos: ps.length, dated: ps.filter(function (p) { return p.date; }).length, today: CouchAtHome.onThisDay(ps, new Date()), week: CouchAtHome.nearDay(ps, new Date(), 3) };
+    out.memory = guestModeOn()
+      ? { photos: 0, dated: 0, today: [], week: [] }
+      : { photos: ps.length, dated: ps.filter(function (p) { return p.date; }).length, today: CouchAtHome.onThisDay(ps, new Date()), week: CouchAtHome.nearDay(ps, new Date(), 3) };
     // On this day is chosen per TV in the account (details.photos.on_this_day: false here): this TV shows none
     var otd = ACCOUNT && ACCOUNT.details && ACCOUNT.details.photos;
     if (otd && otd.on_this_day === false) { out.memory.today = []; out.memory.week = []; }
@@ -11504,6 +11535,25 @@
     ahEdit(function (x) { var n = CouchAtHome.guestFull(name); if (n) x.guest = { name: n, at: at }; else x.guest = { name: "", at: at }; });
     ahWrite("tvhome.athome.guestat", at);
     if (!OFFLINE && !MOCK && !PREVIEW) api("POST", "/api/guest", { name: CouchAtHome.guestFull(name) }).then(function () {}, function () {});
+  }
+  // One-tap Guest Mode (/api/guest-mode): hides personal rows, smart home, and the household agenda
+  // while leaving profiles and existing guest stays (/api/guest, stayView) untouched.
+  var GUEST_MODE = { enabled: false, apps: [], updated_at: 0 };
+  function guestModeOn() { return !!(GUEST_MODE && GUEST_MODE.enabled); }
+  function guestModeSync() {
+    if (OFFLINE || MOCK || PREVIEW) return Promise.resolve();
+    return api("GET", "/api/guest-mode").then(function (j) {
+      if (!j || typeof j.enabled !== "boolean") return;
+      var next = { enabled: j.enabled, apps: Array.isArray(j.apps) ? j.apps : [], updated_at: +j.updated_at || 0 };
+      var changed = next.enabled !== GUEST_MODE.enabled || JSON.stringify(next.apps) !== JSON.stringify(GUEST_MODE.apps);
+      GUEST_MODE = next;
+      document.documentElement.classList.toggle("guest-mode-on", GUEST_MODE.enabled);
+      if (changed && typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) {
+        CouchDesign.dataChanged("shows", GUEST_MODE.enabled ? [who, []] : null);
+        CouchDesign.dataChanged("agenda", GUEST_MODE.enabled ? [] : null);
+      }
+      if (GUEST_MODE.enabled && zone === "smart" && window.smartHome) closeSmart();
+    }, function () {});
   }
   function guestSync() {
     if (!AH || OFFLINE || MOCK || PREVIEW) return Promise.resolve();

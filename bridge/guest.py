@@ -1,7 +1,14 @@
-"""Guest mode: one-tap temporary state that hides personal rows, smart home, and agenda,
-bumps the Guest Wi-Fi QR card to the front, and shows a clean Guest app row.
+"""Guest mode: one-tap temporary privacy state for the TV home.
 
-Stored in data/guest.json so it never mutates config.json, people.json, or kids.json.
+When enabled, the TV home (tv-home/web/app.js) hides personal rows (Keep watching, people
+switcher, personal notes/lists/memories), the smart home tile and dialog, and the household
+agenda, while optionally limiting the app row to `apps`.
+
+This is separate from the existing guest stays feature (/api/guest, data/guest.<tv>.json,
+and stayView() in app.js), which stores a booked guest's name and calendar stay dates for the
+Welcome widget. Guest mode never modifies config.json, people.json, kids.json, or any booking.
+
+Stored in data/guest-mode.json so it never collides with data/guest.<tv>.json.
 """
 import json
 import os
@@ -12,7 +19,7 @@ import time
 import apps
 import config
 
-GUEST_FILE = os.path.join(config.DATA, "guest.json")
+GUEST_FILE = os.path.join(config.DATA, "guest-mode.json")
 MAX_APPS = 12
 PKG_RE = re.compile(r"[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+")
 
