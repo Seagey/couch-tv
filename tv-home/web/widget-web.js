@@ -251,7 +251,7 @@
   var SYMBOL = /^\^?[A-Z0-9]{1,8}([.=-][A-Z0-9]{1,4})?$/;
   var TICKERS_DEFAULT = ["^AXJO", "AUDUSD=X", "BTC-AUD"];
   var TICKER_NAMES = { "^AXJO": "ASX 200", "^AORD": "All Ords", "AUDUSD=X": "AUD/USD", "AUDNZD=X": "AUD/NZD", "AUDEUR=X": "AUD/EUR", "AUDGBP=X": "AUD/GBP", "AUDJPY=X": "AUD/JPY",
-    "BTC-AUD": "Bitcoin", "ETH-AUD": "Ether", "^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^DJI": "Dow Jones", "^FTSE": "FTSE 100", "^NZ50": "NZX 50", "^N225": "Nikkei", "GC=F": "Gold", "CL=F": "Oil" };
+    "BTC-AUD": "Bitcoin", "ETH-AUD": "Ether", "XNO-AUD": "Nano", "^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^DJI": "Dow Jones", "^FTSE": "FTSE 100", "^NZ50": "NZX 50", "^N225": "Nikkei", "GC=F": "Gold", "CL=F": "Oil" };
   function tickersOf(list) {
     var out = [];
     (Object.prototype.toString.call(list) === "[object Array]" ? list : []).forEach(function (s) {
