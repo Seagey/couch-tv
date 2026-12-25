@@ -36,6 +36,12 @@ class SayRules(unittest.TestCase):
             say.message("tv", "   ")
         with self.assertRaises(ValueError):
             say.message("tv", "hi", seconds="soon")
+        t = say.message("tv", "Dinner is ready", kind="toast")
+        self.assertEqual(t["kind"], "toast")
+        self.assertEqual(t["seconds"], 8)
+        self.assertEqual(t["from"], "Home")
+        with self.assertRaises(ValueError):
+            say.message("tv", "hi", kind="popup")
 
     def test_snapshot_reads_the_last_ask(self):
         s = say.snapshot("tv", {"text": "what's on", "reply": "Bluey", "ts": time.time()})
