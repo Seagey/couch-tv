@@ -211,6 +211,11 @@ def modes():
             m["shows"] = clean_shows(s["shows"])
         if "apps" in s:
             m["apps"] = clean_apps(s["apps"])
+        if "bedtime" in s and isinstance(s["bedtime"], dict):
+            try:
+                m["bedtime"] = clean_bedtime(s["bedtime"])
+            except ValueError:
+                pass
         if m.get("pin_hash"):
             m.setdefault("shows", [])
             m.setdefault("apps", [])
@@ -233,6 +238,67 @@ def verify(pid, pin):
     return hmac.compare_digest(pin_hash(str(pin), m["pin_salt"]), m["pin_hash"])
 
 
+TIME_RE = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
+
+
+def clean_bedtime(b):
+    """Validate optional bedtime settings for a kids profile."""
+    if not isinstance(b, dict):
+        return None
+    enabled = bool(b.get("enabled", False))
+    t = str(b.get("time") or "20:00").strip()
+    if not TIME_RE.fullmatch(t):
+        raise ValueError("bedtime time must be HH:MM (24-hour)")
+    try:
+        wd = int(b.get("wind_down_minutes", 5))
+    except (TypeError, ValueError):
+        raise ValueError("wind_down_minutes must be a whole number from 1 to 60")
+    wd = max(1, min(60, wd))
+    try:
+        grace_until = int(b.get("grace_until") or 0)
+    except (TypeError, ValueError):
+        grace_until = 0
+    return {
+        "enabled": enabled,
+        "time": t,
+        "wind_down_minutes": wd,
+        "blocked_apps": clean_apps(b.get("blocked_apps")),
+        "grace_until": max(0, grace_until),
+    }
+
+
+def bedtime_status(m, now=None):
+    """Compute bedtime state from local time: ok, wind_down, or bedtime."""
+    bt = m.get("bedtime") if isinstance(m, dict) else None
+    if not isinstance(bt, dict) or not bt.get("enabled"):
+        return {"state": "ok", "seconds_left": None, "enabled": False,
+                "time": None, "wind_down_minutes": 5, "blocked_apps": []}
+    now_s = time.time() if now is None else float(now)
+    grace_until_s = (bt.get("grace_until") or 0) / 1000.0
+    if grace_until_s > now_s:
+        rem = int(grace_until_s - now_s)
+        wd_s = bt.get("wind_down_minutes", 5) * 60
+        st = "wind_down" if rem <= wd_s else "ok"
+        return {"state": st, "seconds_left": rem, "enabled": True,
+                "time": bt["time"], "wind_down_minutes": bt.get("wind_down_minutes", 5),
+                "blocked_apps": list(bt.get("blocked_apps") or []), "grace": True}
+    lt = time.localtime(now_s)
+    hh, mm = map(int, bt["time"].split(":"))
+    now_min = lt.tm_hour * 60 + lt.tm_min
+    now_sec = now_min * 60 + lt.tm_sec
+    target_sec = (hh * 60 + mm) * 60
+    wd_s = bt.get("wind_down_minutes", 5) * 60
+    if now_sec >= target_sec:
+        state, left = "bedtime", 0
+    elif target_sec - now_sec <= wd_s:
+        state, left = "wind_down", int(target_sec - now_sec)
+    else:
+        state, left = "ok", int(target_sec - now_sec)
+    return {"state": state, "seconds_left": left, "enabled": True,
+            "time": bt["time"], "wind_down_minutes": bt.get("wind_down_minutes", 5),
+            "blocked_apps": list(bt.get("blocked_apps") or []), "grace": False}
+
+
 def _save_person(pid, **fields):
     data = _read()
     people = data.get("people") if isinstance(data.get("people"), dict) else {}
@@ -249,6 +315,23 @@ def set_shows(pid, shows):
 
 def set_apps(pid, pkgs):
     _save_person(pid, apps=clean_apps(pkgs), off=False)
+
+
+def set_bedtime(pid, bedtime):
+    _save_person(pid, bedtime=clean_bedtime(bedtime), off=False)
+
+
+def grant_grace(pid, minutes=15, now=None):
+    try:
+        mins = max(1, min(120, int(minutes)))
+    except (TypeError, ValueError):
+        raise ValueError("minutes must be a whole number from 1 to 120")
+    m = mode(pid)
+    bt = dict(m.get("bedtime") or {"enabled": True, "time": "20:00", "wind_down_minutes": 5, "blocked_apps": []})
+    base_ms = int((time.time() if now is None else float(now)) * 1000)
+    bt["grace_until"] = base_ms + mins * 60 * 1000
+    _save_person(pid, bedtime=bt, off=False)
+    return bt
 
 
 def set_pin(pid, pin):
@@ -291,9 +374,13 @@ art = {}
 
 def public_mode(m):
     """The kids_mode a page gets: the shelf, the apps and the PIN's hash. Never the PIN."""
-    return {"shows": [public_show(s, art.get(s["title"].lower())) for s in m["shows"]],
-            "apps": list(m["apps"]), "pin_hash": m["pin_hash"], "pin_salt": m["pin_salt"],
-            "pin_rounds": PIN_ROUNDS}
+    out = {"shows": [public_show(s, art.get(s["title"].lower())) for s in m["shows"]],
+           "apps": list(m["apps"]), "pin_hash": m["pin_hash"], "pin_salt": m["pin_salt"],
+           "pin_rounds": PIN_ROUNDS}
+    if m.get("bedtime"):
+        out["bedtime"] = m["bedtime"]
+        out["bedtime_status"] = bedtime_status(m)
+    return out
 
 
 def attach(people):
