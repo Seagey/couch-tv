@@ -254,12 +254,12 @@ def clean_bedtime(b):
         raise ValueError("wake_time must be HH:MM (24-hour)")
     try:
         wd = int(b.get("wind_down_minutes", 5))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError("wind_down_minutes must be a whole number from 1 to 60")
     wd = max(1, min(60, wd))
     try:
         grace_until = int(b.get("grace_until") or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         grace_until = 0
     return {
         "enabled": enabled,

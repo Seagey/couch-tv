@@ -11592,7 +11592,12 @@
   }
   // One-tap Guest Mode (/api/guest-mode): hides personal rows, smart home, and the household agenda
   // while leaving profiles and existing guest stays (/api/guest, stayView) untouched.
+  var GUEST_KEY = "tvhome.guestmode";   // kept on the TV, so a restart never paints private rows first
   var GUEST_MODE = { enabled: false, apps: [], updated_at: 0 };
+  try {
+    var keptGuest = JSON.parse(localStorage.getItem(GUEST_KEY) || "null");
+    if (keptGuest && keptGuest.enabled === true) GUEST_MODE = { enabled: true, apps: Array.isArray(keptGuest.apps) ? keptGuest.apps : [], updated_at: +keptGuest.updated_at || 0 };
+  } catch (e) {}
   function guestModeOn() { return !!(GUEST_MODE && GUEST_MODE.enabled); }
   function guestModeSync() {
     if (OFFLINE || MOCK || PREVIEW) return Promise.resolve();
@@ -11601,6 +11606,7 @@
       var next = { enabled: j.enabled, apps: Array.isArray(j.apps) ? j.apps : [], updated_at: +j.updated_at || 0 };
       var changed = next.enabled !== GUEST_MODE.enabled || JSON.stringify(next.apps) !== JSON.stringify(GUEST_MODE.apps);
       GUEST_MODE = next;
+      try { localStorage.setItem(GUEST_KEY, JSON.stringify(next)); } catch (e) {}
       document.documentElement.classList.toggle("guest-mode-on", GUEST_MODE.enabled);
       if (changed && typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) {
         CouchDesign.dataChanged("shows", GUEST_MODE.enabled ? [who, []] : null);
