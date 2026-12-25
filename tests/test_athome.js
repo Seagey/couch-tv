@@ -142,6 +142,17 @@ console.log("Running at home tests...");
   ok(ev3.some((e) => e.title === "Busy"), "an event with no title is Busy, never empty");
   ok(A.parseIcs("", from, to).length === 0 && A.parseIcs("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:bad\nEND:VEVENT\nEND:VCALENDAR", from, to).length === 0, "nothing, and a broken date, give no events");
   ok(A.parseIcs(google, from, to, 3).length === 3, "at most the number asked for");
+
+  // repeats as calendar apps write them, from 1 November to the end of December
+  const dates = (start, rule) => A.parseIcs(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:R1", "DTSTART;TZID=Australia/Sydney:" + start, "DURATION:PT1H", "RRULE:" + rule, "SUMMARY:Repeat", "END:VEVENT", "END:VCALENDAR"].join("\r\n"), day(1), new Date(2027, 0, 1).getTime(), 200)
+    .map((e) => (new Date(e.start).getMonth() + 1) + "-" + new Date(e.start).getDate());
+  eq(dates("20261112T180000", "FREQ=MONTHLY;INTERVAL=1;BYDAY=TH;BYSETPOS=2"), ["11-12", "12-10"], "Outlook's second Thursday of the month, not every Thursday");
+  eq(dates("20261130T170000", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"), ["11-30", "12-31"], "the last weekday of the month");
+  eq(dates("20251127T100000", "FREQ=YEARLY;BYDAY=TH;BYMONTH=11;BYSETPOS=4"), ["11-26"], "Outlook's fourth Thursday of November");
+  eq(dates("20261112T180000", "FREQ=MONTHLY;COUNT=2;BYDAY=TH;BYSETPOS=2"), ["11-12", "12-10"], "a COUNT counts only the days kept");
+  eq(dates("20261107T090000", "FREQ=WEEKLY;WKST=MO;INTERVAL=2;BYDAY=SA,SU"), ["11-7", "11-8", "11-21", "11-22", "12-5", "12-6", "12-19", "12-20"], "every second weekend keeps its Saturday and Sunday together");
+  eq(dates("20261107T090000", "FREQ=WEEKLY;INTERVAL=2;BYDAY=SA,SU"), ["11-7", "11-8", "11-21", "11-22", "12-5", "12-6", "12-19", "12-20"], "a week starts on Monday when the calendar does not say");
+  eq(dates("20261107T090000", "FREQ=WEEKLY;WKST=SU;INTERVAL=2;BYDAY=SA,SU"), ["11-7", "11-15", "11-21", "11-29", "12-5", "12-13", "12-19", "12-27"], "a calendar whose week starts on Sunday");
 }
 
 // 5. when a photo was taken
