@@ -228,6 +228,8 @@ class Dial:
 
 
 class TivoTV:
+    screenshot_supported = False
+
     kind = "tivo"
     can_read_media = False
     INPUT = re.compile(r"^$")   # TiVo OS never says which input is on screen

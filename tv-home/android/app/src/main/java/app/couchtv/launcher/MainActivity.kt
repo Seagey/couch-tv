@@ -1054,6 +1054,8 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- what the page can ask for
 
     inner class Native {
+        @JavascriptInterface
+        fun openCapture(): Boolean = CaptureActivity.open(this@MainActivity)
         /** Whether the aerial clips can be played natively under the page (AerialLayer.kt). */
         @JavascriptInterface
         fun aerialNative(): Boolean = !aerialNativeOff && aerialFolder() != null && Build.VERSION.SDK_INT >= 26

@@ -576,6 +576,8 @@ class Link:
 
 
 class AppleTV:
+    screenshot_supported = False
+
     kind = "appletv"
     can_read_media = False
     native_media = True

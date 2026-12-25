@@ -83,7 +83,13 @@ def call(method, path, payload=None, raw=False, tv=None, timeout=60, headers_out
     except urllib.error.HTTPError as e:
         body = e.read()
         if raw:
-            raise RuntimeError(body.decode(errors="replace")[:200])
+            try:
+                error = json.loads(body)
+                if isinstance(error, dict) and error.get("ok") is False:
+                    return error
+            except (ValueError, UnicodeDecodeError):
+                pass
+            return {"ok": False, "error": f"bridge returned HTTP {e.code}", "error_key": "err_bridge_http"}
     except urllib.error.URLError as e:
         return {"ok": False, "error": f"bridge not running ({e.reason})"}
     if raw:
@@ -248,16 +254,44 @@ def open_screen(id: str) -> dict:
 
 
 @mcp.tool()
-def screenshot(tv: str | None = None):
+def screenshot(tv: str | None = None, share: bool = False, replace: str | None = None):
     """A picture of what is on the TV screen right now. Netflix and other protected video show
-    as black: then use now (what is playing) and ui (the buttons) instead."""
+    as black: then use now (what is playing) and ui (the buttons) instead.
+    share=true also keeps one temporary PNG in RAM for 15 minutes and returns an image-only
+    home-Wi-Fi link. It never opens preview on the TV. To replace a pending picture, ask first,
+    then pass its exact id as replace. Only finish_screenshot explicitly deletes it; downloading
+    or sharing does not. Copies received here or downloaded elsewhere are not deleted."""
+    if share:
+        payload = {"action": "capture", "preview_on_tv": False}
+        if replace is not None:
+            payload["replace"] = replace
+        result = call("POST", "/api/captures", payload, tv=tv)
+        if result.get("ok") is not True:
+            return result
+        capture = result["capture"]
+        img = call("GET", "/api/captures/" + urllib.parse.quote(capture["id"], safe="") + "/image",
+                   raw=True, tv=tv)
+        if isinstance(img, dict):
+            return img
+        return [Image(data=img, format="png"), {"ok": True, "capture": capture}]
     head = {}
     img = call("GET", "/api/screen-small", raw=True, tv=tv, headers_out=head)
+    if isinstance(img, dict):
+        return img
     if head.get("X-Screen-Black") == "1":
-        return ("The screenshot is black: this app protects its picture (Netflix, Stan and "
-                "others do). Use now and ui to see what is on.")
+        return ("The screenshot is blank or protected; a dark picture alone does not show why. "
+                "Use now and ui to see what is on.")
     fmt = "jpeg" if (head.get("Content-Type") or "").startswith("image/jpeg") else "png"
     return Image(data=img, format=fmt)
+
+
+@mcp.tool()
+def finish_screenshot(id: str, tv: str | None = None) -> dict:
+    """Explicitly delete that exact temporary screenshot and revoke its image-only link.
+    Does not delete downloaded/shared copies. An old id never deletes a newer picture."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,80}", id):
+        return {"ok": False, "error": "Invalid screenshot id.", "error_key": "err_capture_missing"}
+    return call("POST", f"/api/captures/{id}/finish", {}, tv=tv)
 
 
 @mcp.tool()
@@ -475,7 +509,7 @@ def tv_says(tv: str | None = None) -> dict:
 # in COUCH_MCP_WAIT (24) seconds answers "pending" and finishes in the background; no screenshot and no uninstall; names
 # start with tv_; the server listens on 127.0.0.1 only (and FastMCP checks the Host header).
 PENDING = {"ok": True, "pending": True, "said": "Still working on it on the TV. Check with tv_now in a minute."}
-HTTP_DROP = {"screenshot", "uninstall_app"}
+HTTP_DROP = {"screenshot", "finish_screenshot", "uninstall_app"}
 HTTP_READ_ONLY = {"now", "find", "apps", "tvs", "history", "taste", "recs", "screens", "ui", "inputs",
                   "latest_episode", "both_like", "tv_says", "list_widgets"}
 HTTP_PENDING_NOTE = " In this mode the answer may come back as pending while it carries on: check with tv_now."

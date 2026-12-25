@@ -175,6 +175,9 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".CaptureActivity" android:exported="true" android:permission="android.permission.DUMP"
+            android:excludeFromRecents="true" android:screenOrientation="landscape" />
+
         <!-- Settings and the account link from a computer over ADB (FromComputer.kt). android.permission.DUMP is
              held by ADB's shell and by no TV app, so nothing else on the TV reaches these two. -->
         <activity

@@ -291,7 +291,7 @@ export function ArrangeSheet({ open, onClose, tvName, hidden }) {
           </li>
         ) : (
           <li key={p} className={`arrange-row glass ${drag === p ? 'lifted' : ''} ${i > rows.indexOf(LINE) ? 'below' : ''}`}>
-            {logoFor({ package: p }) ? <img src={logoFor({ package: p })} alt="" /> : <span className="arrange-blank">{(names[p] || '?').slice(0, 1)}</span>}
+            {p === 'capture:screenshot' ? <Ic.Screenshot /> : logoFor({ package: p }) ? <img src={logoFor({ package: p })} alt="" /> : <span className="arrange-blank">{(names[p] || '?').slice(0, 1)}</span>}
             <b>{names[p] || p}</b>
             <button className="grip" aria-label={`Move ${names[p] || p}`} onPointerDown={(e) => start(e, p)}><Ic.Grip size={20} /></button>
           </li>
@@ -553,7 +553,7 @@ const MORE_KEYS = [['return', 'key_return'], ['exit', 'key_exit'], ['smart_hub',
   ['guide', 'key_guide'], ['source', 'key_source'], ['channel_list', 'key_channel_list'],
   ['red', 'key_red'], ['green', 'key_green'], ['yellow', 'key_yellow'], ['blue', 'key_blue']];
 
-export const MoreSheet = forwardRef(function MoreSheet({ open, onClose, sleepEnds, onSleep, onKey, onText, canEnter, enter, onEnter, sleepError, tvs, tvId, onTv, canMove, onMove, picture, pictureInfo, onPicture, onArrange, onPeople, onKids, onDesign, canSendDesign = true, kind, onScene }, ref) {
+export const MoreSheet = forwardRef(function MoreSheet({ open, onClose, sleepEnds, onSleep, onKey, onText, canEnter, enter, onEnter, sleepError, tvs, tvId, onTv, canMove, onMove, picture, pictureInfo, onPicture, onArrange, onPeople, onKids, onDesign, canSendDesign = true, kind, onScene, canCapture, onCapture }, ref) {
   const [typed, setTyped] = useState('');
   const sheetEl = useRef(null);
   const setRefs = (el) => { sheetEl.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el; };
@@ -582,6 +582,12 @@ export const MoreSheet = forwardRef(function MoreSheet({ open, onClose, sleepEnd
               ))}
             </div>
           )}
+        </section>
+      )}
+
+      {canCapture && (
+        <section className="more-block">
+          <button type="button" className="chip glass" onClick={onCapture}><Ic.Screenshot size={18} /> {t('screenshot')}</button>
         </section>
       )}
 

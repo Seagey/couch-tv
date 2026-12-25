@@ -237,6 +237,8 @@ class PanasonicError(RuntimeError):
 
 
 class PanasonicTV:
+    screenshot_supported = False
+
     kind = "panasonic"
     can_read_media = False
     INPUT = re.compile(r"^$")   # Panasonic never says which input is on screen

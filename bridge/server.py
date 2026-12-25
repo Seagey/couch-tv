@@ -61,6 +61,7 @@ import pool
 import say
 import phonepage
 import appicons
+import captures
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -70,6 +71,8 @@ TITAN_DIR = os.path.join(ROOT, "titan")   # the start page a Titan OS app opens 
 SHIM_PATH = os.path.join(HERE, "web", "shim.js")
 PHONE_PAGE_DIR = os.path.join(ROOT, "on-tv", "web")   # the phone's Home settings page (setup.html, shim.js)
 PORT = int(os.environ.get("PORT") or config.BRIDGE["port"])
+CAPTURES_KEY = web.AppKey("captures", captures.Captures)
+CAPTURE_SCOPED = web.RequestKey("capture_scoped", bool)
 HOME_TZ = ZoneInfo(config.TIMEZONE)   # the home's time zone (weather.timezone in config.json)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -348,6 +351,21 @@ def key_matches(given):
     return hmac.compare_digest(str(given).encode(), config.PAIRING_KEY.encode())
 
 
+def capture_base():
+    """Only trusted home-network addresses go in an image-only link, never a request's Host."""
+    for candidate in [config.BRIDGE.get("host"), lan_ipv4(), *(config.BRIDGE.get("fallback_hosts") or [])]:
+        name = host_name(candidate)
+        try:
+            address = ipaddress.ip_address(name)
+            usable = address.is_private and not (address.is_loopback or address.is_unspecified or address.is_link_local)
+        except ValueError:
+            usable = name.endswith(".local")
+        if usable:
+            host = f"[{name}]" if ":" in name else name
+            return f"http://{host}:{PORT}"
+    return None
+
+
 # Wrong pairing keys, per client address: {ip: [(time, fingerprint of the wrong key), ...]}.
 # Only DIFFERENT wrong keys count, so a phone or TV still holding an old key after the key changed
 # (polling every few seconds) never locks itself out, while guessing is limited to 5 keys a minute.
@@ -554,6 +572,11 @@ async def middleware(request, handler):
     # 2. Origin check: requests from disallowed origins must not run (couch-tv#73)
     origin = request.headers.get("Origin")
     origin_ok = is_allowed_origin(request, origin) if origin else False
+    capture_api = (request.path in ("/api/captures", "/api/screenshot", "/api/screen-small")
+                   or request.path.startswith("/api/captures/"))
+    # A sandboxed page can send a null origin; no-key capture APIs must refuse it.
+    if capture_api and not config.PAIRING_KEY and origin and origin.rstrip("/").lower() == "null":
+        origin_ok = False
     if origin and not origin_ok:
         return web.Response(status=403, text="forbidden origin")
 
@@ -568,7 +591,22 @@ async def middleware(request, handler):
             # 4. Check pairing key authentication & rate limiting for protected API endpoints (couch-tv#73)
             path = request.path
             is_api = path.startswith("/api/")
-            if is_api and path not in OPEN_PATHS and config.PAIRING_KEY:
+            capture_auth = request.headers.get("Authorization", "")
+            scoped = capture_auth.partition(" ")[0].lower() == "capture"
+            if scoped:
+                match = re.fullmatch(r"/api/captures/([A-Za-z0-9_-]{20,80})(/image|/finish)?", path)
+                method = "POST" if match and match[2] == "/finish" else "GET"
+                if not match or request.method != method or CAPTURES_KEY not in request.app:
+                    raise ApiError(401, "Screenshot links only open or finish their picture.", key="err_capture_unauthorized")
+                capture_tv = request.query.get("tv")
+                if not capture_tv and request.method == "POST":
+                    capture_tv = (await body(request)).get("tv")
+                capture_tv = capture_tv or DEFAULT_TV
+                if capture_tv not in TVS:
+                    raise ApiError(401, "Invalid screenshot link.", key="err_capture_unauthorized")
+                request.app[CAPTURES_KEY].authorize(capture_tv, match[1], capture_auth.partition(" ")[2])
+                request[CAPTURE_SCOPED] = True
+            elif is_api and path not in OPEN_PATHS and config.PAIRING_KEY:
                 ip = client_ip(request)
                 if is_rate_limited(ip):
                     raise ApiError(
@@ -606,6 +644,8 @@ async def middleware(request, handler):
                 )
             _current.set(tv_id)
             resp = await handler(request)
+        except captures.CaptureError as e:
+            resp = web.json_response({"ok": False, "error": str(e), "error_key": e.key}, status=e.status)
         except ApiError as e:
             extra = {"retry_after": e.retry_after} if e.retry_after else {}
             resp = web.json_response({"ok": False, "error": e.message, **messages.err_fields(e), **extra}, status=e.status)
@@ -620,6 +660,10 @@ async def middleware(request, handler):
         except Exception:
             log.exception("handler failed")
             resp = web.json_response({"ok": False, "error": "bridge error"}, status=500)
+
+    if request.path == "/capture" or request.path.startswith("/api/captures"):
+        resp.headers.update({"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+                             "X-Content-Type-Options": "nosniff"})
 
     # Set CORS headers only when origin is allowed (couch-tv#73)
     if origin and origin_ok:
@@ -2404,6 +2448,48 @@ async def h_screenshot(request):
     return web.Response(body=png, content_type="image/png", headers={"Cache-Control": "no-store"})
 
 
+async def h_captures(request):
+    manager = request.app[CAPTURES_KEY]
+    tv_id = _current.get()
+    if request.method == "GET":
+        await manager.prepare(tv_id)
+        return ok(**manager.status(tv_id))
+    data = await body(request)
+    action = data.get("action")
+    if action == "cancel":
+        return ok(**manager.cancel(tv_id))
+    preview = data.get("preview_on_tv", action == "arm")
+    if not isinstance(preview, bool):
+        raise ApiError(400, "preview_on_tv must be true or false.", key="err_capture_preview")
+    if action == "capture":
+        arm_id = data.get("arm_id")
+        if "arm_id" in data and (not isinstance(arm_id, str) or not 1 <= len(arm_id) <= 128):
+            raise ApiError(400, "arm_id must be a non-empty string.", key="err_capture_cancelled")
+        return ok(**await manager.capture(tv_id, replace=data.get("replace"), preview_on_tv=preview, arm_id=arm_id))
+    if action == "arm":
+        if preview:
+            await manager.prepare(tv_id, force=True)
+        return ok(**manager.arm(tv_id, countdown=data.get("countdown", 0),
+                                replace=data.get("replace"), preview_on_tv=preview))
+    raise ApiError(400, "action must be capture, arm or cancel.", key="err_capture_action")
+
+
+async def h_capture(request):
+    manager = request.app[CAPTURES_KEY]
+    tv_id, capture_id = _current.get(), request.match_info["capture_id"]
+    if request.method == "POST":
+        await body(request)
+        manager.finish(tv_id, capture_id)
+        return ok()
+    if request.path.endswith("/image"):
+        return web.Response(body=manager.image(tv_id, capture_id), content_type="image/png")
+    return ok(capture=manager.metadata(tv_id, capture_id, owner=not request.get(CAPTURE_SCOPED, False)))
+
+
+async def h_capture_page(request):
+    return web.FileResponse(os.path.join(LAUNCHER_DIR, "capture.html"))
+
+
 # ---------- Claude ----------
 import claude  # noqa: E402  (needs the helpers above)
 import agentic  # noqa: E402  (the ask's eyes, installs, inputs, off after this episode)
@@ -3150,6 +3236,8 @@ def _clean_apps(items):
     out, seen = [], set()
     for a in items if isinstance(items, list) else []:
         if isinstance(a, dict) and isinstance(a.get("package"), str) and a["package"] not in seen:
+            if a["package"].startswith("capture:") and a["package"] != "capture:screenshot":
+                continue
             seen.add(a["package"])
             out.append({"package": a["package"], "name": str(a.get("name") or a["package"])[:60]})
     return out
@@ -3159,10 +3247,18 @@ def effective_order():
     """The apps in the saved order, apps the TV gained since at the end (below the line)."""
     apps_path, order_path = _order_paths()
     known = store._read(apps_path, {})
-    apps = known.get("apps", [])
+    apps = list(known.get("apps", []))
+    default_line = min(int(known.get("line", DOCK_MAX)), DOCK_MAX, len(apps))
+    capture_supported = getattr(TVS.get(_current.get()), "screenshot_supported", False) is True
+    apps = [a for a in apps if a["package"] != "capture:screenshot" or capture_supported]
+    if capture_supported:
+        if not any(a["package"] == "capture:screenshot" for a in apps):
+            apps.append({"package": "capture:screenshot", "name": "Screenshot", "kind": "capture"})
+        else:
+            apps = [{**a, "kind": "capture"} if a["package"] == "capture:screenshot" else a for a in apps]
     saved = store._read(order_path, None)
     if not saved:
-        return apps, min(int(known.get("line", DOCK_MAX)), DOCK_MAX, len(apps)), False
+        return apps, min(default_line, len(apps)), False
     by = {a["package"]: a for a in apps}
     import apps as _apps_mod
     for p in saved.get("order", []):
@@ -3197,6 +3293,8 @@ async def h_app_order_set(request):
     order = data.get("order")
     if not isinstance(order, list) or not all(isinstance(p, str) for p in order):
         raise ApiError(400, "order must be a list of app packages", key="err_order_must_be_packages")
+    if any(p.startswith("capture:") and p != "capture:screenshot" for p in order):
+        raise ApiError(400, "unknown capture tile", key="err_order_must_be_packages")
     try:
         line = int(data.get("line"))
     except (TypeError, ValueError):
@@ -6263,6 +6361,12 @@ def load_private_routes(app):
 # ---------- app ----------
 def make_app():
     app = web.Application(middlewares=[middleware])
+    app[CAPTURES_KEY] = captures.Captures(TVS, capture_base)
+
+    async def close_captures(_):
+        await app[CAPTURES_KEY].close()
+
+    app.on_shutdown.append(close_captures)
     r = app.router
     r.add_get("/api/health", h_health)
     r.add_post("/api/pair", h_pair)
@@ -6392,6 +6496,11 @@ def make_app():
     r.add_post("/api/move", h_move)
     r.add_post("/api/volume", h_volume)
     r.add_get("/api/screenshot", h_screenshot)
+    r.add_get("/api/captures", h_captures)
+    r.add_post("/api/captures", h_captures)
+    r.add_get("/api/captures/{capture_id}", h_capture)
+    r.add_get("/api/captures/{capture_id}/image", h_capture)
+    r.add_post("/api/captures/{capture_id}/finish", h_capture)
     agentic.routes(r)
     load_private_routes(app)
     r.add_route("OPTIONS", "/api/{tail:.*}", h_options)
@@ -6399,6 +6508,7 @@ def make_app():
     r.add_get("/vidaa/icon.png", h_vidaa_icon)
     r.add_get("/titan/{path:.*}", static_handler(TITAN_DIR, "Titan OS start page"))
     r.add_get("/tv", h_tv_redirect)
+    r.add_get("/capture", h_capture_page)
     r.add_get("/tv/manifest.json", h_tv_manifest)
     r.add_get("/tv/config.js", h_tv_config_js)
     r.add_get("/tv/{path:.*}", static_handler(LAUNCHER_DIR, "TV home screen"))

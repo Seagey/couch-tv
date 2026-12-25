@@ -4,6 +4,7 @@ const assert = require('assert');
 const source = fs.readFileSync(require('path').join(__dirname, '../tv-home/web/app.js'), 'utf8');
 
 const context = {
+  captureAvailable: false,
   data: { apps: [], screens: [], order: null }, expanded: false,
   STANDALONE: false, NIGHT: true, TV: null, HIDDEN_TV: [], ST: {}, g: 0, lift: null,
   gridItems: [], gridEls: Array(12), hintFlash: '',

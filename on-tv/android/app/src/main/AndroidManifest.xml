@@ -109,6 +109,8 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale" />
 
         <!-- The "Fix it" card shown after Couch TV did not open when the TV was switched on (WakeReturn.kt). -->
+        <activity android:name=".CaptureActivity" android:exported="true" android:permission="android.permission.DUMP"
+            android:excludeFromRecents="true" android:screenOrientation="landscape" />
         <activity
             android:name=".FixItActivity"
             android:exported="false"

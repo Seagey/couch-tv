@@ -137,6 +137,8 @@ class LGError(RuntimeError):
 
 
 class LGTV:
+    screenshot_supported = False
+
     kind = "lg"
     can_read_media = False
     INPUT = INPUT

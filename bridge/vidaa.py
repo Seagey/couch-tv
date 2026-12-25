@@ -162,6 +162,8 @@ class VidaaError(RuntimeError):
 
 
 class VidaaTV:
+    screenshot_supported = False
+
     kind = "vidaa"
     can_read_media = False
     INPUT = INPUT

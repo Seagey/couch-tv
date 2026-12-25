@@ -41,6 +41,8 @@
     </queries>
 
     <application>
+        <!-- No capture entry point, including a bridge's shell-only native preview discovery. -->
+        <activity android:name=".CaptureActivity" android:enabled="false" />
         <!-- The phone remote's local network server: the phone is the connected device. -->
         <service
             android:name=".BridgeService"

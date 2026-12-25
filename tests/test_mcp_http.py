@@ -109,7 +109,8 @@ class HttpMode(unittest.TestCase):
     def test_tool_set(self):
         names = {t.name for t in self.run_tools(lambda s: s.list_tools()).tools}
         self.assertTrue({"tv_play", "tv_list", "tv_key", "tv_now", "tv_ui", "tv_says"} <= names, names)
-        self.assertFalse({"tv_uninstall_app", "tv_screenshot", "uninstall_app", "screenshot"} & names)
+        self.assertFalse({"tv_uninstall_app", "tv_screenshot", "uninstall_app", "screenshot",
+                          "tv_finish_screenshot", "finish_screenshot"} & names)
         self.assertTrue(all(n.startswith("tv_") for n in names), names)
 
     def test_key_reaches_the_bridge_with_the_key(self):

@@ -124,6 +124,8 @@ class RokuError(RuntimeError):
 
 
 class RokuTV:
+    screenshot_supported = False
+
     kind = "roku"
     can_read_media = False    # no title from ECP; the position comes from query/media-player instead
     native_media = True       # this driver fills state["media_now"] itself (the ADB loop leaves it alone)

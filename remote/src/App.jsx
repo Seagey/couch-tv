@@ -333,10 +333,22 @@ export default function App() {
   };
   // Picture mode: only for TVs that have a "picture" entry in config.json.
   const [pictureInfo, setPictureInfo] = useState(null);
+  const [canCapture, setCanCapture] = useState(false);
   useEffect(() => {
     setPictureInfo(null);
     if (sheet === 'more' && thisTv?.picture) api.getPicture().then(setPictureInfo).catch(() => {});
   }, [sheet, tvId]);
+  useEffect(() => {
+    let active = true;
+    setCanCapture(false);
+    if (sheet !== 'more') return () => { active = false; };
+    api.captures().then((data) => {
+      if (active) setCanCapture(data.capabilities?.supported === true);
+    }).catch((error) => {
+      if (active && error.status !== 404) say(tBridge(error.key, error.vars, error.message), 'err');
+    });
+    return () => { active = false; };
+  }, [sheet, tvId, say]);
   const onPicture = async (mode) => {
     try { const r = await api.picture(mode); setPictureInfo((i) => ({ ...(i || {}), ...r })); setTv((t) => t && { ...t, picture: r.mode }); say(t('picture_now', { mode: pictureInfo?.modes?.find((m) => m.id === r.mode)?.name || r.mode })); } catch (e) { say(tBridge(e.key, e.vars, e.message), 'err'); }
   };
@@ -485,7 +497,8 @@ export default function App() {
         canMove={!offState && ['playing', 'paused', 'buffering'].includes(tv?.playing?.state) && Boolean(tv?.playing?.title)} onMove={onMove}
         picture={tv?.picture} pictureInfo={pictureInfo} onPicture={onPicture} onClose={() => setSheet(null)} sleepEnds={sleepEnds} sleepError={sleepError} onSleep={onSleep}
         onKey={onKey} onText={sendText} canEnter={canEnter} enter={typeEnter} onEnter={toggleEnter} onArrange={() => setSheet('arrange')} onPeople={() => setSheet('people')} onKids={() => setSheet('kids')} onDesign={sendDesign} canSendDesign={canSend((thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind)}
-        kind={(thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind} onScene={onScene} />
+        kind={(thisTv || (tvs.length === 1 ? tvs[0] : null))?.kind} onScene={onScene}
+        canCapture={canCapture} onCapture={() => { tick(); window.location.assign(`/capture${tvId || defaultTv ? `?tv=${encodeURIComponent(tvId || defaultTv)}` : ''}`); }} />
       <ArrangeSheet open={sheet === 'arrange'} onClose={() => setSheet(null)} tvName={thisTv?.name} hidden={hidden} />
       <KidsSheet open={sheet === 'kids'} onClose={() => setSheet(null)} onChanged={loadConfig} />
       <PinSheet ask={pinAsk} onClose={() => setPinAsk(null)} />

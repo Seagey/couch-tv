@@ -234,6 +234,8 @@ def adb_typing(safe, enter=False, clear=False):
 
 
 class TV:
+    screenshot_supported = True
+
     kind = "android"
     can_read_media = True   # what is playing, from the media session (ADB)
 
@@ -290,6 +292,9 @@ class TV:
         self.POWER_CONNECT_DELAY_S = 4.0   # the wait before the one connect try
         self.POWER_AUTH_WAIT_S = 3600.0    # after the TV refused the key, do not ask again for this long
         self._adb_auth_refused_at = None
+        self._capture_preview_component = None
+        self._capture_preview_checked = None
+        self._capture_preview_lock = asyncio.Lock()
         # Per-TV state the server keeps (what is playing, sleep timer, picture mode, ...).
         self.state = {"playing": {"item": None}, "media_now": {}, "seen_playing": {},
                       "sleep": {"ends": None, "handle": None}, "waking": {"on": False},
@@ -1049,6 +1054,53 @@ class TV:
                 key="err_no_screenshot",
             )
         return raw[start:]
+
+    @property
+    def capture_preview(self):
+        return self.adb_ok and self._capture_preview_component is not None
+
+    async def refresh_capture_preview(self, *, force=False):
+        """Resolve the launcher's bridge-backed viewer over the existing connection; no window opens."""
+        async with self._capture_preview_lock:
+            if not self.adb_ok:
+                self._capture_preview_component = None
+                self._capture_preview_checked = None
+                return False
+            checked = self._capture_preview_checked
+            if not force and checked is not None and time.monotonic() - checked < 60:
+                return self.capture_preview
+            self._capture_preview_component = None
+            # The on-TV app's viewer uses its own host, not this bridge's image store.
+            component = f"{HOME_PKG}/.CaptureActivity"
+            try:
+                out = await self.adb("shell", "pm", "resolve-activity", "--brief", "-n", component, timeout=5)
+            except Exception:
+                out = ""
+            resolved = {line.strip() for line in (out or "").splitlines()}
+            if component in resolved or f"{HOME_PKG}/{HOME_PKG}.CaptureActivity" in resolved:
+                self._capture_preview_component = component
+            self._capture_preview_checked = time.monotonic()
+            return self.capture_preview
+
+    async def open_capture_preview(self, capture_id):
+        """Open an existing snapshot, never capture again or fall back to the TV's home."""
+        if not isinstance(capture_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{20,80}", capture_id):
+            raise UnsafeInput("invalid screenshot id", key="err_capture_missing")
+        if not self.adb_ok:
+            raise TVUnavailable("The screenshot connection is not ready.", key="err_adb_not_on")
+        if not await self.refresh_capture_preview(force=True):
+            raise TVUnavailable("No compatible screenshot viewer is installed on the TV.",
+                                key="err_capture_preview_unavailable")
+        component = self._capture_preview_component
+        try:
+            out = await self.adb("shell", "am", "start", "-n", component, "--es", "capture_id", capture_id,
+                                 timeout=10) or ""
+        except Exception:
+            out = ""
+        if "Starting: Intent" not in out or _START_FAILED.search(out):
+            self._capture_preview_component = None
+            raise TVUnavailable("The TV could not open preview. The screenshot is still available.",
+                                key="err_capture_preview_failed")
 
     async def installed_packages(self):
         if not await self.adb_ready():

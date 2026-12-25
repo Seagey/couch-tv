@@ -469,6 +469,7 @@
   var MSG_MS = 0;       // #290: home.message_ms (0 = keep built-in note/toast durations)
 
   var ICONS = {
+    capture: '<svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><rect x="7" y="7" width="10" height="10" rx="2"/><circle cx="12" cy="12" r="2"/></svg>',
     livetv: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="13" rx="2.5"/><path d="M9 2.5l3 2.5 3-2.5M8 21.5h8"/><circle cx="12" cy="11.5" r="2.2"/></svg>',
     screen: '<svg viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></svg>',
     moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -5300,6 +5301,13 @@
   }
   function refreshQuick() {
     var jobs = [];
+    jobs.push(api("GET", "/api/captures").then(function (j) {
+      var available = !!(j.capabilities && j.capabilities.supported && (!TV || TV.openCapture));
+      if (available !== captureAvailable) { captureAvailable = available; renderGrid(); reportApps(); }
+    }, function (e) {
+      if (captureAvailable) { captureAvailable = false; renderGrid(); }
+      if (e.reply && e.reply.error_key && e.reply.error_key !== "err_not_found") note(tBridge(e.key, e.vars, e.message));
+    }));
     if (QUICK.indexOf("sleep") >= 0) {
       jobs.push(api("GET", "/api/sleep").then(function (j) { sleepEnds = j.ends ? Date.parse(j.ends) : null; }, function () {}));
     }
@@ -6033,7 +6041,7 @@
 
   // ---------------- apps ----------------
   function tucked(a) {
-    return TUCKED.indexOf(a.package) >= 0 || TUCKED_NAMES.test(a.appName || a.name || "");   // by the app's own name, not one you gave it
+    return a.kind === "capture" || TUCKED.indexOf(a.package) >= 0 || TUCKED_NAMES.test(a.appName || a.name || "");   // by the app's own name, not one you gave it
   }
   // Your own name and icon for an app tile (#320), from the hold-OK menu: Home settings keeps them by package,
   // ST.app_tiles = { "<package>": { name: "PS5", icon: "ps5" } }, so the bridge and the phone keep them with the
@@ -6072,11 +6080,23 @@
   function tileFace(it) { return '<div class="face tool input-ic ic-' + esc(it.tileIcon) + '">' + ICONS[it.tileIcon] + "</div>"; }
   function isNew(pkg) { return newApps.indexOf(pkg) >= 0; }
   // The TV's apps less the ones hidden in Home settings (they come back from the Apps list there).
-  function shownApps() { return data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) < 0; }); }
+  function shownApps() {
+    var apps = data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) < 0; });
+    if (captureAvailable) apps.push(captureItem());
+    return apps;
+  }
   // The gear tile: always there, whatever the TV calls its own settings app. OK opens a small menu,
   // Home settings (this page's own) or TV settings (Android's).
   function gearItem() { return { kind: "gear", name: t("settings"), package: SETTINGS_PKG }; }
   function moreItem() { return { kind: "more", name: t("more_apps") }; }
+  var captureAvailable = false;
+  function captureItem() { return { kind: "capture", name: t("capture_name"), package: "capture:screenshot" }; }
+  function openCapture() {
+    if (TV && TV.openCapture) {
+      try { TV.openCapture(); return; } catch (e) { note(e.message || t("capture_failed")); return; }
+    }
+    location.assign(API + "/capture" + (TV_ID ? "?tv=" + encodeURIComponent(TV_ID) : ""));
+  }
   // Smart home (optional, smarthome.js): its tile sits just before the gear tile, only when
   // config.json has a home_assistant section with rooms or scenes. Otherwise nothing changes.
   function smartOn() { return !!(window.smartHome && window.smartHome.available()); }
@@ -6154,6 +6174,14 @@
     var apps = shownApps().filter(function (a) { return a.package !== SETTINGS_PKG; });
     var list = apps.filter(function (a) { return !tucked(a); });
     var extra = apps.filter(tucked);
+    var capture = extra.filter(function (a) { return a.kind === "capture"; })[0];
+    if (capture && data.order && data.order.saved) {
+      var pinned = data.order.packages.slice(0, data.order.line).indexOf(capture.package);
+      if (pinned >= 0) {
+        extra = extra.filter(function (a) { return a !== capture; });
+        list.splice(Math.min(pinned, list.length), 0, capture);
+      }
+    }
     var inputs = resolveInputs();
     list = list.concat(inputs);
     var inTile = inputsTileItem();
@@ -6618,7 +6646,7 @@
   // "mac": drawn here, not from icon-sets.js: Settings as a Mac style gear on silver and More apps as a Launchpad style
   // grid on graphite (both original drawings in that style); Inputs and Screens keep the standard glyphs.
   var ICON_SETS = ["builtin", "line", "solid", "duotone", "tile", "glass", "playful", "mac"], ICON_SET = "builtin";
-  var SET_CONCEPT = { gear: "settings", more: "apps", input: "input", screen: "tv" };
+  var SET_CONCEPT = { gear: "settings", more: "apps", input: "input", screen: "tv", capture: "screenshot" };
   var MAC_TILE = {
     gear: '<svg class="gmac" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gmA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#76767e"/><stop offset="1" stop-color="#2b2b30"/></linearGradient><linearGradient id="gmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4e4e9"/><stop offset="1" stop-color="#8e8e96"/></linearGradient><linearGradient id="gmS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d5d65"/><stop offset="1" stop-color="#34343a"/></linearGradient></defs><path d="M90.50 50.00 L93.98 51.38 L93.83 53.83 L90.22 54.80 L89.88 57.03 L93.07 59.00 L92.50 61.39 L88.77 61.71 L88.06 63.85 L90.85 66.34 L89.88 68.60 L86.15 68.26 L85.07 70.25 L87.40 73.19 L86.04 75.24 L82.43 74.26 L81.02 76.03 L82.80 79.33 L81.11 81.11 L77.72 79.52 L76.03 81.02 L77.21 84.58 L75.24 86.04 L72.18 83.89 L70.25 85.07 L70.79 88.78 L68.60 89.88 L65.95 87.22 L63.85 88.06 L63.74 91.80 L61.39 92.50 L59.25 89.43 L57.03 89.88 L56.28 93.55 L53.83 93.83 L52.26 90.44 L50.00 90.50 L48.62 93.98 L46.17 93.83 L45.20 90.22 L42.97 89.88 L41.00 93.07 L38.61 92.50 L38.29 88.77 L36.15 88.06 L33.66 90.85 L31.40 89.88 L31.74 86.15 L29.75 85.07 L26.81 87.40 L24.76 86.04 L25.74 82.43 L23.97 81.02 L20.67 82.80 L18.89 81.11 L20.48 77.72 L18.98 76.03 L15.42 77.21 L13.96 75.24 L16.11 72.18 L14.93 70.25 L11.22 70.79 L10.12 68.60 L12.78 65.95 L11.94 63.85 L8.20 63.74 L7.50 61.39 L10.57 59.25 L10.12 57.03 L6.45 56.28 L6.17 53.83 L9.56 52.26 L9.50 50.00 L6.02 48.62 L6.17 46.17 L9.78 45.20 L10.12 42.97 L6.93 41.00 L7.50 38.61 L11.23 38.29 L11.94 36.15 L9.15 33.66 L10.12 31.40 L13.85 31.74 L14.93 29.75 L12.60 26.81 L13.96 24.76 L17.57 25.74 L18.98 23.97 L17.20 20.67 L18.89 18.89 L22.28 20.48 L23.97 18.98 L22.79 15.42 L24.76 13.96 L27.82 16.11 L29.75 14.93 L29.21 11.22 L31.40 10.12 L34.05 12.78 L36.15 11.94 L36.26 8.20 L38.61 7.50 L40.75 10.57 L42.97 10.12 L43.72 6.45 L46.17 6.17 L47.74 9.56 L50.00 9.50 L51.38 6.02 L53.83 6.17 L54.80 9.78 L57.03 10.12 L59.00 6.93 L61.39 7.50 L61.71 11.23 L63.85 11.94 L66.34 9.15 L68.60 10.12 L68.26 13.85 L70.25 14.93 L73.19 12.60 L75.24 13.96 L74.26 17.57 L76.03 18.98 L79.33 17.20 L81.11 18.89 L79.52 22.28 L81.02 23.97 L84.58 22.79 L86.04 24.76 L83.89 27.82 L85.07 29.75 L88.78 29.21 L89.88 31.40 L87.22 34.05 L88.06 36.15 L91.80 36.26 L92.50 38.61 L89.43 40.75 L89.88 42.97 L93.55 43.72 L93.83 46.17 L90.44 47.74Z" fill="url(#gmA)" stroke="none"/><circle cx="50" cy="50" r="35" fill="url(#gmB)" stroke="none"/><circle cx="50" cy="50" r="27.5" fill="#3a3a40" stroke="none"/><circle cx="50" cy="50" r="25.5" fill="url(#gmB)" stroke="none"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(0 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(60 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(120 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(180 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(240 50 50)" fill="url(#gmS)"/><rect x="48.2" y="24" width="3.6" height="26" rx="1.8" transform="rotate(300 50 50)" fill="url(#gmS)"/><circle cx="50" cy="50" r="7.5" fill="url(#gmA)" stroke="none"/><circle cx="50" cy="50" r="3" fill="#cfcfd5" stroke="none"/></svg>',
     more: '<svg class="gmac" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mm0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#e5484d"/></linearGradient><linearGradient id="mm1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb056"/><stop offset="1" stop-color="#f28a1f"/></linearGradient><linearGradient id="mm2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd95a"/><stop offset="1" stop-color="#f2c01f"/></linearGradient><linearGradient id="mm3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc8c"/><stop offset="1" stop-color="#30b45a"/></linearGradient><linearGradient id="mm4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd4d8"/><stop offset="1" stop-color="#1fa9b8"/></linearGradient><linearGradient id="mm5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#2477f0"/></linearGradient><linearGradient id="mm6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f8cff"/><stop offset="1" stop-color="#5b55e6"/></linearGradient><linearGradient id="mm7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c58bff"/><stop offset="1" stop-color="#9a4fe8"/></linearGradient><linearGradient id="mm8" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8cc6"/><stop offset="1" stop-color="#e8559e"/></linearGradient></defs><rect x="10.0" y="10.0" width="22" height="22" rx="6" fill="url(#mm0)" stroke="none"/><rect x="39.0" y="10.0" width="22" height="22" rx="6" fill="url(#mm1)" stroke="none"/><rect x="68.0" y="10.0" width="22" height="22" rx="6" fill="url(#mm2)" stroke="none"/><rect x="10.0" y="39.0" width="22" height="22" rx="6" fill="url(#mm3)" stroke="none"/><rect x="39.0" y="39.0" width="22" height="22" rx="6" fill="url(#mm4)" stroke="none"/><rect x="68.0" y="39.0" width="22" height="22" rx="6" fill="url(#mm5)" stroke="none"/><rect x="10.0" y="68.0" width="22" height="22" rx="6" fill="url(#mm6)" stroke="none"/><rect x="39.0" y="68.0" width="22" height="22" rx="6" fill="url(#mm7)" stroke="none"/><rect x="68.0" y="68.0" width="22" height="22" rx="6" fill="url(#mm8)" stroke="none"/></svg>'
@@ -6634,6 +6662,7 @@
   function dockHTML(it) {
     var face;
     if (it.kind === "screen") face = toolFace("screen");
+    else if (it.kind === "capture") face = toolFace("capture");
     else if (it.kind === "input") face = inputFace(it);
     else if (it.kind === "inputs") face = toolFace("input");
     else if (it.kind === "more") face = toolFace("more");
@@ -6689,6 +6718,7 @@
     if (NIGHT) return dockHTML(it);
     var face;
     if (it.kind === "screen") face = toolFace("screen");
+    else if (it.kind === "capture") face = toolFace("capture");
     else if (it.kind === "input") face = inputFace(it);
     else if (it.kind === "inputs") face = toolFace("input");
     else if (it.kind === "more") face = toolFace("more");
@@ -7557,7 +7587,7 @@
     }
     if (zone === "shelf") return openShelfMenu();
     if (zone === "np") { jumpIntoMusicApp(); return true; }
-    if (zone === "grid" && NIGHT) return holdApp();
+    if (zone === "grid" && (NIGHT || (expanded && gridItems[g] && gridItems[g].kind === "capture"))) return holdApp();
     return false;
   }
 
@@ -7627,6 +7657,7 @@
     // Back from More apps lands on the More apps tile it was opened from, with the focus showing
     if (a.kind === "more") { dockBack = gridKey(a); expanded = true; renderGrid(); paintFocus(); return; }
     if (a.kind === "gear") { openGear(); return; }
+    if (a.kind === "capture") { openCapture(); return; }
     if (a.kind === "inputs") { openInputs(); return; }
     if (a.kind === "smart") { openSmart(); return; }
     if (a.kind === "devmode") { openDevMode(); return; }
@@ -9576,7 +9607,7 @@
     var hidden = data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) >= 0; });
     if (!arr.items.length && !hidden.length) return [info("apps-none", t("apps_none"))];
     var row = function (it, where) {
-      return { kind: "item", key: "app:" + it.package, label: it.name, value: t(where), icon: it.package, glyph: it.tileIcon,
+      return { kind: "item", key: "app:" + it.package, label: it.name, value: t(where), icon: it.package, glyph: it.kind === "capture" ? "capture" : it.tileIcon,
         act: function () { cycleApp(it.package); },
         move: where === "app_hidden" ? null : function (d) { moveAppRow(it.package, d); } };
     };

@@ -18,6 +18,7 @@ changes, the change is written here first, with a dated note at the bottom.
 - DNS rebinding: a request whose `Host` is a name the bridge does not know gets `403`. Any IP address, any `.local` name, `localhost`, `bridge.host` and `bridge.fallback_hosts` are known; a request with no `Host` header (a script) passes.
 - CORS is restricted to the bridge's own origin, local dev origins (5173), and the TV homes' origins (`null`, `file://`, `home.tvos.invalid`). A page served by the bridge under the address the request went to counts as the bridge's own origin. Requests from any other origin get `403` and never reach a handler.
 - **Why "null" in the origin list matters:** TV apps (Android WebView, webOS, Tizen) load from local files and send `Origin: null`. Browsers also send `Origin: null` for requests from sandboxed `<iframe>` elements. Because of this browser behavior, an origin allowlist alone cannot block a malicious web page from sending `Origin: null` requests. The pairing key (`pairing_key`) is what truly protects the bridge from malicious cross-origin requests.
+- Screenshot APIs (`/api/captures`, its image/finish routes, `/api/screenshot` and `/api/screen-small`) additionally reject `Origin: null` with `403` when no pairing key is configured, including preflight requests. Normal home-network origins and clients without an Origin header still work. With a configured key, existing owner authentication and image-scoped credentials still apply. This is not a password requirement for every device on the home network.
 - POST requests with a body must send `Content-Type: application/json` (otherwise rejected with `415`).
 - Use **relative URLs** (`/api/now`) in both front ends. Then they work from any device at home.
 - Static files are sent with `Cache-Control: no-cache`, so a rebuild shows on the next load. Pictures,
@@ -994,6 +995,43 @@ before the title is open on the other TV, this TV plays on.
 PNG of the TV screen. Needs ADB (`/api/health` `adb: true`), otherwise `503`.
 For Claude and debugging, not for the front ends.
 
+### Temporary screenshots (`/capture`, `/api/captures`)
+
+See [the screenshot guide](../docs/SCREENSHOTS.md). The phone/computer/TV preview page is `/capture`;
+loading it does not take a screenshot. Owner calls use the usual authentication and TV selection.
+
+- `GET /api/captures`: `capabilities`, the pending `capture` metadata or `null`, `armed` or `null`,
+  and nullable `last_error` / `last_error_key` fields.
+- `POST /api/captures`: `{"action":"capture"}`, `{"action":"arm","countdown":0}` (or `10`), or
+  `{"action":"cancel"}`. Confirmed replacement supplies `replace` with the current capture ID.
+  `preview_on_tv` is false for ordinary agent/phone requests.
+- `GET /api/captures/<id>`: immutable capture metadata.
+- `GET /api/captures/<id>/image`: the captured PNG, not a new screenshot.
+- `POST /api/captures/<id>/finish` with `{}`: delete exactly that image and revoke its links.
+
+ID-specific calls also accept `Authorization: Capture <image-only capability>` from the QR page.
+That capability cannot capture, list other images, or control the TV. It stays out of query strings
+and is never a TV pairing key. A bad supplied capability is refused even on a bridge without a password.
+
+One pending image per TV, RAM only, expires after 15 minutes without extending on reads. Metadata times
+are epoch milliseconds. Unconfirmed replacement or a busy capture is `409`, an unavailable connection
+is `503`, missing/expired/deleted images are `404`, and invalid authorization is `401`. A failed replacement
+keeps the previous image. Share/download does not delete: explicit Finish does. Google Play restrictions
+apply to all capture routes.
+
+A failed background countdown does not block status: `GET /api/captures` still returns `200` with
+`ok: true`, current capabilities, and any retained image. `last_error` is a display-safe message and
+`last_error_key` is its translation key; both are `null` when no background failure is recorded.
+Starting a capture, arming again, or canceling clears the recorded error, and successful collection
+POST responses include the same status fields. A failed countdown replacement preserves the previous
+image, image-only link, and original expiry. Immediate capture/arm errors and other invalid requests
+still return their normal typed, non-2xx errors.
+
+Each arm has a fresh `armed.id`. Armed-only controller requests pass it as `arm_id` with the capture
+action. The host checks and consumes it atomically; cancellation, expiry, consumption or re-arming
+makes an old ID fail with `409` without taking a picture. Manual capture and explicitly enabled
+global shortcuts do not require an arm ID.
+
 ## Agentic ask endpoints (`agentic.py`)
 What Claude uses to do whole jobs from one ask. All take the usual `?tv=`. Front ends can call
 them too, but none of them are needed by the phone remote or the TV home.
@@ -1138,4 +1176,5 @@ URLs. Credit "Data from JustWatch" somewhere quiet (their terms).
   `tvs[].picture_modes`, `ask` and `phone_remote`. Picture modes are any two names
   (`picture.modes`), and `GET /api/picture` lists them. App order documented; `dock_max` follows
   `home.dock_size`. `/api/ask` answers `409` when `ask.enabled` is `false`.
+- 2026-12-22: In no-pairing-key mode, screenshot APIs reject `Origin: null` before capture, retrieval, deletion or preflight handling. Other API origins and configured-key/scoped-link authentication retain their existing behavior.
 - Public export. The dated history of the private build is not included.

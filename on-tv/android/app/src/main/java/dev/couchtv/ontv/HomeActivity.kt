@@ -344,6 +344,7 @@ class HomeActivity : Activity() {
     // ---------------------------------------------------------------- what the page can ask for (window.TVOS)
 
     inner class Native {
+        @JavascriptInterface fun openCapture(): Boolean = CaptureActivity.open(this@HomeActivity)
         @JavascriptInterface fun apps(): String {
             val out = JSONArray()
             for (ri in tvApps()) {
