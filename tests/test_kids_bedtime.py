@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bridge"))
 import config  # noqa: E402
@@ -207,6 +208,28 @@ console.log(JSON.stringify(out));
         self.assertEqual(out["allowedApiCalls"], 1)
         self.assertFalse(out["afterWakeBanner"])
         self.assertFalse(out["afterWakeBlocked"])
+
+    def test_kids_list_includes_bedtime_fields(self):
+        import asyncio
+        import server
+        kids.set_bedtime("ruby", {
+            "enabled": True,
+            "time": "20:00",
+            "wake_time": "07:00",
+            "wind_down_minutes": 10,
+            "blocked_apps": ["com.google.android.youtube.tv"],
+        })
+        with patch.object(config, "PEOPLE", [{"id": "ruby", "name": "Ruby"}]), \
+             patch.object(server, "settle_builds", AsyncMock()), \
+             patch.object(server.finder, "find", AsyncMock(return_value=(None, []))), \
+             patch.object(server, "tv_build", side_effect=lambda p: p):
+            listed = asyncio.run(server.kids_list())
+        ruby = next(k for k in listed if k["id"] == "ruby")
+        self.assertEqual(ruby["bedtime"]["time"], "20:00")
+        self.assertEqual(ruby["bedtime"]["wake_time"], "07:00")
+        self.assertEqual(ruby["bedtime"]["wind_down_minutes"], 10)
+        self.assertTrue(ruby["bedtime"]["enabled"])
+        self.assertIn("state", ruby["bedtime_status"])
 
 
 if __name__ == "__main__":
