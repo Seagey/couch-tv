@@ -25,7 +25,7 @@ These are checked by tests on a computer. They have not been tried on the TCL ag
 ### Samsung
 
 - **On from the phone, tapped again, wakes again.** Tapping On a second time within 10 seconds of a TV that did not wake failed at once without trying. Now it sends the wake again.
-- **Power is never held.** A long press of power from the MCP tool could switch a Frame fully off. Now a held power is one press, which is Art Mode on a Frame, as [docs/SAMSUNG.md](docs/SAMSUNG.md) says.
+- **Power is never held.** A long press of power from the MCP tool could switch a Frame fully off. Now a held power is one press, which is Art Mode on a Frame, as [docs/SAMSUNG.md](https://github.com/Seagey/couch-tv/blob/main/docs/SAMSUNG.md) says.
 - **The installers check the tool every time.** The Apps2Samsung download is kept and checked against its SHA-256 fingerprint on every run, and the tool is unpacked again from it, so a tool changed on the computer later is never used.
 - **Windows PowerShell 5.1:** the TV search no longer stops the setup when the tool writes a warning.
 - `START HERE.txt` says that Apps2Samsung keeps your signing certificate on the computer, for the next update.

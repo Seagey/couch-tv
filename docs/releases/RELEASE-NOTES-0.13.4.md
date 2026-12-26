@@ -7,7 +7,7 @@ We put couch-tv on a real 2021 Samsung Frame the way a beginner would, and fixed
 - **Samsung:** download `couch-tv-samsung-setup.zip` below and run its installer again (step 4 in `START HERE.txt`). A Samsung app never updates itself. Your settings stay.
 - **Samsung with a computer at home (the bridge):** `git pull` and restart the bridge, for the Frame changes below.
 - **Option C (the on-TV app):** install the new `couch-tv-ontv.apk` (or `couch-tv-ontv-watch.apk`) over the old one.
-- **Apple TV:** build Couch TV again with Xcode ([docs/APPLE-TV.md](docs/APPLE-TV.md)).
+- **Apple TV:** build Couch TV again with Xcode ([docs/APPLE-TV.md](https://github.com/Seagey/couch-tv/blob/main/docs/APPLE-TV.md)).
 - **Every other TV:** Home settings, Updates, check now, or install the APKs below over the old ones. They are signed with the same key as every earlier release and keep your settings.
 
 ### Put couch-tv on a Samsung with no AI agent
@@ -35,7 +35,7 @@ These need the bridge (a computer at home that stays on).
 
 ### Apple TV
 
-- **Couch TV draws couch-tv Studio designs.** It builds with Xcode and was checked in the tvOS 27.2 Simulator on an Apple TV 4K. It has not run on a real Apple TV yet, so please tell us how it goes ([docs/APPLE-TV.md](docs/APPLE-TV.md#a-design-from-couch-tv-studio)).
+- **Couch TV draws couch-tv Studio designs.** It builds with Xcode and was checked in the tvOS 27.2 Simulator on an Apple TV 4K. It has not run on a real Apple TV yet, so please tell us how it goes ([docs/APPLE-TV.md](https://github.com/Seagey/couch-tv/blob/main/docs/APPLE-TV.md#a-design-from-couch-tv-studio)).
 - A widget the Apple TV does not know yet keeps its place as a plain card, and short cards (a smart home pill) fit their words to the box.
 - A video background shows its still picture.
 

@@ -126,7 +126,8 @@ class ReleaseScript(unittest.TestCase):
         for i, n in enumerate(FILES):
             (self.dist / n).write_bytes(n.encode() * (i + 1))
         (self.dist / "stray.apk").write_bytes(b"not a release file")   # never hashed, never published
-        (self.r / "RELEASE-NOTES-9.9.9.md").write_text("notes\n")
+        (self.r / "docs" / "releases").mkdir(parents=True)
+        (self.r / "docs" / "releases" / "RELEASE-NOTES-9.9.9.md").write_text("notes\n")
         self.prev = self.r / "old-ontv.apk"
         self.prev.write_bytes(b"old")
         b = self.r / "bin"
@@ -570,12 +571,12 @@ class ReleaseScript(unittest.TestCase):
     def test_publish_stops_on_a_badly_formed_version(self):
         self.built()
         for v in ("v0.13.9", "0.13.9-rc1", "0.13.9.1", "13", "0.13.x"):
-            (self.r / f"RELEASE-NOTES-{v}.md").write_text("notes\n")
+            (self.r / "docs" / "releases" / f"RELEASE-NOTES-{v}.md").write_text("notes\n")
             rc, out = self.publish(version=v)
             self.assertEqual(rc, 2, f"{v}: {out}")
         self.assertEqual(self.log(), [])
         for v in ("0.13", "0.13.9", "1.0.10"):
-            (self.r / f"RELEASE-NOTES-{v}.md").write_text("notes\n")
+            (self.r / "docs" / "releases" / f"RELEASE-NOTES-{v}.md").write_text("notes\n")
             self.assertEqual(self.publish(version=v)[0], 0, v)
 
     def test_publish_stops_when_the_tag_is_here(self):
@@ -655,7 +656,7 @@ class ReleaseScript(unittest.TestCase):
         # 0.13.10 was the last debug-key-only release: ONTV_SIGN=0 stops publish for 0.13.11 and later on couch-tv
         self.built()
         for v in ("0.13.11", "0.13.12", "0.14", "1.0.0"):
-            (self.r / f"RELEASE-NOTES-{v}.md").write_text("notes\n")
+            (self.r / "docs" / "releases" / f"RELEASE-NOTES-{v}.md").write_text("notes\n")
             rc, out = self.publish(version=v, ONTV_SIGN="0")
             self.assertEqual(rc, 2, f"{v}: {out}")
             self.assertIn("ONTV_SIGN=0 is refused", out)
@@ -665,7 +666,7 @@ class ReleaseScript(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         self.assertEqual(self.pushes(), [])
         # 0.13.10 itself, the rotated build (ONTV_SIGN unset or 1), and a fork's own release still go ahead
-        (self.r / "RELEASE-NOTES-0.13.10.md").write_text("notes\n")
+        (self.r / "docs" / "releases" / "RELEASE-NOTES-0.13.10.md").write_text("notes\n")
         self.assertEqual(self.publish(version="0.13.10", ONTV_SIGN="0")[0], 0)
         self.assertEqual(self.publish(version="0.13.11")[0], 0)
         self.assertEqual(self.publish(version="0.13.11", ONTV_SIGN="1")[0], 0)
