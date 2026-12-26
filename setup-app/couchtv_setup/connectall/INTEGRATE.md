@@ -33,7 +33,7 @@ Branch `connect-all-1203`, new files only. Nothing in server.py, web/app.js or w
 
 - Real: scanning (mDNS via Setup's own mdns.browse, AirTouch broadcast, Home Assistant name guess), merging, states, privacy filter, account items, Home Assistant sign in address (smarthome.ha_start), Hue pairing (smarthome.hue_pair).
 - Automatic with no step: Sonos, Chromecast, AirPlay are listed as connected (found, names reportable). `TODO_control_speakers_without_home_assistant` in connect.py is the named gap: nothing plays to them from Setup yet.
-- Matter: shows the pairing code step; `TODO_commission_matter_from_scan` is the gap (use smarthome.matter_add(code) once the code is typed).
+- Matter: shows the pairing code step; passing `code` to `connect(thing, code=...)` calls `smarthome.matter_add(code)` and returns `connected`.
 - Calendar events count (`calendar_events`) must be supplied by the account data; nothing here fetches it.
 
 ## 3 Dec change (Setup integration)

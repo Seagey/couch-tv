@@ -24,14 +24,7 @@ def TODO_control_speakers_without_home_assistant(thing):
     return {"done": False, "todo": "speaker control"}
 
 
-def TODO_commission_matter_from_scan(thing, code):
-    """TODO: smarthome.matter_add(code) already commissions through Home Assistant once a pairing code
-    is typed. Starting that from a scan result (picking the waiting device without the code typed
-    first) needs the integrator to pass the code in. Not wired here."""
-    return {"done": False, "todo": "matter from scan"}
-
-
-def connect(thing, port=None, finish=False, smarthome=None, token=None, report=None):
+def connect(thing, port=None, finish=False, smarthome=None, token=None, report=None, code=None):
     kind = (thing or {}).get("kind")
     if smarthome is None:
         from .. import smarthome as smarthome
@@ -55,6 +48,9 @@ def connect(thing, port=None, finish=False, smarthome=None, token=None, report=N
         TODO_control_speakers_without_home_assistant(thing)
         return _result(kind, "found", ["Found on your Wi-Fi", "Plays through Home Assistant"])
     if kind == "matter":
+        if code is not None and str(code).strip():
+            smarthome.matter_add(str(code).strip())
+            return _result(kind, "connected", ["Found on your Wi-Fi", "Matter device paired"])
         return _result(kind, "needs_step" if thing.get("step") else "connected",
                        ["Found on your Wi-Fi"], thing.get("step"))
     if kind == "airtouch":
