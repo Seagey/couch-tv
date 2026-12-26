@@ -140,13 +140,6 @@ python3 -m venv .venv && .venv/bin/pip install -r bridge/requirements.txt
 
 It knocks on the ports each kind of TV answers on, so it can tell a Samsung from a Google TV without touching anything. More, including the check by hand and `--adb`: [docs/PLATFORMS.md](docs/PLATFORMS.md#test-your-own-tv).
 
-## Home backgrounds
-
-Five scenes take turns every 20 seconds, each with a big glass clock that sits just behind the
-scenery: the peaks, the volcano and the misty hills overlap the digits, and on the lake the clock
-floats with its reflection under the water. Or pick the Classic look, your own photos, or
-[a scene you design yourself](docs/MAKE-A-SCENE.md).
-
 ## The easy way: Couch TV Setup
 
 A free app for Mac and Windows that puts couch-tv's home screen on a **Google TV, Android TV or
@@ -188,7 +181,12 @@ Made by people outside this repo, not checked by us after the version named:
   couch-tv's "lives on the TV" app on Fire TV sticks, with an optional switch off for Amazon's
   advert and tracking apps (we reviewed v0.1.2: [setup-app/REVIEW-killy10o10.md](setup-app/REVIEW-killy10o10.md)).
 
-## Setting it up with an AI agent
+## Home backgrounds
+
+Five scenes take turns every 20 seconds, each with a big glass clock that sits just behind the
+scenery: the peaks, the volcano and the misty hills overlap the digits, and on the lake the clock
+floats with its reflection under the water. Or pick the Classic look, your own photos, or
+[a scene you design yourself](docs/MAKE-A-SCENE.md).
 
 <p align="center">
   <img src="docs/screens/home-night.jpg" alt="Night" width="32%">
