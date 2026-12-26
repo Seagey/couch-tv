@@ -158,6 +158,20 @@ class Connect(unittest.TestCase):
         r = connectall.connect(thing, finish=True, smarthome=SM())
         self.assertEqual((r["status"], calls), ("connected", ["192.0.2.6"]))
 
+    def test_matter_needs_code_then_commissions(self):
+        calls = []
+
+        class SM:
+            def matter_add(self, code):
+                calls.append(code)
+
+        step = {"label": "Enter pairing code", "action": "matter_code"}
+        thing = {"kind": "matter", "state": "needs_step", "step": step}
+        r = connectall.connect(thing, smarthome=SM())
+        self.assertEqual((r["status"], r["person"], calls), ("needs_step", "Enter pairing code", []))
+        r = connectall.connect(thing, code="1234-567-8901", smarthome=SM())
+        self.assertEqual((r["status"], r["person"], calls), ("connected", None, ["1234-567-8901"]))
+
     def test_speakers_are_found_never_connected(self):
         for k in ("sonos", "chromecast", "airplay"):
             r = connectall.connect({"kind": k, "state": "ready", "devices": []}, smarthome=object())
