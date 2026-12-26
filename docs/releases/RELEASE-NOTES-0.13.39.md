@@ -7,7 +7,7 @@
 - **Cameras:** a Cameras row on the smart home screen, with stills, and OK for the whole screen.
 
 ### Your TV
-- **Sony Bravia, held volume:** with the Home button watch on, holding volume moved it only one step. Now holding works in every app. See [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), "Holding volume moves it only one step".
+- **Sony Bravia, held volume:** with the Home button watch on, holding volume moved it only one step. Now holding works in every app. See [TROUBLESHOOTING.md](https://github.com/Seagey/couch-tv/blob/main/docs/TROUBLESHOOTING.md), "Holding volume moves it only one step".
 - **Black screen after a long standby:** the home and the on-TV app redraw when the TV wakes from a deep standby, so a Shield or other box no longer stays black or green until Back is pressed ([#442](https://github.com/Seagey/couch-tv/issues/442)).
 - **Less memory:** the home lets go of its picture cache when Android asks for memory back ([#306](https://github.com/Seagey/couch-tv/issues/306)).
 - **Fire TV:** quick Home presses no longer leave you on Amazon's home ([#264](https://github.com/Seagey/couch-tv/issues/264)), the HDMI input switch goes to the input app only ([#265](https://github.com/Seagey/couch-tv/issues/265)), Keep watching can add the picks apps post as notifications ([#122](https://github.com/Seagey/couch-tv/issues/122), [#183](https://github.com/Seagey/couch-tv/issues/183)), and Fire OS updates can be paused on request (`PAUSE_UPDATES=1`, undo turns them back on).

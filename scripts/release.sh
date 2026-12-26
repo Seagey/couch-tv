@@ -209,7 +209,7 @@ sums_sha() { shasum -a 256 "$DIST/SHA256SUMS.txt" | awk '{print $1}'; }
 do_publish() {
   [ -n "$VERSION" ] || { echo "publish needs --version, for example --version 0.13.9"; exit 2; }
   local tag="v$VERSION"
-  local notes="$ROOT/RELEASE-NOTES-$VERSION.md"
+  local notes="$ROOT/docs/releases/RELEASE-NOTES-$VERSION.md"
   [ -f "$notes" ] || { echo "$notes is missing"; exit 1; }
   # 4d, M1, M3: every check first, while nothing has left this computer
   [ -z "$(git -C "$ROOT" status --short)" ] || { echo "uncommitted or untracked files: stop"; exit 1; }

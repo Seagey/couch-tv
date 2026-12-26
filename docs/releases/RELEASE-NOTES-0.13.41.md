@@ -11,7 +11,7 @@ These faults were found while looking into a Shield that stays black after a lon
 ### Home key
 
 - The Home button watch also catches the Home key on Skyworth TVs. Thanks paulsandkuijl.
-- Samsung: `home_button` brings Couch TV back after Home. It is off unless you switch it on ([how](docs/SAMSUNG.md)). Thanks MaheshGit31.
+- Samsung: `home_button` brings Couch TV back after Home. It is off unless you switch it on ([how](https://github.com/Seagey/couch-tv/blob/main/docs/SAMSUNG.md)). Thanks MaheshGit31.
 
 ### Bridge
 
