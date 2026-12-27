@@ -3552,7 +3552,7 @@
   var localShuffle = "off", localRepeat = "off";
   var musicSleepEnd = 0, musicSleepMin = 0, musicSleepTimer = null, musicFadeTimer = null;
   var audioOutput = { type: "speaker", name: "" }, audioOutAt = 0;
-  var npTintCache = {};
+  var npTintCache = {};   // the last cover only: its key is the whole picture, about 80 KB a song
   var LOCAL_SPOTIFY = false, SPOTIFY_TV = "com.spotify.tv.android";
   function musicAccess() { try { return !!(TV && TV.musicAccess && TV.musicAccess()); } catch (e) { return false; } }
 
@@ -3581,7 +3581,7 @@
         }
         var res = bestScore > 0.15 ? [bestR, bestG, bestB]
           : (cnt > 0 ? [Math.round(sumR / cnt), Math.round(sumG / cnt), Math.round(sumB / cnt)] : null);
-        npTintCache[dataUrl] = res;
+        npTintCache = {}; npTintCache[dataUrl] = res;
         cb(res);
       } catch (e) { cb(null); }
     };
@@ -3775,7 +3775,7 @@
       var hue = Math.abs(h) % 360;
       var c1 = "hsl(" + hue + ", 75%, 45%)";
       var c2 = "hsl(" + ((hue + 45) % 360) + ", 65%, 25%)";
-      paletteCache[key] = [c1, c2];
+      paletteCache = {}; paletteCache[key] = [c1, c2];   // the last cover only, as npTintCache
       cb([c1, c2]);
     }
     if (!url) { fallback(); return; }
@@ -3807,7 +3807,7 @@
         var avgB = count ? Math.round(bSum / count) : 80;
         var col1 = "rgb(" + bestR + ", " + bestG + ", " + bestB + ")";
         var col2 = "rgb(" + avgR + ", " + avgG + ", " + avgB + ")";
-        paletteCache[key] = [col1, col2];
+        paletteCache = {}; paletteCache[key] = [col1, col2];
         cb([col1, col2]);
       } catch (e) {
         fallback();
@@ -3992,6 +3992,7 @@
     }
   }
 
+  var npDrawn = "", npDrawnCover = "", npDrawnTimer = null;   // the card as last drawn, without the time played
   var npFitKey = "";
   function npFit(k) { if (LOOP && k !== npFitKey) { npFitKey = k; fitDate(); } }
 
@@ -4271,10 +4272,26 @@
       '</div>'
     ) : '';
 
-    el.innerHTML = '<div class="np-main-row">' + art + '<div class="np-t">' + appHtml +
-      titleContent + "<small>" + esc(music.artist || music.album || "") + "</small>" +
-      progHtml + "</div>" +
-      '<div class="np-ctl">' + primaryHtml + "</div></div>" + extraHtml;
+    var draw = function (pic, prog) {
+      return '<div class="np-main-row">' + pic + '<div class="np-t">' + appHtml +
+        titleContent + "<small>" + esc(music.artist || music.album || "") + "</small>" +
+        prog + "</div>" +
+        '<div class="np-ctl">' + primaryHtml + "</div></div>" + extraHtml;
+    };
+    // Most presses and reports change nothing in the card but the time played: then it stays, and only its bar is
+    // written. With the remote on the bar, or a cover that did not load, it is drawn again as ever. The cover is
+    // compared on its own: about 80 KB of text, not copied once more for every song.
+    var same = zone === "np" && npSub === "bar" ? "" : draw("", hasDuration ? music.duration : "");
+    clearTimeout(npDrawnTimer);
+    if (same && same === npDrawn && cover === npDrawnCover && el.firstChild && !el.querySelector(".gone")) {
+      updateNpProgress();
+      startProgressTimer();
+      // the dock or the card's width may still have changed: measured once the picture is out, not before it
+      npDrawnTimer = setTimeout(function () { updateTitleMarquee(); npLiftFit(); }, 100);
+      return;
+    }
+    npDrawn = same; npDrawnCover = cover;
+    el.innerHTML = draw(art, progHtml);
 
     updateTitleMarquee();
     startProgressTimer();
@@ -7026,7 +7043,6 @@
     if (zone === "pmenu") { renderPop(); $("people").classList.add("focus"); return; }
     if (zone === "np") {
       if (!npReach()) { zone = shelfReach() ? "shelf" : "grid"; paintFocus(); return; }
-      renderNp();
       hero(null);
       $("place").style.visibility = "";
       showPhoto();

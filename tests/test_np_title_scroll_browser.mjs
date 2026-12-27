@@ -57,7 +57,11 @@ try {
       window.musicNow = s; window.tv.spotifyUpdate(s);
       return { drawn: track() !== old, was, now: x() };
     }, s);
+    // only the time played is new: the card is not drawn again. A next song in the line under it: it is.
     let m = await redraw({ ...song(LONG), position: 3600 });
+    ok(!m.drawn, mode + ": the card stays when only the time moved");
+    ok(m.was < -20 && Math.abs(m.now - m.was) < 4, mode + ": and its title goes on (" + m.was.toFixed(1) + " to " + m.now.toFixed(1) + ")");
+    m = await redraw({ ...song(LONG), position: 3600, up_next_title: "Another song" });
     ok(m.drawn, mode + ": the card was drawn again");
     ok(m.was < -20, mode + ": the title was on its way (" + m.was.toFixed(1) + ")");
     ok(Math.abs(m.now - m.was) < 4, mode + ": the title stays where it was (" + m.was.toFixed(1) + " to " + m.now.toFixed(1) + ")");
