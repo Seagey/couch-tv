@@ -3650,7 +3650,7 @@
       if (TV && TV.spotifyOpenApp && TV.spotifyOpenApp()) return;
     } catch (e) {}
     var pkg = (music.app && (music.app.package || music.app.id)) || SPOTIFY_TV;
-    if (pkg) launch(pkg);
+    if (pkg && !(TV && tvLaunch(pkg))) api("POST", "/api/launch", { app: pkg }).catch(function (e) { note(tBridge(e.key, e.vars, e.message)); });
   }
   var FOOTBALL_LEAGUES = [
     { id: "47", name: "Premier League" }, { id: "55", name: "Serie A" },

@@ -113,7 +113,7 @@ try {
   await page.close();
 
   // 5. tv.spotifyUpdate moves the card at once; a cover given only as a link is never asked for
-  page = await open("", { perm: true }, { spotify: { enabled: true } });
+  page = await open("", { perm: true }, { spotify: { enabled: true, wide_card: true } });
   await page.waitForTimeout(400);
   ok((await page.evaluate(() => typeof window.tv.spotifyUpdate)) === "function", "tv.spotifyUpdate is defined");
   await page.evaluate(() => window.tv.spotifyUpdate({ available: true, title: "Pushed song", artist: "Pushed artist", state: "playing",
@@ -154,6 +154,22 @@ try {
   await page.waitForTimeout(150);
   np = await page.evaluate(() => (document.getElementById("np") || {}).textContent || "");
   ok(!/Ignored song/.test(np), "with Spotify off, a push changes nothing");
+  await page.close();
+
+  // 7. holding OK on the card opens the player's app, also when the app cannot open it from its notification
+  page = await open("&theme=night&people=0&offline=1", { perm: true }, { spotify: { enabled: true, wide_card: true } });
+  await page.evaluate(() => {
+    window.TVOS.spotifyOpenApp = () => false;
+    window.TVOS.launch = (pkg) => { window.opened = pkg; return true; };
+    window.spotifyNow = { available: true, title: "Some song", artist: "X", state: "playing", package: "com.example.player" };
+    window.tv.spotifyUpdate(window.spotifyNow);
+  });
+  await page.waitForSelector("#np.on"); await page.waitForTimeout(300);
+  for (let i = 0; i < 4 && !(await page.$("#np .focus, #np.focus")); i++) { await page.keyboard.press("ArrowUp"); await page.waitForTimeout(150); }
+  await page.keyboard.down("Enter"); await page.waitForTimeout(1200); await page.keyboard.up("Enter"); await page.waitForTimeout(200);
+  const opened = await page.evaluate(() => window.opened);
+  ok(opened === "com.example.player", "holding OK on the card opens the player's app (" + opened + ")");
+  ok(page.errors.length === 0, "holding OK on the card: no page errors (" + page.errors.join(" | ") + ")");
   await page.close();
 } finally {
   await browser.close();
