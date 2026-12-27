@@ -312,6 +312,16 @@ TV_IP=<your tv address> APK=couch-tv-home.apk sh tv-home/tools/apply.sh
 TV_IP=<your tv address> APK=couch-tv-home.apk BRIDGE_URL=http://my-computer.local:5400 sh tv-home/tools/apply.sh
 ```
 
+On Windows (PowerShell):
+
+```powershell
+$env:TV_IP = "<your tv address>"; $env:APK = "couch-tv-home.apk"; .\tv-home\tools\apply.ps1
+# Option B: add $env:BRIDGE_URL = "http://my-computer.local:5400"
+```
+
+If Windows says running scripts is disabled, run `Set-ExecutionPolicy -Scope Process Bypass` in the
+same window first. It lasts until you close that window.
+
 This installs the app and makes it the TV's home. The TV's own home screen (Google TV's or a
 maker's own) and the setup app stay installed and switched on, so the TV always has them when it starts: a small
 Home button watch puts couch-tv on top whenever the TV opens its own home, which may flash up for a
@@ -428,8 +438,9 @@ The full guide, with the TV-remote-only way and what to do if something is stuck
    `TV_IP=<your tv address> DEV_OFF=1 sh tv-home/tools/remove-all.sh`. If the computer cannot reach
    the TV it says so, changes nothing and prints the TV-remote steps.
 
-Only the home screen, keeping the app (10 seconds): `TV_IP=<your tv address> sh tv-home/tools/undo.sh`.
-It switches back on what `apply.sh` switched off (and the Google TV home and setup app, in case an
+Only the home screen, keeping the app (10 seconds): `TV_IP=<your tv address> sh tv-home/tools/undo.sh`
+(Windows PowerShell: `$env:TV_IP = "<your tv address>"; .\tv-home\tools\undo.ps1`).
+It switches back on what `apply.sh` / `apply.ps1` switched off (and the Google TV home and setup app, in case an
 older couch-tv switched them off), and makes the home the TV had before the home again. To remove the app as well, after that:
 `TV_IP=<your tv address> .venv/bin/python tv-home/tools/tvadb.py shell "pm uninstall app.couchtv.launcher"`.
 
