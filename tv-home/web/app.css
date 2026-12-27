@@ -1410,7 +1410,7 @@ html.lighter .np-title-spacer {
 .np-ctl { display: flex; flex: none; gap: 0.375rem; align-items: center; }
 .np-prog-wrap { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.375rem; width: 100%; }
 .np-bar { flex: 1; height: 0.25rem; border-radius: 0.125rem; background: rgba(255, 255, 255, 0.2); overflow: hidden; position: relative; }
-.np-fill { height: 100%; border-radius: 0.125rem; background: #fff; width: 0%; transition: width 250ms linear; }
+.np-fill { height: 100%; border-radius: 0.125rem; background: #fff; width: 0%; }
 .np-time { font-size: 0.8125rem; line-height: 1rem; color: rgba(255, 255, 255, 0.65); font-variant-numeric: tabular-nums; flex: none; }
 .nb { display: flex; align-items: center; justify-content: center; width: 2.875rem; height: 2.875rem; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, 0.1); transition: transform 220ms var(--ease), background 220ms var(--ease), color 220ms var(--ease); }
 .nb svg { width: 1.25rem; height: 1.25rem; fill: currentColor; stroke: none; }
@@ -1595,7 +1595,7 @@ html.gearing #football-scores, html.apping #football-scores, html.expanded #foot
   box-shadow: 0 0 0 0.125rem #fff;
   overflow: visible;
 }
-.np-prog-wrap.focus .np-fill { background: var(--np-glow, #fff); border-radius: 0.25rem; }
+.np-prog-wrap.focus .np-fill { background: var(--np-glow, #fff); border-radius: 0.25rem; transition: width 250ms linear; }
 .np-scrub-tip {
   display: none;
   position: absolute;
