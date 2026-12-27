@@ -1579,6 +1579,14 @@ html.gearing #football-scores, html.apping #football-scores, html.expanded #foot
 .np { flex-wrap: wrap; }
 .np-main-row { display: flex; align-items: center; gap: 1rem; width: 100%; min-width: 0; }
 .theme-night .np { width: 41rem; }
+/* spotify.card_width "slim": a little wider than a show card */
+.theme-night .np.np-slim { width: 35rem; }
+/* with the music pop-up the card can have one button: the whole card is the target, with a show card's ring */
+.theme-night .np.np-one { transition: transform 240ms var(--ease); }
+.theme-night .np.np-one.focus-card { transform: scale(1.05); box-shadow: 0 0 0 0.1875rem #fff, 0 1.25rem 2.5rem rgba(0, 0, 0, 0.45); }
+.glass.theme-night .np.np-one.focus-card { transform: scale(1.03) translateY(-0.25rem); box-shadow: inset 0 0 0 0.125rem rgba(255, 255, 255, 0.85), 0 1.5rem 3rem rgba(0, 0, 0, 0.42); }
+html.lighter.theme-night .np.np-one.focus-card { box-shadow: 0 0 0 0.1875rem #fff; }
+@media (prefers-reduced-motion: reduce) { .theme-night .np.np-one { transition: none; } .glass.theme-night .np.np-one.focus-card { transform: none; } }
 .np.adaptive-tint {
   background: linear-gradient(135deg, var(--np-tint, rgba(255, 255, 255, 0.12)), rgba(20, 18, 28, 0.62)) !important;
   box-shadow: 0 0.75rem 2.25rem rgba(0, 0, 0, 0.38), inset 0 0 0 0.0625rem var(--np-border, rgba(255, 255, 255, 0.2));

@@ -1,0 +1,112 @@
+/* The music pop-up (music-pop.js). Everything in it is measured in em, from one font size worked out while it is
+   hidden, so its size setting and "never taller than the screen" are one number. Only transform and opacity ever
+   move, and only the pop-up and the dim behind it are layers, and only while it is needed (.mp-warm, .mp-show). */
+/* (a pointer presses the dim, which is there only while the pop-up is: music-pop.js looks up what is under it. Switching
+   pointer-events on for the pop-up itself would restyle everything in it at the moment it opens) */
+.mp { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 18; pointer-events: none; color: #fff; contain: layout style; }
+.mp, .mp * { box-sizing: border-box; }
+.mp-dim, .mp-back, .mp-shade, .mp-line { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.mp-dim { pointer-events: auto; background: #07070a; opacity: 0; visibility: hidden; transition: opacity var(--mp-ms) ease-out; }
+.mp-pop {
+  position: absolute; left: 0; top: 0; visibility: hidden; opacity: 0.001; font-size: 1.25rem; line-height: 1.3; text-align: left; contain: layout style;
+  border-radius: var(--mp-r);
+  transition: transform var(--mp-ms) cubic-bezier(0.25, 0.6, 0.35, 1), opacity calc(var(--mp-ms) * 0.8) ease-out;
+}
+[dir="rtl"] .mp-pop { text-align: right; }
+.mp.a-grow .mp-pop { transform: scale(0.25); }
+.mp.a-slide .mp-pop { transform: translateY(24vh); }
+/* the focus is on the music card: drawn already, a thousandth visible (nothing of it can be seen), so opening it only moves it */
+.mp.mp-warm .mp-pop { visibility: visible; will-change: transform, opacity; }
+.mp.mp-show .mp-pop { visibility: visible; will-change: transform, opacity; }
+.mp.mp-show .mp-dim { visibility: visible; will-change: opacity; }
+.mp.mp-open .mp-pop { opacity: 1; transform: none; }
+.mp.mp-open .mp-dim { opacity: var(--mp-dim); }
+/* grow and slide are seen early, or their movement would not be */
+.mp.a-grow.mp-open .mp-pop, .mp.a-slide.mp-open .mp-pop { transition-duration: var(--mp-ms), calc(var(--mp-ms) * 0.35); }
+.mp.a-none .mp-pop, .mp.a-none .mp-dim { transition: none; }
+
+/* the four styles. The rounded corners cut only this back, not the whole pop-up (a cut over moving layers is slow) */
+.mp-back { overflow: hidden; border-radius: inherit; }
+.mp-glass { position: absolute; display: none; }
+.mp-line { border: var(--mp-bw) solid var(--mp-bc); border-radius: inherit; pointer-events: none; }
+.mp.no-line .mp-line { display: none; }
+.mp-shade { background: #1b1b20; }
+.mp.s-glass .mp-shade { background: rgba(34, 31, 46, 0.96); }   /* no photo to blur: a plain tint */
+.mp.s-glass.mp-photo .mp-shade { background: rgba(22, 20, 34, 0.5); }
+.mp.s-glass.mp-photo .mp-glass { display: block; }
+.mp.s-minimal .mp-shade { background: rgba(8, 8, 11, 0.97); }
+.mp.s-cover .mp-shade { background: linear-gradient(115deg, var(--mp-c1), var(--mp-c2)); }
+html.lighter .mp.s-glass .mp-shade { background: rgba(34, 31, 46, 0.96); }
+html.lighter .mp.s-glass .mp-glass { display: none; }
+
+.mp-in { position: relative; padding: 2em; }
+.mp-art { position: relative; flex: none; width: 15.5em; height: 15.5em; border-radius: calc(var(--mp-r) * 0.6); background: rgba(255, 255, 255, 0.1); }
+.mp-art img { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.mp-art.has { background: none; }
+.mp-art.has svg, .mp-art:not(.has) img { visibility: hidden; }
+.mp-art svg { position: absolute; top: 32%; left: 32%; width: 36%; height: 36%; fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* one line each, whatever the words: a new song never changes the pop-up's height. They line up with the page's side in
+   every language: dir=auto on them only decides the reading order and which way a long title goes. The title is painted
+   last: what comes after a title that scrolls would get a layer of its own */
+.mp-txt { flex: 1; min-width: 0; }
+.mp-app, .mp-artist, .mp-next, .mp-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-app { height: 1.35em; font-size: 0.9em; line-height: 1.35em; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; opacity: 0.72; }
+[dir="rtl"] .mp-app { letter-spacing: 0; }
+.mp-title { position: relative; z-index: 2; height: 1.3em; margin-top: 0.1em; font-size: 1.9em; line-height: 1.3em; font-weight: 700; }
+.mp-artist { height: 1.4em; font-size: 1.25em; line-height: 1.4em; opacity: 0.84; }
+.mp-next { height: 1.4em; margin-top: 1em; line-height: 1.4em; opacity: 0.76; }
+.mp-dup { display: none; }
+.mp-title.run { text-overflow: clip; }
+.mp-title.run .mp-track { display: inline-block; transform: translateX(0); }   /* as on .mp-b: starting and stopping lays nothing out */
+.mp-title.run.round .mp-dup { display: inline-block; -webkit-margin-start: 2.2em; margin-inline-start: 2.2em; }
+
+/* the progress. It fills from the left in every language, as players do */
+.mp-prog { display: flex; align-items: center; height: 1.4em; margin-top: 1.1em; direction: ltr; line-height: 1.4em; font-variant-numeric: tabular-nums; }
+.mp-prog span { flex: none; min-width: 2.4em; contain: layout style; }
+.mp-prog .mp-dur { text-align: right; }
+.mp-bar { flex: 1; transform: scaleY(1); height: 0.4em; margin: 0 0.7em; border-radius: 1em; background: rgba(255, 255, 255, 0.26); overflow: hidden; }
+.mp-fill { height: 100%; background: #fff; transform: scaleX(0); transform-origin: 0 0; }
+.mp-prog.focus .mp-bar { transform: scaleY(2); box-shadow: 0 0 0 0.16em rgba(255, 255, 255, 0.55); }
+
+.mp-main, .mp-small { display: flex; align-items: center; }
+.mp-main { height: 4em; margin: 1.1em -0.45em 0; direction: ltr; }
+[dir="rtl"] .mp-main { justify-content: flex-end; }
+.mp-small { flex-wrap: wrap; margin: 0.4em -0.3em 0; }
+/* scale(1), not none: going from no transform to one lays the page out again, on every press of an arrow */
+.mp-b { position: relative; transform: scale(1); display: flex; flex: none; align-items: center; justify-content: center; border-radius: 99em; color: #fff; background: rgba(255, 255, 255, 0.14); font-weight: 600; }
+.mp-b svg { display: block; width: 1.6em; height: 1.6em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mp-b svg.solid { fill: currentColor; stroke: none; }
+.mp-b .two, .mp-b.alt .one { display: none; }
+.mp-b.alt .two { display: block; }
+.mp-main .mp-b { width: 3em; height: 3em; margin: 0 0.45em; }
+.mp-main .mp-b.big { width: 4em; height: 4em; }
+.mp-main .mp-b.big svg { width: 2em; height: 2em; }
+.mp-small .mp-b { height: 2.42em; margin: 0.63em 0.316em 0; padding: 0 1em; font-size: 0.95em; }
+.mp-small .mp-b svg { width: 1.25em; height: 1.25em; }
+.mp-small .mp-b b { max-width: 9em; -webkit-margin-start: 0.5em; margin-inline-start: 0.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.mp-small .mp-b b:empty { display: none; }
+.mp-b.on { background: rgba(255, 255, 255, 0.36); }
+.mp-b.focus { background: #fff; color: #111; transform: scale(1.12); transition: transform 90ms ease-out; z-index: 1; }
+.mp .no { display: none; }
+.mp .hid { visibility: hidden; }
+
+/* the three layouts */
+.mp.l-wide .mp-in { display: flex; align-items: center; width: 50em; }
+.mp.l-wide .mp-art { -webkit-margin-end: 2.2em; margin-inline-end: 2.2em; }
+.mp.l-wide.no-art .mp-in { width: 34em; }
+.mp.l-tall .mp-in { width: 26em; }
+.mp.l-tall .mp-art { width: 22em; height: 22em; margin-bottom: 1.2em; }
+.mp.l-tall .mp-title { font-size: 1.7em; }
+.mp.l-tall .mp-main, .mp.l-tall .mp-small { justify-content: center; }
+.mp.l-compact .mp-in { width: 48em; padding: 1.2em 1.5em; }
+.mp-top { display: flex; align-items: center; }
+.mp.l-compact .mp-art { width: 6em; height: 6em; -webkit-margin-end: 1.4em; margin-inline-end: 1.4em; }
+.mp.l-compact .mp-title { font-size: 1.5em; }
+.mp.l-compact .mp-txt { -webkit-margin-end: 1.4em; margin-inline-end: 1.4em; }
+.mp.l-compact .mp-main { flex: none; margin-top: 0; }
+
+html.lighter .mp-b.focus { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mp .mp-pop, .mp .mp-dim, .mp .mp-b.focus { transition: none; }
+}

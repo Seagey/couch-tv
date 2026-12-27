@@ -34,6 +34,11 @@ class TestSpotifyIntegration(unittest.TestCase):
             "separate_row": True,
             "wide_card": False,
             "sync_theme_colors": False,
+            "pop_up": False,
+            "card_buttons": [],
+            "card_width": "wide",
+            "card_hold": True,
+            "pop": {},
         }
         self.assertEqual(config._spotify(None), expected)
         self.assertEqual(config._spotify({}), expected)
@@ -60,6 +65,11 @@ class TestSpotifyIntegration(unittest.TestCase):
             "separate_row": False,
             "wide_card": True,
             "sync_theme_colors": True,
+            "pop_up": True,
+            "card_buttons": ["next", "play_pause"],
+            "card_width": "slim",
+            "card_hold": False,
+            "pop": {"style": "cover", "size": "l", "dim": 0, "border": False, "small_buttons": []},
         }
         self.assertEqual(config._spotify(cfg), cfg)
         # Clamping / validation of seek_seconds, title_mode, align, mini_align, mini_art, and card_style
@@ -167,6 +177,33 @@ Sessions Stack - have 1 sessions:
         self.assertNotIn("spotify", server.clean_settings({"spotify": {"seek_seconds": True}}))
         mock = (Path(__file__).parents[1] / "tv-home" / "web" / "mock.js").read_text(encoding="utf-8")
         self.assertIn('"spotify"', mock.split("var BRIDGE_KEYS = [", 1)[1].split("]", 1)[0])
+
+    def test_music_pop_up_one_rule(self):
+        # config.json and Home settings take the same choices for the music pop-up; junk is never kept
+        import server
+        good = {"style": "solid", "layout": "tall", "size": "s", "position": "left", "dim": 85, "border": True,
+                "border_width": 1, "radius": 0, "border_color": "orange", "animation": "none", "speed": "vfast",
+                "cover": False, "app": False, "artist": True, "progress": False, "up_next": True, "title_scroll": "off",
+                "buttons": ["fast_forward", "play_pause"], "small_buttons": [], "auto_open": True}
+        s = {"pop_up": True, "card_hold": False, "card_width": "slim", "card_buttons": ["next", "previous"], "pop": good}
+        self.assertEqual(server.clean_settings({"spotify": dict(s)})["spotify"], s)
+        out = config._spotify(s)
+        self.assertEqual({k: out[k] for k in s}, s)
+        junk = {"style": "neon", "layout": 1, "size": ["m"], "position": None, "dim": "86", "border": "yes",
+                "border_width": float("nan"), "radius": True, "border_color": {}, "speed": "slow", "title_scroll": "dots",
+                "buttons": "next", "small_buttons": ["next"], "auto_open": 1, "evil": "<b>"}
+        self.assertEqual(config.spotify_pop(junk), {})
+        for v in (None, [], "glass", 3):
+            self.assertEqual(config.spotify_pop(v), {}, v)
+        bad = {"pop_up": "yes", "card_hold": "no", "card_width": "thin", "card_buttons": "next", "pop": junk}
+        self.assertEqual(config._spotify(bad), config._spotify({}))
+        self.assertNotIn("spotify", server.clean_settings({"spotify": bad}))
+        self.assertEqual(config.spotify_pop({"dim": 200, "border_width": 0, "radius": 12.4}), {"dim": 85, "border_width": 1, "radius": 12})
+        # lists keep their order; unknown and repeated names go; an empty list stays empty
+        self.assertEqual(config.spotify_pop({"buttons": ["next", "expand", ["next"], "next", "rewind", 5]}), {"buttons": ["next", "rewind"]})
+        self.assertEqual(config._spotify({"card_buttons": ["next", "rewind", "next", "previous"]})["card_buttons"], ["next", "previous"])
+        self.assertEqual(server.clean_settings({"spotify": {"card_buttons": [], "pop": {"buttons": []}}})["spotify"],
+                         {"card_buttons": [], "pop": {"buttons": []}})
 
     def test_skip_step_one_rule(self):
         # 0.13.12: config.json, Home settings and the home all take only 5, 10, 15 or 30 (config.SPOTIFY_SEEK_STEPS)

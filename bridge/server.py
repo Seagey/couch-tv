@@ -3345,13 +3345,22 @@ def clean_settings(s):
         out["keep_watching_style"] = s["keep_watching_style"]
     sp = s.get("spotify")   # Home settings, Spotify (the local Now playing card): only the known keys
     if isinstance(sp, dict):
-        o = {k: sp[k] for k in ("enabled", "show_card", "controls", "show_app", "hide_idle", "wide_card") if isinstance(sp.get(k), bool)}
+        o = {k: sp[k] for k in ("enabled", "show_card", "controls", "show_app", "hide_idle", "wide_card",
+                                "pop_up", "card_hold") if isinstance(sp.get(k), bool)}
         if config.spotify_seek(sp.get("seek_seconds")):   # the one rule: config.SPOTIFY_SEEK_STEPS
             o["seek_seconds"] = sp["seek_seconds"]
         if sp.get("title_mode") in ("dots", "pingpong", "continuous"):
             o["title_mode"] = sp["title_mode"]
         if sp.get("align") in ("classic", "center"):
             o["align"] = sp["align"]
+        if sp.get("card_width") in config.SPOTIFY_CARD_WIDTHS:
+            o["card_width"] = sp["card_width"]
+        buttons = config.spotify_buttons(sp.get("card_buttons"), config.SPOTIFY_CARD_BUTTONS)
+        if buttons is not None:
+            o["card_buttons"] = buttons
+        pop = config.spotify_pop(sp.get("pop"))
+        if pop:
+            o["pop"] = pop
         if o:
             out["spotify"] = o
     if isinstance(s.get("ambient_music"), bool):
