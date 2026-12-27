@@ -1650,7 +1650,9 @@ html.idle-photo.waveform-on .amb-wave { opacity: 0.85; height: 6rem; }
 .amb-wave span {
   flex: 1;
   max-width: 1.5rem;
-  height: 22%;
+  height: 95%;
+  transform: scaleY(0.2316);   /* 22% high. A height that moves lays the page out again on every frame */
+  transform-origin: bottom;
   border-radius: 0.5rem 0.5rem 0 0;
   background: linear-gradient(to top, var(--np-glow, rgba(255, 255, 255, 0.55)), transparent);
   animation: ambWave 1.4s ease-in-out infinite alternate;
@@ -1658,9 +1660,9 @@ html.idle-photo.waveform-on .amb-wave { opacity: 0.85; height: 6rem; }
 .amb-wave span:nth-child(2n) { animation-duration: 1.1s; animation-delay: 0.2s; }
 .amb-wave span:nth-child(3n) { animation-duration: 1.7s; animation-delay: 0.45s; }
 .amb-wave span:nth-child(5n) { animation-duration: 1.25s; animation-delay: 0.7s; }
-@keyframes ambWave { from { height: 18%; opacity: 0.4; } to { height: 95%; opacity: 0.95; } }
+@keyframes ambWave { from { transform: scaleY(0.1895); opacity: 0.4; } to { transform: scaleY(1); opacity: 0.95; } }
 @media (prefers-reduced-motion: reduce) {
-  .amb-wave span, .np-eq.playing i { animation: none !important; height: 55%; }
+  .amb-wave span, .np-eq.playing i { animation: none !important; height: 55%; transform: none; }
 }
 
 /* Extra Footer Row inside Now Playing: Up Next, Shuffle/Repeat/Sleep/Output/Open */
