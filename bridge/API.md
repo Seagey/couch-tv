@@ -778,6 +778,7 @@ is optional:
 | `glass_focus` | Glass app icons, the focused app: `colour` or `glass`. |
 | `now_playing` | The Now playing card: `true` or `false`. |
 | `nav_sound` | The navigation sound: `system`, `soft` or `off`. |
+| `focus_return` | Where Up and Down land between the dock and the cards above it: `nearest`, `smart` or `row`. |
 | `video`, `video_url` | The video background on or off, and its link (`http://` or `https://`, an MP4 or MOV). `""` means the link was removed on the TV, and then wins over `home.video_url`. |
 | `scene_order`, `scenes_off` | Every scene in order, and the ones switched off. Ids are the five scene names and `p-<id>` for a photo. |
 | `scene_seconds`, `clock` | 5 to 3600; `12h` or `24h`. |

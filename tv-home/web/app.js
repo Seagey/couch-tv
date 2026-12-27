@@ -1201,6 +1201,7 @@
     var HIGH_CONTRAST = typeof ST.high_contrast === "boolean" ? ST.high_contrast : HOME.high_contrast === true;
     document.documentElement.classList.toggle("high-contrast", HIGH_CONTRAST);
     START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "keep_watching";   // main content first (emu-send 1128 finding 5); people stays a choice in Home settings
+    FOCUS_RETURN = ["smart", "row"].indexOf(ST.focus_return || HOME.focus_return) >= 0 ? (ST.focus_return || HOME.focus_return) : "nearest";
     glassClasses();
     // a link set in Home settings wins over home.video_url; one from config.json alone means on
     VIDEO_URL = typeof ST.video_url === "string" ? ST.video_url : typeof HOME.video_url === "string" ? HOME.video_url : "";
@@ -7141,6 +7142,7 @@
     }
     // Night with More apps open: the cards step aside, so up and down skip them
     var cards = (NIGHT && expanded) || designHides("keep_watching") ? [] : shelfEls;
+    var spot = dy && FOCUS_RETURN !== "nearest" ? cardSpot() : "";   // the card or button an Up or Down starts from
     if (zone === "football") {
       if (dx < 0 && npReach()) { zone = "np"; npI = Math.max(0, npButtons().length - 1); }
       else if (dx > 0 && cards.length) { zone = "shelf"; s = 0; }
@@ -7188,6 +7190,7 @@
           } else {
             npI = hasExtra ? pCount : 0;
           }
+          if (spot) leftCard(spot);
           paintFocus();
           return;
         }
@@ -7204,6 +7207,7 @@
             g = nearestInRow(0, npBox.left + npBox.width / 2);
             zone = "grid";
           }
+          if (spot) leftCard(spot);
           paintFocus();
           return;
         }
@@ -7265,6 +7269,7 @@
           else { zone = "grid"; g = Math.min(g, gridEls.length - 1); }
         }
       }
+      if (spot) leftCard(spot);
       paintFocus();
       return;
     }
@@ -7320,6 +7325,7 @@
         var b = shelfEls[s].getBoundingClientRect();
         g = nearestInRow(0, b.left + b.width / 2);
         zone = "grid";
+        if (spot) leftCard(spot);
       }
     } else {
       var row = Math.floor(g / GRID_COLS), lastRow = Math.floor((gridEls.length - 1) / GRID_COLS);
@@ -7344,10 +7350,12 @@
         if (at < 0) gridItems.forEach(function (x, i) { if (at < 0 && x.kind === "more") at = i; });
         zone = "grid"; g = Math.max(0, at);
       } else if (dy < 0 && row === 0) {
+        var leftTile = gridKey(gridItems[g]);
         // the Night look with shows in the row: Up from a tile under the Now playing card goes to its nearest
         // button, else to the nearest card. Not in the Loop look (a line at the top left), with the football
         // scores beside it, or the TV's Spotify row; with no shows, Up opens the full screen view as before.
-        if (NIGHT && !LOOP && !footballEnabled && !splitRow() && cards.length && npReach()) {
+        if (backToCard(cards)) { /* home.focus_return */ }
+        else if (NIGHT && !LOOP && !footballEnabled && !splitRow() && cards.length && npReach()) {
           var nb = $("np") ? $("np").getBoundingClientRect() : null;
           var curTile = gridEls[g] ? gridEls[g].getBoundingClientRect() : null;
           var midTile = curTile ? (curTile.left + curTile.width / 2) : 0;
@@ -7389,6 +7397,7 @@
         }
         else if (peopleOn()) toPeople();
         else if (hasQuick()) zone = "quick";
+        if (FOCUS_RETURN !== "nearest" && (zone === "np" || zone === "shelf")) dockLink = { tile: leftTile, card: cardSpot(), up: true };
       } else if (dy < 0) {
         g -= GRID_COLS;
       } else if (row < lastRow) {
@@ -7399,6 +7408,55 @@
       // is the tile at the end of the dock.
     }
     paintFocus();
+  }
+
+  // Up and Down between the dock and the cards above it (home.focus_return). "nearest": the closest one, as always.
+  // "smart": back the way you came while the remote is still where it arrived, else the closest. "row": always the
+  // last place in that row. dockLink is the last crossing, kept by name and not by number: a dock or a row that is
+  // drawn again in another order never sends the remote to the wrong one, and one that is gone means the closest.
+  var FOCUS_RETURN = "nearest", dockLink = null;
+  function spotAt(z, i) {
+    if (z === "np") { var b = npButtons()[i], a = b ? b.act || b[0] : ""; return a ? "np:" + (a === "pause" ? "play" : a) : ""; }
+    var c = cardAt(i), it = data.shows[i];
+    return c ? "card:" + c.title : it ? "show:" + (it.id || pkgOf(it) + "|" + it.title) : "";
+  }
+  function cardSpot() { return zone === "np" ? spotAt("np", npI) : zone === "shelf" ? spotAt("shelf", s) : ""; }   // "" anywhere else
+  function tileAt(key) {
+    for (var i = 0; key && i < gridItems.length; i++) if (gridKey(gridItems[i]) === key) return i;
+    return -1;
+  }
+  // Up from the dock: true when the remote went back to the card or button it left
+  function backToCard(cards) {
+    var l = FOCUS_RETURN !== "nearest" && dockLink;
+    if (!l || !l.card || (FOCUS_RETURN === "smart" && l.tile !== gridKey(gridItems[g]))) return false;
+    var z = l.card.indexOf("np:") === 0 ? "np" : "shelf";
+    // in the Loop and Classic looks Now playing is above the cards, never straight above the dock
+    if (z === "np" && (!npReach() || (cards.length && (LOOP || !NIGHT)))) return false;
+    for (var i = 0, n = z === "np" ? npButtons().length : cards.length; i < n; i++) {
+      if (spotAt(z, i) !== l.card) continue;
+      zone = z;
+      if (z === "np") { npSub = "btns"; npI = i; } else s = i;
+      return true;
+    }
+    return false;
+  }
+  // after Up or Down from a card or button (was): down in the dock it picks the tile, before it is painted
+  function leftCard(was) {
+    var still = !!dockLink && dockLink.card === was;
+    // up or down inside the Now playing card (its second row, its bar) is still the way you came
+    if (zone === "np" && still) dockLink.card = cardSpot();
+    if (zone !== "grid") return;
+    var at = dockLink && (still || FOCUS_RETURN === "row") ? tileAt(dockLink.tile) : -1;
+    if (at >= 0) g = at;
+    dockLink = { tile: gridKey(gridItems[g]), card: was, up: false };
+  }
+  // Back on a card you went up to from the dock: the tile you left
+  function backToDock() {
+    var at = dockLink && dockLink.up && FOCUS_RETURN !== "nearest" && (zone === "np" || zone === "shelf") ? tileAt(dockLink.tile) : -1;
+    if (at < 0) return false;
+    dockLink = { tile: dockLink.tile, card: cardSpot(), up: false };
+    zone = "grid"; g = at;
+    return true;
   }
 
   // ---------------- going round at the ends ----------------
@@ -7573,7 +7631,7 @@
       }
     }
     dockBack = null;
-    startFocus();
+    if (!backToDock()) startFocus();
     paintFocus();
   }
 
@@ -8101,7 +8159,7 @@
   function sectionRowsAll(id) {
     if (id === "phone") return setupPhoneRows();
     if (id === "picture") return lookRows().concat(musicRows());
-    if (id === "remote") return quickRows().concat(appsRows());
+    if (id === "remote") return quickRows().concat(focusReturnRow(), appsRows());
     if (id === "thistv") return thisTvRows();
     if (id === "more") return moreRows();
     if (id === "football") return footballRows();
@@ -9783,6 +9841,14 @@
     if (q === "tvsettings" && OFFLINE && !(TV && (TV.launch || TV.openSettings))) return t("quick_needs_bridge");
     if (q === "extend" && !devCan()) return t("quick_needs_devmode");
     return "";
+  }
+  // where Up and Down land between the dock and the cards above it (home.focus_return)
+  function focusReturnRow() {
+    return { kind: "cycle", key: "focus-return", label: t("focus_return"), sub: t("focus_return_sub"), value: t("focus_return_" + FOCUS_RETURN), act: function () {
+      var steps = ["nearest", "smart", "row"];
+      FOCUS_RETURN = steps[(steps.indexOf(FOCUS_RETURN) + 1) % steps.length];
+      ST.focus_return = FOCUS_RETURN; saveSettings();
+    } };
   }
   function setQuick(list) { QUICK = list; ST.quick = list.slice(); saveSettings(); renderQuick(); }
   function toggleQuick(q) {
@@ -12207,7 +12273,7 @@
       document.documentElement.classList.remove("native-aerial");
       if (!document.hidden) startVideo();
     }, back: function () { if (window.CouchAsk && window.CouchAsk.back && window.CouchAsk.back()) return; if (typeof CouchShare !== "undefined" && CouchShare.close()) return; if (typeof CouchDesign !== "undefined" && CouchDesign.back && CouchDesign.back()) return; if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
-    home: function () { forgetFocus(); updFront(); if (zone === "welcome") return;   // the first-run welcome stays until it is answered
+    home: function () { forgetFocus(); dockLink = null; updFront(); if (zone === "welcome") return;   // the first-run welcome stays until it is answered
       if (zone === "makeit") { makeitClose(); return; }
       clipWake(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
     // Home pressed in an app (FireWatch, MainActivity.onNewIntent): the home as it was left, the outline on what was
