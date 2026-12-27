@@ -3552,7 +3552,7 @@
   var localShuffle = "off", localRepeat = "off";
   var musicSleepEnd = 0, musicSleepMin = 0, musicSleepTimer = null, musicFadeTimer = null;
   var audioOutput = { type: "speaker", name: "" }, audioOutAt = 0;
-  var npTintCache = {};
+  var npTintCache = {};   // the last cover only: its key is the whole picture, about 80 KB a song
   var LOCAL_SPOTIFY = false, SPOTIFY_TV = "com.spotify.tv.android";
   function musicAccess() { try { return !!(TV && TV.musicAccess && TV.musicAccess()); } catch (e) { return false; } }
 
@@ -3581,7 +3581,7 @@
         }
         var res = bestScore > 0.15 ? [bestR, bestG, bestB]
           : (cnt > 0 ? [Math.round(sumR / cnt), Math.round(sumG / cnt), Math.round(sumB / cnt)] : null);
-        npTintCache[dataUrl] = res;
+        npTintCache = {}; npTintCache[dataUrl] = res;
         cb(res);
       } catch (e) { cb(null); }
     };
@@ -3775,7 +3775,7 @@
       var hue = Math.abs(h) % 360;
       var c1 = "hsl(" + hue + ", 75%, 45%)";
       var c2 = "hsl(" + ((hue + 45) % 360) + ", 65%, 25%)";
-      paletteCache[key] = [c1, c2];
+      paletteCache = {}; paletteCache[key] = [c1, c2];   // the last cover only, as npTintCache
       cb([c1, c2]);
     }
     if (!url) { fallback(); return; }
@@ -3807,7 +3807,7 @@
         var avgB = count ? Math.round(bSum / count) : 80;
         var col1 = "rgb(" + bestR + ", " + bestG + ", " + bestB + ")";
         var col2 = "rgb(" + avgR + ", " + avgG + ", " + avgB + ")";
-        paletteCache[key] = [col1, col2];
+        paletteCache = {}; paletteCache[key] = [col1, col2];
         cb([col1, col2]);
       } catch (e) {
         fallback();
