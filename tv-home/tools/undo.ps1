@@ -31,13 +31,17 @@ if ([string]::IsNullOrEmpty($env:TV_IP)) {
 
 function Invoke-TvAdb {
     param([string[]]$ArgsList, [switch]$IgnoreExit)
-    $out = & $Py $T @ArgsList 2>&1
+    # Windows PowerShell 5.1 turns any redirected stderr line into a stopping error under "Stop".
+    $ErrorActionPreference = "Continue"
+    $out = @(& $Py $T @ArgsList 2>&1)
     $code = $LASTEXITCODE
     if (-not $IgnoreExit -and $code -ne 0) {
         throw "tvadb.py failed (exit $code): $($ArgsList -join ' ')`n$($out -join "`n")"
     }
+    # Output is stdout only (a warning must never be read as a setting); All has stderr too.
     return [pscustomobject]@{
-        Output = @($out | ForEach-Object { $_.ToString().TrimEnd("`r") })
+        Output = @($out | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { $_.ToString().TrimEnd("`r") })
+        All = @($out | ForEach-Object { $_.ToString().TrimEnd("`r") })
         ExitCode = $code
     }
 }
@@ -61,8 +65,8 @@ foreach ($p in @(
 
 if (Test-Path $ListPath) {
     foreach ($p in (Get-Content -Path $ListPath -Encoding UTF8)) {
-        $t = $p.Trim()
-        if ($t -and -not $Pkgs.Contains($t)) { $Pkgs.Add($t) }
+        $name = $p.Trim()
+        if ($name -and -not $Pkgs.Contains($name)) { $Pkgs.Add($name) }
     }
 } else {
     Write-Host "No $ListPath on this computer, switching the standard Google packages back on."
@@ -113,7 +117,7 @@ if ($cur -like '*app.couchtv.launcher/*') {
 
 $HomeAct = ""
 if (Test-Path $HomePath) {
-    $HomeAct = (Get-Content -Path $HomePath -Encoding UTF8 | Select-Object -First 1).Trim()
+    $HomeAct = "$(Get-Content -Path $HomePath -Encoding UTF8 | Select-Object -First 1)".Trim()
 }
 if (-not $HomeAct) {
     $homes = @((Invoke-TvAdb @("shell", "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME") -IgnoreExit).Output |

@@ -1,0 +1,32 @@
+# Runs apply.ps1 and undo.ps1 against a fake TV on Windows, with the PowerShell 5.1 that comes with
+# Windows and with PowerShell 7. No real TV and no adb.
+name: Windows scripts
+
+on:
+  push:
+    paths: ["tv-home/tools/**", "bridge/**", "tests/test_ps1_setup.py", ".github/workflows/windows-scripts.yml"]
+  pull_request:
+    paths: ["tv-home/tools/**", "bridge/**", "tests/test_ps1_setup.py", ".github/workflows/windows-scripts.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  powershell:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        ps: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: apply.ps1 and undo.ps1
+        env:
+          COUCH_PS: ${{ matrix.ps }}
+        run: python -m unittest discover -s tests -p "test_ps1_setup.py" -v

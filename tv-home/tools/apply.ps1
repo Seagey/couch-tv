@@ -44,13 +44,17 @@ function Write-Utf8NoBom {
 
 function Invoke-TvAdb {
     param([string[]]$ArgsList, [switch]$IgnoreExit)
-    $out = & $Py $T @ArgsList 2>&1
+    # Windows PowerShell 5.1 turns any redirected stderr line into a stopping error under "Stop".
+    $ErrorActionPreference = "Continue"
+    $out = @(& $Py $T @ArgsList 2>&1)
     $code = $LASTEXITCODE
     if (-not $IgnoreExit -and $code -ne 0) {
         throw "tvadb.py failed (exit $code): $($ArgsList -join ' ')`n$($out -join "`n")"
     }
+    # Output is stdout only (a warning must never be read as a setting); All has stderr too.
     return [pscustomobject]@{
-        Output = @($out | ForEach-Object { $_.ToString().TrimEnd("`r") })
+        Output = @($out | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { $_.ToString().TrimEnd("`r") })
+        All = @($out | ForEach-Object { $_.ToString().TrimEnd("`r") })
         ExitCode = $code
     }
 }
@@ -346,7 +350,7 @@ if ($env:PAUSE_UPDATES -eq "1") {
     $paused = 0
     foreach ($p in @($Ota, "$Ota.override")) {
         if ($Present -notcontains $p) { continue }
-        $res = (Invoke-TvAdb @("shell", "pm suspend $p") -IgnoreExit).Output -join "`n"
+        $res = (Invoke-TvAdb @("shell", "pm suspend $p") -IgnoreExit).All -join "`n"
         if ($res -match 'suspended state: true') { $paused++ }
         $null = Invoke-TvAdb @("shell", "cmd appops set $p RUN_ANY_IN_BACKGROUND ignore") -IgnoreExit
         $null = Invoke-TvAdb @("shell", "cmd appops set $p RUN_IN_BACKGROUND ignore") -IgnoreExit
@@ -373,7 +377,7 @@ if ($Resolved -like 'app.couchtv.launcher/*') {
 
 $HomeCfgPy = Join-Path $Here "home-config.py"
 $Cfg64 = (& $Py $HomeCfgPy | Out-String).Trim()
-$PairingKey = (& $HomeCfgPy --key | Out-String).Trim()
+$PairingKey = (& $Py $HomeCfgPy --key | Out-String).Trim()
 $Ha64 = (& $Py $HomeCfgPy --ha | Out-String).Trim()
 $SmartLines = @(& $Py $HomeCfgPy --ha --check | ForEach-Object { $_.ToString().Trim() })
 $Tw64 = (& $Py $HomeCfgPy --twitch | Out-String).Trim()
@@ -389,8 +393,13 @@ if ($SmartLines -contains "doorbell") {
 }
 
 $BridgeDir = Join-Path $Root "bridge"
-& $Py -c "import sys; sys.path.insert(0, r'$BridgeDir'); import config; sys.exit(0 if config._home(config.CONFIG.get('home') or {}).get('aerials') else 1)" 2>$null
-$AerialsOn = ($LASTEXITCODE -eq 0)
+function Test-HomeKey {
+    param([string]$Key)
+    $ErrorActionPreference = "Continue"
+    & $Py -c "import sys; sys.path.insert(0, r'$BridgeDir'); import config; sys.exit(0 if config._home(config.CONFIG.get('home') or {}).get('$Key') else 1)" 2>$null
+    return ($LASTEXITCODE -eq 0)
+}
+$AerialsOn = Test-HomeKey "aerials"
 if ($AerialsOn) {
     $null = Invoke-TvAdb @("shell", "pm grant app.couchtv.launcher android.permission.READ_EXTERNAL_STORAGE") -IgnoreExit
     $null = Invoke-TvAdb @("shell", "pm grant app.couchtv.launcher android.permission.READ_MEDIA_VIDEO") -IgnoreExit
@@ -419,13 +428,13 @@ if ($AerialsOn) {
 
 $BridgeUrl = if ($env:BRIDGE_URL) { $env:BRIDGE_URL } else { "none" }
 $TvArg = if ($env:TV_ID) { "--es tv $($env:TV_ID)" } else { "" }
-$Sets = "--es bridge $BridgeUrl --es config_b64 $Cfg64 --es ha_b64 $Ha64 --es twitch_b64 $Tw64 $TvArg --es key `"$PairingKey`""
-$Started = (Invoke-TvAdb @("shell", "am force-stop app.couchtv.launcher; am start -n app.couchtv.launcher/.FromComputer $Sets") -IgnoreExit).Output -join "`n"
+$Sets = "--es bridge $BridgeUrl --es config_b64 $Cfg64 --es ha_b64 $Ha64 --es twitch_b64 $Tw64 $TvArg --es key '$PairingKey'"
+$Started = (Invoke-TvAdb @("shell", "am force-stop app.couchtv.launcher; am start -n app.couchtv.launcher/.FromComputer $Sets") -IgnoreExit).All -join "`n"
 if ([string]::IsNullOrWhiteSpace($Started) -or $Started -match 'Error|Exception|does not exist') {
     $null = Invoke-TvAdb @("shell", "am force-stop app.couchtv.launcher; am start -n $HomeAct $Sets") -IgnoreExit
 }
 
-$HasStockHome = ($Present | Where-Object { $_ -match $StockHomesRegex }).Count -gt 0
+$HasStockHome = @($Present | Where-Object { $_ -match $StockHomesRegex }).Count -gt 0
 if ($HasStockHome) {
     $null = Invoke-TvAdb @("shell", "pm grant app.couchtv.launcher android.permission.WRITE_SECURE_SETTINGS") -IgnoreExit
     $curRaw = (Invoke-TvAdb @("shell", "settings get secure enabled_accessibility_services") -IgnoreExit).Output
@@ -449,8 +458,7 @@ if ($HasStockHome) {
     Write-Host "     the Home button watch is on (the TV's own home may flash up, then couch-tv comes back)"
 }
 
-& $Py -c "import sys; sys.path.insert(0, r'$BridgeDir'); import config; sys.exit(0 if config._home(config.CONFIG.get('home') or {}).get('app_keys') else 1)" 2>$null
-if ($LASTEXITCODE -eq 0) {
+if (Test-HomeKey "app_keys") {
     $KeyWatch = "app.couchtv.launcher/.KeyWatch"
     $null = Invoke-TvAdb @("shell", "pm grant app.couchtv.launcher android.permission.WRITE_SECURE_SETTINGS") -IgnoreExit
     $curRaw = (Invoke-TvAdb @("shell", "settings get secure enabled_accessibility_services") -IgnoreExit).Output
