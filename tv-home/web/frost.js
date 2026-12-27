@@ -223,7 +223,11 @@
       .observe(shelf, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
     if (window.ResizeObserver) {
       var ro = new ResizeObserver(function () { soon(); }), seen = [];
-      var watch = function () { [].forEach.call(document.querySelectorAll(PANELS), function (el) { if (seen.indexOf(el) < 0) { seen.push(el); ro.observe(el); } }); };
+      var watch = function () {
+        // cards that left the page (the row is drawn again on every return to the home) are let go, their pictures too
+        seen = seen.filter(function (el) { if (el.isConnected) return true; ro.unobserve(el); clear(el); return false; });
+        [].forEach.call(document.querySelectorAll(PANELS), function (el) { if (seen.indexOf(el) < 0) { seen.push(el); ro.observe(el); } });
+      };
       watch();
       new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
     }
