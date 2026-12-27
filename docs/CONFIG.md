@@ -912,7 +912,12 @@ The Spotify rows in Home settings show only where the card works: the Couch TV h
   "show_up_next": true,
   "show_jump_app": true,
   "show_sleep_timer": true,
-  "show_audio_output": true
+  "show_audio_output": true,
+  "pop_up": false,
+  "card_buttons": [],
+  "card_width": "wide",
+  "card_hold": true,
+  "pop": {}
 }
 ```
 
@@ -935,6 +940,34 @@ The Spotify rows in Home settings show only where the card works: the Couch TV h
 | `show_jump_app` [true] | `true` displays an "Open app" button (long-pressing OK on the card also jumps into the playing app). |
 | `show_sleep_timer` [true] | `true` displays a Music Sleep Timer button with gentle volume fade-out. |
 | `show_audio_output` [true] | `true` displays the active audio output (TV speakers, HDMI/ARC, or Bluetooth) with a quick-switch shortcut. |
+| `pop_up` [false] | `true` shows only an expand button on the Now Playing card, and OK on it opens a music pop-up over the home with the cover, the progress bar and the playback buttons. The pop-up has its own buttons (`pop`), also with `controls` off. A new song then never opens the full-screen music screen. Also in Home settings, Picture and sound, **Music pop-up**. |
+| `card_buttons` [[]] | With `pop_up`: the buttons on the card beside expand, in your order. Any of `"previous"`, `"play_pause"` and `"next"`. |
+| `card_width` ["wide"] | The wide Now Playing card in the Night look: `"wide"`, or `"slim"`, which is nearly as narrow as a Keep watching card. Needs `wide_card`. Also in Home settings, **Card width**. |
+| `card_hold` [true] | With `pop_up`: holding OK on the expand button plays or pauses, and letting go closes the pop-up again. `false` switches that off. Also in Home settings, **Hold OK to pause**. |
+| `pop` [{}] | How the pop-up looks and what it shows, in the table below. Leave out any key to keep its default. |
+
+The `pop` object, for example `"pop": { "style": "solid", "size": "l", "small_buttons": [] }`. Home settings has the style, layout, size, position, animation, long titles and opening by itself. A choice made there wins over the same key here, and the other keys stay as they are here. A value that is not known is the default, a number outside its range is moved to the nearest end, and an empty list means no buttons.
+
+| Key in `pop` | What it does |
+|---|---|
+| `style` ["glass"] | `"glass"` (the blurred background photo), `"solid"`, `"cover"` (the colours of the cover) or `"minimal"`. |
+| `layout` ["wide"] | `"wide"` (the cover beside the words), `"tall"` (the cover on top) or `"compact"`. |
+| `size` ["m"] | `"s"`, `"m"` or `"l"`. |
+| `position` ["center"] | `"center"`, `"bottom"`, `"left"` or `"right"` of the screen. |
+| `dim` [55] | How much the home behind it is darkened, in percent: 0 to 85. |
+| `border` [true] | `false` takes the border away. |
+| `border_width` [2] | The border in pixels on a 1920 wide screen: 1 to 8. |
+| `border_color` ["soft"] | `"soft"` (see-through white), `"white"`, `"cover"` (from the cover) or `"orange"`. |
+| `radius` [36] | How round the corners are, in pixels on a 1920 wide screen: 0 to 70. |
+| `animation` ["grow"] | How it opens: `"grow"` (out of the button), `"fade"`, `"slide"` or `"none"`. |
+| `speed` ["fast"] | How fast it opens: `"fast"` (160 ms), `"vfast"` (100 ms) or `"relaxed"` (280 ms). |
+| `cover`, `app`, `artist`, `progress`, `up_next` [true] | `false` leaves out the cover, the app name, the artist, the progress bar or the next song. |
+| `title_scroll` ["same"] | Long titles: `"same"` (as `title_mode`), `"pingpong"`, `"continuous"` or `"off"`. |
+| `buttons` [["previous", "play_pause", "next"]] | The large buttons, in your order. Also `"rewind"` and `"fast_forward"`. |
+| `small_buttons` [["shuffle", "repeat", "open_app"]] | The small buttons, in your order. Also `"music_sleep"` and `"audio_output"`. |
+| `auto_open` [false] | `true` opens the pop-up by itself when a new song starts. |
+
+Buttons the player does not support are left out.
 
 ### Permissions & Setup
 The integration reads local media sessions via a `NotificationListenerService` belonging to Couch TV (listed in Android as Couch TV Spotify Now playing). On Android TV / Google TV, grant Notification Access once over ADB:

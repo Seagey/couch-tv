@@ -8,6 +8,7 @@ Secrets never go in here. They are environment variables (see env.example).
 """
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -941,6 +942,54 @@ def spotify_seek(v):
     return v if isinstance(v, int) and not isinstance(v, bool) and v in SPOTIFY_SEEK_STEPS else None
 
 
+# The music pop-up and its card (spotify.pop_up): the same one rule for config.json and server.clean_settings.
+# music-pop.js holds the defaults of `pop`, so a choice that is missing or not known is left out here.
+SPOTIFY_CARD_BUTTONS = ("previous", "play_pause", "next")
+SPOTIFY_CARD_WIDTHS = ("wide", "slim")
+SPOTIFY_POP_CHOICES = {
+    "style": ("glass", "solid", "cover", "minimal"),
+    "layout": ("wide", "tall", "compact"),
+    "size": ("s", "m", "l"),
+    "position": ("center", "bottom", "left", "right"),
+    "border_color": ("soft", "white", "cover", "orange"),
+    "animation": ("grow", "fade", "slide", "none"),
+    "speed": ("fast", "vfast", "relaxed"),
+    "title_scroll": ("same", "pingpong", "continuous", "off"),
+}
+SPOTIFY_POP_NUMBERS = {"dim": (0, 85), "border_width": (1, 8), "radius": (0, 70)}
+SPOTIFY_POP_SWITCHES = ("border", "cover", "app", "artist", "progress", "up_next", "auto_open")
+SPOTIFY_POP_LISTS = {
+    "buttons": ("previous", "play_pause", "next", "rewind", "fast_forward"),
+    "small_buttons": ("shuffle", "repeat", "open_app", "music_sleep", "audio_output"),
+}
+
+
+def spotify_buttons(v, allowed):
+    """The known names in v, in v's order, each once. An empty list means no buttons; None when v is not a list
+    or holds nothing known."""
+    if not isinstance(v, list):
+        return None
+    out = list(dict.fromkeys(b for b in v if isinstance(b, str) and b in allowed))
+    return out if out or not v else None
+
+
+def spotify_pop(raw):
+    """The known choices in a `pop` object, checked as MusicPop.norm does; everything else is left out."""
+    if not isinstance(raw, dict):
+        return {}
+    out = {k: raw[k] for k, allowed in SPOTIFY_POP_CHOICES.items() if raw.get(k) in allowed}
+    for k, (low, high) in SPOTIFY_POP_NUMBERS.items():
+        v = raw.get(k)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+            out[k] = round(max(low, min(high, v)))
+    out.update({k: raw[k] for k in SPOTIFY_POP_SWITCHES if isinstance(raw.get(k), bool)})
+    for k, allowed in SPOTIFY_POP_LISTS.items():
+        v = spotify_buttons(raw.get(k), allowed)
+        if v is not None:
+            out[k] = v
+    return out
+
+
 def _spotify(raw):
     """Configuration for Spotify local media session integration."""
     defaults = {
@@ -964,6 +1013,11 @@ def _spotify(raw):
         "separate_row": True,
         "wide_card": False,
         "sync_theme_colors": False,
+        "pop_up": False,
+        "card_buttons": [],
+        "card_width": "wide",
+        "card_hold": True,
+        "pop": {},
     }
     if not isinstance(raw, dict):
         return dict(defaults)
@@ -993,6 +1047,12 @@ def _spotify(raw):
     out["separate_row"] = bool(raw.get("separate_row", True))
     out["wide_card"] = bool(raw.get("wide_card", False))
     out["sync_theme_colors"] = bool(raw.get("sync_theme_colors", False))
+    out["pop_up"] = raw.get("pop_up") is True
+    out["card_buttons"] = spotify_buttons(raw.get("card_buttons"), SPOTIFY_CARD_BUTTONS) or []
+    width = raw.get("card_width")
+    out["card_width"] = width if width in SPOTIFY_CARD_WIDTHS else "wide"
+    out["card_hold"] = raw.get("card_hold") is not False
+    out["pop"] = spotify_pop(raw.get("pop"))
     return out
 
 

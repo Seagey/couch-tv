@@ -152,7 +152,8 @@
       title_mode: "pingpong", show_app: true, align: "classic", mini_align: "classic", mini_art: "wide",
       scrub_bar: true, show_shuffle_repeat: true, adaptive_tint: true, waveform: true,
       card_style: "compact", show_up_next: true, show_jump_app: true,
-      show_sleep_timer: true, show_audio_output: true, separate_row: true, wide_card: false, sync_theme_colors: false
+      show_sleep_timer: true, show_audio_output: true, separate_row: true, wide_card: false, sync_theme_colors: false,
+      pop_up: false, card_buttons: [], card_width: "wide", card_hold: true, pop: {}
     };
   var KW_POSTER = false;   // Night: Keep watching as Classic poster tiles, not wide cards (home.keep_watching_style, #192)
   // Keep watching follows the app the remote is on (home.shelf_follows_app), off unless switched on
@@ -558,7 +559,7 @@
   // rows without activating the focused app.
   function idlePhotoAllowed() {
     return IDLE_PHOTO_SECONDS > 0 && !kidsOn() && !document.hidden && !screenOffActive && !expanded && !lift &&
-      ["grid", "shelf", "live", "people", "quick", "np"].indexOf(zone) >= 0;
+      ["grid", "shelf", "live", "people", "quick", "np", "musicpop"].indexOf(zone) >= 0;
   }
   function resetIdlePhoto() {
     clearTimeout(idlePhotoTimer);
@@ -569,6 +570,7 @@
     idlePhotoTimer = setTimeout(function () {
       idlePhotoTimer = null;
       if (!idlePhotoAllowed()) return;
+      if (zone === "musicpop") musicPopClose();
       idlePhotoActive = true;
       document.documentElement.classList.add("idle-photo");
     }, IDLE_PHOTO_SECONDS * 1000);
@@ -585,7 +587,7 @@
     var root = document.documentElement;
     return saverMinutes() > 0 && root.classList.contains("aerial-mode") && root.classList.contains("aerial-clip") && !kidsOn() &&
       !document.hidden && !screenOffActive && !idleAmbientActive && !expanded && !lift &&
-      ["grid", "shelf", "live", "people", "quick", "np"].indexOf(zone) >= 0;
+      ["grid", "shelf", "live", "people", "quick", "np", "musicpop"].indexOf(zone) >= 0;
   }
   function saverTag() {
     var tEl = $("aerial-saver-time"), pEl = $("aerial-saver-place"), tag = $("aerial-saver-tag");
@@ -601,6 +603,7 @@
     SAVER.timer = null;
     // a menu, Home settings or an app was up when it was due: look again in a minute
     if (!saverAllowed()) { if (saverMinutes() > 0) SAVER.timer = setTimeout(saverOn, 60000); return; }
+    if (zone === "musicpop") musicPopClose();
     SAVER.active = true;
     SAVER.pos = Math.floor(Math.random() * 4);
     saverTag();
@@ -1147,6 +1150,9 @@
     // never hides the rest of config.json's block, such as enabled
     var spRaw = {}, spSrc = [(CFG && CFG.spotify) || {}, ST.spotify || {}];
     spSrc.forEach(function (o) { if (o && typeof o === "object") Object.keys(o).forEach(function (k) { spRaw[k] = o[k]; }); });
+    // the pop-up's own block too: one choice saved on the TV never freezes the others
+    var popRaw = {};
+    spSrc.forEach(function (o) { if (o && o.pop && typeof o.pop === "object") Object.keys(o.pop).forEach(function (k) { popRaw[k] = o.pop[k]; }); });
     SPOTIFY = {
       enabled: typeof spRaw.enabled === "boolean" ? spRaw.enabled : false,
       show_card: typeof spRaw.show_card === "boolean" ? spRaw.show_card : true,
@@ -1169,7 +1175,14 @@
       show_audio_output: typeof spRaw.show_audio_output === "boolean" ? spRaw.show_audio_output : true,
       separate_row: (spRaw.separate_row === false || spRaw.separate_row === "kw") ? "kw" : (spRaw.separate_row === "none" ? "none" : "np"),
       wide_card: spRaw.wide_card === true,
-      sync_theme_colors: typeof spRaw.sync_theme_colors === "boolean" ? spRaw.sync_theme_colors : false
+      sync_theme_colors: typeof spRaw.sync_theme_colors === "boolean" ? spRaw.sync_theme_colors : false,
+      pop_up: spRaw.pop_up === true,
+      card_buttons: (Array.isArray(spRaw.card_buttons) ? spRaw.card_buttons : []).filter(function (b, i, all) {
+        return ["previous", "play_pause", "next"].indexOf(b) >= 0 && all.indexOf(b) === i;
+      }),
+      card_width: spRaw.card_width === "slim" ? "slim" : "wide",
+      card_hold: spRaw.card_hold !== false,
+      pop: window.MusicPop ? MusicPop.norm(popRaw) : popRaw   // music-pop.js knows the choices and their defaults
     };
     applySpotifyAlign();
     spotifyRow();
@@ -1583,6 +1596,7 @@
       next.classList.add("on");
       prev.classList.remove("on");
       bgShown = url;
+      musicPopNewPhoto();
     };
     pre.src = url;
   }
@@ -2524,7 +2538,7 @@
     if (AER.stillWant === clip.name) return;
     AER.stillWant = clip.name;
     // a different clip's still on screen stays until this one is ready (the clip after a clip change)
-    img.onload = function () { if (AER.stillWant === clip.name) AER.still = clip.name; };
+    img.onload = function () { if (AER.stillWant === clip.name) AER.still = clip.name; musicPopNewPhoto(); };
     img.onerror = function () { if (AER.stillWant === clip.name) AER.still = ""; };
     if (!document.documentElement.classList.contains("aerial-still")) AER.still = "";
     img.src = AER.base + "poster/" + encodeURIComponent(clip.name);
@@ -3025,6 +3039,7 @@
     setTimeout(function () {
       sceneEls.forEach(function (el, k) { if (k !== scene) el.classList.remove("out"); if (k !== scene && k !== pendingScene && (lead > 2000 || k !== nextFrom(scene))) unreadyScene(k); });
       sceneVideos(true);   // the old scene's clip stops now it has faded out; this one's starts
+      musicPopNewPhoto();
     }, 2000);
     clearTimeout(preReadyTimer);
     preReadyTimer = setTimeout(function () {
@@ -3599,6 +3614,16 @@
     } catch (e) {}
   }
 
+  // the words beside the card's small buttons: how long the sleep timer has left, and where the sound goes
+  function sleepText() {
+    var left = musicSleepEnd > Date.now() ? Math.max(1, Math.ceil((musicSleepEnd - Date.now()) / 60000)) : musicSleepMin;
+    return left > 0 ? left + "m" : "";
+  }
+  function outputText() {
+    var raw = (audioOutput.name || "").replace(/^[-\s]+/, "").trim();
+    return audioOutput.type === "bluetooth" && raw ? raw : t("audio_out_" + (audioOutput.type || "speaker"));
+  }
+
   function cancelMusicSleep() {
     clearTimeout(musicSleepTimer); musicSleepTimer = null;
     clearInterval(musicFadeTimer); musicFadeTimer = null;
@@ -3613,7 +3638,7 @@
     cancelMusicSleep();
     if (!nextMin) {
       toast(t("music_sleep_off"));
-      renderNp();
+      npSoon();
       return;
     }
     musicSleepMin = nextMin;
@@ -3621,7 +3646,7 @@
     var fadeMs = 30000;
     var fadeStartAt = Math.max(0, nextMin * 60000 - fadeMs);
     toast(t("music_sleep_set", { m: nextMin }));
-    renderNp();
+    npSoon();
     musicSleepTimer = setTimeout(function () {
       try { if (TV && TV.musicFadeStart) TV.musicFadeStart(); } catch (e) {}
       var t0 = Date.now();
@@ -3650,7 +3675,7 @@
       if (TV && TV.spotifyOpenApp && TV.spotifyOpenApp()) return;
     } catch (e) {}
     var pkg = (music.app && (music.app.package || music.app.id)) || SPOTIFY_TV;
-    if (pkg) launch(pkg);
+    if (pkg && !(TV && tvLaunch(pkg))) api("POST", "/api/launch", { app: pkg }).catch(function (e) { note(tBridge(e.key, e.vars, e.message)); });
   }
   var FOOTBALL_LEAGUES = [
     { id: "47", name: "Premier League" }, { id: "55", name: "Serie A" },
@@ -3732,6 +3757,11 @@
   // and a card with no buttons (a Spotify Web API song on the bridge) is not a stop
   function npReach() { return npVisible() && !(NIGHT && expanded) && (currentNpBtns.length || npButtons().length) > 0; }
 
+  var NP_KEYS = { prev: "previous", play: "play_pause", pause: "play_pause", next: "next" };   // the card's button to the player's key
+  function cardHas(act) { return SPOTIFY.card_buttons.indexOf(act) >= 0; }   // spotify.card_buttons, with the pop-up on
+  // the full screen music screen (home.ambient_music); the pop-up (spotify.pop_up) takes its place
+  function ambientOn() { return AMBIENT_MUSIC && !musicPopOn(); }
+
   function npButtons() {
     if (music && music.isSpotify) return currentNpBtns;   // the local Spotify card's own buttons (renderNp)
     if (!music) return [];
@@ -3742,7 +3772,10 @@
       var playing = music.state === "playing";
       b = [["prev", t("np_prev")], [playing ? "pause" : "play", playing ? t("np_pause") : t("np_play")], ["next", t("np_next")]];
     }
-    if (AMBIENT_MUSIC) b.push(["expand", t("np_expand")]);
+    if (musicPopOn()) {
+      b = b.filter(function (x) { return x[2] || cardHas(NP_KEYS[x[0]]); });
+      b.push(["expand", t("spotify_pop_up")]);
+    } else if (AMBIENT_MUSIC) b.push(["expand", t("np_expand")]);
     return b;
   }
 
@@ -3870,11 +3903,11 @@
 
   function renderAmbientMusic() {
     var wasActive = document.documentElement.classList.contains("ambient-active");
-    var on = npVisible() && AMBIENT_MUSIC && ambientOpen;
+    var on = npVisible() && ambientOn() && ambientOpen;
     document.documentElement.classList.toggle("ambient-active", on);
     document.documentElement.classList.toggle("ambient-minimized", !ambientOpen);
     if (CHRISTMAS && wasActive !== on) ambientSync();
-    if (!npVisible() || !AMBIENT_MUSIC) {
+    if (!npVisible() || !ambientOn()) {
       document.documentElement.classList.remove("ambient-active", "ambient-playing", "ambient-minimized");
       if (CHRISTMAS && wasActive) ambientSync();
       return;
@@ -3987,7 +4020,7 @@
 
   function startProgressTimer() {
     clearInterval(npProgressTimer);
-    if (music && music.state === "playing" && music.duration > 0) {
+    if (music && music.state === "playing" && music.duration > 0 && $("np-fill")) {
       npProgressTimer = setInterval(updateNpProgress, 500);
     }
   }
@@ -4012,6 +4045,7 @@
       // shortly, never lift against it (it once lifted the row 800 px, off the top of the screen)
       if (gr.height < 1 || gr.top < innerHeight * 0.45) { clearTimeout(npLiftFit.t); npLiftFit.t = setTimeout(npLiftFit, 500); return; }
       var bottom = np.getBoundingClientRect().bottom + (npLift || 0);   // where the card would end unlifted
+      if (np.classList.contains("np-one")) bottom -= (np.getBoundingClientRect().height - np.offsetHeight) / 2;   // and not grown by the focus
       lift = Math.max(0, Math.ceil(bottom - (gr.top - 2.375 * rem))) || 0;
       // and never past the top of the screen's safe area
       lift = Math.min(lift, Math.max(0, Math.floor(sec.getBoundingClientRect().top + (npLift || 0) - 3.75 * rem)));
@@ -4035,7 +4069,11 @@
     fitDate();   // the date and the clock moved: check the top bar again
   }
 
+  // spotify.card_width "slim": 35rem, about a show card's width, for the wide card of the Night look only
+  function npSlim() { return SPOTIFY.card_width === "slim" && NIGHT && !LOOP && !splitRow() && SPOTIFY.card_style !== "mini"; }
+
   function renderNp() {
+    clearTimeout(musicPopDrawT);
     var el = $("np"), on = npVisible();
     el.classList.toggle("on", on);
     spotifyRow();
@@ -4074,7 +4112,7 @@
     if (!on) {
       clearInterval(npProgressTimer);
       el.innerHTML = "";
-      el.classList.remove("adaptive-tint", "np-mini", "np-art-square");
+      el.classList.remove("adaptive-tint", "np-mini", "np-art-square", "np-one", "focus-card", "np-slim");
       el.style.removeProperty("--np-tint");
       el.style.removeProperty("--np-glow");
       el.style.removeProperty("--np-border");
@@ -4137,6 +4175,7 @@
       document.documentElement.style.removeProperty("--np-sync-shadow");
     }
 
+    var pop = musicPopOn();   // with the pop-up the card is only the song, spotify.card_buttons and the button that opens it
     var primaryBtns = [];
     if (music.isSpotify && SPOTIFY.controls) {
       var actions = music.actions || 0;
@@ -4161,8 +4200,13 @@
       primaryBtns = npButtons().map(function (b) { return { act: b[0], label: b[1], icon: ICONS[b[0]] }; });
     }
 
+    if (pop && music.isSpotify) {
+      primaryBtns = primaryBtns.filter(function (b) { return cardHas(b.act); });
+      primaryBtns.push({ act: "expand", label: t("spotify_pop_up"), icon: ICONS.expand });
+    }
+
     var extraBtns = [];
-    if (music.isSpotify) {
+    if (music.isSpotify && !pop) {
       // first, so the narrow card in the Spotify row still has room for it
       if (AMBIENT_MUSIC) extraBtns.push({ act: "expand", label: t("np_expand"), icon: ICONS.expand, sm: true });
       if (SPOTIFY.show_shuffle_repeat !== false) {
@@ -4184,17 +4228,15 @@
         }
       }
       if (SPOTIFY.show_sleep_timer !== false) {
-        var sleepRem = musicSleepEnd > Date.now() ? Math.max(1, Math.ceil((musicSleepEnd - Date.now()) / 60000)) : musicSleepMin;
+        var sleepLeft = sleepText();
         extraBtns.push({
           act: "music_sleep", label: t("music_sleep"), icon: ICONS.moon,
-          text: sleepRem > 0 ? (sleepRem + "m") : "", active: sleepRem > 0, sm: true
+          text: sleepLeft, active: !!sleepLeft, sm: true
         });
       }
       if (SPOTIFY.show_audio_output !== false && TV && TV.audioOutputInfo) {
         var outIcon = audioOutput.type === "bluetooth" ? ICONS.bluetooth : (audioOutput.type === "hdmi" ? ICONS.hdmi : ICONS.soundscape);
-        var rawOut = (audioOutput.name || "").replace(/^[-\s]+/, "").trim();
-        var outName = (audioOutput.type === "bluetooth" && rawOut) ? rawOut : t("audio_out_" + (audioOutput.type || "speaker"));
-        extraBtns.push({ act: "audio_output", label: t("audio_output"), icon: outIcon, text: outName, sm: true });
+        extraBtns.push({ act: "audio_output", label: t("audio_output"), icon: outIcon, text: outputText(), sm: true });
       }
       if (SPOTIFY.show_jump_app !== false) {
         extraBtns.push({ act: "open_app", label: t("np_open_app"), icon: ICONS.launch, sm: true });
@@ -4205,9 +4247,15 @@
     npPrimaryCount = primaryBtns.length;
     currentNpBtns = music.isSpotify ? btns : [];
     if (npI >= btns.length) npI = Math.max(0, btns.length - 1);
+    var lit = zone === "np" || (zone === "musicpop" && musicPopFrom === "np");   // the ring stays on the card behind its pop-up
+    // one button: the whole card is the target, with a show card's ring
+    var one = NIGHT && !LOOP && pop && btns.length === 1 && btns[0].act === "expand";
+    el.classList.toggle("np-one", one);
+    el.classList.toggle("focus-card", one && lit);
+    el.classList.toggle("np-slim", npSlim());
 
     var curPos = getPlaybackPosition();
-    var hasDuration = music.duration && music.duration > 0;
+    var hasDuration = !pop && music.duration && music.duration > 0;
     var dispPos = (zone === "np" && npSub === "bar") ? npScrubPos : curPos;
     var pct = hasDuration ? Math.min(100, Math.max(0, (dispPos / music.duration) * 100)) : 0;
     var progHtml = hasDuration ? (
@@ -4252,10 +4300,10 @@
     }
 
     var primaryHtml = primaryBtns.map(function (b, i) {
-      return '<span class="nb' + (zone === "np" && npSub === "btns" && i === npI ? " focus" : "") + '" role="button" aria-label="' + esc(b.label) + '">' + b.icon + "</span>";
+      return '<span class="nb' + (lit && npSub === "btns" && i === npI ? " focus" : "") + '" role="button" aria-label="' + esc(b.label) + '">' + b.icon + "</span>";
     }).join("");
 
-    var upNextHtml = (SPOTIFY.show_up_next !== false && music.up_next_title) ? (
+    var upNextHtml = (!pop && SPOTIFY.show_up_next !== false && music.up_next_title) ? (
       '<div class="np-up-next">' + esc(t("np_up_next")) + ' <b>' + esc(music.up_next_title) + '</b>' +
       (music.up_next_artist ? (' · ' + esc(music.up_next_artist)) : '') + '</div>'
     ) : '';
@@ -4264,7 +4312,7 @@
       '<div class="np-extra">' + upNextHtml +
         (extraBtns.length ? ('<div class="np-sub-ctl">' + extraBtns.map(function (b, j) {
           var idx = primaryBtns.length + j;
-          return '<span class="nb nb-sm' + (b.active ? " active" : "") + (b.smart ? " np-smart" : "") + (zone === "np" && npSub === "btns" && idx === npI ? " focus" : "") +
+          return '<span class="nb nb-sm' + (b.active ? " active" : "") + (b.smart ? " np-smart" : "") + (lit && npSub === "btns" && idx === npI ? " focus" : "") +
             '" role="button" aria-label="' + esc(b.label) + '">' + b.icon +
             (b.text ? ('<span class="nb-label">' + esc(b.text) + '</span>') : '') + "</span>";
         }).join("") + '</div>') : '') +
@@ -4343,6 +4391,7 @@
         lastTrackKey = "";
         renderNp();
         renderAmbientMusic();
+        musicPopFeed();
         if (zone === "np" || zone === "ambient") { if (zone === "ambient") zone = "grid"; paintFocus(); }
       }
       return;
@@ -4371,7 +4420,7 @@
     // The music screen (home.ambient_music) opens for a new song here too, as it does for the bridge's music in
     // refreshMusic(): only from the home itself, and only for a song that is playing, so a paused song left in
     // Spotify does not take the screen when the home starts.
-    if (AMBIENT_MUSIC) {
+    if (ambientOn()) {
       var trackKey = (music.title || "") + " - " + (music.artist || "");
       if (trackKey !== lastTrackKey) {
         lastTrackKey = trackKey;
@@ -4385,8 +4434,10 @@
       }
     }
     refreshAudioOutput(false);
-    renderNp();
+    npSoon();
     renderAmbientMusic();
+    musicPopFeed();
+    musicPopAuto();
     if (had !== !!music && zone === "np" && !music) paintFocus();
   }
 
@@ -4482,7 +4533,7 @@
       if (music && music.isSpotify) return;
     }
     if (!NP_ON || (OFFLINE && !STANDALONE && !LOCAL_SPOTIFY) || covered()) {
-      if (music && !music.isSpotify) { music = null; ambientOpen = false; renderNp(); renderAmbientMusic(); }
+      if (music && !music.isSpotify) { music = null; ambientOpen = false; renderNp(); renderAmbientMusic(); musicPopFeed(); }
       return;
     }
     var ask;
@@ -4503,7 +4554,7 @@
       music = j.music || null;
       var src = (music && music.source) || "";
       if (src !== npSrc) { npSrc = src; npI = Math.min(1, Math.max(0, npButtons().length - 1)); }
-      if (music && music.state !== "idle" && AMBIENT_MUSIC) {
+      if (music && music.state !== "idle" && ambientOn()) {
         var trackKey = (music.title || "") + " - " + (music.artist || "");
         if (trackKey !== lastTrackKey) {
           lastTrackKey = trackKey;
@@ -4520,8 +4571,10 @@
         lastTrackKey = "";
         if (zone === "ambient") { zone = "grid"; paintFocus(); }
       }
-      renderNp();
+      if (music) npSoon(); else renderNp();
       renderAmbientMusic();
+      musicPopFeed();
+      musicPopAuto();
       if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("music", music ? [music.title, music.artist, music.state, music.art || null] : null);   // art comes a few seconds after the title (#402)
       if (had !== !!music && (zone === "np" || zone === "ambient") && !music) paintFocus();
     }, function () {
@@ -4531,6 +4584,7 @@
         lastTrackKey = "";
         renderNp();
         renderAmbientMusic();
+        musicPopFeed();
         if (zone === "np" || zone === "ambient") paintFocus();
       }
     });
@@ -4541,7 +4595,7 @@
     music.position = targetMs;
     music.lastUpdateLocal = Date.now();
     npSub = "btns";
-    renderNp();
+    npSoon();
     if (TV && TV.spotifyControl) {
       TV.spotifyControl("seek", targetMs);
       setTimeout(refreshSpotify, 600);
@@ -4560,86 +4614,208 @@
     if (music.isSpotify && currentNpBtns.length) {
       var btn = currentNpBtns[npI];
       if (!btn) return;
-      var act = btn.act;
-      if (act === "expand") {
-        ambientOpen = true;
-        ambientDismissed = false;
-        zone = "ambient";
-        ambI = 1;
-        paintFocus();
-        renderAmbientMusic();
-        return;
-      }
-      if (act === "music_sleep") { toggleMusicSleep(); return; }
-      if (act === "open_app") { jumpIntoMusicApp(); return; }
-      if (act === "audio_output") {
-        if (TV && TV.openAudioOutput) TV.openAudioOutput();
-        return;
-      }
-      if (TV && TV.spotifyControl) {
-        if (act === "play_pause") {
-          music.state = music.state === "playing" ? "paused" : "playing";
-          music.lastUpdateLocal = Date.now();
-          renderNp();
-          TV.spotifyControl("play_pause", 0);
-        } else if (act === "rewind") {
-          TV.spotifyControl("rewind", SPOTIFY.seek_seconds * 1000);
-        } else if (act === "fast_forward") {
-          TV.spotifyControl("fast_forward", SPOTIFY.seek_seconds * 1000);
-        } else if (act === "shuffle") {
-          var curS = music.shuffle;
-          var isSpApp = !!(music.app && music.app.package && music.app.package.indexOf("com.spotify") === 0);
-          var nextS = !curS ? null : (curS === "off" ? "normal" : (curS === "normal" && isSpApp ? "smart" : "off"));
-          TV.spotifyControl("shuffle", nextS === "off" ? 0 : (nextS === "smart" ? 2 : 1));
-          toast(nextS ? t("np_shuffle_" + nextS) : t("np_shuffle_toggled"));
-          setTimeout(refreshSpotify, 350);
-          return;
-        } else if (act === "repeat") {
-          var curR = music.repeat || "off";
-          var nextR = curR === "off" ? "all" : (curR === "all" ? "one" : "off");
-          TV.spotifyControl("repeat", nextR === "all" ? 2 : (nextR === "one" ? 1 : 0));
-          toast(t("np_repeat_" + nextR));
-          setTimeout(refreshSpotify, 350);
-          return;
-        } else {
-          TV.spotifyControl(act, 0);
-        }
-        setTimeout(refreshSpotify, act === "play_pause" ? 1200 : 600);
-        return;
-      }
-      if (!OFFLINE) {
-        if (act === "play_pause") {
-          music.state = music.state === "playing" ? "paused" : "playing";
-          music.lastUpdateLocal = Date.now();
-          renderNp();
-        }
-        api("POST", "/api/spotify/control", { action: act, interval: SPOTIFY.seek_seconds }).catch(function (e) { note(e.message); });
-        setTimeout(refreshSpotify, act === "play_pause" ? 1200 : 600);
-        return;
-      }
+      if (btn.act === "expand") npExpand();
+      else musicControl(btn.act);
+      return;
     }
     var b = npButtons()[npI];
     if (!b) return;
     if (b[2] === "spotify-open") { tvLaunch(SPOTIFY_TV); return; }
     if (b[2] === "here") { window.CouchSpotify.playHere(note); return; }
-    if (b[0] === "expand") {
-      ambientOpen = true;
-      ambientDismissed = false;
-      zone = "ambient";
-      ambI = 1;
-      paintFocus();
-      renderAmbientMusic();
+    if (b[0] === "expand") npExpand();
+    else musicControl(NP_KEYS[b[0]]);
+  }
+
+  // the expand button: the pop-up, or the full screen music screen
+  function npExpand() {
+    if (musicPopOn()) { musicPopOpen(); return; }
+    ambientOpen = true;
+    ambientDismissed = false;
+    zone = "ambient";
+    ambI = 1;
+    paintFocus();
+    renderAmbientMusic();
+  }
+
+  // What a music button does, for the card (npPress) and the pop-up (music-pop.js). ms: only for "seek".
+  function musicControl(act, ms) {
+    if (!music) return;
+    if (act === "music_sleep") { toggleMusicSleep(); musicPopFeed(); return; }
+    // these two open something over the home: on the way up, so the key up is not left to what opens
+    if ((act === "open_app" || act === "audio_output") && okPop) { okPopLate = act; return; }
+    if (act === "open_app") { musicPopClose(); jumpIntoMusicApp(); return; }
+    if (act === "audio_output") {
+      if (TV && TV.openAudioOutput) TV.openAudioOutput();
       return;
     }
-    var key = { prev: "previous", play: "play_pause", pause: "play_pause", next: "next" }[b[0]];
-    if (key === "play_pause") {
-      music.state = music.state === "playing" ? "paused" : "playing";
-      renderNp();
-      renderAmbientMusic();
+    if (act === "seek") { if (music.isSpotify) { npCommitSeek(ms); musicPopFeed(); } return; }
+    if (act === "play_pause" && musicPopOn()) music.position = musicPopPlace();   // paused where it is, not where the last report was
+    if (!music.isSpotify) {
+      if (["previous", "play_pause", "next"].indexOf(act) < 0) return;
+      if (music.source === "spotify") { if (act === "play_pause" && STANDALONE && window.CouchSpotify) window.CouchSpotify.playHere(note); return; }
+      if (act === "play_pause") {
+        music.state = music.state === "playing" ? "paused" : "playing";
+        musicPopFeed();
+        npSoon();
+        renderAmbientMusic();
+      }
+      sendMusicKey(act);
+      setTimeout(refreshMusic, act === "play_pause" ? 1500 : 900);
+      return;
     }
-    sendMusicKey(key);
-    setTimeout(refreshMusic, key === "play_pause" ? 1500 : 900);
+    if (act === "play_pause" && ((TV && TV.spotifyControl) || !OFFLINE)) {
+      music.state = music.state === "playing" ? "paused" : "playing";
+      music.lastUpdateLocal = Date.now();
+      musicPopFeed();
+      npSoon();
+    }
+    if (TV && TV.spotifyControl) {
+      if (act === "rewind" || act === "fast_forward") {
+        TV.spotifyControl(act, SPOTIFY.seek_seconds * 1000);
+      } else if (act === "shuffle") {
+        var curS = music.shuffle;
+        var isSpApp = !!(music.app && music.app.package && music.app.package.indexOf("com.spotify") === 0);
+        var nextS = !curS ? null : (curS === "off" ? "normal" : (curS === "normal" && isSpApp ? "smart" : "off"));
+        TV.spotifyControl("shuffle", nextS === "off" ? 0 : (nextS === "smart" ? 2 : 1));
+        toast(nextS ? t("np_shuffle_" + nextS) : t("np_shuffle_toggled"));
+        setTimeout(refreshSpotify, 350);
+        return;
+      } else if (act === "repeat") {
+        var curR = music.repeat || "off";
+        var nextR = curR === "off" ? "all" : (curR === "all" ? "one" : "off");
+        TV.spotifyControl("repeat", nextR === "all" ? 2 : (nextR === "one" ? 1 : 0));
+        toast(t("np_repeat_" + nextR));
+        setTimeout(refreshSpotify, 350);
+        return;
+      } else TV.spotifyControl(act, 0);
+    } else if (!OFFLINE) {
+      api("POST", "/api/spotify/control", { action: act, interval: SPOTIFY.seek_seconds }).catch(function (e) { note(e.message); });
+    } else return;
+    setTimeout(refreshSpotify, act === "play_pause" ? 1200 : 600);
   }
+
+  // ---------------- the music pop-up (spotify.pop_up) ----------------
+  // music-pop.js draws it and moves inside it; here is when it opens and closes, and what it is told. Its zone is
+  // "musicpop". musicPopFrom: where the remote was when it opened. With spotify.pop_up off none of this runs.
+  var musicPopReady = false, musicPopShown = false, musicPopWarm = false, musicPopFrom = "np", musicPopDrawT = null, musicPopAt = 0;
+  function musicPopOn() { return SPOTIFY.pop_up === true && !!window.MusicPop; }
+  function musicPopStart() {
+    if (musicPopReady || !musicPopOn()) return;
+    musicPopReady = true;
+    window.MusicPop.init({ icons: ICONS, t: t, control: musicControl, position: musicPopPos, photo: musicPopPhoto, tint: extractArtworkTint, lighter: function () { return LIGHTER; },
+      can: musicPopCan, text: musicPopText, seek: function () { return SPOTIFY.seek_seconds; } });
+    window.MusicPop.setup(SPOTIFY.pop, SPOTIFY.title_mode || "pingpong");
+  }
+  // a setting of the pop-up or the card changed (Home settings, which draws the card itself after this)
+  function musicPopRefresh() {
+    npSub = "btns";   // the card with the pop-up has no progress bar to be on
+    if (musicPopOn()) {
+      if (musicPopReady) window.MusicPop.setup(SPOTIFY.pop, SPOTIFY.title_mode || "pingpong");
+      else musicPopStart();
+      if (ambientOpen) { ambientOpen = false; renderAmbientMusic(); }
+      musicPopFeed();
+    } else if (musicPopReady) {
+      musicPopClose();
+      musicPopReady = musicPopWarm = false;
+      window.MusicPop.off();   // nothing of it stays in the page
+    }
+    applySpotifyAlign();
+  }
+  // the song for the pop-up, or null: nothing playing, or only the Open Spotify card
+  function musicPopSong() { return music && music.state !== "idle" ? music : null; }
+  // what the card leaves out, the pop-up leaves out too; the words beside a small button (the card's own)
+  function musicPopCan(act) {
+    if (act === "audio_output") return !!(TV && TV.audioOutputInfo && TV.openAudioOutput);
+    if (act === "open_app") return !!(music && (music.isSpotify || music.app));
+    return true;
+  }
+  function musicPopText(act) {
+    if (act === "music_sleep") return sleepText();
+    return act === "audio_output" ? outputText() : "";
+  }
+  // where the song is now, in its own unit
+  function musicPopPlace() {
+    if (!music || music.isSpotify) return getPlaybackPosition();
+    var at = (Number(music.position) || 0) + (music.state === "playing" ? (Date.now() - musicPopAt) / 1000 : 0);
+    musicPopAt = Date.now();
+    return music.duration > 0 ? Math.min(Number(music.duration), at) : at;
+  }
+  function musicPopPos() {
+    if (!music || music.isSpotify) return getPlaybackPosition();
+    var was = musicPopAt, at = musicPopPlace();
+    musicPopAt = was;
+    return Math.round(at * 1000);
+  }
+  // the picture behind the home now: an <img>, a link, or null (a clip, a plain colour)
+  function musicPopPhoto() {
+    var root = document.documentElement, img = null;
+    if (LOOP) return null;
+    if (designBackground()) {
+      var i = document.querySelector("#cd-bg i"), m = i && /url\("?([^")]+)"?\)/.exec(getComputedStyle(i).backgroundImage);
+      return m ? m[1] : null;
+    }
+    if (root.classList.contains("aerial-mode")) img = $("aerial-poster");
+    else if (!NIGHT) img = $("bg").querySelector("img.on");
+    else if (sceneEls[scene]) img = sceneEls[scene].querySelector(".sbg");
+    return img && img.getAttribute("src") ? img : null;
+  }
+  function musicPopNewPhoto() { if (musicPopReady && musicPopOn()) window.MusicPop.photoChanged(); }
+  // the remote is on the music card (or in its pop-up), or it left
+  function musicPopWarmth(on) {
+    if (on === musicPopWarm || !musicPopReady) return;
+    musicPopWarm = on;
+    window.MusicPop.warm(on);
+  }
+  // every report of the player: music-pop.js writes only what changed
+  function musicPopFeed() {
+    if (!musicPopOn()) return;
+    var m = musicPopSong();
+    if (!m && !musicPopReady) return;
+    musicPopStart();
+    if (m && !m.isSpotify && !music.musicPopSeen) { music.musicPopSeen = true; musicPopAt = Date.now(); }   // a new report
+    window.MusicPop.song(m);
+    if (!m && zone === "musicpop") musicPopClose();   // the music ended
+  }
+  function musicPopOpen() {
+    if (!musicPopOn() || !musicPopSong()) return;
+    if (!musicPopReady) musicPopFeed();
+    var btns = $("np").querySelectorAll(".np-ctl .nb"), btn = btns[btns.length - 1];   // the expand button is always the last
+    musicPopFrom = zone; zone = "musicpop"; musicPopShown = true;
+    if (musicPopFrom === "np") npI = Math.max(0, npButtons().length - 1);
+    window.MusicPop.open(btn ? btn.getBoundingClientRect() : null);
+    setTimeout(announceFocus, 0);
+  }
+  function musicPopHide() {
+    if (!musicPopShown) return;
+    musicPopShown = false;
+    window.MusicPop.close();
+  }
+  // Back to where the remote was: the expand button, or its place on the home when the pop-up opened by itself.
+  // The ring never left it, so mostly there is nothing to draw.
+  function musicPopClose() {
+    musicPopHide();
+    if (zone !== "musicpop") return;
+    zone = musicPopFrom;
+    if (!npVisible()) renderNp();   // paused in the pop-up, with the card hidden while paused
+    var ring = zone === "np" ? npReach() && $("np").querySelectorAll(".nb")[npI] : (zone === "shelf" ? shelfEls[s] : zone === "live" ? liveEls[li] : gridEls[g]);
+    if (!ring || !ring.classList.contains("focus")) paintFocus();
+  }
+  // spotify.pop.auto_open: a new playing song opens it, only from the home itself and with nothing over it
+  function musicPopAuto() {
+    if (!musicPopOn() || SPOTIFY.pop.auto_open !== true || !musicPopSong() || music.state === "buffering" || okDown || okPop) return;   // not under a held OK: the next report opens it
+    var trackKey = (music.title || "") + " - " + (music.artist || "");
+    if (trackKey === lastTrackKey) return;
+    lastTrackKey = trackKey;
+    if (music.state === "playing" && npReach() && ["grid", "shelf", "live", "np"].indexOf(zone) >= 0 && !kidsOn() && !covered() && !lift &&
+        !screenOffActive && !idleAmbientActive && !idlePhotoActive && !SAVER.active && !updSheetUp()) musicPopOpen();
+  }
+  // The card is drawn again a moment later while the pop-up is over it, so a press in there stays light
+  function npSoon() {
+    clearTimeout(musicPopDrawT);
+    if (zone === "musicpop") musicPopDrawT = setTimeout(renderNp, 400);
+    else renderNp();
+  }
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { okReset(); musicPopClose(); } });
 
   setInterval(function () {
     if (music && music.state === "playing" && ambientOpen) {
@@ -4959,6 +5135,7 @@
   function toggleScreenOff(on) {
     var overlay = $("screen-off-overlay");
     screenOffActive = !!on;
+    if (screenOffActive) musicPopClose();
     if (screenOffActive && zone === "makeit") makeitClose();
     if (screenOffActive) {
       if (overlay) {
@@ -5017,6 +5194,7 @@
   function setIdleAmbient(on) {
     var ov = $("idle-ambient-overlay");
     idleAmbientActive = !!on;
+    if (idleAmbientActive) musicPopClose();
     if (idleAmbientActive && zone === "makeit") makeitClose();
     if (idleAmbientActive) {
       clock();
@@ -6876,6 +7054,7 @@
     }
   }
   function clearFocus() {
+    if (musicPopShown && zone !== "musicpop") musicPopHide();   // something else took the remote: never left open behind it
     shelfEls.concat(gridEls, liveEls).forEach(function (el) {
       if (!el) return;
       if (el.classList.contains("focus")) el.classList.remove("focus");
@@ -6969,7 +7148,7 @@
   function announceFocus() {
     var box = $("a11y-announce");
     if (!box) return;
-    var el = document.querySelector(".focus");
+    var el = document.querySelector(zone === "musicpop" ? "#music-pop .focus" : ".focus");
     var label = el ? (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim() : "";
     if (label && label !== lastAnnounced) {
       lastAnnounced = label;
@@ -7003,6 +7182,9 @@
     if (DOCK_MAC) setTimeout(magnify, 0);   // after this paint has put the focus class where it belongs
     saveFocusSoon();
     followSync();   // the row follows the app tile the remote is on (home.shelf_follows_app)
+    if (musicPopReady) musicPopWarmth(musicPopOn() && (zone === "np" || zone === "musicpop"));
+    if (zone === "musicpop") return;   // the ring stays where it was (renderNp), and the pop-up has its own
+    if (musicPopShown) musicPopHide();
     if (zone === "welcome") { renderWelcome(); return; }
     if (zone === "makeit") return;
     if (zone === "settings") { renderSettings(); return; }
@@ -7109,6 +7291,7 @@
     if (zone === "updask") { if (dy) { ai = Math.max(0, Math.min(1, ai + dy)); renderAsk(); } return; }
     if (zone === "inputs") { if (dy) { inI = Math.max(0, Math.min(inItems.length - 1, inI + dy)); renderInputMenu(); } return; }
     if (lift) { moveLift(dx, dy); return; }
+    if (zone === "musicpop") { window.MusicPop.move(dx, dy); setTimeout(announceFocus, 0); return; }
     if (zone === "ambient") {
       if (dx < 0) ambI = Math.max(0, ambI - 1);
       else if (dx > 0) ambI = Math.min(3, ambI + 1);
@@ -7234,7 +7417,7 @@
             npScrubPos = getPlaybackPosition();
           } else if (gridEls.length) {
             var btns = $("np") ? $("np").querySelectorAll(".nb") : [];
-            var bEl = btns[npI];
+            var bEl = $("np").classList.contains("np-one") ? $("np") : btns[npI];
             var midX = bEl ? (bEl.getBoundingClientRect().left + bEl.getBoundingClientRect().width / 2) : ($("np").getBoundingClientRect().left + $("np").getBoundingClientRect().width / 2);
             g = nearestInRow(0, midX);
             zone = "grid";
@@ -7360,7 +7543,7 @@
         else if (cards.length) zone = "shelf";
         else if (liveReach()) { zone = "live"; li = nearestEl(liveEls, cardMidX(gridEls[g])); }
         else if (npReach()) {
-          if (AMBIENT_MUSIC && music) {
+          if (ambientOn() && music) {
             ambientOpen = true;
             ambientDismissed = false;
             zone = "ambient";
@@ -7404,7 +7587,7 @@
   function wrapRound(dx, dy) {
     if (document.documentElement.dir === "rtl") dx = -dx;
     if (lift || plift || SET.lift) return;   // carrying something: the ends stay the ends
-    if (zone === "smart" || zone === "ambient") return;   // they keep their own focus
+    if (zone === "smart" || zone === "ambient" || zone === "musicpop") return;   // they keep their own focus
     var d = dy || dx;
     if (zone === "settings") {
       if (!dy) return;   // left and right change a value or the column
@@ -7451,7 +7634,7 @@
   // Start on the chosen place (home.start_focus): people (default, as before), keep_watching or apps (#211).
   function startFocus() {
     s = 0; g = 0;
-    if (ambientOpen && AMBIENT_MUSIC && npVisible()) {
+    if (ambientOpen && ambientOn() && npVisible()) {
       zone = "ambient";   // the music screen is up: the remote stays on it
     } else if (START_FOCUS === "apps") {
       zone = "grid";
@@ -7527,6 +7710,7 @@
       return;
     }
     if (kidsOn()) { window.KidsMode.home(); return; }
+    if (zone === "musicpop") { musicPopClose(); return; }
     if (zone === "ambient") {
       ambientDismissed = true;
       ambientOpen = false;
@@ -7593,6 +7777,7 @@
     if (zone === "menu") { setSleep(SLEEP_CHOICES[menuI]); paintFocus(); return; }
     if (zone === "inputs") { doInputMenu(); paintFocus(); return; }
     if (zone === "ambient") { ambPress(); return; }
+    if (zone === "musicpop") { window.MusicPop.press(); return; }
     if (zone === "np") { npPress(); return; }
     if (zone === "football") {
       openSettings();
@@ -7704,6 +7889,7 @@
     return items;
   }
   function openGear() {
+    musicPopClose();
     zone = "gear"; gi = 0;
     renderGear();
   }
@@ -9397,6 +9583,11 @@
     if (NIGHT && !LOOP && LOCAL_SPOTIFY) rows.push({ kind: "toggle", key: "spotify-wide-card", label: t("spotify_wide_card"), value: SPOTIFY.wide_card ? t("on") : t("off"), act: function () {
       SPOTIFY.wide_card = !SPOTIFY.wide_card; keep("wide_card", SPOTIFY.wide_card); renderNp(); renderGrid(); renderShelf();
     } });
+    if (NIGHT && !LOOP && LOCAL_SPOTIFY && SPOTIFY.wide_card) rows.push({ kind: "cycle", key: "spotify-card-width", label: t("spotify_card_width"), value: t("spotify_card_width_" + SPOTIFY.card_width), act: function () {
+      SPOTIFY.card_width = SPOTIFY.card_width === "slim" ? "wide" : "slim";
+      keep("card_width", SPOTIFY.card_width); musicPopChanged(); renderGrid(); renderShelf();
+    } });
+    rows = rows.concat(musicPopRows(keep));
     return rows.concat([
       { kind: "toggle", key: "spotify-show-app", label: t("spotify_show_app"), value: SPOTIFY.show_app !== false ? t("on") : t("off"), act: function () {
         SPOTIFY.show_app = SPOTIFY.show_app === false; keep("show_app", SPOTIFY.show_app); renderNp();
@@ -9415,6 +9606,43 @@
       { kind: "toggle", key: "spotify-waveform", label: t("spotify_waveform"), value: SPOTIFY.waveform !== false ? t("on") : t("off"), act: function () {
         SPOTIFY.waveform = SPOTIFY.waveform === false; keep("waveform", SPOTIFY.waveform); renderNp();
       } }
+    ]);
+  }
+
+  function musicPopChanged() {
+    musicPopRefresh();
+    renderNp();
+  }
+  // The music pop-up (spotify.pop_up). Its buttons, border, dimming, details and speed are in config.json only.
+  function musicPopRows(keep) {
+    function toggle(k) {
+      return { kind: "toggle", key: "spotify-" + k.replace(/_/g, "-"), label: t("spotify_" + k), value: SPOTIFY[k] ? t("on") : t("off"), act: function () {
+        SPOTIFY[k] = !SPOTIFY[k]; keep(k, SPOTIFY[k]); musicPopChanged();
+      } };
+    }
+    function keepPop(k, v) {   // only what was chosen here is saved, so the rest still follows config.json
+      var saved = ST.spotify && ST.spotify.pop;
+      if (!saved || typeof saved !== "object" || Array.isArray(saved)) saved = {};
+      saved[k] = v; SPOTIFY.pop[k] = v;
+      keep("pop", saved); musicPopChanged();
+    }
+    function cycle(k, choices, off) {   // off: the choice that says Off
+      var i = Math.max(0, choices.indexOf(SPOTIFY.pop[k])), v = choices[i];
+      return { kind: "cycle", key: "spotify-pop-" + k.replace(/_/g, "-"), label: t("spotify_pop_" + k), value: v === off ? t("off") : t("spotify_pop_" + k + "_" + v), act: function () {
+        keepPop(k, choices[(i + 1) % choices.length]);
+      } };
+    }
+    var rows = [toggle("pop_up")], auto = SPOTIFY.pop.auto_open === true;
+    if (!SPOTIFY.pop_up) return rows;
+    return rows.concat([
+      cycle("style", ["glass", "solid", "cover", "minimal"]),
+      cycle("layout", ["wide", "tall", "compact"]),
+      cycle("size", ["m", "l", "s"]),
+      cycle("position", ["center", "bottom", "left", "right"]),
+      cycle("animation", ["grow", "fade", "slide", "none"], "none"),
+      cycle("title_scroll", ["same", "pingpong", "continuous", "off"], "off"),
+      toggle("card_hold"),
+      { kind: "toggle", key: "spotify-pop-auto-open", label: t("spotify_pop_auto_open"), value: auto ? t("on") : t("off"), act: function () { keepPop("auto_open", !auto); } }
     ]);
   }
 
@@ -10717,7 +10945,7 @@
 
   // Focus is never lost: after any key, if nothing shows focus, the first dock app gets it.
   function ensureFocus() {
-    if (document.querySelector(".focus")) return;
+    if (zone === "musicpop" || document.querySelector('.focus:not([id^="mp-"])')) return;   // the closed pop-up keeps its own
     zone = "grid"; g = 0;
     paintFocus();
   }
@@ -10726,7 +10954,39 @@
   // Works for remotes that repeat the key while it is held and for ones that only send the press
   // and, later, the release. One press is one action: a pick-up never also opens the app.
   var okDown = false, okHeld = false, okTimer = null;
-  function okReset() { okDown = false; okHeld = false; clearTimeout(okTimer); pressTile(false); }
+  function okReset() { okDown = false; okHeld = false; okPop = okPopLate = ""; clearTimeout(okTimer); pressTile(false); }
+
+  // The music pop-up is quicker: OK on the button that opens it, and inside it, acts on the press itself. That press
+  // is then used up: no repeat and no key up does anything more, except for spotify.card_hold: still held after
+  // HOLD_MS (or a repeat, as in the keydown below) it plays or pauses, and letting go closes the pop-up.
+  // okPop: "" no such press, "hold" waiting to see if it is held, "held" it was, "done" nothing more to do.
+  // okPopLate: what waits for the key up (musicControl).
+  var okPop = "", okPopLate = "";
+  function popKeyDown() {
+    var inside = zone === "musicpop", btn = inside || zone !== "np" || npSub !== "btns" || !musicPopOn() ? null : npButtons()[npI];
+    if (!inside && !(btn && (btn.act || btn[0]) === "expand")) return false;
+    touched = true;
+    okPop = "done";
+    if (inside) window.MusicPop.press();
+    else {
+      musicPopOpen();
+      if (SPOTIFY.card_hold !== false) { okPop = "hold"; okTimer = setTimeout(popHeld, HOLD_MS); }
+    }
+    blip(0, 0);
+    return true;
+  }
+  function popHeld() {
+    if (okPop !== "hold") return;
+    clearTimeout(okTimer);
+    okPop = "held";
+    if (zone === "musicpop") musicControl("play_pause");
+  }
+  function popKeyUp() {
+    var was = okPop, late = okPopLate;
+    okReset();
+    if (was === "held") musicPopClose();
+    else if (late) musicControl(late);
+  }
 
   // A short navigation click on every arrow and OK, like the TV's own launcher.
   var AC = null, SOUND = true;
@@ -10849,7 +11109,8 @@
     if (peopleOn() && isHead() && inList([$("people")], el) >= 0) return { zone: "people", i: 0 };
     var npBtns = kids("np", ".nb");
     if ((i = inList(npBtns, el)) >= 0) return { zone: "np", i: i };
-    if (AMBIENT_MUSIC && inList([$("np"), $("np-slot")], el) >= 0) return { zone: "ambient_open", i: 1 };
+    if (musicPopOn() && npReach() && inList([$("np")], el) >= 0) return { zone: "np", i: npButtons().length - 1 };
+    if (ambientOn() && inList([$("np"), $("np-slot")], el) >= 0) return { zone: "ambient_open", i: 1 };
     return null;
   }
   function pointTo(p, clicked) {
@@ -10957,6 +11218,9 @@
       if (kidsOn()) return;
       var p = pointAt(e.target);
       if (!p) {
+        // a click beside the music pop-up closes it. By place: its dimming lies over all of it
+        var mp = zone === "musicpop" && document.querySelector("#music-pop .mp-pop").getBoundingClientRect();
+        if (mp && (e.clientX < mp.left || e.clientX > mp.right || e.clientY < mp.top || e.clientY > mp.bottom)) musicPopClose();
         // a click beside an open menu closes it, as Back does
         if (["menu", "gear", "appmenu", "shelfmenu", "inputs", "pmenu"].indexOf(zone) >= 0) {
           e.preventDefault();
@@ -10998,6 +11262,8 @@
     if (zone === "remind" && window.Reminders && window.Reminders.typingKey(e)) return;   // typing a reminder (#407)
     if (isOk(e)) {
       e.preventDefault();
+      if (okPop) { popHeld(); return; }   // the same press, still held
+      if (!e.repeat && !okDown && popKeyDown()) { resetIdlePhoto(); return; }
       // a held key repeating: Android's long press. The hold happens now (an ADB long press sends the
       // repeat at once and lets go straight after), so the key up never opens the focused app.
       // A second down with no up between is the key still held, repeat mark or not (a TCL's WebView
@@ -11035,6 +11301,7 @@
   });
   document.addEventListener("keyup", function (e) {
     if (screenOffActive || idleAmbientActive) {
+      if (isOk(e)) okReset();
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -11055,6 +11322,7 @@
     }
     if (!isOk(e) || isTyping()) return;
     e.preventDefault();
+    if (okPop) { popKeyUp(); resetIdlePhoto(); return; }
     if (!okDown) return;
     var held = okHeld;
     okReset();
@@ -11090,7 +11358,9 @@
     renderPeople();
     renderShelf();
     renderGrid();
+    var overPop = zone === "musicpop";   // it opened by itself before the home was filled: Back goes to where the home starts
     if (!touched && zone !== "updask" && zone !== "welcome" && !restoreFocus()) startFocus();
+    if (overPop) { if (!touched) musicPopFrom = zone; zone = "musicpop"; }
     paintFocus();
     kidSync();
     if (kidsOn()) window.KidsMode.rerender();
@@ -12193,7 +12463,7 @@
     }, back: function () { if (window.CouchAsk && window.CouchAsk.back && window.CouchAsk.back()) return; if (typeof CouchShare !== "undefined" && CouchShare.close()) return; if (typeof CouchDesign !== "undefined" && CouchDesign.back && CouchDesign.back()) return; if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
     home: function () { forgetFocus(); updFront(); if (zone === "welcome") return;   // the first-run welcome stays until it is answered
       if (zone === "makeit") { makeitClose(); return; }
-      clipWake(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
+      clipWake(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "musicpop") musicPopClose(); if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
     // Home pressed in an app (FireWatch, MainActivity.onNewIntent): the home as it was left, the outline on what was
     // opened, not the first tile (that is Home pressed on the home itself, tv.home)
     fromApp: function () { updFront(); if (zone === "welcome" || zone === "makeit") return;
@@ -12221,7 +12491,7 @@
     resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); },
     // an app is in front: the video background stops until the home is back
     // (and a design's video background lets go of the TV's decoder, which the app may need)
-    pause: function () { if (zone === "makeit") makeitClose(); saveFocusNow(); PAGE_PAUSED = true; pauseVideo(); designVideo("away", true); inboxAway(); },
+    pause: function () { if (zone === "makeit") makeitClose(); saveFocusNow(); PAGE_PAUSED = true; musicPopClose(); pauseVideo(); designVideo("away", true); inboxAway(); },
     scene: function (pick) { return phoneScene(pick); },
     // the launcher's file picker has copied the chosen photos into its own storage (Home settings)
     photosAdded: function (names) { photosAdded(names); },
@@ -13111,7 +13381,7 @@
     if (designOn) CouchDesign.start(CFG.design, {
       // a design's video background keeps its still picture with Lighter home or in power save
       videoEnv: function () { var ps = false; try { ps = !!(TV && TV.powerSave && TV.powerSave()); } catch (e) {} return { lighter: LIGHTER, powerSave: ps }; },
-      clock: function () { glassShown = ""; clock(); },
+      clock: function () { glassShown = ""; clock(); musicPopNewPhoto(); },
       apps: function () { renderGrid(); },
       clock24: function () { return CLOCK24; },
       night: NIGHT,
@@ -13297,6 +13567,7 @@
     renderQuick();
     if (!OFFLINE) refreshQuick();
     refreshMusic();
+    setTimeout(musicPopStart, 2500);   // the music pop-up (spotify.pop_up) ready before it is asked for, with no music yet
     setInterval(function () { if (!covered()) refreshMusic(); }, 5000);
     updateOledShift();
     setInterval(updateOledShift, 60000);
