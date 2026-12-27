@@ -3372,6 +3372,8 @@ def clean_settings(s):
         out["nav_sound"] = s["nav_sound"]
     if s.get("start_focus") in ("people", "apps", "keep_watching"):
         out["start_focus"] = s["start_focus"]
+    if s.get("focus_return") in ("nearest", "smart", "row"):
+        out["focus_return"] = s["focus_return"]
     if s.get("glass_focus") in ("colour", "glass"):   # glass app icons: the focused app (#32)
         out["glass_focus"] = s["glass_focus"]
     if isinstance(s.get("video"), bool):

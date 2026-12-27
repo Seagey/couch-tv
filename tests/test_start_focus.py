@@ -30,6 +30,14 @@ class StartFocusSettingsTests(unittest.TestCase):
             with self.subTest(choice=choice):
                 self.assertNotIn("start_focus", server.clean_settings({"start_focus": choice}))
 
+    # where Up and Down land between the dock and the cards above it
+    def test_focus_return(self):
+        for clean in (config._home, server.clean_settings):
+            for choice in ("nearest", "smart", "row"):
+                self.assertEqual(clean({"focus_return": choice})["focus_return"], choice)
+            for choice in (True, 1, "back", "", None, ["row"]):
+                self.assertNotIn("focus_return", clean({"focus_return": choice}))
+
 
 if __name__ == "__main__":
     unittest.main()

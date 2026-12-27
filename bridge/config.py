@@ -600,6 +600,9 @@ def _home(h):
     # where the remote starts on Home: people (default, as before), keep_watching or apps (#211)
     if h.get("start_focus") in ("people", "apps", "keep_watching"):
         out["start_focus"] = h["start_focus"]
+    # where Up and Down land between the dock and the cards above it: nearest (default, as before), smart or row
+    if h.get("focus_return") in ("nearest", "smart", "row"):
+        out["focus_return"] = h["focus_return"]
     if h.get("glass_focus") in ("colour", "glass"):   # glass app icons: the focused app (#32)
         out["glass_focus"] = h["glass_focus"]
     vid = h.get("video_url")
