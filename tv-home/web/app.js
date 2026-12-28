@@ -3069,13 +3069,20 @@
   // cards went under the dock (#553). html.short moves the cards up by what is missing (--short) and draws
   // the clock smaller by the same share of the room above them (--fit). A 16:9 screen with normal text never
   // gets the class; a pixel or two of rounding (1366x768) does not count.
+  // Under 50 rem (larger text on an ultra-wide screen) that share is too little for the date, the people and the
+  // clock: html.tiny puts the date on the top line, and the clock (--tiny) in what is left above the row's heading.
   function fitShort() {
     var root = document.documentElement, rem = parseFloat(getComputedStyle(root).fontSize) || innerWidth / 120;
     var miss = 67.5 * rem - innerHeight, on = miss > 0.1 * rem;
+    var fit = Math.max(0.4, 1 - miss / (40 * rem)), tiny = on && innerHeight < 50 * rem;
     root.classList.toggle("short", on);
+    root.classList.toggle("tiny", tiny);
+    // the heading is 40 rem down without --short, the clock starts at 4.5, and its digits are up to 0.85 of its size
+    if (tiny) root.style.setProperty("--tiny", Math.min(25 * fit * rem, (34.25 * rem - miss) / 0.85).toFixed(1) + "px");
+    else root.style.removeProperty("--tiny");
     if (on) {
       root.style.setProperty("--short", miss.toFixed(1) + "px");
-      root.style.setProperty("--fit", Math.max(0.4, 1 - miss / (40 * rem)).toFixed(4));
+      root.style.setProperty("--fit", fit.toFixed(4));
     } else { root.style.removeProperty("--short"); root.style.removeProperty("--fit"); }
   }
   window.addEventListener("resize", fitShort);
@@ -3098,6 +3105,20 @@
     var p = $("people").getBoundingClientRect();
     if (!LOOP) {
       var hits = function (r) { return near(r) && b.left < r.right + rem && b.right > r.left - rem; };
+      // larger text or a wide screen (fitShort): there is no height to spare, so before the line goes down under the
+      // quick buttons or the people and takes the clock along, it keeps to the room between them (the Spotify row,
+      // where it is not over the clock), then gives up the town and the weather's word, then the weather
+      var rc = document.documentElement.classList;
+      if (rc.contains("short")) {
+        var row = rc.contains("spotify-row"), full = function () { return hits(q) || (row && hits(p)); };
+        if (row) [q, p].forEach(function (r) {
+          if (!hits(r)) return;
+          if (r.left > innerWidth / 2) d.style.right = (innerWidth - r.left + rem) + "px";
+          else d.style.left = (r.right + rem) + "px";
+          b = line.getBoundingClientRect();
+        });
+        ["tight", "tighter"].forEach(function (c) { if (full()) { d.classList.add(c); b = line.getBoundingClientRect(); } });
+      }
       var drop = 0;
       if (hits(p) || hits(q)) {
         var under = Math.max(p.width > 0 ? p.bottom : 0, q && q.width > 0 ? q.bottom : 0) + rem;

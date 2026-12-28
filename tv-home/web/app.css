@@ -1556,7 +1556,7 @@ html.short.theme-night:not(.theme-loop):not(.cd) .s-golden .gclock { top: calc(9
 html.short.theme-night:not(.theme-loop):not(.cd) .s-water .gclock { top: calc(16.75rem * var(--fit)); font-size: calc(26.25rem * var(--fit) - var(--date-drop, 0px) * 1.2); }
 html.short.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock { top: calc(10.75rem * var(--fit)); font-size: calc(29.375rem * var(--fit) - var(--date-drop, 0px) * 1.2); }
 /* Fog's clock stands on the left, under the people: beside the music card its date is not above it, so it keeps its top and gives up the height below */
-html.short.spotify-row.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock { top: 10.75rem; font-size: calc(42.5rem * var(--fit) - 13.125rem); }
+html.short.spotify-row.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock { top: 10.75rem; font-size: calc(42.5rem * var(--fit) - 13.125rem - var(--date-drop, 0px) * 1.2); }
 html.short.theme-night:not(.theme-loop):not(.cd) .s-dawn .gclock { top: calc(14.375rem * var(--fit)); }
 html.short.theme-night:not(.theme-loop):not(.cd) .s-mine .gclock { top: calc(var(--my-top, 9.375rem) * var(--fit)); font-size: calc(var(--my-size, 25rem) * var(--fit) - var(--date-drop, 0px) * 1.2); }
 html.short.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(9.375rem * var(--fit) - 3.375rem); }
@@ -1567,6 +1567,13 @@ html.short.scene-fog.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .da
 html.short.scene-mine.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(var(--my-top, 9.375rem) * var(--fit) - 3.375rem); }
 html.short.scene-mine.mine-below.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc((var(--my-top, 9.375rem) + var(--my-size, 25rem) * 0.92) * var(--fit) + 1rem); }
 html.short.scene-mine.mine-below.mine-inter.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc((var(--my-top, 9.375rem) + var(--my-size, 25rem) * 0.77) * var(--fit) + 1rem); }
+/* under 50 rem from top to bottom (fitShort): the date is the top line, over the people and the quick buttons, and the clock stands between them */
+html.short.tiny.theme-night:not(.theme-loop):not(.cd) .date.date { top: 0.5rem; }
+html.short.tiny.theme-night:not(.theme-loop):not(.cd) .scene .gclock.gclock { top: 4.5rem; font-size: var(--tiny); }
+html.short.tiny.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock, html.short.tiny.theme-night:not(.theme-loop):not(.cd) .s-mine.x-left .gclock { left: 12.5rem; }
+html.short.tiny.theme-night:not(.theme-loop):not(.cd) .s-mine.x-right .gclock { right: 25.5rem; }
+html.short.tiny[dir="rtl"].theme-night:not(.theme-loop):not(.cd) .s-fog .gclock, html.short.tiny[dir="rtl"].theme-night:not(.theme-loop):not(.cd) .s-mine.x-left .gclock { left: 25.5rem; }
+html.short.tiny[dir="rtl"].theme-night:not(.theme-loop):not(.cd) .s-mine.x-right .gclock { right: 12.5rem; }
 .football-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: 1.4rem; }
 .football-heading b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .football-heading span { flex: none; }
