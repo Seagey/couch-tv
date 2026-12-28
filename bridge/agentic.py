@@ -485,6 +485,16 @@ async def list_inputs():
     return hdmi
 
 
+def fire_hdmi_key(inp):
+    """The Android key for an HDMI input on a Fire TV (KEYCODE_TV_INPUT_HDMI_1 to _4), or None.
+
+    The port comes from the input's own service name where it has one ("Hdmi3InputService" is
+    HDMI 3), else from the port list_inputs worked out. Android has keys for HDMI 1 to 4 only."""
+    m = re.search(r"Hdmi(\d)InputService", inp.get("id") or "")
+    port = int(m.group(1)) if m else inp.get("port")
+    return f"KEYCODE_TV_INPUT_HDMI_{port}" if isinstance(port, int) and 1 <= port <= 4 else None
+
+
 def pick_input(inputs, name):
     """(input, how) for what the person said, best guess allowed. None when there is nothing."""
     want = _norm(name)
@@ -552,11 +562,24 @@ async def h_input(request):
         return S.ok(input=src["name"], how="listed", switched=True, note=f"Switched to {src['name']}.",
                     **messages.note_fields("note_input_switched", {"input": src["name"]}))
     inputs = await list_inputs()
-    hit, how = pick_input(inputs, name)
+    # The TV home's input tiles send the exact input id they matched (tv-home/web/app.js).
+    want_id = data.get("id") if isinstance(data.get("id"), str) else ""
+    hit = next((i for i in inputs if want_id and i["id"] == want_id), None)
+    how = "listed" if hit else None
+    if not hit:
+        hit, how = pick_input(inputs, name)
     if not hit:
         raise S.ApiError(404, "this TV reports no HDMI inputs", key="err_no_hdmi_inputs")
-    uri = "content://android.media.tv/passthrough/" + urllib.parse.quote(hit["id"], safe="")
-    await S.tv.adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", f"'{uri}'", timeout=15)
+    key = fire_hdmi_key(hit) if getattr(S.tv, "adb_only", False) else None
+    if key:
+        # Fire TV on Fire OS: the passthrough link only reaches Amazon's Live TV app, which opens its
+        # channel settings (the scan) instead of the HDMI port, and Amazon's own input player is
+        # locked to Amazon's apps (com.amazon.tv.permission.TUNE_INPUT). The TV's HDMI keys go
+        # through that player, so press the key. Seen on a Fire TV smart TV (AFTHA004, Fire OS 7.7).
+        await S.tv.adb("shell", "input", "keyevent", key, timeout=15)
+    else:
+        uri = "content://android.media.tv/passthrough/" + urllib.parse.quote(hit["id"], safe="")
+        await S.tv.adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", f"'{uri}'", timeout=15)
     await asyncio.sleep(2)
     front = await S.tv.front_package()
     switched = bool(front) and ("inputplayer" in front or "tvinput" in front or "tvcenter" in front
