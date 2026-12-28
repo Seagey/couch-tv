@@ -2969,6 +2969,23 @@ html.theme-loop .toast svg { width: 1.75rem; height: 1.75rem; stroke: #fff; }
    cut by the edge), the title and the app under each; a 3 px accent progress bar on the thumbnail's lower
    edge; no thumbnail: a plate on the no blur recipe with the app's icon at 40 px */
 html.theme-loop .shelf { top: 37.25rem; left: 6rem; right: 6rem; transition: opacity 200ms var(--ease); }
+/* larger text or a screen wider than 16:9 (app.js fitShort): the row goes up by what is missing, and the clock gets
+   smaller once the row reaches it. The cut-out is placed in rem and no longer lies on the picture: it goes, and the
+   clock and the date line go back up */
+html.short.theme-loop .shelf { margin-top: calc(-1 * var(--short)); }
+html.short.theme-loop .time { font-size: var(--loop-clock); }
+html.short.theme-loop:not(.spotify-row) .np { max-width: calc(50vw - 1.25 * var(--loop-clock) - 6.75rem); }   /* Now playing ends before the clock, 2.35 times as wide as its size */
+html.short.theme-loop.loop-depth .loop-fg { visibility: hidden; }
+html.short.theme-loop.loop-depth .time { top: 7.75rem; }
+html.short.theme-loop.loop-depth .date { top: 4.5rem; }
+/* under 50 rem from top to bottom: the date is the top line, the clock stands between the people and the quick
+   buttons, Now playing goes beside the people, and the row and the dock stand closer */
+html.short.tiny.theme-loop.theme-loop .date { top: 0.75rem; }
+html.short.tiny.theme-loop.theme-loop .time { top: 3.5rem; }
+html.short.tiny.theme-loop:not(.spotify-row) .shelf { margin-top: calc(1.2rem - var(--short)); }
+html.short.tiny.theme-loop:not(.spotify-row):not(.expanded) .apps { bottom: 2.75rem; }
+html.short.tiny.theme-loop:not(.spotify-row) .top-left { flex-direction: row; align-items: center; }
+html.short.tiny.theme-loop:not(.spotify-row) .np { max-width: calc(50vw - 1.25 * var(--loop-clock) - 13rem); }
 html.theme-loop .shelf-head { height: 2rem; margin-bottom: 0.75rem; padding-right: 0; }
 html.theme-loop .shelf-head h2 { font-size: 1.625rem; line-height: 2rem; font-weight: 600; letter-spacing: 0; color: var(--text); text-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.55); }
 html.theme-loop .shelf-head .status { font-size: 1.375rem; }
@@ -3041,6 +3058,9 @@ html.theme-loop .app .label {
    outside the three (the fourth would show from y 1004): app.js marks them .off-window, hidden once the
    grid's 160 ms move is over, so a row leaving slides out under the clip instead of vanishing */
 html.theme-loop.expanded .apps { top: 35rem; bottom: auto; left: 4.5rem; right: 4.5rem; transform: none; height: 29.75rem; border-radius: 1.5rem; background: var(--loop-tint); box-shadow: var(--loop-rim); }
+html.short.theme-loop.expanded .apps { top: calc(36.25rem - var(--short)); }   /* under the clock, on the screen */
+html.short.theme-loop.expanded .time { font-size: var(--loop-clock-more); }
+html.short.tiny.theme-loop.expanded .time, html.short.tiny.theme-loop.expanded .top, html.short.tiny.theme-loop.expanded .loop-glass { visibility: hidden; }
 html.theme-loop.expanded .grid-clip { position: absolute; top: 0.5rem; right: 0.5rem; bottom: 0.25rem; left: 0.5rem; overflow: hidden; }
 html.theme-loop.expanded .grid, html.lighter.theme-loop.theme-night.expanded .grid { padding: 1.75rem 1rem 0; }
 html.theme-loop.expanded .grid { transition: transform 160ms var(--ease); }

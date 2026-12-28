@@ -3080,6 +3080,13 @@
     // the heading is 40 rem down without --short, the clock starts at 4.5, and its digits are up to 0.85 of its size
     if (tiny) root.style.setProperty("--tiny", Math.min(25 * fit * rem, (34.25 * rem - miss) / 0.85).toFixed(1) + "px");
     else root.style.removeProperty("--tiny");
+    // the Loop look: its row is 37.25 rem down without --short, and its clock (15 rem, line height 0.9) ends a rem
+    // above it. The clock starts at 7.75, and with html.tiny at 3.5, where the row stands 1.2 lower. Over the More
+    // apps panel (--loop-clock-more) it also leaves room for the hint
+    [["--loop-clock", tiny ? 33.95 : 28.5], ["--loop-clock-more", 24]].forEach(function (c) {
+      if (on) root.style.setProperty(c[0], Math.max(0, Math.min(15 * rem, (c[1] * rem - miss) / 0.9)).toFixed(1) + "px");
+      else root.style.removeProperty(c[0]);
+    });
     if (on) {
       root.style.setProperty("--short", miss.toFixed(1) + "px");
       root.style.setProperty("--fit", fit.toFixed(4));
@@ -3126,7 +3133,7 @@
       // quick buttons or the people and takes the clock along, it keeps to the room between them (the Spotify row,
       // where it is not over the clock), then gives up the town and the weather's word, then the weather
       var rc = document.documentElement.classList;
-      if (rc.contains("short")) {
+      if (rc && rc.contains("short")) {
         var row = rc.contains("spotify-row"), full = function () { return hits(q) || (row && hits(p)); };
         if (row) [q, p].forEach(function (r) {
           if (!hits(r)) return;
