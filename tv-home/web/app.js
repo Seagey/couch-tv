@@ -5417,6 +5417,15 @@
       pop.style.top = Math.max(3.75 * rem, Math.min(innerHeight - pop.offsetHeight - 3.75 * rem, b.bottom + 1.25 * rem)) + "px";
     }
   }
+  // An input the TV app could not open itself (a Fire TV, where only Amazon's Live TV takes the
+  // passthrough link and opens its channel scan): the bridge switches to it with the TV's HDMI key.
+  // The id is the one the tile matched; the name is only a fallback for the bridge's own matching.
+  function bridgeInput(id, label, fallback) {
+    var known = id && !/^(HDMI_\d+|input_)/.test(id);
+    api("POST", "/api/input", { id: known ? id : "", name: label || id || "hdmi" }, 15000)
+      .then(function (res) { status(res && res.note ? tBridge(res.note_key, res.note_vars, res.note) : ""); })
+      .catch(function () { if (fallback) fallback(); });
+  }
   function closeInputMenu() {
     $("inputs-pop").classList.remove("on");
     hintFlash = "";
@@ -5429,6 +5438,7 @@
     if (it.act === "input") {
       var done = false;
       try { done = !!(TV && TV.openInput && TV.openInput(it.id)); } catch (e) {}
+      if (!done && !OFFLINE) { bridgeInput(it.id, it.label, function () { note(t("no_inputs")); }); return; }
       if (!done) note(window.MOCK_INPUTS ? t("opening", { title: it.label }) : t("no_inputs"));
       return;
     }
@@ -7936,7 +7946,9 @@
       var done = false;
       if (TV && TV.openInput) { try { done = !!TV.openInput(a.id); } catch (e) {} }
       if (!done && !OFFLINE) {
-        api("POST", "/api/key", { key: "input" }).catch(function (e) { status(tBridge(e.key, e.vars, e.message)); });
+        bridgeInput(a.id, a.name, function () {
+          api("POST", "/api/key", { key: "input" }).catch(function (e) { status(tBridge(e.key, e.vars, e.message)); });
+        });
       } else if (!done) {
         note(t("no_inputs"));
       }

@@ -1473,7 +1473,12 @@ class MainActivity : Activity() {
                 }
             }
             val view = Intent(Intent.ACTION_VIEW, uri)
-            if (packageManager.resolveActivity(view, 0) != null) return start(view)
+            val handler = packageManager.resolveActivity(view, 0)
+            // Fire OS: only Amazon's Live TV answers the passthrough link, and it opens its channel
+            // settings (the scan) instead of the HDMI port. Say no, so the page asks the bridge, which
+            // presses the TV's HDMI key over ADB (bridge/agentic.py, fire_hdmi_key).
+            if (handler?.activityInfo?.packageName == FIRE_LIVE_TV) return false
+            if (handler != null) return start(view)
             return inputsIntent()?.let { start(it) } ?: false
         }
 
@@ -3118,6 +3123,8 @@ class MainActivity : Activity() {
             "com.cvte.intent.ACTION_TIF_PLAYER"             // CVTE's input player, on the last input (#320)
         )
         private const val CVTE_TIF_LAUNCHER = "com.cvte.tiflauncher"
+        /** Amazon's Live TV app, the only handler of the passthrough link on Fire OS (openInput). */
+        private const val FIRE_LIVE_TV = "com.amazon.tv.livetv"
         private const val MAX_PHOTOS = 50   // same as MAX_PHOTOS in tv-home/web/app.js and bridge/server.py
         private const val RETRY_MS = 15_000L
         private const val OFFLINE_RETRY_MS = 60_000L   // looking for the bridge while the saved copy shows
