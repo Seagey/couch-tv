@@ -1567,6 +1567,13 @@ html.short.scene-fog.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .da
 html.short.scene-mine.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(var(--my-top, 9.375rem) * var(--fit) - 3.375rem); }
 html.short.scene-mine.mine-below.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc((var(--my-top, 9.375rem) + var(--my-size, 25rem) * 0.92) * var(--fit) + 1rem); }
 html.short.scene-mine.mine-below.mine-inter.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc((var(--my-top, 9.375rem) + var(--my-size, 25rem) * 0.77) * var(--fit) + 1rem); }
+/* under 50 rem from top to bottom (fitShort): the date is the top line, over the people and the quick buttons, and the clock stands between them */
+html.short.tiny.theme-night:not(.theme-loop):not(.cd) .date.date { top: 0.5rem; }
+html.short.tiny.theme-night:not(.theme-loop):not(.cd) .scene .gclock.gclock { top: 4.5rem; font-size: var(--tiny); }
+html.short.tiny.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock, html.short.tiny.theme-night:not(.theme-loop):not(.cd) .s-mine.x-left .gclock { left: 12.5rem; }
+html.short.tiny.theme-night:not(.theme-loop):not(.cd) .s-mine.x-right .gclock { right: 25.5rem; }
+html.short.tiny[dir="rtl"].theme-night:not(.theme-loop):not(.cd) .s-fog .gclock, html.short.tiny[dir="rtl"].theme-night:not(.theme-loop):not(.cd) .s-mine.x-left .gclock { left: 25.5rem; }
+html.short.tiny[dir="rtl"].theme-night:not(.theme-loop):not(.cd) .s-mine.x-right .gclock { right: 12.5rem; }
 .football-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: 1.4rem; }
 .football-heading b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .football-heading span { flex: none; }

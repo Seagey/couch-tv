@@ -4,6 +4,7 @@
 //   - now the cards go up and the clock gets smaller; a 16:9 screen with normal text is laid out as before
 //   - the longer date line reached the quick buttons and went down under them, and pushed the clock down
 //     behind the hills (seen on a TCL Google TV): it now gets shorter first
+//   - on an ultra-wide screen with larger text the clock ran into the date, the people and the row's heading
 // COUCHTV_PLAYWRIGHT=<folder with Playwright> node tests/test_text_scale_layout_browser.mjs
 import { createRequire } from "node:module";
 import http from "node:http";
@@ -85,6 +86,9 @@ async function look(scene, music, scale, width, height, quick) {
 const runs = [];
 for (const scene of SCENES) for (const music of [false, true]) for (const scale of [1, 1.3]) runs.push([scene, music, scale, 1920, 1080]);
 for (const music of [false, true]) runs.push(["night", music, 1.1, 1280, 720], ["fog", music, 1, 2560, 1080], ["night", music, 1, 4096, 2160]);
+// ultra-wide and larger text: under 50 rem from top to bottom (html.tiny)
+for (const scene of SCENES) for (const music of [false, true]) runs.push([scene, music, 1.3, 2560, 1080, "look,soundscape,screen_off"]);
+for (const music of [false, true]) runs.push(["fog", music, 1.1, 3440, 1440, "look,soundscape,screen_off"], ["fog", music, 1.3, 2560, 1080, "look,soundscape,screen_off&lang=he"]);
 // quick buttons beside the date line
 for (const scene of SCENES) runs.push([scene, true, 1.3, 1920, 1080, "look,soundscape,screen_off"]);
 runs.push(["fog", false, 1.3, 1920, 1080, "look,screen_off"], ["fog", true, 1, 1920, 1080, "look,soundscape,screen_off"], ["fog", true, 1, 2560, 1080, "look,soundscape,screen_off"],
