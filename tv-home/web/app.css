@@ -1544,6 +1544,29 @@ html.spotify-row.theme-night .date { top: 2rem; left: 23rem; right: 1.16rem; }
 #football-scores { display: none; }
 html.theme-night #football-scores.focus { outline: .3rem solid white; outline-offset: .2rem; }
 html.theme-night #football-scores.on { display: flex; position: fixed; z-index: 5; top: 43.5rem; left: 18.425rem; right: auto; width: 19.95rem; height: 13.95rem; box-sizing: border-box; flex-direction: column; overflow: hidden; padding: 1rem; border-radius: 1.5rem; background: rgba(14,18,24,.65); color: white; text-shadow: 0 1px 3px rgba(0,0,0,.8); box-shadow: 0 0.5rem 2rem rgba(0,0,0,.22); }
+/* fewer rem from top to bottom than Night is drawn for: larger text, or a screen wider than 16:9 (fitShort in
+   app.js, #553). The cards go up by what is missing, so they keep their distance from the dock, and the clock
+   takes the same share less, so it keeps clear of them; the date stays the same distance above the clock, at
+   its full size. When the date has to go down under the people (--date-drop) the clock goes down with it, and gives
+   that height up too. A design from Couch TV Studio places its own parts and is left alone. */
+html.short.theme-night:not(.theme-loop):not(.cd) .shelf { margin-top: calc(-1 * var(--np-lift, 0px) - var(--short)); }
+html.short.theme-night:not(.theme-loop):not(.cd) #football-scores.on { top: calc(43.5rem - var(--short)); }
+html.short.theme-night:not(.theme-loop):not(.cd) .gclock { top: calc(9.375rem * var(--fit)); font-size: calc(25rem * var(--fit) - var(--date-drop, 0px) * 1.2); }
+html.short.theme-night:not(.theme-loop):not(.cd) .s-golden .gclock { top: calc(9.5rem * var(--fit)); font-size: calc(24.375rem * var(--fit) - var(--date-drop, 0px) * 1.2); }
+html.short.theme-night:not(.theme-loop):not(.cd) .s-water .gclock { top: calc(16.75rem * var(--fit)); font-size: calc(26.25rem * var(--fit) - var(--date-drop, 0px) * 1.2); }
+html.short.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock { top: calc(10.75rem * var(--fit)); font-size: calc(29.375rem * var(--fit) - var(--date-drop, 0px) * 1.2); }
+/* Fog's clock stands on the left, under the people: beside the music card its date is not above it, so it keeps its top and gives up the height below */
+html.short.spotify-row.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock { top: 10.75rem; font-size: calc(42.5rem * var(--fit) - 13.125rem); }
+html.short.theme-night:not(.theme-loop):not(.cd) .s-dawn .gclock { top: calc(14.375rem * var(--fit)); }
+html.short.theme-night:not(.theme-loop):not(.cd) .s-mine .gclock { top: calc(var(--my-top, 9.375rem) * var(--fit)); font-size: calc(var(--my-size, 25rem) * var(--fit) - var(--date-drop, 0px) * 1.2); }
+html.short.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(9.375rem * var(--fit) - 3.375rem); }
+html.short.scene-golden.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(9.5rem * var(--fit) - 2.875rem); }
+html.short.scene-water.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(16.75rem * var(--fit) - 3.25rem); }
+html.short.scene-dawn.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(14.375rem * var(--fit) - 3.375rem); }
+html.short.scene-fog.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(10.75rem * var(--fit) - 3.5rem); }
+html.short.scene-mine.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(var(--my-top, 9.375rem) * var(--fit) - 3.375rem); }
+html.short.scene-mine.mine-below.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc((var(--my-top, 9.375rem) + var(--my-size, 25rem) * 0.92) * var(--fit) + 1rem); }
+html.short.scene-mine.mine-below.mine-inter.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc((var(--my-top, 9.375rem) + var(--my-size, 25rem) * 0.77) * var(--fit) + 1rem); }
 .football-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: 1.4rem; }
 .football-heading b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .football-heading span { flex: none; }
