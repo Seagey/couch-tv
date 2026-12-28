@@ -94,7 +94,13 @@ try {
     ]);
   });
   await music({ ...SONG, state: "paused" });
-  await page.waitForFunction(() => document.querySelectorAll("#shelf .ncard").length === 2, null, { timeout: 10000 });
+  // The page answers a second refresh within 1.5 s with the first one's shows (refresh() in app.js), so one
+  // resume() here can come too early to see them: ask again until they are on
+  await page.waitForFunction(() => {
+    if (document.querySelectorAll("#shelf .ncard").length === 2) return true;
+    window.tv.resume();
+    return false;
+  }, null, { polling: 400, timeout: 10000 });
   const on = () => page.evaluate(() => {
     const card = document.querySelector("#np .nb.focus"), shows = [...document.querySelectorAll("#shelf .ncard")];
     return card ? card.getAttribute("aria-label") : "show " + shows.findIndex((x) => x.classList.contains("focus")) + " of " + shows.length;
