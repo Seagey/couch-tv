@@ -1,4 +1,4 @@
-// The Spotify row's dock: the name of the app the remote is on fits inside the dock, in a real browser.
+// The Spotify row's dock: the app the remote is on and its name fit inside the dock, in a real browser.
 //   - this layout moves the dock down to make room for the music card, and the name under the app
 //     ended past the bottom of the screen
 // COUCHTV_PLAYWRIGHT=<folder with Playwright> node tests/test_spotify_row_dock_names_browser.mjs
@@ -57,7 +57,8 @@ async function run([width, height], reducedMotion) {
       const label = app.querySelector(".label");
       app.style.transition = label.style.transition = "none"; app.classList.add("focus");
       const box = (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; };
-      const out = { app: box(app), label: box(label), dock: box(document.querySelector(".grid")), card: box(document.getElementById("np")), screen: innerHeight };
+      const out = { app: box(app), label: box(label), dock: box(document.querySelector(".grid")), card: box(document.getElementById("np")), screen: innerHeight,
+        ring: parseFloat((getComputedStyle(app.querySelector(".face")).boxShadow.match(/0px 0px 0px ([\d.]+)px/) || [0, 0])[1]) * 1.05 };
       app.classList.remove("focus");
       return out;
     }, look);
@@ -67,7 +68,8 @@ async function run([width, height], reducedMotion) {
     if (look === "dock-mac") { ok(r.label.bottom <= r.app.top + 8, at + "the name stays above the app " + n); continue; }
     ok(r.label.bottom <= r.dock.bottom, at + "the name ends inside the dock " + n);
     ok(r.label.top >= r.app.bottom, at + "the name is under the app, not on it " + n);
-    ok(r.app.top >= r.card.bottom + 4, at + "the app stays clear of the music card " + n);
+    ok(r.app.top - r.ring >= r.dock.top, at + "the app and its ring stay inside the dock " + n);
+    ok(r.dock.top >= r.card.bottom + 8, at + "the dock stays clear of the music card " + n);
   }
   ok(errors.length === 0, "no page errors (" + errors.join(" | ").slice(0, 200) + ")");
   await page.close();
