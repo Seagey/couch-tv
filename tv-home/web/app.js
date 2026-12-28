@@ -4632,6 +4632,7 @@
     if (LOCAL_SPOTIFY) {
       var local = null;
       try { local = JSON.parse(TV.spotifyMusic()); } catch (e) {}
+      if (local && local.title) { local.position = local.pos; local.duration = local.dur; }   // the names the bridge's songs have (seconds)
       // nothing playing: the Open Spotify card only where config.json asked for the Spotify player; else nothing (Nothing playing)
       ask = Promise.resolve({ music: local && local.title ? local : HOME.spotify_player === true ? {
         title: t("spotify_open"), state: "idle", source: "spotify-tv", app: { name: "Spotify", package: SPOTIFY_TV }

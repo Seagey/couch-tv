@@ -1632,6 +1632,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun spotifyState(): String {
             val listener = SpotifyMediaListener.instance
+            listener?.lookAgain()
             return listener?.currentStateJson()?.toString() ?: JSONObject().apply {
                 put("available", false)
                 put("package", JSONObject.NULL)
