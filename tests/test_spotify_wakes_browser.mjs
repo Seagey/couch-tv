@@ -41,7 +41,8 @@ async function open(name, o) {
       if (a === "play_pause" && o.reply !== "none") now.state = now.state === "paused" ? o.reply : "paused";
       return true;
     };
-    window.TVOS = { spotifyHasPermission: () => true, musicAccess: () => true, apps: () => "[]", spotifyOpenApp: () => { window.opened++; return true; } };
+    window.TVOS = { spotifyHasPermission: () => true, musicAccess: () => true, apps: () => "[]", spotifyOpenApp: () => { if (o.noSession) return false; window.opened++; return true; },
+      launch: (p) => { if (p === "com.spotify.tv.android") window.opened++; return true; } };
     if (o.simple) Object.assign(window.TVOS, { spotifyKey: key,   // the plain Now playing card, without the Spotify card
       spotifyMusic: () => JSON.stringify({ title: now.title, artist: now.artist, state: now.state, pos: now.position / 1000, dur: 230, source: "spotify-tv" }) });
     else Object.assign(window.TVOS, { spotifyControl: key, spotifyState: () => JSON.stringify(now) });
@@ -93,6 +94,9 @@ const runs = [
   () => press("after a restart", { reply: "none" }, 1),
   () => press("after a restart, the plain card", { reply: "none", simple: true }, 1),
   () => press("after a restart, the music screen", { reply: "none", view: "full" }, 1),
+  // the player is not handed to the Spotify card yet, as the first minutes after a restart on a TV: the app opens by its name
+  () => press("no session yet, the music screen", { reply: "none", view: "full", simple: true, noSession: true }, 1),
+  () => press("no session yet, the card", { reply: "none", simple: true, noSession: true }, 1),
   () => press("after a restart, the pop-up", { reply: "none", view: "pop" }, 1),
   () => press("the song plays, the plain card", { reply: "playing", simple: true }, 0),
   () => press("pressed again while waiting", { reply: "none" }, 1, async (p) => { await p.waitForTimeout(1600); await p.keyboard.press("Enter"); }),
