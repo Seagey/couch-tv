@@ -3098,6 +3098,20 @@
     var p = $("people").getBoundingClientRect();
     if (!LOOP) {
       var hits = function (r) { return near(r) && b.left < r.right + rem && b.right > r.left - rem; };
+      // larger text or a wide screen (fitShort): there is no height to spare, so before the line goes down under the
+      // quick buttons or the people and takes the clock along, it keeps to the room between them (the Spotify row,
+      // where it is not over the clock), then gives up the town and the weather's word, then the weather
+      var rc = document.documentElement.classList;
+      if (rc.contains("short")) {
+        var row = rc.contains("spotify-row"), full = function () { return hits(q) || (row && hits(p)); };
+        if (row) [q, p].forEach(function (r) {
+          if (!hits(r)) return;
+          if (r.left > innerWidth / 2) d.style.right = (innerWidth - r.left + rem) + "px";
+          else d.style.left = (r.right + rem) + "px";
+          b = line.getBoundingClientRect();
+        });
+        ["tight", "tighter"].forEach(function (c) { if (full()) { d.classList.add(c); b = line.getBoundingClientRect(); } });
+      }
       var drop = 0;
       if (hits(p) || hits(q)) {
         var under = Math.max(p.width > 0 ? p.bottom : 0, q && q.width > 0 ? q.bottom : 0) + rem;

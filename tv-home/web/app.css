@@ -1556,7 +1556,7 @@ html.short.theme-night:not(.theme-loop):not(.cd) .s-golden .gclock { top: calc(9
 html.short.theme-night:not(.theme-loop):not(.cd) .s-water .gclock { top: calc(16.75rem * var(--fit)); font-size: calc(26.25rem * var(--fit) - var(--date-drop, 0px) * 1.2); }
 html.short.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock { top: calc(10.75rem * var(--fit)); font-size: calc(29.375rem * var(--fit) - var(--date-drop, 0px) * 1.2); }
 /* Fog's clock stands on the left, under the people: beside the music card its date is not above it, so it keeps its top and gives up the height below */
-html.short.spotify-row.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock { top: 10.75rem; font-size: calc(42.5rem * var(--fit) - 13.125rem); }
+html.short.spotify-row.theme-night:not(.theme-loop):not(.cd) .s-fog .gclock { top: 10.75rem; font-size: calc(42.5rem * var(--fit) - 13.125rem - var(--date-drop, 0px) * 1.2); }
 html.short.theme-night:not(.theme-loop):not(.cd) .s-dawn .gclock { top: calc(14.375rem * var(--fit)); }
 html.short.theme-night:not(.theme-loop):not(.cd) .s-mine .gclock { top: calc(var(--my-top, 9.375rem) * var(--fit)); font-size: calc(var(--my-size, 25rem) * var(--fit) - var(--date-drop, 0px) * 1.2); }
 html.short.theme-night:not(.spotify-row):not(.theme-loop):not(.cd) .date { top: calc(9.375rem * var(--fit) - 3.375rem); }
