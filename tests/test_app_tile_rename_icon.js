@@ -27,7 +27,7 @@ function setup(ST = {}) {
     ST, TV: null, OFFLINE: false, PREVIEW: false, ON_TV: false, ON_TV_ADB: false, zone: 'grid', hintFlash: '', g: 0, lift: null,
     DOCK_BANNERS: false, newApps: [], data: { bridge: true, apps: [] }, SET: { keyFocus: null, col: 'secs', sec: 0, msg: '' },
     t: (key, vars) => key + (vars && vars.name ? ':' + vars.name : ''),
-    flash: text => calls.flash.push(text),
+    flash: text => calls.flash.push(text), tuneCan: () => false,
     saveSettings: () => { calls.saved++; }, renderGrid: () => { calls.grid++; }, paintFocus() {}, renderAppMenu() {}, closeAppMenu() {},
     iconUrl: pkg => 'http://tvos.invalid/icon/' + pkg, isNew: () => false, updReady: () => false,
     openSettings: () => { calls.opened++; context.zone = 'settings'; }, secIndex: id => (id === 'remote' ? 2 : -1),

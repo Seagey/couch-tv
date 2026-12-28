@@ -166,6 +166,11 @@ No computer and no `config.json` needed for the everyday settings. Press down to
 the gear, **Settings** (just before More apps). OK opens a small menu:
 
 - **Home settings** is couch-tv's own list.
+- **Change the look** is a small panel at the side while the home stays on screen, so every change shows as you make it: the
+  Now playing card, the music pop-up, the clock, the dock, Keep watching, the background and the screensaver. Left and
+  Right change a value, holding OK puts that one back, and **Put everything back** undoes all of them. With no music on it
+  shows a sample song. It is the same settings as Home settings, and holding OK on an app or a show opens it too. On a
+  Couch TV Studio design it has only what that design uses. It is not there in kids or guest mode.
 - **TV settings** is Android's own (Wi-Fi, picture, sound).
 
 The remote's own gear or Settings button opens the same menu

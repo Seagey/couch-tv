@@ -1,0 +1,77 @@
+/* The live settings menu (tune.js). Loaded the first time it is opened. Only transform and opacity ever move, on four
+   layers: the panel's box, the glass behind it, the row in hand and the ring. */
+#tune { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 25; pointer-events: none; color: #fff; text-shadow: none; opacity: 0; transition: opacity 140ms ease-out; contain: layout style; }
+#tune, #tune * { box-sizing: border-box; }
+#tune.on { opacity: 1; }
+.tn-ring { position: absolute; left: 0; top: 0; border-radius: 2rem; box-shadow: 0 0 0 0.25rem #fff, 0 0 0 0.45rem rgba(0, 0, 0, 0.45); opacity: 0; transition: opacity 180ms ease-out; }
+.tn-ring.on { opacity: 1; }
+.tn-panel { position: absolute; left: 0; top: 0; width: 30rem; height: 94.5vh; pointer-events: auto; transition: opacity 110ms ease-out; }
+.tn-panel.away { opacity: 0; }
+.tn-panel.slim { width: 26.5rem; } /* the pop-up is 62.5rem wide and in the middle */
+.tn-box { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transition: opacity 140ms ease-out; will-change: opacity; }
+.tn-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; border-radius: 2rem; box-shadow: 0 1.5rem 3.5rem rgba(0, 0, 0, 0.34); will-change: transform; } /* its own layer: a move in the list never paints the picture again */
+.tn-bg canvas, .tn-bg i, .tn-bg u { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.tn-bg canvas { transition: opacity 600ms ease-in-out; }
+.tn-bg u { border-radius: inherit; }
+
+/* what it is made of: the same as the TV's own dock and menus (app.css), one name each (tune.js material) */
+.tn-bg i { background: rgba(28, 24, 30, 0.97); }
+.tn-bg u { box-shadow: inset 0 0 0 0.0625rem rgba(255, 220, 230, 0.16); }
+.sk-oled .tn-bg i { background: rgba(18, 18, 24, 0.98); }
+.sk-oled .tn-bg u { box-shadow: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.18); }
+.sk-loop .tn-bg i { background: linear-gradient(var(--loop-tint), var(--loop-tint)), var(--loop-tint); }
+.sk-loop .tn-bg u { box-shadow: var(--loop-rim); }
+.sk-lite .tn-bg i { background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 42%, rgba(255, 255, 255, 0.07) 100%), rgba(24, 24, 32, 0.88); }
+.sk-lite .tn-bg u, .sk-clear .tn-bg u { box-shadow: var(--glass-edge); }
+.sk-clear .tn-bg.pic i { background: var(--glass-tint); }
+.sk-frost .tn-bg.pic i { background: rgba(30, 20, 28, 0.32); }
+.sk-frost .tn-bg u, .sk-menu .tn-bg u { box-shadow: inset 0 0 0 0.0625rem rgba(255, 210, 220, 0.16), inset 0 0.0625rem 0 rgba(255, 220, 230, 0.14); }
+.sk-menu .tn-bg.pic i { background: rgba(28, 24, 30, 0.6); }
+.sk-xmas .tn-bg.pic i { background: rgba(22, 34, 28, 0.44); }
+.sk-xmas .tn-bg u { box-shadow: inset 0 0 0 0.0625rem rgba(255, 215, 150, 0.24), inset 0 0.0625rem 0 rgba(255, 232, 185, 0.18); }
+.sk-liquid .tn-bg.pic i { background: rgba(34, 36, 44, 0.24); }
+.sk-liquid .tn-bg u { box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.34), inset 0 0.125rem 0.125rem -0.0625rem rgba(255, 255, 255, 0.5); }
+
+.tn-head { position: absolute; top: 0; left: 0; right: 0; padding: 1.5rem 1.75rem 0; }
+.tn-head b { display: block; overflow: hidden; font-size: 1.875rem; line-height: 2.25rem; font-weight: 660; white-space: nowrap; text-overflow: ellipsis; }
+.tn-head small, .tn-foot { display: block; font-size: 1.1875rem; line-height: 1.55rem; color: rgba(255, 255, 255, 0.84); }
+.tn-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.75rem 1.75rem 1.25rem; }
+.tn-clip { position: absolute; left: 0; right: 0; top: 6.5rem; bottom: 6.75rem; overflow: hidden; padding: 0 0.875rem; }
+.tn-list { position: relative; padding: 0.5rem 0; transition: transform 150ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.tn-row { position: relative; display: flex; align-items: center; min-height: 4.6rem; padding: 0.55rem 1.125rem; margin-bottom: 0.375rem; border-radius: 1.25rem; }
+/* (margins, not gap: WebViews before Chrome 84 skip gap in a flex box) */
+.tn-ic { flex: none; display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; margin-right: 1rem; border-radius: 0.875rem; background: rgba(255, 255, 255, 0.12); }
+.tn-ic svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tn-ic svg.solid { fill: currentColor; stroke: none; }
+.tn-pic { flex: none; width: 5rem; height: 2.85rem; margin-right: 1rem; border-radius: 0.6rem; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
+.tn-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tn-pic img:not([src]) { visibility: hidden; }
+.tn-w { flex: 1; min-width: 0; }
+.tn-w b { display: block; font-size: 1.4375rem; line-height: 1.75rem; font-weight: 600; word-wrap: break-word; overflow-wrap: break-word; }
+.tn-w small { display: block; font-size: 1.25rem; line-height: 1.6rem; color: rgba(255, 255, 255, 0.84); word-wrap: break-word; overflow-wrap: break-word; }
+.tn-go { flex: none; width: 1rem; margin-right: 0.75rem; font-size: 1.9rem; line-height: 1; font-weight: 500; text-align: center; opacity: 0; }
+.tn-w + .tn-go { margin-right: 0; margin-left: 0.75rem; }
+.tn-mark { flex: none; display: flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; margin-left: 1rem; border-radius: 0.6rem; box-shadow: inset 0 0 0 0.16rem currentColor; opacity: 0.85; }
+.tn-mark svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+[dir="rtl"] .tn-ic, [dir="rtl"] .tn-pic, [dir="rtl"] .tn-go { margin-right: 0; margin-left: 1rem; }
+[dir="rtl"] .tn-w + .tn-go { margin-left: 0; margin-right: 0.75rem; }
+[dir="rtl"] .tn-mark { margin-left: 0; margin-right: 1rem; }
+.tn-row.focus { background: #fff; color: #111; }
+.tn-row.focus .tn-w small { color: rgba(0, 0, 0, 0.7); }
+.tn-row.focus .tn-ic { background: rgba(0, 0, 0, 0.07); }
+.tn-row.focus .tn-go { opacity: 0.75; }
+/* a dot on what was changed since the menu was opened */
+.tn-row.ch .tn-w b::after { content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; margin: 0 0.6rem; border-radius: 50%; background: #ff7a3d; vertical-align: 0.1rem; }
+.sk-liquid .tn-box, .sk-clear .tn-box { text-shadow: 0 0.0625rem 0.25rem rgba(0, 0, 0, 0.4); }
+.sk-liquid .tn-row.focus, .sk-clear .tn-row.focus { text-shadow: none; }
+.sk-oled .tn-row.focus { box-shadow: 0 0 1.25rem rgba(120, 190, 255, 0.5); }
+.sk-xmas .tn-row.focus { box-shadow: 0 0 0 0.1875rem #ffe5b4, 0 0 1.5rem rgba(255, 200, 110, 0.42); }
+.sk-loop .tn-row.focus { color: var(--loop-ink); }
+
+/* a value is being changed: the panel is out of the way, its row stays (a copy, so the panel fades as one layer) */
+.tn-hand { position: absolute; top: 0; left: 0.875rem; right: 0.875rem; margin: 0; opacity: 0; visibility: hidden; transition: opacity 0s linear 150ms, visibility 0s linear 150ms; will-change: transform; pointer-events: none; }
+#tune.adj .tn-hand { opacity: 1; visibility: visible; transition: none; }
+#tune.adj .tn-box { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #tune, .tn-ring, .tn-panel, .tn-box, .tn-list, .tn-bg canvas { transition: none; }
+}

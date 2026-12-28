@@ -16,7 +16,7 @@ function setup({ OFFLINE = false, PREVIEW = false, ON_TV = false, ON_TV_ADB = fa
     TV: { uninstall() {}, appInfo() {} }, OFFLINE, PREVIEW, ON_TV, ON_TV_ADB, data: { bridge }, zone: 'grid', hintFlash: '',
     t: (key, vars) => key + (vars ? ':' + vars.name : ''),
     flash: text => calls.flash.push(text),
-    setTimeout, clearTimeout, paintFocus() {}, renderAppMenu() {}, closeAppMenu() {},
+    setTimeout, clearTimeout, tuneCan: () => false, paintFocus() {}, renderAppMenu() {}, closeAppMenu() {},
     api: (...args) => { calls.api.push(JSON.stringify(args.slice(0, 3))); return api(...args); }
   };
   vm.createContext(context);

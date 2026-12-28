@@ -317,7 +317,7 @@ def main():
         css = f.read()
     with open(css_path, "w") as f:
         f.write(font_weight_fallbacks(css_var_fallbacks(css)))
-    for name in ("widgets.css", "music-pop.css"):
+    for name in ("widgets.css", "music-pop.css", "tune.css"):
         css_path = os.path.join(stage, name)
         with open(css_path, encoding="utf-8") as f:
             css = f.read()
