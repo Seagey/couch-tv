@@ -696,6 +696,9 @@ html.kw-poster.theme-night .shelf .show .caption span { margin-left: 0.75rem; fo
 
 /* the dock */
 .theme-night .apps { top: auto; bottom: 2.875rem; left: 50%; right: auto; transform: translateX(-50%); }
+/* a dock wider than the screen, with larger text (app.js fitDock): drawn smaller, from its lower edge */
+html.dock-wide.theme-night:not(.spotify-row) .apps, html.dock-wide.theme-night.expanded .apps { transform: translateX(-50%) scale(var(--dock-fit)); transform-origin: 50% 100%; }
+html.dock-wide.theme-loop.theme-night.expanded .apps { left: 50%; right: auto; width: 111rem; transform-origin: 50% 0; }   /* its panel hangs from the top */
 .theme-night .grid {
   grid-template-columns: repeat(12, 7rem); grid-auto-rows: 7rem; column-gap: 1.625rem; row-gap: 3rem;
   grid-column-gap: 1.625rem; grid-row-gap: 3rem;

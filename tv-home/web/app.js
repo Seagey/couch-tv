@@ -3099,6 +3099,23 @@
   }
   window.addEventListener("resize", fitShort);
 
+  // Larger text (home.text_scale) leaves fewer than 120 rem from side to side, and a full dock is 105 (the Loop
+  // look 107 with the first and last app's names, its More apps panel 111): it ran off both sides. Drawn smaller there by what it is too wide
+  // (html.dock-wide, --dock-fit). The Spotify row's own dock always fits (app.css).
+  function fitDock() {
+    var root = document.documentElement, fit = 1;
+    if (NIGHT && (expanded || !(typeof CouchDesign !== "undefined" && CouchDesign.on()))) {
+      var rem = parseFloat(getComputedStyle(root).fontSize) || innerWidth / 120;
+      var wide = LOOP && expanded ? 111 : GRID_COLS * dockTileRem() + (GRID_COLS - 1) * (LOOP ? 1.5 : 1.625) + (LOOP ? 6 : 3.5);
+      fit = Math.min(1, innerWidth * 0.97 / (wide * rem));
+    }
+    root.classList.toggle("dock-wide", fit < 1);
+    if (fit < 1) root.style.setProperty("--dock-fit", fit.toFixed(4));
+    else root.style.removeProperty("--dock-fit");
+    return fit;
+  }
+  window.addEventListener("resize", fitDock);
+
   function fitDate() {
     var d = $("date"), line = d.firstChild;
     if (!NIGHT || !line || !line.getBoundingClientRect) return;
@@ -7086,12 +7103,13 @@
       // a design's dock can be a column, a grid or a wrapped row: the remote follows its shape (design.js)
       if (!expanded && typeof CouchDesign !== "undefined" && CouchDesign.on()) GRID_COLS = CouchDesign.cols(GRID_COLS, gridItems.length);
       $("grid").style.gridTemplateColumns = "repeat(" + GRID_COLS + ", " + dockTileRem() + "rem)";
+      var dockFit = fitDock();
       if (NIGHT) {
         var gEl = $("grid"), sEl = $("shelf-section");
         if (gEl && sEl) {
           if ((SPOTIFY.card_style || "compact") !== "mini" && (SPOTIFY.align || "classic") === "center") {
             var gw = gEl.offsetWidth;
-            if (gw > 0) sEl.style.width = gw + "px";
+            if (gw > 0) sEl.style.width = gw * dockFit + "px";
           } else {
             sEl.style.width = "";
           }
@@ -7207,7 +7225,7 @@
     var pad = 1.75 * (parseFloat(getComputedStyle(root).fontSize) || 16);
     var lo = Math.min(first.offsetLeft, last.offsetLeft), hi = Math.max(first.offsetLeft + first.offsetWidth, last.offsetLeft + last.offsetWidth);   // right to left, the first is the one on the right
     var W = hi - lo + 2 * pad;
-    var f = Math.min(1, window.innerWidth * 0.97 / (W + before + after));
+    var f = Math.min(1, window.innerWidth * 0.97 / (W + before + after) / (root.classList.contains("dock-wide") ? fitDock() : 1));
     var mid = (lo + hi) / 2;
     row.forEach(function (el, i) {
       var x = 0;
