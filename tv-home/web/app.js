@@ -3121,7 +3121,7 @@
       // quick buttons or the people and takes the clock along, it keeps to the room between them (the Spotify row,
       // where it is not over the clock), then gives up the town and the weather's word, then the weather
       var rc = document.documentElement.classList;
-      if (rc.contains("short")) {
+      if (rc && rc.contains("short")) {
         var row = rc.contains("spotify-row"), full = function () { return hits(q) || (row && hits(p)); };
         if (row) [q, p].forEach(function (r) {
           if (!hits(r)) return;
