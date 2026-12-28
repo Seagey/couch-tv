@@ -4037,6 +4037,7 @@
         music.lastUpdateLocal = Date.now();
         renderAmbientMusic();
         renderNp();
+        spotifyWake(music.state === "playing");
       }
       if (TV && TV.spotifyControl) TV.spotifyControl(act, 0);
       else if (!OFFLINE) api("POST", "/api/spotify/control", { action: act, interval: SPOTIFY.seek_seconds }).catch(function (e) { note(e.message); });
@@ -4061,6 +4062,7 @@
       music.state = music.state === "playing" ? "paused" : "playing";
       renderAmbientMusic();
       renderNp();
+      spotifyWake(music.state === "playing");
     }
     sendMusicKey(key);
     setTimeout(refreshMusic, key === "play_pause" ? 1500 : 900);
@@ -4727,6 +4729,31 @@
     renderAmbientMusic();
   }
 
+  // After the TV restarts, Android starts only Spotify's service again: the card shows the last song, paused, but Spotify
+  // does nothing with play until its app has been open once. So when play was pressed and the same song still stands
+  // paused at the same place a few seconds later, Spotify opens (it then goes on with the song by itself). Not when the
+  // remote has left the music by then, and a pause in between calls it off. Call it before the play is sent.
+  var spotifyWakeT = null, SPOTIFY_WAKE_MS = 4000;
+  function spotifyStuckAt() {
+    try {
+      var full = music.isSpotify, st = JSON.parse((full ? TV.spotifyState() : TV.spotifyMusic()) || "{}");
+      if (st.state !== "paused" || (full ? st.package !== SPOTIFY_TV : st.source !== "spotify-tv")) return "";
+      return st.title + "|" + (full ? st.position : st.pos);
+    } catch (e) { return ""; }
+  }
+  function spotifyWake(play) {
+    if (!play) { clearTimeout(spotifyWakeT); spotifyWakeT = null; return; }
+    if (spotifyWakeT || !TV) return;   // a second press does not start the wait again
+    var at = spotifyStuckAt();
+    if (!at) return;
+    spotifyWakeT = setTimeout(function () {
+      spotifyWakeT = null;
+      if (document.hidden || screenOffActive || idleAmbientActive || ["np", "ambient", "musicpop"].indexOf(zone) < 0 || spotifyStuckAt() !== at) return;
+      musicPopClose();
+      jumpIntoMusicApp();
+    }, SPOTIFY_WAKE_MS);
+  }
+
   // What a music button does, for the card (npPress) and the pop-up (music-pop.js). ms: only for "seek".
   function musicControl(act, ms) {
     if (!music) return;
@@ -4748,6 +4775,7 @@
         musicPopFeed();
         npSoon();
         renderAmbientMusic();
+        spotifyWake(music.state === "playing");
       }
       sendMusicKey(act);
       setTimeout(refreshMusic, act === "play_pause" ? 1500 : 900);
@@ -4758,6 +4786,7 @@
       music.lastUpdateLocal = Date.now();
       musicPopFeed();
       npSoon();
+      spotifyWake(music.state === "playing");
     }
     if (TV && TV.spotifyControl) {
       if (act === "rewind" || act === "fast_forward") {
