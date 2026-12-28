@@ -1211,6 +1211,7 @@
     var rawScale = Number(ST.text_scale != null ? ST.text_scale : HOME.text_scale);
     var TEXT_SCALE = isFinite(rawScale) && rawScale > 0 ? Math.max(1, Math.min(1.3, Math.round(rawScale * 100) / 100)) : 1;
     document.documentElement.style.setProperty("--text-scale", String(TEXT_SCALE));
+    fitShort();
     var HIGH_CONTRAST = typeof ST.high_contrast === "boolean" ? ST.high_contrast : HOME.high_contrast === true;
     document.documentElement.classList.toggle("high-contrast", HIGH_CONTRAST);
     START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "keep_watching";   // main content first (emu-send 1128 finding 5); people stays a choice in Home settings
@@ -3063,6 +3064,22 @@
   // the top bar. It never slides sideways for them, which took it off the clock: the date and the
   // scene's clock move down together, under the top bar. Only a line wider than the screen then drops
   // the weather's words, then the weather. The Loop look (no scene clock) still makes room sideways.
+  // Larger text (home.text_scale) or a screen wider than 16:9 leaves fewer rem from top to bottom than the
+  // 67.5 the Night look is drawn for. Its cards are placed from the top and its dock from the bottom, so the
+  // cards went under the dock (#553). html.short moves the cards up by what is missing (--short) and draws
+  // the clock smaller by the same share of the room above them (--fit). A 16:9 screen with normal text never
+  // gets the class; a pixel or two of rounding (1366x768) does not count.
+  function fitShort() {
+    var root = document.documentElement, rem = parseFloat(getComputedStyle(root).fontSize) || innerWidth / 120;
+    var miss = 67.5 * rem - innerHeight, on = miss > 0.1 * rem;
+    root.classList.toggle("short", on);
+    if (on) {
+      root.style.setProperty("--short", miss.toFixed(1) + "px");
+      root.style.setProperty("--fit", Math.max(0.4, 1 - miss / (40 * rem)).toFixed(4));
+    } else { root.style.removeProperty("--short"); root.style.removeProperty("--fit"); }
+  }
+  window.addEventListener("resize", fitShort);
+
   function fitDate() {
     var d = $("date"), line = d.firstChild;
     if (!NIGHT || !line || !line.getBoundingClientRect) return;
