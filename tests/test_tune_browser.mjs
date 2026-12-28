@@ -321,8 +321,19 @@ const CHECKS = {
       ok(await h.p.evaluate(() => !document.querySelector("#tune") && document.querySelector("#settings").classList.contains("on")), "never without its styles, try " + (i + 1)); await h.k("B B 200");
     }
     await h.close();
-    h = await home({ set: { look: "night" }, q: "&kids=1" });
-    if (await h.p.evaluate(() => !!(window.KidsMode && window.KidsMode.on && window.KidsMode.on()))) ok(!(await h.p.evaluate(() => /Change the look/.test(document.body.innerText))), "not in kids mode");
+    h = await home({ set: { look: "night" } });
+    await h.p.goto(BASE.replace("&offline=1&people=0", "") + "&kids=1");
+    await h.p.waitForFunction(() => window.KidsMode && window.KidsMode.active(), null, { timeout: 8000 });
+    ok(!/Change the look/.test(await titles(h)), "not in kids mode: Settings asks for the PIN");
+    await h.k("D O 300 H 300");
+    ok(await h.p.evaluate(() => window.KidsMode.active() && !document.querySelector("#tune") && !/Change the look/.test(document.body.innerText)), "nor by any other key");
+    await h.p.evaluate(() => localStorage.setItem("tvhome.who", "person1"));
+    await h.p.evaluate(() => window.MOCK_API("POST", "/api/who", { who: "person1" }));
+    await h.p.reload(); await h.up(); await h.k("3500");   // the first answer about who is watching only sets the baseline
+    await h.open();
+    await h.p.evaluate(() => window.MOCK_API("POST", "/api/who", { who: "ruby" }));
+    await h.p.waitForFunction(() => window.KidsMode.active(), null, { timeout: 9000 }); await h.k("400");
+    ok(await h.p.evaluate(() => !document.querySelector("#tune")), "it closes when the phone switches this TV to a kids profile");
     return h;
   },
   async "every language fits, right to left on the other side"() {
