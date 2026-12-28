@@ -1,5 +1,5 @@
-/* The live settings menu (tune.js). Loaded the first time it is opened. Only transform and opacity ever move, on three
-   layers: the panel's box, the row in hand and the ring. */
+/* The live settings menu (tune.js). Loaded the first time it is opened. Only transform and opacity ever move, on four
+   layers: the panel's box, the glass behind it, the row in hand and the ring. */
 #tune { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 25; pointer-events: none; color: #fff; text-shadow: none; opacity: 0; transition: opacity 140ms ease-out; contain: layout style; }
 #tune, #tune * { box-sizing: border-box; }
 #tune.on { opacity: 1; }
@@ -9,7 +9,7 @@
 .tn-panel.away { opacity: 0; }
 .tn-panel.slim { width: 26.5rem; } /* the pop-up is 62.5rem wide and in the middle */
 .tn-box { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transition: opacity 140ms ease-out; will-change: opacity; }
-.tn-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; border-radius: 2rem; box-shadow: 0 1.5rem 3.5rem rgba(0, 0, 0, 0.34); }
+.tn-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; border-radius: 2rem; box-shadow: 0 1.5rem 3.5rem rgba(0, 0, 0, 0.34); will-change: transform; } /* its own layer: a move in the list never paints the picture again */
 .tn-bg canvas, .tn-bg i, .tn-bg u { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .tn-bg canvas { transition: opacity 600ms ease-in-out; }
 .tn-bg u { border-radius: inherit; }
