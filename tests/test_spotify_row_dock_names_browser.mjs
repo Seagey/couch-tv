@@ -33,8 +33,8 @@ const SONG = { available: true, title: "Clair de Lune", artist: "Debussy", state
   speed: 1, actions: 3125244, can_shuffle: true, can_repeat: true, package: "com.spotify.tv.android" };
 
 const browser = await chromium.launch();
-const sizes = [[1920, 1080], [1280, 720]];
-async function run([width, height], reducedMotion) {
+const sizes = [[1920, 1080], [1280, 720], [960, 540], [3840, 2160]];
+async function run([width, height], reducedMotion, full) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -48,6 +48,11 @@ async function run([width, height], reducedMotion) {
   await page.waitForFunction(() => window.tv && document.documentElement.classList.contains("spotify-row") &&
     document.querySelectorAll(".grid .app .label").length > 0, null, { timeout: 15000 });
   await page.waitForTimeout(300);
+  if (full) await page.evaluate(() => {   // a dock with 12 apps, each with a long name
+    const grid = document.querySelector(".grid"), one = [...grid.querySelectorAll(".app")].find((x) => x.offsetWidth && x.querySelector(".label"));
+    while (grid.querySelectorAll(".app").length < 12) grid.insertBefore(one.cloneNode(true), grid.firstChild);
+    grid.querySelectorAll(".app .label").forEach((x) => { x.textContent = "A Very Long Application Name Indeed"; });
+  });
   for (const look of ["glass", "plain", "dock-mac"]) {
     const r = await page.evaluate((look) => {
       const root = document.documentElement;
@@ -56,26 +61,28 @@ async function run([width, height], reducedMotion) {
       const app = [...document.querySelectorAll(".grid .app")].find((x) => x.offsetWidth && x.querySelector(".label"));
       const label = app.querySelector(".label");
       app.style.transition = label.style.transition = "none"; app.classList.add("focus");
-      const box = (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; };
+      const box = (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
       const out = { app: box(app), label: box(label), dock: box(document.querySelector(".grid")), card: box(document.getElementById("np")), screen: innerHeight,
         ring: parseFloat((getComputedStyle(app.querySelector(".face")).boxShadow.match(/0px 0px 0px ([\d.]+)px/) || [0, 0])[1]) * 1.05 };
       app.classList.remove("focus");
       return out;
     }, look);
-    const at = width + "x" + height + " " + look + (reducedMotion === "reduce" ? ", reduced motion" : "") + ": ";
+    const at = width + "x" + height + " " + look + (full ? ", full dock" : "") + (reducedMotion === "reduce" ? ", reduced motion" : "") + ": ";
     const n = JSON.stringify(r, (k, v) => typeof v === "number" ? Math.round(v) : v);
     ok(r.label.bottom <= r.screen, at + "the name is on the screen " + n);
     if (look === "dock-mac") { ok(r.label.bottom <= r.app.top + 8, at + "the name stays above the app " + n); continue; }
     ok(r.label.bottom <= r.dock.bottom, at + "the name ends inside the dock " + n);
     ok(r.label.top >= r.app.bottom, at + "the name is under the app, not on it " + n);
     ok(r.app.top - r.ring >= r.dock.top, at + "the app and its ring stay inside the dock " + n);
-    ok(r.dock.top >= r.card.bottom + 8, at + "the dock stays clear of the music card " + n);
+    ok(r.app.left >= r.dock.left && r.label.left >= 0, at + "the first app is not off the side " + n);
+    ok(r.dock.top >= r.card.bottom + r.screen / 135, at + "the dock stays clear of the music card " + n);
   }
   ok(errors.length === 0, "no page errors (" + errors.join(" | ").slice(0, 200) + ")");
   await page.close();
 }
 try {
   await Promise.all([run(sizes[0], "no-preference"), run(sizes[1], "no-preference"), run(sizes[0], "reduce")]);
+  await Promise.all([run(sizes[2], "no-preference"), run(sizes[3], "no-preference"), run(sizes[1], "no-preference", true)]);
 } finally {
   await browser.close();
   server.close();
