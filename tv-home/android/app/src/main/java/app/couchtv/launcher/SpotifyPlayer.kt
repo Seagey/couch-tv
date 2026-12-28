@@ -6,6 +6,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import org.json.JSONObject
 
@@ -69,8 +70,9 @@ internal class SpotifyPlayer(context: Context) {
             put("artist", metadata.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: metadata.description.subtitle?.toString().orEmpty())
             put("art", art)
             put("state", if (state.state == PlaybackState.STATE_PLAYING) "playing" else "paused")
-            put("pos", state.position.coerceAtLeast(0L) / 1000.0)
-            put("dur", metadata.getLong(MediaMetadata.METADATA_KEY_DURATION) / 1000.0)
+            val dur = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
+            put("pos", place(state.state, state.position, state.lastPositionUpdateTime, state.playbackSpeed, dur, SystemClock.elapsedRealtime()) / 1000.0)
+            put("dur", dur / 1000.0)
             val pkg = session.packageName
             put("source", if (pkg == PACKAGE) "spotify-tv" else "tv")
             put("app", JSONObject().put("name", if (pkg == PACKAGE) "Spotify" else label(pkg)).put("package", pkg))
@@ -87,6 +89,13 @@ internal class SpotifyPlayer(context: Context) {
     companion object {
         const val PACKAGE = "com.spotify.tv.android"
         private val OWN = setOf("app.couchtv.launcher", "dev.couchtv.ontv")
+
+        /** Where the song is now, in ms: a player says its place only when something changes (play, pause, a jump), not as it plays on. */
+        fun place(state: Int, position: Long, updatedAt: Long, speed: Float, dur: Long, now: Long): Long {
+            val on = if (state == PlaybackState.STATE_PLAYING && updatedAt > 0L) ((now - updatedAt).coerceAtLeast(0L) * speed).toLong() else 0L
+            val at = (position + on).coerceAtLeast(0L)
+            return if (dur > 0L) at.coerceAtMost(dur) else at
+        }
 
         /** Which app's song to show when Spotify has none: the first playing, else the first paused; never Couch TV's own. */
         fun pick(all: List<Session>): String? {

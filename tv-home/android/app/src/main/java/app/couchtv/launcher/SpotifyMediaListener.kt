@@ -147,6 +147,19 @@ class SpotifyMediaListener : NotificationListenerService() {
         }
     }
 
+    /**
+     * After a TV restart the player's session is there before it has a song, so [pickMusicController] passes it over, and
+     * the list of sessions does not change when the song comes. So while no player is picked, the home asking for the song
+     * (every 5 seconds) looks again.
+     */
+    fun lookAgain() {
+        if (activeController != null) return
+        main.post {
+            if (activeController != null || instance !== this) return@post
+            runCatching { updateController(mediaSessionManager?.getActiveSessions(ComponentName(this, SpotifyMediaListener::class.java))) }
+        }
+    }
+
     private fun updateCoverArt(metadata: MediaMetadata?) {
         if (metadata == null) {
             cachedArtUrl = null
