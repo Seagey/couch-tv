@@ -12,7 +12,7 @@ assert(m, 'gearItems is in app.js');
 function build(env) {
   const calls = [];
   const names = ['ICONS', 't', 'updReady', 'UPD', 'openSettings', 'openTvSettings', 'nativeSettingsScreen', 'ON_TV', 'OFFLINE',
-    'closeGear', 'paintFocus', 'openSettingsScreen', 'toggleScreenOff', 'TV', 'GEAR_SHORT'];
+    'closeGear', 'paintFocus', 'openSettingsScreen', 'toggleScreenOff', 'TV', 'GEAR_SHORT', 'tuneCan', 'tuneOpen'];
   const vals = [
     new Proxy({}, { get: (_, k) => '<' + String(k) + '>' }),
     (k) => k,
@@ -21,7 +21,7 @@ function build(env) {
     () => env.native, env.onTv, env.offline,
     () => calls.push('close'), () => calls.push('paint'),
     (w) => calls.push('screen:' + w), (on) => calls.push('off:' + on),
-    env.tv || null, !!env.short
+    env.tv || null, !!env.short, () => !!env.tune, () => calls.push('tune')
   ];
   const gearItems = new Function(...names, m[0] + '; return gearItems;')(...vals);
   return { items: gearItems(), calls };
@@ -69,6 +69,13 @@ assert.deepStrictEqual(titles(r), ['gear_home', 'gear_tv', 'gear_phone']);
 // a TV whose app has no such screen (the TV home app, a browser): not listed
 r = build({ native: true, onTv: false, offline: true, tv: { launch: () => true } });
 assert(!titles(r).includes('gear_phone'));
+
+// the live settings menu: right after Home settings where it can be used, never in the short menu
+r = build({ tune: true, native: true, onTv: false, offline: true });
+assert.deepStrictEqual(titles(r), ['gear_home', 'tune_title', 'gear_tv', 'network', 'bluetooth', 'screen_off']);
+r.items[1].act();
+assert.deepStrictEqual(r.calls, ['tune']);
+assert.deepStrictEqual(titles(build({ tune: true, short: true, native: true, onTv: false, offline: true })), ['gear_home', 'gear_tv']);
 
 // the menu's own movement and OK use the list, not a fixed two
 assert(!/gi = Math\.max\(0, Math\.min\(1, gi \+ dy\)\)/.test(js), 'the arrows are not limited to two entries');

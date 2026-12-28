@@ -78,7 +78,7 @@
     idleT = 0;
     if (!root) return;
     var j = jobs.title ? "title" : jobs.colours ? "colours" : jobs.glass ? "glass" : "";
-    if (!j || (j === "glass" && isOpen)) return;   // nobody sees the photo behind change while it is dimmed: after it closes
+    if (!j || (j === "glass" && isOpen && glassKey)) return;   // nobody sees the photo behind change while it is dimmed: after it closes
     delete jobs[j];
     if (j === "title") measureTitle(); else if (j === "colours") colours(); else glass();
     for (j in jobs) { later(j); break; }
@@ -174,7 +174,7 @@
   function copy(m) {
     var sp = !!m.isSpotify, app = m.app || {};
     return { sp: sp, web: !sp && m.source === "spotify", title: m.title || "", artist: m.artist || m.album || "", app: app.name || "", hasApp: !!m.app,
-      art: m.art || "", dur: Math.max(0, (+m.duration || 0) * (sp ? 1 : 1000)), playing: m.state === "playing",   // app.js: other players count in seconds
+      art: m.art || "", dur: Math.max(0, (+m.duration || 0) * (sp || m.sample ? 1 : 1000)), playing: m.state === "playing",   // app.js: other players count in seconds
       up: m.up_next_title || "", upBy: m.up_next_artist || "", shuffle: m.shuffle || "off", repeat: m.repeat || "off",
       canShuffle: !!m.can_shuffle, canRepeat: !!m.can_repeat, actions: +m.actions || 0 };
   }

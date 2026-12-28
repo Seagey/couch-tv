@@ -2280,6 +2280,7 @@
   var held = 0, presses = [];
   function backPress(isRepeat) {
     if (!ON) return false;
+    if (hooks.menu && hooks.menu()) { held = 0; presses = []; return false; }   // Back inside the live settings menu is the menu's
     var now = Date.now();
     if (!held) held = now;
     presses = presses.filter(function (t) { return now - t < 4000; });
