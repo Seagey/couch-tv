@@ -37,6 +37,7 @@ const onPhone = (s) => PW.includes(s) || PWPAT.some((v) => s.length >= 6 && v.st
 
 const NOT_DRAWN = {
   "Home Assistant": "the product's name, inside Connected to {host} when Home Assistant gives no address",
+  "Couch TV": "the product's name, the artist of the sample song in the live settings menu",
   "Home menu": "a data-name attribute (what the remote's OK opens), not drawn",
   "Photo ": "Photo 1, Photo 2: a choice's name built from the number",
   "Use the design's ": "with a widget setting's own label (widget-caps.js, its words come through caps-words.js)",

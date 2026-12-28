@@ -54,6 +54,7 @@ Holding OK for about half a second (600 ms) picks something up:
   - **Uninstall**: Android's own remove dialog, which asks first. TVs without one get the app's
     details screen, which has Uninstall;
   - **App info**: Android's details screen for that app;
+  - **Change the look**: the dock's settings at the side, seen on the home as you change them;
 - on an app in More apps: it goes on the home (the dock);
 - on a name in the people list: it lifts so you can move it (up, down, OK to drop).
 
@@ -68,7 +69,7 @@ Many remotes have no Menu key. Where there is one, Menu does the same as holding
 
 ## The gear button
 
-The remote's gear or Settings button opens the gear menu (Home settings or TV settings), the same as
+The remote's gear or Settings button opens the gear menu (Home settings, Change the look or TV settings), the same as
 the gear tile in the dock. Pressed again, or from inside a menu, it goes back to the home.
 
 Most remotes send Android's `SETTINGS` key, and the launcher catches it
