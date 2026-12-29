@@ -66,9 +66,10 @@ object Tv {
 
     val LAUNCHER_ONLY = listOf("com.amazon.venezia", "com.audible.application.firetv")
 
-    fun tvLaunchables(): List<android.content.pm.ResolveInfo> {
+    /** The apps the home shows, or just [only] of them (for one tile's picture). Two asks of Android, however many apps are in the saved order. */
+    fun tvLaunchables(only: String? = null): List<android.content.pm.ResolveInfo> {
         val pm = ctx.packageManager
-        val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+        fun ask(category: String) = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(only), 0)
         // Fire TV's Appstore declares LAUNCHER, but no LEANBACK_LAUNCHER.
         // Also Fire TV apps that declare only LAUNCHER (Audible, #238) and packages in app order.
         val launcherPkgs = LAUNCHER_ONLY.toMutableSet()
@@ -79,10 +80,8 @@ object Tv {
                 if (pkg.isNotEmpty()) launcherPkgs.add(pkg)
             }
         }
-        val extra = launcherPkgs.flatMap {
-            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(it), 0)
-        }
-        return (pm.queryIntentActivities(q, 0) + extra)
+        val extra = ask(Intent.CATEGORY_LAUNCHER).filter { it.activityInfo.packageName in launcherPkgs }
+        return (ask(Intent.CATEGORY_LEANBACK_LAUNCHER) + extra)
             .distinctBy { it.activityInfo.packageName }
     }
 
