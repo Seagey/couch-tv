@@ -265,7 +265,9 @@
     DEMO_WX.hourly.forEach(function (h, i) { h[0] = hl(i); });
     DEMO_WX.hours.forEach(function (h, i) { h.t = hl(i); });
     DEMO_WX.daily.forEach(function (d, i) { d[0] = dl(i); });
-    DEMO_WX.days.forEach(function (d, i) { d.d = dl(i); });
+    DEMO_WX.days.forEach(function (d, i) { d.d = dl(i); d.rise = timeAs("5:4" + (1 - Math.min(1, i)) + "am", h24); d.set = timeAs("7:2" + Math.min(9, 2 + i) + "pm", h24); });
+    DEMO_WX.rainFrom = h24 ? "13:20" : "1:20"; DEMO_WX.sunrise = h24 ? "05:41" : "5:41"; DEMO_WX.sunset = h24 ? "19:22" : "7:22";
+    DEMO_WX.uvFrom = h24 ? "08:50" : "8:50"; DEMO_WX.uvTo = h24 ? "16:10" : "4:10";
   }
   // the date as the forecast writes it (Open-Meteo's daily "time": 2026-11-18), in the TV's own time
   function ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
@@ -612,9 +614,12 @@
   }
   // "7:22pm" as this home tells the time: "19:22" when its clock is the 24 hour one
   function timeAs(t, h24) { var m = h24 && /^(\d{1,2}):(\d{2})([ap])m$/.exec(t); return m ? ("0" + (+m[1] % 12 + (m[3] === "p" ? 12 : 0))).slice(-2) + ":" + m[2] : t; }
+  function clockAt(d, h24) { return timeAs(fmt12(d), h24); }
+  // an hour under a chart: "6am", or "06:00" on a 24 hour clock (the 24th is midnight again)
+  function hourAt(h, h24) { return clockAt(new Date(2000, 0, 1, h), h24).replace(h24 ? "" : ":00", ""); }
   function sunToday(env, o) {
     var w = weather(env, o);
-    if (env.demo) return { rise: "5:41am", set: "7:22pm", frac: 0.42 };
+    if (env.demo) return { rise: timeAs("5:41am", env.clock24), set: timeAs("7:22pm", env.clock24), frac: 0.42 };
     var src = wxSrc(o, env), p = src.place, t = now();
     if (p && isFinite(p.lat) && isFinite(p.lon)) {
       var s = sunTimes(t, +p.lat, +p.lon);
@@ -2556,17 +2561,17 @@
   };
 
   // Doorbell: when it last rang, with the door camera's picture
-  function ringWords(at) {
+  function ringWords(at, h24) {
     var d = new Date(at), t = now(), day0 = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime(), dd = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     var days = Math.round((day0 - dd) / 86400000);
     var day = days <= 0 ? "today" : days === 1 ? "yesterday" : days < 7 ? DAYS[d.getDay()] : d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3);
-    return [fmt12(d), "Last ring " + day, day.charAt(0).toUpperCase() + day.slice(1)];
+    return [clockAt(d, h24), "Last ring " + day, day.charAt(0).toUpperCase() + day.slice(1)];
   }
   R.doorbell = function (root, o, b, env) {
     var ha = haOf(env), info = ha.info || {}, al = alignOf(o), W = b.w - ed(b), H = b.h - ed(b);
     if (!env.demo && !info.doorbell) return soonFit(root, b, "doorbell", "doorbell");
     var bell = ha.bell, name = devName(o, env, null, bell && bell.name, "Doorbell");
-    var words = !bell ? ["Checking", "Home Assistant", "Checking"] : !bell.ok ? ["Not answering", "Home Assistant", "Home Assistant"] : bell.ringing ? ["Ringing now", name, "At the door"] : bell.at ? ringWords(bell.at) : ["No ring", "Not this week", "This week"];
+    var words = !bell ? ["Checking", "Home Assistant", "Checking"] : !bell.ok ? ["Not answering", "Home Assistant", "Home Assistant"] : bell.ringing ? ["Ringing now", name, "At the door"] : bell.at ? ringWords(bell.at, env.clock24) : ["No ring", "Not this week", "This week"];
     var ring = !env.demo && ha.ring && bell && bell.kept && ha.ring.at ? ha.ring : null;
     var src = env.demo ? bgImg("grose-valley") : ring ? ring.src : (ha.stills || {}).doorbell, cam = (env.demo || info.doorbell_camera) && setting(o, env, "picture") !== false;
     var hot = bell && bell.ringing ? "color:#ff453a;" : "";
@@ -2628,7 +2633,7 @@
         E("div", "cw-row", "width:100%;flex:none;margin-top:10px;align-items:flex-end;" + justify(al), [stat(kwh(e.total), "kWh today"), wide && showNow ? E("div", "", "width:36px;flex:none") : null,
           wide && showNow ? stat(kwh(e.power), tl("{unit} now", { unit: String(e.power_unit || "kW") }), "#30d158") : null]),
         E("div", "cw-col cw-grow", "width:100%;justify-content:flex-end;margin-top:14px;min-height:0", [hourBars(hours, Math.max(40, b.h - (axis ? 260 : 220)), wide ? 3 : 1),
-          axis ? E("div", "cw-row cw-sp cw-t23", "width:100%;margin-top:6px", ["12am", "6am", "12pm", "6pm", "12am"].map(function (x) { return E("span", "", "", [x]); })) : null])]);
+          axis ? E("div", "cw-row cw-sp cw-t23", "width:100%;margin-top:6px", [0, 6, 12, 18, 24].map(function (h) { return E("span", "", "", [hourAt(h, env.clock24)]); })) : null])]);
     }
     stop(root, "detail", "energy", name);
   };
@@ -3308,8 +3313,8 @@
     var hasAh = ahS !== undefined && ahS !== null && ahS !== "" && ahS !== "off" && isFinite(+ahS);
     var WW = window.CouchWidgetWeb, spare = bufS === undefined || !isFinite(+bufS) ? 10 : +bufS, ah = hasAh ? +ahS : env.demo ? 8 : undefined, am = hasAh ? +amS || 0 : 30;
     var lb = WW && ah !== undefined ? WW.leaveBy(v.minutes, ah, am, spare, now().getTime(), wdS) : null;
-    var arrive = ah !== undefined ? fmt12(new Date(2000, 0, 1, ah, am)) : "";
-    return { minutes: v.minutes, km: v.km, label: (tvSet(o, env, "label") || (o.__design || q).label) || (c.to.name ? tl("To {place}", { place: c.to.name }) : "To work"), leave: lb ? (lb.day ? lb.day + ", leave by " : "Leave by ") + fmt12(lb.at) : "", leaveAt: lb ? fmt12(lb.at) : "", leaveWhen: lb && lb.day ? lb.day : "", leaveDay: lb ? (lb.day === "Tomorrow" ? lb.day : lb.day.slice(0, 3)) : "", arrive: arrive, stale: !env.demo && !!(webOf(env, "commute", c.key) || {}).stale };
+    var arrive = ah !== undefined ? clockAt(new Date(2000, 0, 1, ah, am), env.clock24) : "", leaveAt = lb ? clockAt(lb.at, env.clock24) : "";
+    return { minutes: v.minutes, km: v.km, label: (tvSet(o, env, "label") || (o.__design || q).label) || (c.to.name ? tl("To {place}", { place: c.to.name }) : "To work"), leave: lb ? (lb.day ? lb.day + ", leave by " : "Leave by ") + leaveAt : "", leaveAt: leaveAt, leaveWhen: lb && lb.day ? lb.day : "", leaveDay: lb ? (lb.day === "Tomorrow" ? lb.day : lb.day.slice(0, 3)) : "", arrive: arrive, stale: !env.demo && !!(webOf(env, "commute", c.key) || {}).stale };
   }
   // the leave by day ("Tomorrow", "Monday" or its first three letters, widget-web.js leaveBy) in the TV's language
   function dayWords(d) {
@@ -4191,7 +4196,7 @@
       roomsOf: roomsOf, roomOn: roomOn, roomMode: roomMode, MODE_WORD: MODE_WORD, MODE_COL: MODE_COL, acTint: acTint, acCol: acCol, tdeg: tdeg, scenesOf: scenesOf,
       airOf: airOf, aqiBand: aqiBand, airIn: airIn, surfOf: surfOf, surfUnits: surfUnits, waveIn: waveIn, windIn: windIn, moonSouth: moonSouth, wxHead: wxHead, uvLine: uvLine, surfPlace: surfPlace, pickedPlace: pickedPlace, compass: compass,
       // this widget's own settings and honest headings (WIDGET-SETTINGS-CONTRACT.md)
-      setting: setting, tvSet: tvSet, devName: devName, webName: webName, feedFor: feedFor, unitF: unitF, roomUnit: roomUnit, tconv: tconv, sensorConv: sensorConv, Timer: Timer, mmss: mmss, ring: ring, dial: dial, dayIndex: dayIndex, fmt12: fmt12,
+      setting: setting, tvSet: tvSet, devName: devName, webName: webName, feedFor: feedFor, unitF: unitF, roomUnit: roomUnit, tconv: tconv, sensorConv: sensorConv, Timer: Timer, mmss: mmss, ring: ring, dial: dial, dayIndex: dayIndex, clockAt: clockAt, hourAt: hourAt,
       // things typed at home (athome.js through app.js)
       // the time widgets' own settings, read again by their layers (Timers, World clocks, Calendar)
       worldOf: worldOf, tzShow: tzShow, timerOwn: timerOwn, minWordsShort: minWordsShort, weekStart: weekStart, weekHead: weekHead,
