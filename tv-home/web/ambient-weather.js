@@ -39,7 +39,7 @@
   var RAIN_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82];
   var SNOW_CODES = [71, 73, 75, 77, 85, 86];
   var FOG_CODES = [45, 48];
-  var STORM_CODES = [95, 96, 99];
+  var STORM_CODES = [95, 96, 97, 99];
 
   function getQueryParam(name) {
     var m = (root.location && root.location.search) ? root.location.search.match(new RegExp("[?&]" + name + "=([^&]+)")) : null;

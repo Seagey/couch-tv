@@ -226,7 +226,7 @@
   // gallery picture can name a real place without it being written into the home
   try { var qp = /[?&]place=([^&#]{1,40})/.exec(String((window.location || {}).search || "")); if (qp) { var qn = decodeURIComponent(qp[1].replace(/\+/g, " ")); if (/^[A-Za-z][A-Za-z .'-]{1,39}$/.test(qn)) DEMO_WX.place = qn; } } catch (e) {}
   var WMO = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Cloudy", 45: "Fog", 48: "Fog", 51: "Drizzle", 53: "Drizzle", 55: "Drizzle", 56: "Drizzle", 57: "Drizzle",
-    61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Rain", 67: "Rain", 71: "Snow", 73: "Snow", 75: "Snow", 77: "Snow", 80: "Showers", 81: "Showers", 82: "Heavy showers", 85: "Snow", 86: "Snow", 95: "Storms", 96: "Storms", 99: "Storms" };
+    61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Rain", 67: "Rain", 71: "Snow", 73: "Snow", 75: "Snow", 77: "Snow", 80: "Showers", 81: "Showers", 82: "Heavy showers", 85: "Snow", 86: "Snow", 95: "Storms", 96: "Storms", 97: "Storms", 99: "Storms" };
   function wxIcon(code, day) {
     code = +code;
     if (code <= 1) return day === false ? "clear-night" : "sun";
