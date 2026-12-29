@@ -269,7 +269,7 @@ class VizioTV:
     # ---------- what the bridge keeps for this TV (bridge/data, 0600, git ignores it) ----------
     def _stored(self):
         try:
-            with open(self.store_file) as f:
+            with open(self.store_file, encoding="utf-8") as f:
                 d = json.load(f)
             return d if isinstance(d, dict) else {}
         except (OSError, ValueError):

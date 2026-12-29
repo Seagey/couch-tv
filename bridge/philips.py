@@ -276,7 +276,7 @@ class PhilipsTV:
     # ---------- what the bridge keeps ----------
     def _stored(self):
         try:
-            with open(self.store_file) as f:
+            with open(self.store_file, encoding="utf-8") as f:
                 d = json.load(f)
             return d if isinstance(d, dict) else {}
         except (OSError, ValueError):
@@ -286,7 +286,7 @@ class PhilipsTV:
         d = self._stored() | changes
         os.makedirs(os.path.dirname(self.store_file), exist_ok=True)
         tmp = self.store_file + ".tmp"
-        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
             json.dump(d, f)
         os.replace(tmp, self.store_file)
 
@@ -297,7 +297,7 @@ class PhilipsTV:
 
     def _secret(self):
         try:
-            with open(self.secret_file) as f:
+            with open(self.secret_file, encoding="utf-8") as f:
                 return f.read().strip() or None
         except OSError:
             return None
