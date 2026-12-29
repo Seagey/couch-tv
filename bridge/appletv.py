@@ -669,7 +669,7 @@ class AppleTV:
     # ---------- the pairing, kept in bridge/data (git ignores it), never printed or logged ----------
     def _cred(self):
         try:
-            with open(self.store_file) as f:
+            with open(self.store_file, encoding="utf-8") as f:
                 c = json.load(f)
             return c if all(k in c for k in ("client_id", "ltsk", "atv_id", "atv_ltpk")) else None
         except (OSError, ValueError):
@@ -678,7 +678,7 @@ class AppleTV:
     def _keep(self, cred):
         os.makedirs(config.DATA, exist_ok=True)
         fd = os.open(self.store_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(cred, f)
 
     async def pair_start(self):

@@ -49,7 +49,7 @@ def client_id():
 
 def _read_tokens():
     try:
-        with open(TOKEN_FILE) as f:
+        with open(TOKEN_FILE, encoding="utf-8") as f:
             t = json.load(f)
         return t if isinstance(t, dict) and t.get("refresh_token") else None
     except (OSError, ValueError):
@@ -61,7 +61,7 @@ def _write_tokens(t):
     tmp = TOKEN_FILE + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     os.fchmod(fd, 0o600)   # also when a stale .tmp was left with looser rights
-    with os.fdopen(fd, "w") as f:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(t, f)
     os.replace(tmp, TOKEN_FILE)
 

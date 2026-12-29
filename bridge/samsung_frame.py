@@ -57,7 +57,7 @@ class SamsungTV(samsung.SamsungTV):
     # ---------- the TV's own MAC address ----------
     def _kept_mac(self):
         try:
-            with open(self.mac_file) as f:
+            with open(self.mac_file, encoding="utf-8") as f:
                 m = f.read().strip()
             return m if MAC.match(m) else None
         except OSError:
@@ -71,7 +71,7 @@ class SamsungTV(samsung.SamsungTV):
         self.mac = m
         try:
             os.makedirs(os.path.dirname(self.mac_file), exist_ok=True)
-            with open(self.mac_file, "w") as f:
+            with open(self.mac_file, "w", encoding="utf-8") as f:
                 f.write(m)
         except OSError as e:
             log.info("could not keep the TV's address for waking it: %s", e)
