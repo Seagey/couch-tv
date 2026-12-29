@@ -295,18 +295,24 @@
       }
     } else if (freq === "MONTHLY" || freq === "YEARLY") {
       var step = freq === "MONTHLY" ? iv : 12 * iv, months = rule.BYMONTH ? rule.BYMONTH.split(",").map(function (x) { return parseInt(x, 10) - 1; }) : null;
+      var weekdays = byday.map(function (x) { return /^([+-]?\d+)?([A-Z]{2})$/.exec(x); }).filter(Boolean);
       outer2: for (var k = 0; guard++ < 3000; k += freq === "YEARLY" && months ? 1 : step) {
         var base = new Date(d0.getFullYear(), d0.getMonth() + k, 1);
         if (freq === "YEARLY" && months && (months.indexOf(base.getMonth()) < 0 || (k / 12 | 0) % iv)) continue;
         var last = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate(), hits = [];
         if (bymd.length) bymd.forEach(function (x) { var dm = x < 0 ? last + 1 + x : x; if (dm >= 1 && dm <= last) hits.push(dm); });
-        else if (byday.length) byday.forEach(function (x) {
-          var mm = /^([+-]?\d+)?([A-Z]{2})$/.exec(x); if (!mm) return;
-          var wd = WD.indexOf(mm[2]), all = [];
-          for (var dm = 1; dm <= last; dm++) if (new Date(base.getFullYear(), base.getMonth(), dm).getDay() === wd) all.push(dm);
-          if (!mm[1]) hits = hits.concat(all); else { var nth = parseInt(mm[1], 10), pick = nth > 0 ? all[nth - 1] : all[all.length + nth]; if (pick) hits.push(pick); }
-        });
+        else if (byday.length) { for (var dm = 1; dm <= last; dm++) hits.push(dm); }
         else if (d0.getDate() <= last) hits.push(d0.getDate());
+        // A month day must also match BYDAY, including an ordinal such as the last Friday.
+        if (byday.length) hits = hits.filter(function (dm) {
+          var wd = WD[(base.getDay() + dm - 1) % 7];
+          return weekdays.some(function (w) {
+            if (w[2] !== wd) return false;
+            if (!w[1]) return true;
+            var nth = parseInt(w[1], 10);
+            return nth > 0 ? nth === Math.ceil(dm / 7) : nth === -Math.ceil((last - dm + 1) / 7);
+          });
+        });
         hits.sort(function (a, b) { return a - b; });
         if (pos.length) hits = hits.filter(function (x, i) { return pos.indexOf(i + 1) >= 0 || pos.indexOf(i - hits.length) >= 0; });
         for (var h = 0; h < hits.length; h++) { if (!emit(hms(new Date(base.getFullYear(), base.getMonth(), hits[h])))) break outer2; }
