@@ -314,12 +314,11 @@ class MainActivity : Activity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-            appCache = null
-            if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-                web?.clearCache(false)
-            }
-        }
+        // The app list stays: it is small, and reading it again on the way back held the page for seconds (see warmApps).
+        // The tiles' pictures are what takes room, and both kinds are kept on disk too.
+        if (resumed || !memoryIsShort(level)) return
+        banners.clear(); icons.clear()
+        web?.clearCache(false)
     }
 
     override fun onStart() { super.onStart(); stopped = false }
@@ -530,6 +529,7 @@ class MainActivity : Activity() {
             if (it.isEmpty()) e.remove("pairing_key") else e.putString("pairing_key", it)
         }
         e.apply()
+        choicesSaved()
         HomeAssistant.readExtras(this, i)   // smart home ("ha_b64"), kept apart from the page's settings
         TwitchKey.readExtras(this, i)       // Live now's Twitch app key ("twitch_b64"), kept apart too
         AccountLink.readExtras(this, i)     // Couch TV Setup: "account_link" and "design_code", kept apart too
@@ -1511,6 +1511,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun keep(key: String, value: String) {
             getSharedPreferences("page", MODE_PRIVATE).edit().putString(key, value).apply()
+            if (key == "tvhome.order.tv") choicesSaved()
         }
 
         @JavascriptInterface
@@ -2048,10 +2049,8 @@ class MainActivity : Activity() {
 
     private fun appList(): List<Pair<ResolveInfo, String>> = appCache ?: synchronized(this) { appCache ?: buildAppList().also { appCache = it } }
 
-    /** Reads the installed apps and their labels: slow (30 apps on a Fire TV take a while), so never on the page's thread while a copy exists. */
-    private fun buildAppList(): List<Pair<ResolveInfo, String>> = run {
-            val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-            // Some apps declare only LAUNCHER: add the Fire TV defaults and the user's explicit choices.
+    /** Some apps declare only LAUNCHER: add the Fire TV defaults and the user's explicit choices. */
+    private fun launcherOnlyApps(): Set<String> {
             val launcherPkgs = mutableSetOf("com.amazon.venezia", "com.audible.application.firetv")
             val savedOrder = runCatching {
                 val raw = getSharedPreferences("page", MODE_PRIVATE).getString("tvhome.order.tv", null)
@@ -2063,6 +2062,22 @@ class MainActivity : Activity() {
             listOfNotNull(savedOrder, shown).forEach { packages ->
                 for (i in 0 until packages.length()) packages.optString(i).takeIf { it.isNotEmpty() }?.let(launcherPkgs::add)
             }
+            return launcherPkgs
+    }
+
+    /** The choices the app list was read with. */
+    @Volatile private var listedChoices: Set<String>? = null
+
+    /** The app order or the settings were saved: read the apps again if an app was picked that the list was not read with. */
+    private fun choicesSaved() {
+        io.execute { if (appCache != null && launcherOnlyApps() != listedChoices) warmApps() }
+    }
+
+    /** Reads the installed apps and their labels: slow (30 apps on a Fire TV take a while), so never on the page's thread while a copy exists. */
+    private fun buildAppList(): List<Pair<ResolveInfo, String>> = run {
+            val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+            val launcherPkgs = launcherOnlyApps()
+            listedChoices = launcherPkgs
             val extra = launcherPkgs.flatMap {
                 packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(it), 0)
             }
@@ -3074,6 +3089,15 @@ class MainActivity : Activity() {
 
         /** The port of the phone's Home settings page server while it runs (it serves /ha too), else null. */
         fun phonePagePort(): Int? = phone?.takeIf { it.isAlive }?.listeningPort?.takeIf { it > 0 }
+
+        /**
+         * Does this onTrimMemory level say the TV is short of memory? TRIM_MEMORY_UI_HIDDEN (20) does not: it only says
+         * the home went out of sight, on every app opened. RUNNING_LOW (10) and RUNNING_CRITICAL (15) do, though their
+         * numbers are lower: they are for a process Android keeps running, as it does while a service of ours is bound.
+         */
+        @Suppress("DEPRECATION")
+        internal fun memoryIsShort(level: Int): Boolean =
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
 
         /** True while the home is resumed (in front). FireWatch checks this after a move to front on Android 10 (issue #202). */
         fun isInFront(): Boolean = shown?.get()?.resumed == true
