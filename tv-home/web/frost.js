@@ -8,9 +8,10 @@
 // cut out, blurred and saturated the same way (its edges mirrored, as the browser does), small, and shown as
 // the panel's own background under its tint. Measured against the live glass in Chromium at 1920x1080: the
 // same to within 1 level of 255 inside the panels, a few pixels of rounded corner a little different.
-// The live blur stays whenever the picture could differ: while a scene fades, while the cards slide, with a
-// scene clip, the depth zoom, ambient weather, the Glass setting, Lighter home (no blur at all), a design's
-// own glass, an old engine, or anything the drawing does not understand. Any error leaves the live blur.
+// While the cards slide, each one shows the blurred band of the scene behind the row, held still on the screen.
+// The live blur stays whenever the picture could differ: while a scene fades, with a scene clip, the depth zoom,
+// ambient weather, the Glass setting, Lighter home (no blur at all), a design's own glass, an old engine, or
+// anything the drawing does not understand. Any error leaves the live blur.
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -122,15 +123,98 @@
     return o;
   }
 
+  // ---- Keep watching on the move ----
+  // Every card is the same size and the row moves by whole steps, so a card always comes to rest in one of a few
+  // places: each place's picture is drawn once per scene, for whichever card rests there. While the row moves, a card
+  // shows the blurred band of the scene behind the whole row instead, on a strip inside it (app.css, .fzw) that slides
+  // the other way with the row's own start, time and curve. So the glass holds still on the screen, as the live blur
+  // does, and nothing is blurred or drawn again. Before, every slide brought the live blur back for the dock and all
+  // the cards: on a TCL 65C745 (Mali-G52, Android 12, WebView 158, 1920x1080) 59.9 frames a second along the first
+  // three cards, 37.6 with the row sliding on every press.
+  var row = null, next = null, goTimer = 0;   // { left, step, top, width, height, urls: { place: url }, band: url }
+  function shiftOf(tf) {   // the row's own sideways move in px, as app.js writes it or as computed; null for anything else
+    if (!tf || tf === "none") return 0;
+    var m = /^translateX\((-?[\d.]+)px\)$/.exec(tf) || /^matrix\(1, 0, 0, 1, (-?[\d.]+), 0\)$/.exec(tf);
+    return m ? +m[1] : null;
+  }
+  function toGo() {   // how far the row still has to slide (0 at rest)
+    var el = document.getElementById("shelf");
+    if (!el) return 0;
+    var to = shiftOf(el.style.transform), at = shiftOf(getComputedStyle(el).transform);
+    return to === null || at === null ? null : to - at;
+  }
+  function track() {   // the row's own slide, as the browser runs it (one before Chrome 84 cannot tell)
+    var el = document.getElementById("shelf");
+    return (el && el.getAnimations ? el.getAnimations() : []).filter(function (a) { return a.transitionProperty === "transform"; })[0];
+  }
+  function near(a, b) { return Math.abs(a - b) <= 0.5; }
+  function rowOf(cards) {   // the places of a row of cards ({ r, tint } each); null if they are not all alike and evenly spaced
+    if (cards.length < 2) return null;
+    var a = cards[0].r, step = cards[1].r.left - a.left;
+    if (Math.abs(step) < a.width) return null;
+    for (var i = 0; i < cards.length; i++) {
+      var r = cards[i].r;
+      if (!near(r.width, a.width) || !near(r.height, a.height) || !near(r.top, a.top) || !near(r.left, a.left + i * step) || cards[i].tint !== cards[0].tint) return null;
+    }
+    return { left: a.left, step: step, top: a.top, width: a.width, height: a.height, urls: {}, band: "" };
+  }
+  function placeAt(p, left) { var k = Math.round((left - p.left) / p.step); return near(left, p.left + k * p.step) ? k : null; }
+  function letGo(url) { if (url) setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 3000); }
+  function letRowGo(p) { if (p) { letGo(p.band); for (var k in p.urls) letGo(p.urls[k]); } }
+  function bare(el) { var w = el.__fzw; if (w) { el.__fzw = null; if (w.parentNode) w.parentNode.removeChild(w); } }
+  // card el rests in place k, or still has go px to slide there with the row (an: the row's own slide): that place's
+  // picture, and the strip. A card more than a step off the screen has any picture, and a strip only to cross the screen.
+  // The strip's slide is made from the row's: left to itself it starts a frame late when a press turns the row on its way
+  function place(el, k, go, an) {
+    var url = row.urls[k], left = row.left + k * row.step, from = left - (go || 0);
+    var strip = row.band && (url || (Math.min(left, from) < innerWidth && Math.max(left, from) + row.width > 0));
+    if (!url) for (var j in row.urls) { url = row.urls[j]; break; }
+    if (el.__fz !== url) { el.__fz = url; el.style.setProperty("--fz", 'url("' + url + '")'); }
+    if (!strip) { bare(el); return; }
+    var w = el.__fzw;
+    if (!w || w.parentNode !== el) {
+      w = el.__fzw = document.createElement("div"); w.className = "fzw"; w.setAttribute("aria-hidden", "true");
+      w.appendChild(document.createElement("div")).className = "fzs";
+      el.appendChild(w);
+    }
+    var b = w.firstChild;
+    if (b.__band !== row.band) { b.__band = row.band; b.style.backgroundImage = 'url("' + row.band + '")'; }
+    b.style.transform = "translateX(" + -left + "px)";
+    if (b.__an) b.__an.cancel();
+    b.__an = go ? b.animate([{ transform: "translateX(" + -from + "px)" }, { transform: b.style.transform }], an.effect.getTiming()) : null;
+    if (go && an.startTime !== null) b.__an.startTime = an.startTime;
+  }
+  // the row set off: every card to the place it is going to; false (the live blur) if one of them has no picture there
+  function slide() {
+    var go = row && root.classList.contains("frost") ? toGo() : null, an = go ? track() : null, to = [];
+    if (go === null || (go && !an)) return false;
+    for (var i = 0; i < drawn.length; i++) {
+      if (!drawn[i].card) continue;
+      var r = boxOf(drawn[i].el), k = r && placeAt(row, r.left + go);
+      if (r === null || k === null || (!row.urls[k] && r.left + go < innerWidth && r.left + go + row.width > 0)) return false;
+      to.push([drawn[i], k]);
+    }
+    to.forEach(function (c) { place(c[0].el, c[1], go, an); c[0].r.left = row.left + c[1] * row.step; });
+    root.classList.add("fz-go");
+    clearTimeout(goTimer);
+    goTimer = setTimeout(rest, 400);
+    return true;
+  }
+  function rest() {   // the row is there: each card's own picture again. A slow box may still be sliding: then a little later
+    if (track()) goTimer = setTimeout(rest, 100); else root.classList.remove("fz-go");
+  }
+
   function clear(el) {
-    el.classList.remove("fz");
+    el.classList.remove("fz"); bare(el); el.__fz = "";
     if (el.__fzUrl) { var u = el.__fzUrl; el.__fzUrl = ""; setTimeout(function () { try { URL.revokeObjectURL(u); } catch (e) {} }, 3000); }
   }
   function off() { gen++; root.classList.remove("frost"); }
 
   var draws = 0;
   function draw() {
-    timer = 0; draws++;
+    timer = 0;
+    if (track()) { soon(100); return; }   // the row is on its way: once it is there
+    draws++;
     var my = ++gen;
     try {
       if (!allowed() || fading || document.hidden) { root.classList.remove("frost"); return; }
@@ -144,35 +228,57 @@
       // what else may be under a panel: the scene's clock, a design's added things (those panels keep the live blur)
       var clocks = [].slice.call(sc.querySelectorAll(".gclock")).concat([].slice.call(document.querySelectorAll(".cd-layer > *")))
         .filter(function (c) { return c.offsetWidth || c.offsetHeight; }).map(function (c) { return c.getBoundingClientRect(); });
-      var s = 0;
+      var s = 0, go = toGo();
       els.forEach(function (el) {
         var cs = getComputedStyle(el), glass = parseGlass(cs.backdropFilter || cs.webkitBackdropFilter);
         if (!glass || cs.display === "none" || cs.visibility === "hidden") { clear(el); return; }
-        var r = boxOf(el);
+        var r = boxOf(el), card = el.classList.contains("ncard");
+        if (r && card) { if (go === null) r = null; else r.left += go; }   // where it comes to rest
         if (!r || r.width < 8 || r.height < 8 || clocks.some(function (c) { return overlaps(r, c); })) { clear(el); return; }
-        jobs.push({ el: el, glass: glass, r: r, tint: cs.backgroundColor });
+        jobs.push({ el: el, glass: glass, r: r, tint: cs.backgroundColor, card: card });
         // the scale: the blur stays about 7 px at the small size, so the small picture loses nothing a blur keeps
         s = Math.max(s, Math.max(1, Math.min(4, glass[0] / 7)));
       });
       if (!jobs.length) return;
       var b = backdrop(sc, s);
       if (!b) { jobs.forEach(function (j) { clear(j.el); }); return; }
+      letRowGo(next);   // a drawing that a newer one overtook: never shown
+      var cards = jobs.filter(function (j) { return j.card; }), now = next = cards.length === panels - 1 ? rowOf(cards) : null;
+      if (now) {   // the band, and the places from a step off one side of the screen to a step off the other
+        var g = cards[0].glass, box = function (x, w) { return { left: x, top: now.top, width: w, height: now.height }; };
+        jobs = jobs.filter(function (j) { return !j.card; });
+        jobs.push({ band: true, glass: g, r: box(0, innerWidth) });
+        var past = Math.abs(now.step), one = (-now.width - past - now.left) / now.step, two = (innerWidth + past - now.left) / now.step;
+        for (var k = Math.ceil(Math.min(one, two)); k <= Math.max(one, two); k++) jobs.push({ place: k, glass: g, r: box(now.left + k * now.step, now.width) });
+      }
       var left = jobs.length;
       drawn = [];
       jobs.forEach(function (j) {
         var o = frostOf(b, j.r, j.glass, s);
+        if (j.band) { var z = o.getContext("2d"); z.filter = "none"; z.fillStyle = cards[0].tint; z.fillRect(0, 0, o.width, o.height); }
         var done = function (url) {
           if (my !== gen) { if (url) URL.revokeObjectURL(url); return; }
-          if (url) {
+          if (url && j.band) now.band = url;
+          else if (url && !j.el) now.urls[j.place] = url;
+          else if (url) {
             var old = j.el.__fzUrl;
             j.el.__fzUrl = url;
             j.el.style.setProperty("--ft", j.tint);
             j.el.style.setProperty("--fz", 'url("' + url + '")');
             j.el.classList.add("fz");
-            drawn.push({ el: j.el, r: j.r });
+            drawn.push({ el: j.el, r: j.r, card: j.card });
             if (old) setTimeout(function () { try { URL.revokeObjectURL(old); } catch (e) {} }, 3000);
           }
-          if (!--left && my === gen && drawn.length && allowed() && !fading) root.classList.add("frost");
+          if (--left) return;
+          letRowGo(row); row = now; next = null;
+          if (row) cards.forEach(function (c) {
+            if (!Object.keys(row.urls).length) { clear(c.el); return; }
+            c.el.style.setProperty("--ft", c.tint);
+            place(c.el, placeAt(row, c.r.left));
+            c.el.classList.add("fz");
+            drawn.push({ el: c.el, r: c.r, card: true });
+          });
+          if (drawn.length && allowed() && !fading) root.classList.add("frost");
         };
         if (o.toBlob) o.toBlob(function (blob) { done(blob ? URL.createObjectURL(blob) : ""); });
         else done("");
@@ -183,10 +289,12 @@
 
   // a panel moved or changed size since its picture was drawn
   function moved() {
+    var go = toGo();
     for (var i = 0; i < drawn.length; i++) {
       var d = drawn[i];
       if (!d.el.isConnected) return true;
       var r = boxOf(d.el);
+      if (r && d.card && go) r.left += go;
       if (!r || Math.abs(r.left - d.r.left) > 0.5 || Math.abs(r.top - d.r.top) > 0.5 || Math.abs(r.width - d.r.width) > 0.5 || Math.abs(r.height - d.r.height) > 0.5) return true;
     }
     return document.querySelectorAll(PANELS).length !== panels;
@@ -214,11 +322,19 @@
     var classes = new MutationObserver(function () { var n = mine(); if (n !== sig) { sig = n; off(); soon(); } });
     classes.observe(root, { attributes: true, attributeFilter: ["class"] });
     classes.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-    // Keep watching sliding along: the live blur while it moves, a new picture once it stops
+    // Keep watching sliding along (slide() above); if it cannot, or the cards changed: the live blur, and new pictures
     var shelf = document.getElementById("shelf");
+    // (this file's own --fz and --ft on a card, and the strip inside it, are changes too: those do not count)
+    var strip = function (n) { return n.className === "fzw"; };
+    var own = function (m) {
+      if (m.type === "childList") return [].every.call(m.addedNodes, strip) && [].every.call(m.removedNodes, strip);
+      return m.target.classList.contains("fz") || m.target.classList.contains("fzs");
+    };
     if (shelf) new MutationObserver(function (list) {
-      // (this file's own --fz and --ft on a card are style changes too: those do not count)
-      for (var i = 0; i < list.length; i++) if (list[i].type === "childList" || !list[i].target.classList.contains("fz")) { if (root.classList.contains("frost")) off(); soon(450); return; }
+      list = list.filter(function (m) { return !own(m); });
+      if (!list.length || (list.every(function (m) { return m.type === "attributes" && m.target === shelf; }) && slide())) return;
+      if (root.classList.contains("frost")) off(); else gen++;   // (a drawing under way has the cards where they were: dropped)
+      soon(450);
     })
       .observe(shelf, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
     if (window.ResizeObserver) {
@@ -238,6 +354,6 @@
     soon(1000);
   }
 
-  window.CouchFrost = { edgeMode: edgeMode, parseGlass: parseGlass, vgrad: vgrad, allowed: allowed, draw: draw, off: off, draws: function () { return draws; } };
+  window.CouchFrost = { edgeMode: edgeMode, parseGlass: parseGlass, vgrad: vgrad, shiftOf: shiftOf, rowOf: rowOf, allowed: allowed, draw: draw, off: off, draws: function () { return draws; } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

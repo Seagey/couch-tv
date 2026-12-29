@@ -583,6 +583,16 @@ html.frost.theme-night .fz {
   -webkit-backdrop-filter: none; backdrop-filter: none; background-color: transparent;
   background-image: linear-gradient(var(--ft), var(--ft)), var(--fz); background-size: 100% 100%; background-repeat: no-repeat;
 }
+/* frost.js, the row sliding: inside each card the blurred band of the scene behind the whole row, held still on the screen
+   while the card moves over it (frost.js slides it with .shelf-track, the other way). It has a layer of its own all the
+   time, at 0.001 and not 0 so its picture is there on the first frame. The card's own thin edge stays uncovered. */
+html.frost.theme-night .ncard.fz { isolation: isolate; }
+.fzw { display: none; position: absolute; top: 0.0625rem; right: 0.0625rem; bottom: 0.0625rem; left: 0.0625rem; z-index: -1; overflow: hidden;
+  border-radius: inherit; opacity: 0.001; will-change: opacity; pointer-events: none; }
+html.frost.theme-night .fz > .fzw { display: block; }
+html.fz-go .fzw { opacity: 1; }
+.fzs { position: absolute; top: -0.0625rem; bottom: -0.0625rem; left: -0.0625rem; width: 100vw; background-size: 100% 100%; background-repeat: no-repeat;
+  will-change: transform; }
 .theme-night .hero, .theme-night .time, .theme-night .place { display: none; }
 .theme-night .date {
   position: fixed; left: 0; right: 0; top: 6rem; margin: 0; text-align: center;
