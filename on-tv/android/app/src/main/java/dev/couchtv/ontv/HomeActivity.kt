@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.KeyEvent
 import android.view.View
@@ -444,6 +445,35 @@ class HomeActivity : Activity() {
         @JavascriptInterface fun openInputs(): Boolean = Tv.openInputs()
         /** Home settings on the TV took off a photo that came from the phone: its file goes too (Photos.kt). */
         @JavascriptInterface fun removePhoto(file: String) { Photos.delete(file) }
+
+        /** Holding OK on an app, "Uninstall": Android's own remove dialog (falls back to App info). */
+        @JavascriptInterface fun uninstall(pkg: String): Boolean {
+            if (pkg.isBlank() || pkg == packageName) return false
+            main.post {
+                val del = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    startActivity(del)
+                } catch (_: Exception) {
+                    runCatching {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            }
+            return true
+        }
+
+        /** Holding OK on an app, "App info": Android's app details screen for that package. */
+        @JavascriptInterface fun appInfo(pkg: String): Boolean {
+            if (pkg.isBlank()) return false
+            main.post {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            return true
+        }
     }
 
     /** At home changes a phone sent while the page was not there yet: handed over once it has loaded. */
