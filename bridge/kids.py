@@ -22,6 +22,7 @@ import secrets
 import sys
 import tempfile
 import time
+import unicodedata
 
 import apps
 import config
@@ -67,8 +68,17 @@ def wrong_pin(addr, now=None):
 
 
 # ---------- shows and apps ----------
-def _slug(text):
-    return re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-")[:40]
+def _words(text, gap):
+    """Lower case letters and digits of any script (a vowel sign or an accent stays with its letter),
+    with `gap` for everything between them. An ASCII title gives the same as [a-z0-9]+ does."""
+    s = unicodedata.normalize("NFC", str(text or "")).lower()
+    return gap.join("".join(c if c.isalnum() or unicodedata.category(c)[0] == "M" else " " for c in s).split())
+
+
+def same_title(a, b):
+    """Two names of one show, in any script. Two names with no letter or digit at all are not."""
+    a = _words(a, " ")
+    return bool(a) and a == _words(b, " ")
 
 
 def _int(v, hi):
@@ -112,7 +122,7 @@ def clean_show(s):
     pkg = s.get("package")
     if isinstance(pkg, str) and re.fullmatch(r"[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+", pkg):
         out["package"] = pkg
-    out["id"] = _slug("-".join(str(x) for x in (title, out.get("service", ""), season or "", out.get("episode", "")) if x))
+    out["id"] = _words("-".join(str(x) for x in (title, out.get("service", ""), season or "", out.get("episode", "")) if x), "-")
     return out
 
 
@@ -419,7 +429,6 @@ def attach(people):
 async def enrich(shows, find):
     """Find a poster for each show that has none (finder.find, cached in `art`). A near name is
     another show, so only an exact title match counts: no picture beats the wrong one."""
-    norm = lambda t: re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
     for s in shows:
         key = s["title"].lower()
         if s.get("poster") or key in art:
@@ -429,7 +438,7 @@ async def enrich(shows, find):
             best, _ = await find(s["title"])
         except Exception:
             continue
-        if best and norm(best.get("title")) == norm(s["title"]):
+        if best and same_title(best.get("title"), s["title"]):
             art[key] = {"poster": best.get("poster"), "backdrop": best.get("backdrop")}
             # no app named: the first free or subscription app it streams on, so the TV never
             # lands a child on a rent or buy page
