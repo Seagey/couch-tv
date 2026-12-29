@@ -3094,7 +3094,8 @@ WEATHER_EVERY = 30 * 60
 WMO = {0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Cloudy", 45: "Fog", 48: "Fog",
        51: "Drizzle", 53: "Drizzle", 55: "Drizzle", 56: "Drizzle", 57: "Drizzle",
        61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Rain", 67: "Rain",
-       80: "Showers", 81: "Showers", 82: "Heavy showers", 95: "Storms", 96: "Storms", 99: "Storms"}
+       71: "Snow", 73: "Snow", 75: "Snow", 77: "Snow", 85: "Snow", 86: "Snow",
+       80: "Showers", 81: "Showers", 82: "Heavy showers", 95: "Storms", 96: "Storms", 97: "Storms", 99: "Storms"}
 weather_cache = {"at": 0.0, "data": None}
 _weather_by_town = {}   # a TV whose town was picked in Home settings (the TV or the phone's page): {(lat, lon): cache}
 

@@ -9,8 +9,9 @@ import java.net.URLEncoder
 object Weather {
     private val WMO = mapOf(0 to "Clear", 1 to "Mostly clear", 2 to "Partly cloudy", 3 to "Cloudy", 45 to "Fog", 48 to "Fog",
         51 to "Drizzle", 53 to "Drizzle", 55 to "Drizzle", 56 to "Drizzle", 57 to "Drizzle", 61 to "Light rain", 63 to "Rain",
-        65 to "Heavy rain", 66 to "Rain", 67 to "Rain", 80 to "Showers", 81 to "Showers", 82 to "Heavy showers",
-        95 to "Storms", 96 to "Storms", 99 to "Storms")
+        65 to "Heavy rain", 66 to "Rain", 67 to "Rain", 71 to "Snow", 73 to "Snow", 75 to "Snow",
+        77 to "Snow", 85 to "Snow", 86 to "Snow", 80 to "Showers", 81 to "Showers", 82 to "Heavy showers",
+        95 to "Storms", 96 to "Storms", 97 to "Storms", 99 to "Storms")
     @Volatile private var at = 0L
     @Volatile private var data: JSONObject? = null
 

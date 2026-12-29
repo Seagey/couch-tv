@@ -527,11 +527,13 @@
     moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
     cloud: '<svg viewBox="0 0 24 24"><path d="M17.5 19H8a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 19.4 12a3.5 3.5 0 0 1-1.9 7z"/></svg>',
     rain: '<svg viewBox="0 0 24 24"><path d="M17.5 15H8a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 19.4 8a3.5 3.5 0 0 1-1.9 7z"/><path d="M9 18l-1 2.5M13 18l-1 2.5M17 18l-1 2.5"/></svg>',
+    snow: '<svg viewBox="0 0 24 24"><path d="M17.5 15H8a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 19.4 8a3.5 3.5 0 0 1-1.9 7z"/><path d="M8.5 18.5v.01M12.5 18.5v.01M16.5 18.5v.01M10.5 21.5v.01M14.5 21.5v.01"/></svg>',
     storm: '<svg viewBox="0 0 24 24"><path d="M17.5 15H8a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 19.4 8a3.5 3.5 0 0 1-1.9 7z"/><path d="M12.5 15.5 10.5 19h3l-2 3.5"/></svg>'
   };
   function wxIcon(w) {
     var c = w.code;
     if (c >= 95) return WX.storm;
+    if (WMO_KEY[c] === "wx_snow") return WX.snow;
     if (c >= 51) return WX.rain;
     if (c >= 3 || c === 45 || c === 48) return WX.cloud;
     return w.is_day ? WX.sun : WX.moon;
@@ -3553,8 +3555,8 @@
   // Open-Meteo (free, no key), the same call the bridge makes. The words come from i18n.js.
   var WMO_KEY = { 0: "wx_clear", 1: "wx_mostly_clear", 2: "wx_partly", 3: "wx_cloudy", 45: "wx_fog", 48: "wx_fog",
     51: "wx_drizzle", 53: "wx_drizzle", 55: "wx_drizzle", 56: "wx_drizzle", 57: "wx_drizzle", 61: "wx_light_rain",
-    63: "wx_rain", 65: "wx_heavy_rain", 66: "wx_rain", 67: "wx_rain", 80: "wx_showers", 81: "wx_showers",
-    82: "wx_heavy_showers", 95: "wx_storms", 96: "wx_storms", 99: "wx_storms" };
+    63: "wx_rain", 65: "wx_heavy_rain", 66: "wx_rain", 67: "wx_rain", 71: "wx_snow", 73: "wx_snow", 75: "wx_snow", 77: "wx_snow",
+    80: "wx_showers", 81: "wx_showers", 82: "wx_heavy_showers", 85: "wx_snow", 86: "wx_snow", 95: "wx_storms", 96: "wx_storms", 97: "wx_storms", 99: "wx_storms" };
   // With a forecast widget on a design, the same one call grows (widgets/CATALOGUE.md "Data plumbing" 1):
   // hourly, daily and the next hours of rain, still free, keyless and one request per refresh.
   // P: the place to read (the home's town when left out). Only the home's reading goes on to the
