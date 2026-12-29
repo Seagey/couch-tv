@@ -146,7 +146,7 @@
     // a Timer widget's own settings (set on this TV or in its design): its name, and Quick start
     var mine = o && o.kind === "timer" ? kit().timerOwn(o, env) : { label: "", minutes: 0 }, own = mine.label;
     var LABELS = own ? [own].concat(LABELS_ALL.filter(function (x) { return x !== own; })) : LABELS_ALL;
-    S.body.appendChild(head("timer", "Timers", "It's " + kit().fmt12(now), "#ff9f0a"));
+    S.body.appendChild(head("timer", "Timers", "It's " + kit().clockAt(now, env.clock24), "#ff9f0a"));
     var ringBox = E("div", "cwd-ringbox"), nameAt = 0;
     var drawRing = function () {
       while (ringBox.firstChild) ringBox.removeChild(ringBox.firstChild);
@@ -154,7 +154,7 @@
       ringBox.appendChild(kit().ring(420, t ? (done ? 1 : left / t.total) : 0, null, done));
       ringBox.appendChild(E("div", "cwd-ringtext", "", [E("div", "cwd-huge", "font-size:" + (t && !done && left >= 3600000 ? 96 : 120) + "px" + (done ? ";color:#ff453a" : ""), [!t ? "0:00" : done ? "Done" : kit().mmss(left)]),
         E("div", "cwd-sub", "", [!t ? "No timer running" : done ? t.label + ": time's up" : t.label])]));
-      S.subEl.textContent = "It's " + kit().fmt12(kit().now());
+      S.subEl.textContent = "It's " + kit().clockAt(kit().now(), env.clock24);
     };
     drawRing();
     S.tick = drawRing;
@@ -217,7 +217,7 @@
     // the widget's own cities and 12 or 24 hour, the same as on the widget (widgets.js worldOf)
     var wc = kit().worldOf(o, env, 4), cities = wc.cities;
     var here = new Date();
-    S.body.appendChild(head("clock", "World clocks", "Here it is " + kit().fmt12(here), "#5e5ce6"));
+    S.body.appendChild(head("clock", "World clocks", "Here it is " + kit().clockAt(here, wc.h24), "#5e5ce6"));
     var draw = function () {
       var row = E("div", "cwd-row cwd-grow", "justify-content:space-around;align-items:center");
       cities.forEach(function (tz) {
@@ -288,7 +288,7 @@
       blocks.push(E("div", "cwd-tblock", "left:" + px((a - H0) * HW) + ";top:" + px(56 + lane * 96) + ";width:" + px(Math.max(60, (z - a) * HW - 6)) + ";background:" + K.EV_COL[all.indexOf(e) % K.EV_COL.length], [E("span", "cwd-ell", "", [e.title])]));
     });
     var hours = [];
-    for (var h = H0; h <= H1; h += H1 - H0 > 12 ? 3 : 2) hours.push(E("div", "cwd-thour", "left:" + px((h - H0) * HW), [h === 24 ? "" : K.fmt12(new Date(2000, 0, 1, h, 0)).replace(":00", "")]));
+    for (var h = H0; h <= H1; h += H1 - H0 > 12 ? 3 : 2) hours.push(E("div", "cwd-thour", "left:" + px((h - H0) * HW), [h === 24 ? "" : K.hourAt(h, env.clock24)]));
     var nowAt = (d.getTime() - s0) / 3600000, nowLine = nowAt > H0 && nowAt < H1 ? E("div", "cwd-tnow", "left:" + px((nowAt - H0) * HW)) : null;
     var line = E("div", "cwd-timeline", "width:" + px(W) + ";height:" + px(56 + Math.max(1, lanes.length) * 96), hours.concat(blocks, nowLine ? [nowLine] : []));
     // the next six days
@@ -737,11 +737,11 @@
     S.body.appendChild(stage);
     var row = E("div", "cwd-row", "position:absolute;left:80px;bottom:56px");
     stage.appendChild(row);
-    var bellWords = function () { var r = bell && bell.at ? H.ringWords(bell.at) : null; return !bell ? "" : bell.ringing ? "Ringing now" : r ? r[1] + ", " + r[0] : "No ring this week"; };
+    var bellWords = function () { var r = bell && bell.at ? H.ringWords(bell.at, env.clock24) : null; return !bell ? "" : bell.ringing ? "Ringing now" : r ? r[1] + ", " + r[0] : "No ring this week"; };
     var picture = function () {
       var c = cams[sel];
       nameEl.textContent = c.name || "Camera";
-      if (demo) { img.style.backgroundImage = kit().cssImg(door ? kit().bgImg("grose-valley") : kit().demoImg(sel ? "camp" : "dog")); subEl.textContent = door ? "Last ring today, 2:14pm. The picture from the ring" : ""; return; }
+      if (demo) { img.style.backgroundImage = kit().cssImg(door ? kit().bgImg("grose-valley") : kit().demoImg(sel ? "camp" : "dog")); subEl.textContent = door ? "Last ring today, " + (env.clock24 ? "14:14" : "2:14pm") + ". The picture from the ring" : ""; return; }
       if (showRing && ring) { img.style.backgroundImage = kit().cssImg(ring.src); subEl.textContent = bellWords() + ". The picture from the ring"; return; }
       var last = (ha.stills || {})[c.entity];
       if (last) img.style.backgroundImage = kit().cssImg(last);
@@ -784,13 +784,13 @@
       if (!e.ok) { S.subEl.textContent = e.error === "unit" ? "This sensor is not energy or power" : "Home Assistant is not answering"; return; }
       var hours = (e.hours || []).slice(0, 24), max = Math.max.apply(null, hours.map(function (v) { return v || 0; }).concat([0.1])), last = -1, best = -1;
       hours.forEach(function (v, i) { if (v != null) last = i; if (v != null && (best < 0 || v > hours[best])) best = i; });
-      S.subEl.textContent = best >= 0 && hours[best] > 0 ? "Most in the hour from " + kit().fmt12(new Date(2000, 0, 1, best)) : "Nothing yet today";
+      S.subEl.textContent = best >= 0 && hours[best] > 0 ? "Most in the hour from " + kit().clockAt(new Date(2000, 0, 1, best), env.clock24) : "Nothing yet today";
       var stat = function (big, small, col) { return E("div", "", "margin-right:80px", [E("div", "cwd-huge", "font-size:150px;" + (col ? "color:" + col : ""), [big]), E("div", "cwd-mid", "opacity:.75", [small])]); };
       body.appendChild(E("div", "cwd-row", "align-items:flex-end", [stat(H.kwh(e.total), "kWh today"), e.power != null ? stat(H.kwh(e.power), String(e.power_unit || "kW") + " now", "#30d158") : null, e.battery != null ? stat(e.battery + "%", "Battery") : null]));
       body.appendChild(E("div", "cwd-bars", "margin-top:40px;height:300px", hours.map(function (v, i) {
         return E("i", "", v == null ? "height:4px;background:rgba(255,255,255,.18)" : "height:" + Math.max(4, Math.round(v / max * 300)) + "px;background:" + (i === last ? "#ffd60a" : "rgba(255,214,10,.6)"));
       })));
-      body.appendChild(E("div", "cwd-row", "justify-content:space-between;margin-top:12px", ["12am", "3am", "6am", "9am", "12pm", "3pm", "6pm", "9pm", "12am"].map(function (x) { return E("span", "cwd-small", "", [x]); })));
+      body.appendChild(E("div", "cwd-row", "justify-content:space-between;margin-top:12px", [0, 3, 6, 9, 12, 15, 18, 21, 24].map(function (h) { return E("span", "cwd-small", "", [kit().hourAt(h, env.clock24)]); })));
     };
     var reread = function () {
       if (!S || demo || !S.api.ha) return;
