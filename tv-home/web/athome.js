@@ -184,7 +184,7 @@
       var s = stays[i], ci = atTime(s.from, cin), co = atTime(s.to, cout);
       if (t >= co) continue;
       var view = { guest: s.guest, guests: s.guests, typed: s.typed, key: s.key, from: s.from, to: s.to, checkin: ci, checkout: co, nights: s.nights };
-      if (s.from - 86400000 <= today) {
+      if (addDays(new Date(s.from), -1).setHours(0, 0, 0, 0) <= today) {
         view.phase = t < ci ? (today === s.from ? "arrival" : "before") : today === s.to ? "lastday" : "during";
         view.night = Math.min(s.nights, Math.max(1, Math.round((today - s.from) / 86400000) + 1));
         view.next = stays[i + 1] ? { guest: stays[i + 1].guest, key: stays[i + 1].key, from: stays[i + 1].from } : null;

@@ -78,6 +78,32 @@ eq(A.stayNow(airbnb, at("2026-11-23T08:00:00+11:00"), opts).phase, "lastday", "c
 }
 eq(A.stayNow(airbnb, at("2026-11-23T09:30:00+11:00"), { checkout: "99:00" }).phase, "lastday", "a time not on the list is the 10am default");
 
+// In Sydney the day before check-in can be 25 hours or 23 hours long.
+for (const [from, to, dayBefore, twoDaysBefore, arrival] of [
+  ["20270405", "20270407", "2027-04-04T12:00:00+10:00", "2027-04-03T12:00:00+11:00", "2027-04-05T09:00:00+10:00"],
+  ["20261005", "20261007", "2026-10-04T12:00:00+11:00", "2026-10-03T12:00:00+10:00", "2026-10-05T09:00:00+11:00"]
+]) {
+  const events = A.parseIcs(ics([[from, to, "Reserved - Sarah Smith"]]), at(twoDaysBefore), at(arrival) + 3 * 86400000);
+  const welcome = A.stayNow(events, at(dayBefore));
+  eq([welcome.phase, welcome.guest], ["before", "Sarah"], "welcome the guest the calendar day before check-in");
+  eq(A.stayNow(events, at(twoDaysBefore)).phase, "between", "two days before check-in is too early");
+  eq(A.stayNow(events, at(arrival)).phase, "arrival", "the morning of check-in is arrival day");
+}
+
+// In a zone that advances at midnight, the start of check-in day can be 01:00.
+{
+  const tz = process.env.TZ;
+  process.env.TZ = "America/Santiago";
+  try {
+    const events = A.parseIcs(ics([["20260906", "20260908", "Reserved - Sarah Smith"]]),
+      at("2026-09-04T00:00:00-04:00"), at("2026-09-09T00:00:00-03:00"));
+    eq(A.stayNow(events, at("2026-09-05T12:00:00-04:00")).phase,
+      "before", "a check-in day that starts at 01:00 still has a day-before welcome");
+  } finally {
+    process.env.TZ = tz;
+  }
+}
+
 // 4. the record keeps only what it may
 {
   const r = A.clean({ stay: { url: "https://www.airbnb.com.au/calendar/ical/123.ics?s=abc", checkin: "15:00", checkout: "07:00",
