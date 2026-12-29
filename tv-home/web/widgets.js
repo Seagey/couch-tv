@@ -246,8 +246,9 @@
     var fam = famOf(root), a = wxWords(code) + " from " + when, c = wxShort(code) + " from " + when;
     return fitPxText(a, room, 25, 1, 600, fam) ? a : fitPxText(c, room, 25, 1, 600, fam) ? c : wxShort(code);
   }
-  function hourLabel(d, i) { if (i === 0) return "Now"; var h = d.getHours(); return (h % 12 || 12) + (h < 12 ? "am" : "pm"); }
-  function hm(s) { var d = new Date(s); if (isNaN(d.getTime())) return ""; var h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m; }
+  // h24: the home's clock is the 24 hour one (env.clock24), so the forecast's times are too
+  function hourLabel(d, i, h24) { if (i === 0) return "Now"; var h = d.getHours(); return h24 ? (h < 10 ? "0" : "") + h + ":00" : (h % 12 || 12) + (h < 12 ? "am" : "pm"); }
+  function hm(s, h24) { var d = new Date(s); if (isNaN(d.getTime())) return ""; var h = d.getHours(), m = d.getMinutes(); return (h24 ? (h < 10 ? "0" : "") + h : h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m; }
   // the weather this TV has, in one shape (app.js weatherDirect: current, hourly, daily, minutely_15)
   // the demo's next 24 hours and 7 days in full (the forecast layer): made from the demo's own numbers
   function demoFull() {
@@ -359,15 +360,15 @@
     (w.daily || []).forEach(function (x) { if (x && x.date) sunOf[x.date] = [new Date(x.sunrise), new Date(x.sunset)]; });
     var nightAt = function (hd) { var s = sunOf[ymd(hd)]; return s && !isNaN(s[0].getTime()) && !isNaN(s[1].getTime()) ? hd < s[0] || hd >= s[1] : hd.getHours() < 6 || hd.getHours() >= 19; };
     if (w.hourly && w.hourly.length) {
-      out.hourly = w.hourly.slice(0, 8).map(function (x, i) { var hd = new Date(x.time); return [hourLabel(hd, i), x.code, Math.round(x.temp), i === 0 ? !out.is_day : nightAt(hd)]; });
-      out.hours = w.hourly.slice(0, 24).map(function (x, i) { var hd = new Date(x.time); return { t: hourLabel(hd, i), code: x.code, temp: Math.round(x.temp), pop: x.pop, uv: x.uv, night: i === 0 ? !out.is_day : nightAt(hd) }; });
+      out.hourly = w.hourly.slice(0, 8).map(function (x, i) { var hd = new Date(x.time); return [hourLabel(hd, i, env.clock24), x.code, Math.round(x.temp), i === 0 ? !out.is_day : nightAt(hd)]; });
+      out.hours = w.hourly.slice(0, 24).map(function (x, i) { var hd = new Date(x.time); return { t: hourLabel(hd, i, env.clock24), code: x.code, temp: Math.round(x.temp), pop: x.pop, uv: x.uv, night: i === 0 ? !out.is_day : nightAt(hd) }; });
     }
     if (w.daily && w.daily.length) {
       // "Today" is today's date, not simply the first day the forecast holds
       var today = ymd(now()), dname = function (x, i) { return x.date === today || (!x.date && i === 0) ? "Today" : DAYS[new Date(x.date + "T12:00:00").getDay()].slice(0, 3); };
-      out.days = w.daily.slice(0, 7).map(function (x, i) { return { d: dname(x, i), date: x.date, code: x.code, lo: Math.round(x.lo), hi: Math.round(x.hi), rise: hm(x.sunrise), set: hm(x.sunset), uv: x.uv, pop: x.pop }; });
+      out.days = w.daily.slice(0, 7).map(function (x, i) { return { d: dname(x, i), date: x.date, code: x.code, lo: Math.round(x.lo), hi: Math.round(x.hi), rise: hm(x.sunrise, env.clock24), set: hm(x.sunset, env.clock24), uv: x.uv, pop: x.pop }; });
       out.daily = w.daily.slice(0, 7).map(function (x, i) { return [dname(x, i), x.code, Math.round(x.lo), Math.round(x.hi)]; });
-      out.sunrise = hm(w.daily[0].sunrise); out.sunset = hm(w.daily[0].sunset);
+      out.sunrise = hm(w.daily[0].sunrise, env.clock24); out.sunset = hm(w.daily[0].sunset, env.clock24);
       if (out.hi === undefined) { out.hi = Math.round(w.daily[0].hi); out.lo = Math.round(w.daily[0].lo); }
       if (out.uv === undefined && w.daily[0].uv !== undefined) out.uv = Math.round(w.daily[0].uv);
       out.ahead = dayAhead(out, out.days);
@@ -375,26 +376,26 @@
     // sun protection today: from when the UV reaches 3 to when it falls under 3 (the hourly UV, worked
     // out to the nearest 10 minutes between hours); only today's hours, from now on
     if (w.hourly && w.hourly.length) {
-      var uvWin = uvWindow(w.hourly, ymd(now()));
+      var uvWin = uvWindow(w.hourly, ymd(now()), env.clock24);
       if (uvWin) { out.uvFrom = uvWin.from; out.uvTo = uvWin.to; }
     }
     if (w.rain15 && w.rain15.length) {
       var mx = Math.max.apply(null, w.rain15.concat([0.5]));
       out.rain = w.rain15.slice(0, 12).map(function (v) { return Math.round(clamp(v / mx, 0.03, 1) * 100); });
       var first = -1; for (var i = 0; i < w.rain15.length; i++) if (w.rain15[i] >= 0.2) { first = i; break; }
-      out.rainFrom = first < 0 ? "" : hm(Date.now() + first * 900000);
+      out.rainFrom = first < 0 ? "" : hm(Date.now() + first * 900000, env.clock24);
       out.rainMax = Math.max.apply(null, w.rain15);
     }
     if (wxF(env, o)) { out.unit = "f"; out.tempC = cNow; }
     return out;
   }
 
-  // [{ time, uv }] from now: { from, to } as "9:40am" words (from is "" while the UV is 3 or more now)
-  function uvWindow(hs, today) {
+  // [{ time, uv }] from now: { from, to } as "9:40am" words, "09:40" on a 24 hour clock (from is "" while the UV is 3 or more now)
+  function uvWindow(hs, today, h24) {
     var at = function (i, j) {
       var a = +hs[i].uv, b2 = +hs[j].uv, t0 = new Date(hs[i].time).getTime(), f = a === b2 ? 0 : clamp((3 - a) / (b2 - a), 0, 1);
       var d = new Date(Math.round((t0 + f * 3600000) / 600000) * 600000);
-      return fmt12(d);
+      return timeAs(fmt12(d), h24);
     };
     var on = function (i) { return hs[i] && isFinite(+hs[i].uv) && +hs[i].uv >= 3 && String(hs[i].time || "").slice(0, 10) === today; };
     var first = -1, last = -1;
@@ -609,6 +610,8 @@
       return m ? m[1] + ":" + m[2] + m[3].toLowerCase() : "";
     } catch (e) { return ""; }
   }
+  // "7:22pm" as this home tells the time: "19:22" when its clock is the 24 hour one
+  function timeAs(t, h24) { var m = h24 && /^(\d{1,2}):(\d{2})([ap])m$/.exec(t); return m ? ("0" + (+m[1] % 12 + (m[3] === "p" ? 12 : 0))).slice(-2) + ":" + m[2] : t; }
   function sunToday(env, o) {
     var w = weather(env, o);
     if (env.demo) return { rise: "5:41am", set: "7:22pm", frac: 0.42 };
@@ -618,7 +621,7 @@
       // a place of its own in another time zone: its sunrise by its own clock, as that town sees it
       // (a place with no zone of its own: its times by this TV's clock, and the widget says so: tvClock)
       var own = src.picked && p.timezone && p.timezone !== "auto" && !!tzFmt(t, p.timezone);
-      var f = function (d) { return own ? tzFmt(d, p.timezone) : fmt12(d); };
+      var f = function (d) { return timeAs(own ? tzFmt(d, p.timezone) : fmt12(d), env.clock24); };
       if (s) return { rise: f(s.rise), set: f(s.set), frac: clamp((t - s.rise) / (s.set - s.rise), -0.1, 1.1), tvClock: src.picked && !own };
     }
     if (w && w.sunrise) return { rise: w.sunrise, set: w.sunset, frac: 0.5 };
@@ -1149,7 +1152,7 @@
     if (own) {
       // the town picked for this widget on this TV: its own sunrise and sunset, said in its own time
       var st = sunTimes(now(), own.lat, own.lon);
-      s = st ? { rise: sunAt(st.rise, own.timezone), set: sunAt(st.set, own.timezone), frac: clamp((now() - st.rise) / (st.set - st.rise), -0.1, 1.1) } : null;
+      s = st ? { rise: timeAs(sunAt(st.rise, own.timezone), env.clock24), set: timeAs(sunAt(st.set, own.timezone), env.clock24), frac: clamp((now() - st.rise) / (st.set - st.rise), -0.1, 1.1) } : null;
     }
     if (!s) return empty(root, b, "sun", own ? tl("No sunrise in {place} today", { place: own.name }) : "Set your town for the sun", own ? "" : "Hold OK, then Edit on the TV, then Place");
     var at = arc(s.frac);
@@ -3520,7 +3523,7 @@
   };
   CR.solar = CR.sun = function (root, o, b, env) {
     var s = sunToday(env, o), own = o && o.kind === "solar" && !env.demo ? pickedPlace(o, env) : null;
-    if (own) { var st = sunTimes(now(), own.lat, own.lon); s = st ? { rise: sunAt(st.rise, own.timezone), set: sunAt(st.set, own.timezone), frac: clamp((now() - st.rise) / (st.set - st.rise), -0.1, 1.1) } : null; }
+    if (own) { var st = sunTimes(now(), own.lat, own.lon); s = st ? { rise: timeAs(sunAt(st.rise, own.timezone), env.clock24), set: timeAs(sunAt(st.set, own.timezone), env.clock24), frac: clamp((now() - st.rise) / (st.set - st.rise), -0.1, 1.1) } : null; }
     if (!s) return empty(root, b, "sun", "Set your town for the sun", "");
     // a place of its own is named (and, with no time zone of its own, its times are by this TV's clock)
     var sp = pickedPlace(o, env), sn = sp && sp.name ? sp.name : "";
