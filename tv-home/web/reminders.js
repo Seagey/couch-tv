@@ -33,7 +33,7 @@
   function parse(text, base) {
     base = base || new Date();
     var s = " " + String(text || "").toLowerCase().replace(/[,!?]/g, " ").replace(/(\d)\.(\d)/g, "$1:$2").replace(/\./g, " ").replace(/\s+/g, " ") + " ";
-    var day = null, time = null, m;
+    var day = null, time = null, night = false, m;   // night: "tonight", "tomorrow night", "Friday night"
     var cut = function (re) { s = s.replace(re, " "); };
 
     // "in 20 minutes", "in an hour", "in 3 days", "in half an hour"
@@ -49,18 +49,20 @@
       if (u === "m" || u === "h") time = { h: at.getHours(), m: at.getMinutes() };
       cut(m[0]);
     }
-    // "the day after tomorrow", "tomorrow", "today", "tonight", "next week"
+    // "the day after tomorrow", "tomorrow", "tomorrow night", "today", "tonight", "next week"
     if (!day && / day after tomorrow /.test(s)) { day = day0(addDays(base, 2)); cut(/ (the )?day after tomorrow /); }
-    if (!day && / tomorrow /.test(s)) { day = day0(addDays(base, 1)); cut(/ tomorrow /); }
+    if (!day && (m = s.match(/ tomorrow (night )?/))) { day = day0(addDays(base, 1)); night = !!m[1]; cut(m[0]); }
     if (!day && / today /.test(s)) { day = day0(base); cut(/ today /); }
-    if (/ tonight /.test(s)) { if (!day) day = day0(base); if (!time) time = { h: 20, m: 0, soft: true }; cut(/ tonight /); }
+    if (/ tonight /.test(s)) { if (!day) day = day0(base); night = !time; cut(/ tonight /); }
     if (!day && / next week /.test(s)) { day = day0(addDays(base, 7)); cut(/ next week /); }
-    // "on Friday", "next Friday", "this Friday"
-    if (!day && (m = s.match(/ (?:on |next |this |coming )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday) /))) {
+    // "on Friday", "next Friday", "this Friday", "Friday night"
+    if (!day && (m = s.match(/ (?:on |next |this |coming )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday) (night )?/))) {
       var want = WD.indexOf(m[1]), ahead = (want - base.getDay() + 7) % 7 || 7;   // the next one, never today
       day = day0(addDays(base, ahead));
+      night = night || !!m[2];
       cut(m[0]);
     }
+    if (night && !time) time = { h: 20, m: 0, soft: true };
     // "November 20", "Nov 20th", "20th of November", "20 November"
     if (!day && (m = s.match(new RegExp(" (?:on )?" + MONTH_RE + " (?:the )?(\\d{1,2})(?:st|nd|rd|th)? ")))) {
       day = monthDay(base, monthIndex(m[1]), ordinal(m[2]));
@@ -83,17 +85,20 @@
     if (!day && (m = s.match(/ (\d{1,2})\/(\d{1,2}) /))) { day = monthDay(base, parseInt(m[1], 10) - 1, parseInt(m[2], 10)); cut(m[0]); }
 
     // times: "at 6:30 pm", "6 p m", "at 18:30", "at 6", noon, midnight, parts of the day
+    // a bare hour from 1 to 6 almost always means the evening; not "at 05:00", and not "tonight at 1", past midnight
+    var bareHour = function (h, mi, said) {
+      var sure = h === 0 || (night ? h < 5 : said.charAt(0) === "0"), up = !sure && h <= 6;
+      return { h: up ? h + 12 : h, m: mi, bare: !sure, up: up };
+    };
     if (!time || time.soft) {
       if ((m = s.match(/ (?:at |by |around )?(\d{1,2})(?::(\d{2}))? ?(a ?m|p ?m|o'?clock) /))) {
         var h = parseInt(m[1], 10), mi = m[2] ? parseInt(m[2], 10) : 0, ap = m[3].replace(/ /g, "");
         if (ap === "pm" && h < 12) h += 12;
         if (ap === "am" && h === 12) h = 0;
-        if (/o'?clock/.test(ap) && h >= 1 && h <= 6) h += 12;
-        if (h < 24 && mi < 60) { time = { h: h, m: mi }; cut(m[0]); }
+        if (h < 24 && mi < 60) { time = /o'?clock/.test(ap) ? bareHour(h, mi, m[1]) : { h: h, m: mi }; cut(m[0]); }
       } else if ((m = s.match(/ (?:at |by |around )(\d{1,2})(?::(\d{2}))? /)) || (m = s.match(/ (\d{1,2}):(\d{2}) /))) {
         var h2 = parseInt(m[1], 10), m2 = m[2] ? parseInt(m[2], 10) : 0;
-        if (h2 >= 1 && h2 <= 6) h2 += 12;   // "at 6" almost always means the evening
-        if (h2 < 24 && m2 < 60) { time = { h: h2, m: m2, bare: h2 < 12 }; cut(m[0]); }
+        if (h2 < 24 && m2 < 60) { time = bareHour(h2, m2, m[1]); cut(m[0]); }
       } else if (/ (?:at )?noon /.test(s)) { time = { h: 12, m: 0 }; cut(/ (?:at )?noon /); }
       else if (/ (?:at )?midnight /.test(s)) { time = { h: 23, m: 59 }; cut(/ (?:at )?midnight /); }
     }
@@ -102,14 +107,20 @@
       if (p[0].test(s)) {
         if (!time || time.soft) time = { h: p[1], m: 0 };
         else if (p[1] >= 15 && time.h < 12) time.h += 12;   // "at 7 in the evening"
+        else if (p[1] === 9 && time.up) time.h -= 12;   // "at 5 in the morning"
+        time.bare = false;
         cut(p[0]);
       }
     });
     if (time) delete time.soft;
-    // "at 7" said at 3 pm with no day: 7 tonight, not 7 tomorrow morning
+    // "tonight at 8" is 8 in the evening, "tonight at 12" the midnight that ends it
     var nowMin = base.getHours() * 60 + base.getMinutes();
-    if (time && time.bare && !day && time.h * 60 + time.m <= nowMin && (time.h + 12) * 60 + time.m > nowMin) time.h += 12;
-    if (time) delete time.bare;
+    if (time && time.bare && night && time.h <= 12) time.h = time.h === 12 ? 0 : time.h + 12;
+    // "at 7" or "today at 7" said at 3 pm: 7 tonight, not 7 in a morning that has gone (or tomorrow's)
+    else if (time && time.bare && time.h < 12 && (!day || sameDay(day, base)) && time.h * 60 + time.m <= nowMin && (time.h + 12) * 60 + time.m > nowMin) time.h += 12;
+    if (time) { delete time.bare; delete time.up; }
+    // "tonight at 1 am" is after midnight: the next day's date, unless that is still to come today
+    if (time && night && time.h < 5 && (!sameDay(day, base) || time.h * 60 + time.m <= nowMin)) day = addDays(day, 1);
 
     if (!day) {
       day = day0(base);
