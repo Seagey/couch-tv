@@ -33,6 +33,14 @@ eq(A.guestName("Sarah Smith (HM2AB3CD4E)"), "Sarah", "a booking code is not a na
 eq(A.guestName("Stay: Sarah"), "Sarah");
 eq(A.guestName("Guests: the Nguyens"), "Nguyens");
 eq(A.guestName("José"), "José", "accents kept");
+// letters outside English were cut out of the name: "Nguyễn" read "Nguy", a Korean or Arabic name was gone
+for (const name of ["Nguyễn", "Đức", "Thủy", "지민", "さくら", "美咲", "יעל", "ليلى", "प्रिया", "สมชาย", "ნინო", "Αλέξης", "Иван", "Łukasz"]) {
+  eq(A.guestWord(name), name, "a typed name in its own letters");
+  eq(A.guestName("Reserved - " + name + " (HM2AB3CD4E)"), name, "and from the calendar");
+  eq(A.guestFull(name), name, "and as the guest's name now");
+}
+eq([A.guestFull("the O’Briens"), A.guestWord("O’Brien"), A.guestName("Stay: D’Arcy")], ["the O'Briens", "O'Brien", "D'Arcy"], "a phone's curly apostrophe");
+eq(A.guestFull("Sarah 🎉 <b> 2* “Sal”"), "Sarah b 2 Sal", "still letters, digits and ' & , . ! - only");
 eq(A.guestName("4 guests"), "", "a number is not a name");
 eq(A.guestWord("  sarah-jane  smith "), "Sarah-jane", "first name only");
 eq(A.guestWord("https://x.example"), "", "never a link");

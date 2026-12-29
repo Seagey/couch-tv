@@ -108,20 +108,27 @@
   }
   // one person's name as the TV shows it: a first name, letters only, never a booking code or a number
   var NOT_NAMES = /^(reserved|reservation|booked|booking|bookings|closed|blocked|block|not|available|unavailable|airbnb|vrbo|homeaway|stayz|guest|guests|stay|busy|hold|owner|occupied|private|event|new|confirmed|tentative|check|in|out)$/i;
+  // the letters a name may hold, in any script: accented Latin (Vietnamese too), Greek, Cyrillic, Hebrew,
+  // Arabic, the scripts of India, Thai, Korean, kana and Chinese. Written out: old WebViews have no \p{L}
+  var LETTERS = "A-Za-z\u00C0-\u1FFF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF";
+  var NOT_WORD = new RegExp("[^" + LETTERS + "' -]", "g"), NOT_FULL = new RegExp("[^" + LETTERS + "0-9 '&,.!-]", "g");
+  // a phone's keyboard types a curly apostrophe (O\u2019Brien): the same name as with a straight one
+  function plainQuote(s) { return s.replace(/[\u2018\u2019]/g, "'"); }
   function guestWord(v) {
     if (typeof v === "string" && /[:/@]|www\./i.test(v)) return "";   // never a link or an address
-    var w = line(v, 30).replace(/[^A-Za-zÀ-ɏͰ-ϿЀ-ӿ' -]/g, " ").replace(/\s+/g, " ").trim();
+    var w = plainQuote(line(v, 30)).replace(NOT_WORD, " ").replace(/\s+/g, " ").trim();
     w = w.split(" ")[0] || "";
     w = w.replace(/^['-]+|['-]+$/g, "");
     if (w.length < 2 || NOT_NAMES.test(w)) return "";
-    return w.charAt(0).toUpperCase() + w.slice(1);
+    // Georgian names have no capital first letter (toUpperCase gives one few TV fonts can draw)
+    return /^[\u10D0-\u10FF]/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1);
   }
   // the name of the guest staying now, as the Welcome widget shows it after the greeting ("Sarah",
   // "the Nguyen family"): one line of up to 38 characters, letters, digits, spaces and ' & , . ! -.
   // Never a link or an address. The same rule as Store.guestName in the on-TV app and bridge/guest.py.
   function guestFull(v) {
     if (typeof v !== "string" || /[:/@]|www\./i.test(v)) return "";
-    return line(v, 200).replace(/[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u0590-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF '&,.!-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 38).trim();
+    return plainQuote(line(v, 200)).replace(NOT_FULL, " ").replace(/\s+/g, " ").trim().slice(0, 38).trim();
   }
   // the guest's first name from a calendar event's title, or "" when the title only says it is booked:
   // "Reserved - Sarah Smith" (VRBO and many channel managers), "Sarah Smith (HM2AB3CD4E)", "Stay: Sarah",
