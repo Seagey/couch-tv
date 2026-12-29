@@ -347,9 +347,9 @@ class HomeActivity : Activity() {
     inner class Native {
         @JavascriptInterface fun apps(): String {
             val out = JSONArray()
-            for (ri in tvApps()) {
+            for ((ri, label) in tvApps()) {
                 val ai = ri.activityInfo
-                out.put(JSONObject().put("package", ai.packageName).put("label", ri.loadLabel(packageManager).toString())
+                out.put(JSONObject().put("package", ai.packageName).put("label", label)
                     .put("hasBanner", ai.banner != 0 || ai.applicationInfo.banner != 0))
             }
             return out.toString()
@@ -486,14 +486,18 @@ class HomeActivity : Activity() {
         }
     }
 
-    private fun tvApps(): List<ResolveInfo> = Tv.tvLaunchables().filter { it.activityInfo.packageName != packageName }
-        .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+    /** The apps with their labels, by label. Each label is read once: sorting on loadLabel read it again for every comparison. */
+    private fun tvApps(): List<Pair<ResolveInfo, String>> = Tv.tvLaunchables().filter { it.activityInfo.packageName != packageName }
+        .map { it to it.loadLabel(packageManager).toString() }.sortedBy { it.second.lowercase() }
+
+    /** One of them, for its picture: the page asks for a banner and an icon per app, so never the whole list each time. */
+    private fun tvApp(pkg: String): ResolveInfo? = if (pkg == packageName) null else Tv.tvLaunchables(pkg).firstOrNull()
 
     // ---------------------------------------------------------------- app tiles (same drawing as the computer-bridge launcher)
 
     private fun bannerImage(pkg: String): ByteArray? {
         banners[pkg]?.let { return it }
-        val ri = tvApps().firstOrNull { it.activityInfo.packageName == pkg } ?: return null
+        val ri = tvApp(pkg) ?: return null
         val bmp = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(FLAP)
@@ -525,7 +529,7 @@ class HomeActivity : Activity() {
     // stretched over a dock tile on a big 4K screen (issue #17).
     private fun iconImage(pkg: String): ByteArray? {
         icons[pkg]?.let { return it }
-        val ri = tvApps().firstOrNull { it.activityInfo.packageName == pkg }
+        val ri = tvApp(pkg)
         val d = ri?.let { sharp(pkg, it.activityInfo.iconResource) }
             ?: try { sharp(pkg, packageManager.getApplicationInfo(pkg, 0).icon) ?: packageManager.getApplicationIcon(pkg) } catch (e: Exception) { return null }
         val n = 256
