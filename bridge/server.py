@@ -5607,7 +5607,7 @@ async def keep_disabled_loop():
         done = False
         path = os.path.join(HERE, tv.keep_disabled_file or "")
         try:
-            with open(path) as f:
+            with open(path, encoding="utf-8") as f:
                 listed = json.load(f)
             packages, to_enable = _keep_disabled_lists(listed, tv.id)
         except (FileNotFoundError, IsADirectoryError, json.JSONDecodeError, TypeError):

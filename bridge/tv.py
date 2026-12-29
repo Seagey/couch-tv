@@ -881,9 +881,9 @@ class TV:
                 await self._resolve()
             if self._signer is None:
                 ensure_adb_key()
-                with open(ADB_KEY) as f:
+                with open(ADB_KEY, encoding="utf-8") as f:
                     priv = f.read()
-                with open(ADB_KEY + ".pub") as f:
+                with open(ADB_KEY + ".pub", encoding="utf-8") as f:
                     pub = f.read()
                 self._signer = PythonRSASigner(pub, priv)
             await self._adb_close()
