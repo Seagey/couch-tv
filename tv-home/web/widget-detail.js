@@ -741,7 +741,7 @@
     var picture = function () {
       var c = cams[sel];
       nameEl.textContent = c.name || "Camera";
-      if (demo) { img.style.backgroundImage = kit().cssImg(door ? kit().bgImg("grose-valley") : kit().demoImg(sel ? "camp" : "dog")); subEl.textContent = door ? "Last ring today, " + (env.clock24 ? "14:14" : "2:14pm") + ". The picture from the ring" : ""; return; }
+      if (demo) { img.style.backgroundImage = kit().cssImg(door ? kit().bgImg("grose-valley") : kit().demoImg(sel ? "camp" : "dog")); subEl.textContent = door ? "Last ring today, 2:14pm. The picture from the ring".replace("2:14pm", env.clock24 ? "14:14" : "2:14pm") : ""; return; }
       if (showRing && ring) { img.style.backgroundImage = kit().cssImg(ring.src); subEl.textContent = bellWords() + ". The picture from the ring"; return; }
       var last = (ha.stills || {})[c.entity];
       if (last) img.style.backgroundImage = kit().cssImg(last);
