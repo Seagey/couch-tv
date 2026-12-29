@@ -150,6 +150,15 @@ console.log("Running at home tests...");
   eq(dates("20261130T170000", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"), ["11-30", "12-31"], "the last weekday of the month");
   eq(dates("20251127T100000", "FREQ=YEARLY;BYDAY=TH;BYMONTH=11;BYSETPOS=4"), ["11-26"], "Outlook's fourth Thursday of November");
   eq(dates("20261112T180000", "FREQ=MONTHLY;COUNT=2;BYDAY=TH;BYSETPOS=2"), ["11-12", "12-10"], "a COUNT counts only the days kept");
+  eq(dates("20261113T180000", "FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13"), ["11-13"], "Friday the 13th skips Sunday 13 December");
+  eq(dates("20261102T180000", "FREQ=MONTHLY;BYMONTHDAY=1,2,7,8,14,15;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"),
+    ["11-2", "12-15"], "pick the last date only after applying both the month-day and weekday restrictions");
+  eq(dates("20261130T170000", "FREQ=MONTHLY;BYMONTHDAY=-1;BYDAY=MO"), ["11-30"], "the last day of a month counts only if it is Monday");
+  eq(dates("20261113T170000", "FREQ=MONTHLY;BYMONTHDAY=11,13,20;BYDAY=2FR"), ["11-13", "12-11"], "a second Friday excludes dates on later Fridays");
+  eq(dates("20261127T170000", "FREQ=MONTHLY;BYMONTHDAY=-4,-7,-14;BYDAY=-1FR"), ["11-27", "12-25"], "count backwards for the last Friday");
+  eq(dates("20251113T180000", "FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=13;BYDAY=TH"), [], "the yearly date also has to match its weekday");
+  eq(dates("20261130T170000", "FREQ=MONTHLY;BYMONTHDAY=-1"), ["11-30", "12-31"], "with no weekday, keep the last day of every month");
+  eq(dates("20261031T180000", "FREQ=MONTHLY"), ["12-31"], "with no filters, keep the original month day where it exists");
   eq(dates("20261107T090000", "FREQ=WEEKLY;WKST=MO;INTERVAL=2;BYDAY=SA,SU"), ["11-7", "11-8", "11-21", "11-22", "12-5", "12-6", "12-19", "12-20"], "every second weekend keeps its Saturday and Sunday together");
   eq(dates("20261107T090000", "FREQ=WEEKLY;INTERVAL=2;BYDAY=SA,SU"), ["11-7", "11-8", "11-21", "11-22", "12-5", "12-6", "12-19", "12-20"], "a week starts on Monday when the calendar does not say");
   eq(dates("20261107T090000", "FREQ=WEEKLY;WKST=SU;INTERVAL=2;BYDAY=SA,SU"), ["11-7", "11-15", "11-21", "11-29", "12-5", "12-13", "12-19", "12-27"], "a calendar whose week starts on Sunday");
