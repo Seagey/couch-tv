@@ -123,6 +123,88 @@ for (const [label, design, cards] of [["Couch Original", COUCH_ORIGINAL, true], 
   await page.evaluate(() => document.documentElement.classList.add("lighter"));
   await page.waitForTimeout(2500);
   ok(await page.evaluate(() => !document.documentElement.classList.contains("frost")), "Lighter home: nothing drawn");
+  // (nor does the row write the page's class list then: other parts of the home watch it)
+  const wrote = await page.evaluate(() => new Promise((r) => { let n = 0; const o = new MutationObserver((l) => { n += l.length; }); o.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    const el = document.getElementById("shelf"), was = el.style.transform; el.style.transform = "translateX(-10px)"; setTimeout(() => { el.style.transform = was; o.disconnect(); r(n); }, 100); }));
+  ok(wrote === 0, "Lighter home: the row moving writes nothing on the page's class list (" + wrote + ")");
+  await ctx.close();
+}
+// Keep watching sliding along (28 Dec 2026): the drawn glass stays on the whole way with nothing drawn again, and on its way
+// it looks as the live blur makes it. Before, each slide brought the live blur back for the dock and every card.
+{
+  const { ctx, page } = await open(null, "scene=night&keep=8");
+  await page.waitForFunction(() => document.documentElement.classList.contains("frost"), null, { timeout: 20000 });
+  for (let i = 0; i < 2; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250); }
+  await page.evaluate(() => { window.__live = 0; window.__draws = window.CouchFrost.draws(); (function f() { if (!document.documentElement.classList.contains("frost")) window.__live++; requestAnimationFrame(f); })(); });
+  for (const k of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft"]) { await page.keyboard.press(k); await page.waitForTimeout(160); }
+  await page.waitForTimeout(900);
+  const s = await page.evaluate(() => ({ live: window.__live, draws: window.CouchFrost.draws() - window.__draws, at: document.getElementById("shelf").style.transform, go: document.documentElement.classList.contains("fz-go") }));
+  ok(/^translateX\(-[1-9]/.test(s.at), "the row did slide (" + s.at + ")");
+  ok(s.live === 0 && s.draws === 0, "the row sliding: the drawn glass on every frame, nothing drawn again (" + s.live + " frames with the live blur, " + s.draws + " drawings)");
+  ok(!s.go, "at rest each card shows its own place's picture");
+  // a press while the glass is being drawn: that drawing has the cards where they were, so it is dropped. Whenever the drawn glass is up
+  // and the row is on its way, the cards show the strip
+  await page.evaluate(() => { const el = document.getElementById("shelf"), root = document.documentElement.classList; window.__stale = 0;
+    const x = (t) => { const m = /-?[\d.]+(?=px\))|(?<=1, 0, 0, 1, )-?[\d.]+/.exec(t); return m ? +m[0] : 0; };
+    window.__going = () => Math.abs(x(el.style.transform) - x(getComputedStyle(el).transform)) > 0.5;
+    (function f() { if (root.contains("frost") && !root.contains("fz-go") && window.__going()) window.__stale++; requestAnimationFrame(f); })(); });
+  for (const k of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft"]) { await page.evaluate(() => { window.CouchFrost.draw(); }); await page.keyboard.press(k); await page.waitForTimeout(700); }
+  await page.waitForFunction(() => document.documentElement.classList.contains("frost"), null, { timeout: 5000 });
+  const stale = await page.evaluate(() => window.__stale);
+  ok(stale === 0, "a press while the glass is being drawn: no picture from where the cards were (" + stale + " frames)");
+  // presses before the row has come to rest, three at once, and from the last card round to the first: the drawn glass stays up, and
+  // the strip is where the screen is in every plain card in view, one just coming in too
+  await page.waitForTimeout(700);
+  await page.evaluate(() => { const root = document.documentElement.classList; window.__off = { n: 0, max: 0 }; window.__live = 0; window.__draws = window.CouchFrost.draws();
+    (function f() { const go = root.contains("fz-go"); if (root.contains("frost") && (go || window.__going())) document.querySelectorAll("#shelf .ncard").forEach((c) => { const r = c.getBoundingClientRect(), s = c.querySelector(".fzs");
+      if (r.right <= 0 || r.left >= innerWidth || getComputedStyle(c).transform !== "none") return;
+      window.__off.n++; window.__off.max = Math.max(window.__off.max, s && go ? Math.abs(s.getBoundingClientRect().left) : 9999); }); requestAnimationFrame(f); })(); });
+  for (const gap of [150, 60]) for (const k of ["ArrowRight", "ArrowLeft"]) for (let i = 0; i < 10; i++) { await page.keyboard.press(k); await page.waitForTimeout(gap); }
+  await page.waitForTimeout(700);
+  for (const k of ["ArrowRight", "ArrowLeft"]) { await Promise.all([k, k, k].map((x) => page.keyboard.press(x))); await page.waitForTimeout(700); }   // three at once
+  await page.waitForTimeout(700);
+  const away = await page.evaluate(() => Object.assign({ live: window.__live, draws: window.CouchFrost.draws() - window.__draws }, window.__off));
+  ok(away.live === 0 && away.draws === 0, "quick presses: the drawn glass on every frame, nothing drawn again (" + away.live + " frames with the live blur, " + away.draws + " drawings)");
+  ok(away.n > 100 && away.max <= 1, "quick presses: the strip holds still on the screen in every card, on every frame (" + away.n + " looked at, at most " + away.max.toFixed(1) + " px away)");
+  // the glass dropped and the row on its way, as when a new scene comes in: drawn once the row is there, not before
+  await page.evaluate(() => window.CouchFrost.off());
+  await page.keyboard.press("ArrowRight");
+  const early = await page.evaluate(() => { const n = window.CouchFrost.draws(), going = window.__going(); window.CouchFrost.draw(); return { going, drawn: window.CouchFrost.draws() - n }; });
+  ok(early.going && early.drawn === 0, "the row on its way: nothing drawn before it is there (" + JSON.stringify(early) + ")");
+  await page.waitForFunction(() => document.documentElement.classList.contains("frost") && !window.__going(), null, { timeout: 5000 });
+  await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(900);
+  // the glass alone, of the cards that are not growing or shrinking, stopped at a few moments. The same
+  // animations are set each time: one that is over drops out of getAnimations().
+  await page.evaluate(() => { const c = document.createElement("style"); c.textContent = "#shelf .ncard > *:not(.fzw){visibility:hidden!important}"; document.head.appendChild(c); });
+  await page.keyboard.press("ArrowRight");
+  await page.evaluate(() => { window.__an = document.getAnimations(); window.__an.forEach((a) => a.pause()); });
+  const stop = (at) => page.evaluate((at) => {
+    window.__an.forEach((a) => { a.currentTime = at; });
+    return [...document.querySelectorAll("#shelf .ncard")].filter((c) => getComputedStyle(c).transform === "none").map((c) => c.getBoundingClientRect())
+      .filter((r) => r.left >= 0 && r.right <= innerWidth).map((r) => ({ x: Math.ceil(r.left), y: Math.ceil(r.top), width: Math.floor(r.width) - 1, height: Math.floor(r.height) - 1 }));
+  }, at);
+  const seen = [];
+  for (const at of [40, 80, 120, 200]) for (const box of await stop(at)) seen.push({ at, box, drawn: await shot(page, box) });
+  ok(seen.length >= 4, "a plain card in view at each moment (" + seen.length + ")");
+  await stop(100); await page.waitForTimeout(900);
+  ok(await page.evaluate(() => document.documentElement.classList.contains("fz-go")), "a box too slow to be there in time: the strip stays until the row is there");
+  await page.evaluate(() => document.documentElement.classList.remove("frost"));
+  await page.waitForTimeout(80);
+  for (const { at, box, drawn } of seen) {
+    await stop(at);
+    const d = await differ(page, drawn, await shot(page, box));
+    ok(d.mean < 2.5 && d.over8 < 0.03, "the row " + at + " ms on its way: the glass as the live blur makes it (mean " + d.mean.toFixed(2) + ", over 8 levels " + (d.over8 * 100).toFixed(2) + "%)");
+  }
+  await page.evaluate(() => { document.documentElement.classList.add("frost"); window.__an.forEach((a) => a.finish()); });
+  await page.waitForFunction(() => document.documentElement.classList.contains("frost") && !document.documentElement.classList.contains("fz-go"), null, { timeout: 5000 });
+  // the row there: from the strip to each card's own picture is less of a change than from the live blur to it, as it was before
+  const row = await page.evaluate(() => { const r = document.getElementById("shelf").getBoundingClientRect(); return { x: 0, y: r.top, width: innerWidth, height: r.height }; });
+  const own = await shot(page, row);
+  await page.evaluate(() => document.documentElement.classList.add("fz-go")); await page.waitForTimeout(80);
+  const strip = await differ(page, await shot(page, row), own);
+  await page.evaluate(() => document.documentElement.classList.remove("frost", "fz-go")); await page.waitForTimeout(80);
+  const live = await differ(page, await shot(page, row), own);
+  ok(strip.mean < 1.5 && strip.mean <= live.mean && strip.over8 <= live.over8, "the row there: from the strip to the cards' own pictures (mean " + strip.mean.toFixed(2) + ", over 8 levels " + (strip.over8 * 100).toFixed(2) + "%), less of a change than from the live blur (" + live.mean.toFixed(2) + ", " + (live.over8 * 100).toFixed(2) + "%)");
   await ctx.close();
 }
 {

@@ -45,6 +45,21 @@ for (const s of ['linear-gradient(90deg, red, blue)', 'radial-gradient(red, blue
   assert.strictEqual(F.vgrad(fakeCtx(), s, 1, 1), false, s + ' is not drawn here');
 }
 
+// the row's own sideways move, as app.js writes it and as computed; anything else is not read
+assert.strictEqual(F.shiftOf("translateX(-542px)"), -542);
+assert.strictEqual(F.shiftOf("matrix(1, 0, 0, 1, -270.5, 0)"), -270.5, "part of the way");
+for (const s of ["", "none", "translateX(0px)"]) assert.strictEqual(F.shiftOf(s), 0, "'" + s + "' is at rest");
+for (const s of ["matrix(1.05, 0, 0, 1.05, -10, 0)", "matrix(1, 0, 0, 1, -10, 4)", "translateX(-50%)"]) assert.strictEqual(F.shiftOf(s), null, s + ": the live blur");
+// the places cards rest in: only for a row of like cards, evenly spaced (either way: right to left too)
+const cards = (n, step, w, over) => Array.from({ length: n }, (_, i) => Object.assign({ tint: "rgba(30, 20, 28, 0.32)", r: { left: 80 + i * step, top: 700, width: w, height: 127 } }, over && over(i)));
+const placed = F.rowOf(cards(5, 542, 520));
+assert.deepStrictEqual([placed.left, placed.step, placed.top, placed.width, placed.height], [80, 542, 700, 520, 127]);
+assert.strictEqual(F.rowOf(cards(5, -542, 520)).step, -542, "right to left");
+assert.strictEqual(F.rowOf(cards(1, 542, 520)), null, "one card never slides");
+assert.strictEqual(F.rowOf(cards(3, 400, 520)), null, "cards over each other");
+assert.strictEqual(F.rowOf(cards(3, 542, 520, (i) => i === 2 ? { r: { left: 80 + 2 * 542, top: 700, width: 600, height: 127 } } : {})), null, "one wider card");
+assert.strictEqual(F.rowOf(cards(3, 542, 520, (i) => i === 1 ? { tint: "red" } : {})), null, "one card of another colour");
+
 // where it stays off: the live blur is kept
 for (const k of ['lighter', 'glass', 'old-engine', 'depth-zoom', 'has-video', 'np-sync-colors', 'theme-loop', 'amb-fx']) {
   assert.strictEqual(load(['theme-night', k]).F.allowed(), false, k + ' keeps the live blur');
