@@ -73,7 +73,7 @@ def files(tv_id):
 
 def _write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write(text)
 
 
@@ -125,7 +125,7 @@ def give_code(cfg, code):
     """Hand a code to the pairing run that is waiting for it, then report what the TV said."""
     code_file, waiting, result = files(cfg["id"])
     try:
-        pid = int(open(waiting).read().strip() or 0)
+        pid = int(open(waiting, encoding="utf-8").read().strip() or 0)
     except (FileNotFoundError, ValueError):
         pid = 0
     if not pid or not _alive(pid):
@@ -137,7 +137,7 @@ def give_code(cfg, code):
     _write(code_file, code)
     for _ in range(90):
         if os.path.exists(result):
-            text = open(result).read().strip()
+            text = open(result, encoding="utf-8").read().strip()
             print(text)
             return text.startswith("ok")
         time.sleep(1)
@@ -169,8 +169,8 @@ async def pair(cfg):
             if typed and typed.done() and typed.result().strip():
                 code = typed.result().strip()
                 break
-            if os.path.exists(code_file) and open(code_file).read().strip():
-                code = open(code_file).read().strip()
+            if os.path.exists(code_file) and open(code_file, encoding="utf-8").read().strip():
+                code = open(code_file, encoding="utf-8").read().strip()
                 break
             await asyncio.sleep(1)
         if not code:
