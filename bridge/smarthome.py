@@ -498,7 +498,7 @@ class Home:
 
     def _kept(self):
         try:
-            with open(self._path()) as f:
+            with open(self._path(), encoding="utf-8") as f:
                 return json.load(f)
         except (OSError, ValueError):
             return None
@@ -523,7 +523,7 @@ class Home:
         os.makedirs(self.data_dir, exist_ok=True)
         tmp = self._path() + ".tmp"
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(o, f)
         os.replace(tmp, self._path())
 

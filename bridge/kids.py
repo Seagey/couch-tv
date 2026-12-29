@@ -147,7 +147,7 @@ def clean_apps(items):
 # ---------- where kids mode comes from: config.json, then data/kids.json ----------
 def _read():
     try:
-        with open(KIDS_FILE) as f:
+        with open(KIDS_FILE, encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else {}
     except (FileNotFoundError, json.JSONDecodeError):
@@ -158,7 +158,7 @@ def _write(data):
     folder = os.path.dirname(KIDS_FILE)
     os.makedirs(folder, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
-    with os.fdopen(fd, "w") as f:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1)
     os.replace(tmp, KIDS_FILE)
 

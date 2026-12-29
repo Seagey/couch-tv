@@ -57,7 +57,7 @@ def _file(name):
 
 def _misses():
     try:
-        with open(MISSES) as f:
+        with open(MISSES, encoding="utf-8") as f:
             got = json.load(f)
         return got if isinstance(got, dict) else {}
     except (OSError, ValueError):
@@ -68,7 +68,7 @@ def _miss(name):
     got = _misses()
     got[_norm(name)] = time.time()
     tmp = MISSES + ".tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(got, f)
     os.replace(tmp, MISSES)
 

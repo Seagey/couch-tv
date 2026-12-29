@@ -202,7 +202,7 @@ class AirPlay:
     # ---------- small helpers ----------
     def _load(self):
         try:
-            with open(self._state_file) as f:
+            with open(self._state_file, encoding="utf-8") as f:
                 v = json.load(f)
                 return v if isinstance(v, dict) else {}
         except (OSError, ValueError):
@@ -211,7 +211,7 @@ class AirPlay:
     def _save(self):
         try:
             tmp = self._state_file + ".tmp"
-            with open(tmp, "w") as f:
+            with open(tmp, "w", encoding="utf-8") as f:
                 json.dump({"selected": self.selected}, f)
             os.replace(tmp, self._state_file)
         except OSError:

@@ -66,7 +66,7 @@ def _belongs(e, person):
 
 def _load_cache():
     try:
-        with open(DETAILS_CACHE) as f:
+        with open(DETAILS_CACHE, encoding="utf-8") as f:
             return json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         return {}
@@ -202,7 +202,7 @@ async def build():
         for p in (*config.PEOPLE_IDS, "everyone"):  # read now: people can change while the bridge runs
             out["people"][p] = await _profile(events, p, cache, now)
         os.makedirs(store.DATA, exist_ok=True)
-        with open(DETAILS_CACHE, "w") as f:
+        with open(DETAILS_CACHE, "w", encoding="utf-8") as f:
             json.dump(cache, f)
         store._write(TASTE, out)
         return out

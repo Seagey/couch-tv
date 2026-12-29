@@ -424,7 +424,7 @@ CONSOLE = ("playstation", "ps5", "ps4", "xbox", "switch", "nintendo", "console",
 
 def _saved_names():
     try:
-        with open(_input_names_file()) as f:
+        with open(_input_names_file(), encoding="utf-8") as f:
             return json.load(f).get(S._current.get(), {})
     except (OSError, ValueError):
         return {}
@@ -432,13 +432,13 @@ def _saved_names():
 
 def _save_name(name, input_id):
     try:
-        with open(_input_names_file()) as f:
+        with open(_input_names_file(), encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, ValueError):
         data = {}
     data.setdefault(S._current.get(), {})[_norm(name)] = input_id
     os.makedirs(os.path.dirname(_input_names_file()), exist_ok=True)
-    with open(_input_names_file(), "w") as f:
+    with open(_input_names_file(), "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 
 
