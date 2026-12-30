@@ -1614,7 +1614,8 @@
   // TV only: { "<object id>|<kind>": [catalogue ids or package names] }. They win over the design's own
   // apps for that container, survive a restart, and stay when a new design arrives unless the person
   // picks "Use its own apps" (askFirst). Never in a design: they name this TV's own apps.
-  var EDITS_KEY = "couchtv.design.appedits", EDITS = readEdits();
+  // The home's own dock is kept here too, as "dock|home" ("home" is no widget kind, so no object has that key).
+  var EDITS_KEY = "couchtv.design.appedits", DOCK_KEY = "dock|home", EDITS = readEdits();
   function readEdits() {
     var out = {}, raw = null;
     try { raw = JSON.parse(localStorage.getItem(EDITS_KEY) || "null"); } catch (e) { raw = null; }
@@ -3558,6 +3559,20 @@
       var T = obj(obj(D && D.apps).tiles), free = function (it) { return it && it.package && obj(T[it.package]).free === true; };
       return list.filter(function (it) { return !free(it); }).concat(list.filter(free));
     },
+    // the home's own dock is on the screen with this design: not hidden, and no widgets in its place
+    ownDock: function () { return !!(D && ON) && obj(obj(D.elements).dock).hidden !== true && !ROOT.classList.contains("cd-wmode"); },
+    // and its apps are the design's to say (an order, apps left out, a limit), or were moved with the remote
+    // here. Any other design shows the standard home's dock, which keeps following Arrange apps
+    ownApps: function () {
+      var A = obj(D && D.apps);
+      return this.ownDock() && !!(EDITS[DOCK_KEY] || list(A.order).length || list(A.hidden).length || obj(obj(D.elements).dock).max_apps);
+    },
+    // an app the design put out on the screen, not in the dock
+    pulledOut: function (it) { return !!(it && it.package) && obj(obj(obj(D && D.apps).tiles)[it.package]).free === true; },
+    // the most apps this design's dock holds
+    dockMax: function (max) { return Math.min(max, obj(obj(D && D.elements).dock).max_apps || max); },
+    // the dock's apps as the person arranged them with the remote: on this TV only, like Hold OK on a widget
+    setDock: function (pkgs) { EDITS[DOCK_KEY] = pkgs.filter(function (p) { return pkgOk(p) && KEEP.indexOf(p) < 0; }).slice(0, 16); saveEdits(); },
     // the dock's columns, for the remote (app.js moves up and down a column, along a row)
     cols: function (def, n) { return D ? dockCols(obj(obj(D.elements).dock), n - freeCount()) : def; },
     // the designer draws its Add panel previews with the same code as the TV
@@ -3660,8 +3675,12 @@
       var seen = Math.max(0, Math.min(W, b.right) - Math.max(0, b.left)) * Math.max(0, Math.min(Hh, b.bottom) - Math.max(0, b.top));
       return seen < 0.3 * b.width * b.height;
     },
-    dock: function (items, shown, max) {
+    // mine: the dock as it is being changed with the remote (app.js materialise), before it is kept.
+    // An order made with the remote (setDock) wins over the design's own, and over the apps it hides.
+    dock: function (items, shown, max, mine) {
       var A = obj(D && D.apps), order = list(A.order).filter(pkgOk), hidden = list(A.hidden);
+      mine = mine || EDITS[DOCK_KEY];
+      if (mine) { order = mine; hidden = hidden.filter(function (p) { return mine.indexOf(p) < 0; }); }
       // a hidden dock keeps only the apps a design put out on the screen (in a section, say): they
       // are where the design placed them, in its order, and the remote still reaches them
       if (D && D.elements && D.elements.dock && D.elements.dock.hidden === true) {
@@ -3670,7 +3689,7 @@
           .sort(function (a, b) { return (order.indexOf(a.package) + 1 || 99) - (order.indexOf(b.package) + 1 || 99); });
       }
       var out = shown;
-      if (order.length) {
+      if (order.length || mine) {
         var by = {};
         items.forEach(function (it) { if (it.package) by[it.package] = it; });
         // an order may name catalogue ids (a shared home, app-catalogue.js): each becomes the app this TV has

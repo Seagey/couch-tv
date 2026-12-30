@@ -1466,7 +1466,7 @@
   }
   function save() {
     if (MOCK || PREVIEW || OFFLINE) return;
-    var j = JSON.stringify({ showsBy: data.showsBy, videosBy: data.videosBy, screens: data.screens, order: data.order });
+    var j = JSON.stringify({ showsBy: data.showsBy, videosBy: data.videosBy, screens: data.screens, order: data.order && data.order.design ? data.order.was : data.order });
     try { localStorage.setItem(CACHE_KEY, j); } catch (e) {}
     try { if (TV && TV.keep) TV.keep(CACHE_KEY, j); } catch (e) {}
   }
@@ -6514,7 +6514,9 @@
   // Night: a dock of the first ten apps (home.dock_size), then Settings, then More apps (which shows
   // everything). The order and the More apps line come from Arrange apps on the
   // phone, or from moving apps with the TV remote (hold OK), once one is saved.
-  function arrangeItems() {
+  // onScreen: with a Couch TV Studio design that sets the dock's apps, the line and the order are those
+  // of its dock (design.js dock), so moving an app starts from what the person sees.
+  function arrangeItems(onScreen) {
     var rest = shownApps().filter(function (a) { return a.package !== SETTINGS_PKG; });
     var screens = data.screens.map(function (sc) {
       return { kind: "screen", id: sc.id, name: sc.name, ready: sc.ready, note: sc.note, noteKey: sc.note_key, noteVars: sc.note_vars, package: "screen:" + sc.id };
@@ -6536,14 +6538,19 @@
       var above = o.packages.slice(0, o.line).filter(function (p) { return known.some(function (it) { return it.package === p; }); }).length;
       line = Math.min(DOCK_APPS, above);
     }
-    return { items: items, line: line };
+    if (onScreen && !(o && o.design) && typeof CouchDesign !== "undefined" && CouchDesign.on() && CouchDesign.ownApps()) {
+      var dock = CouchDesign.dock(items, items.slice(0, line), DOCK_APPS).filter(function (it) { return !CouchDesign.pulledOut(it); });
+      items = dock.concat(items.filter(function (it) { return dock.indexOf(it) < 0; }));
+      return { items: items, line: dock.length, max: CouchDesign.dockMax(DOCK_APPS), design: true };
+    }
+    return { items: items, line: line, max: (o && o.max) || DOCK_APPS };
   }
 
   function dockList() {
     var arr = arrangeItems();
     var list = expanded ? arr.items.slice() : arr.items.slice(0, arr.line);
     // a design's own dock: its apps in its order, without the ones it hides (design.js)
-    if (!expanded && typeof CouchDesign !== "undefined" && CouchDesign.on()) list = CouchDesign.dock(arr.items, list, DOCK_APPS);
+    if (!expanded && typeof CouchDesign !== "undefined" && CouchDesign.on()) list = CouchDesign.dock(arr.items, list, DOCK_APPS, data.order && data.order.design ? data.order.packages.slice(0, data.order.line) : null);
     var inTile = inputsTileItem();
     if (inTile) {
       if (!expanded && list.length >= DOCK_APPS) list = list.slice(0, DOCK_APPS - 1);   // it takes one place, like a pinned input
@@ -6573,15 +6580,21 @@
 
   // ---------------- moving apps with the TV remote ----------------
   // The arrangement as it is on screen, written down as a saved order, so it can be changed.
-  function materialise() {
-    var arr = arrangeItems();
+  // With a design on it is the design's dock (design: true), and the standard home's order waits in "was".
+  function materialise(standard) {
+    var arr = arrangeItems(!standard), was = data.order;
     data.order = { saved: true, line: arr.line, packages: arr.items.map(function (it) { return it.package; }) };
+    if (arr.design) { data.order.design = true; data.order.max = arr.max; data.order.was = was; }
+    else if (was && was.design) { data.order.design = true; data.order.max = was.max; data.order.was = was.was; }
     return arr;
   }
   // Saved through the bridge (the phone's Arrange apps reads the same order), or on this TV with no
   // bridge. A TV-only order is marked pending and handed to the bridge the next time it answers.
   function persistOrder() {
     var o = data.order;
+    // a design's dock is kept with the design's other app changes, on this TV only: the standard home,
+    // and the phone's Arrange apps, keep their own order
+    if (o.design) { CouchDesign.setDock(o.packages.slice(0, o.line)); data.order = o.was; return; }
     var local = { line: o.line, packages: o.packages, pending: true };
     keep("tvhome.order.tv", local);
     save();
@@ -6596,7 +6609,7 @@
   var hintTimer = null, hintFlash = "";
   function renderHint() {
     var text = hintFlash ||
-      (lift ? t("app_lift_hint") : NIGHT && expanded && zone === "grid" ? t("app_add_hint") : "");
+      (lift ? t("app_lift_hint") : NIGHT && expanded && zone === "grid" && !(typeof CouchDesign !== "undefined" && CouchDesign.on() && !CouchDesign.ownDock()) ? t("app_add_hint") : "");
     $("hint").textContent = text;
     $("hint").classList.toggle("on", !!text);
     document.documentElement.classList.toggle("hinting", !!text);
@@ -6633,6 +6646,8 @@
     amApp = a; amI = 0;
     amItems = [{ act: "move", label: t("ctx_move") }, { act: "hide", label: t("ctx_hide") },
       { act: "rename", label: t("ctx_rename") }, { act: "icon", label: t("ctx_icon") }];
+    // no Move in More apps with a design that hides the dock, or has its widgets in its place: there is nowhere to add the app
+    if (typeof CouchDesign !== "undefined" && CouchDesign.on() && expanded && !CouchDesign.ownDock()) amItems.shift();
     // Restart and Quit sit above Uninstall. They need the computer's bridge: it force stops the app over ADB.
     // The TV's own call for it only asks Android, which ignores it for most apps (tried on an Android 11
     // projector), so with no bridge the items are left out rather than offered and doing nothing.
@@ -6836,7 +6851,9 @@
   function startMove() {
     var a = gridItems[g];
     if (!a) return false;
-    var arr = arrangeItems();
+    // an app the design put out on the screen has its place there: it is not in the dock to be moved
+    if (typeof CouchDesign !== "undefined" && CouchDesign.on() && CouchDesign.pulledOut(a)) { paintFocus(); flash(t("stays_put", { name: a.name })); return true; }
+    var arr = arrangeItems(true);
     var idx = arr.items.map(function (it) { return it.package; }).indexOf(a.package);
     if (idx < 0) return false;
     if (!expanded) {
@@ -6861,7 +6878,7 @@
     // More apps: add it to the end of the dock; a full dock sends its last app behind More apps
     var o = materialise() && data.order, msg = t("now_home", { name: a.name });
     o.packages.splice(idx, 1);
-    if (o.line < DOCK_APPS) { o.packages.splice(o.line, 0, a.package); o.line += 1; }
+    if (o.line < (o.max || DOCK_APPS)) { o.packages.splice(o.line, 0, a.package); o.line += 1; }
     else {
       o.packages.splice(o.line - 1, 0, a.package);
       msg += " " + t("moved_more", { name: nameOf(o.packages[o.line]) });
@@ -6869,7 +6886,7 @@
     persistOrder();
     expanded = false;
     renderGrid();
-    g = o.packages.indexOf(a.package);
+    g = Math.max(0, gridItems.map(function (it) { return it.package; }).indexOf(a.package));
     paintFocus();
     homeFlash(msg);
     return true;
@@ -6916,7 +6933,7 @@
     newApps = newApps.concat(fresh.filter(function (p) { return newApps.indexOf(p) < 0; }));
     keep("tvhome.apps.new", newApps);
     if (!NIGHT) return;
-    materialise();
+    materialise(true);   // the standard home's own order, never a design's dock
     var o = data.order;
     fresh.forEach(function (p) {
       var app = data.apps.filter(function (a) { return a.package === p; })[0];
@@ -10328,7 +10345,7 @@
   }
 
   function appsRows() {
-    var arr = arrangeItems(), rows = [];
+    var arr = arrangeItems(true), rows = [];
     var hidden = data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) >= 0; });
     if (!arr.items.length && !hidden.length) return [info("apps-none", t("apps_none"))];
     var row = function (it, where) {
@@ -10336,7 +10353,7 @@
         act: function () { cycleApp(it.package); },
         move: where === "app_hidden" ? null : function (d) { moveAppRow(it.package, d); } };
     };
-    rows.push(head(t("apps_home", { n: arr.line, max: DOCK_APPS })));
+    rows.push(head(t("apps_home", { n: arr.line, max: arr.max })));
     arr.items.slice(0, arr.line).forEach(function (it) { rows.push(row(it, "app_on_home")); });
     rows.push(head(t("apps_more")));
     arr.items.slice(arr.line).forEach(function (it) { rows.push(row(it, "app_in_more")); });
@@ -10369,8 +10386,9 @@
   // To the end of the dock; a full dock sends its last app behind More apps (as holding OK does).
   function appToHome(pkg) {
     var o = data.order, i = o.packages.indexOf(pkg);
+    if (o.design && CouchDesign.pulledOut({ package: pkg })) { persistOrder(); return; }   // on the screen already, not in the dock
     if (i >= 0) o.packages.splice(i, 1);
-    if (o.line < DOCK_APPS) { o.packages.splice(o.line, 0, pkg); o.line += 1; }
+    if (o.line < (o.max || DOCK_APPS)) { o.packages.splice(o.line, 0, pkg); o.line += 1; }
     else {
       o.packages.splice(o.line - 1, 0, pkg);
       SET.msg = t("moved_more", { name: nameOf(o.packages[o.line]) });
@@ -10380,10 +10398,10 @@
   // Up and down while an app is picked up; across the line moves it between home and More apps.
   function moveAppRow(pkg, d) {
     var o = data.order, i = o.packages.indexOf(pkg), j = i + d;
-    if (i < 0) return;
+    if (i < 0 || (o.design && CouchDesign.pulledOut({ package: pkg }))) return;
     var swap = function (a, b) { var x = o.packages[a]; o.packages[a] = o.packages[b]; o.packages[b] = x; };
     if (d > 0 && i === o.line - 1) o.line -= 1;
-    else if (d < 0 && i === o.line) { if (o.line < DOCK_APPS) o.line += 1; else swap(i, i - 1); }
+    else if (d < 0 && i === o.line) { if (o.line < (o.max || DOCK_APPS)) o.line += 1; else swap(i, i - 1); }
     else if (j >= 0 && j < o.packages.length) swap(i, j);
     renderGrid();
   }
