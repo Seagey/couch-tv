@@ -584,13 +584,23 @@
     else t = minWords(60 - m) + (m === 59 ? " minute" : (60 - m) % 5 ? " minutes" : "") + " to\n" + hr(h + 1);
     return t.charAt(0).toUpperCase() + t.slice(1);
   }
-  // the moon's age in days from a known new moon (6 Jan 2000 18:14 UTC), and its name
+  // the moon's phase, 0 to 1 from one new moon to the next: how far it is round from the sun, with the uneven
+  // pace of both (Meeus, Astronomical Algorithms, chapter 48). Counting even months of 29.53 days was up to 17
+  // hours out, so the full moon was often a day out
+  var LUNATION = 29.530589 * 86400000;
+  function moonPhase(ms) {
+    var T = (ms / 86400000 - 10957.5) / 36525, sin = function (x) { return Math.sin(x * Math.PI / 180); };
+    var D = 297.85019 + 445267.1114 * T, M = 357.52911 + 35999.0503 * T, N = 134.9634 + 477198.8675 * T;
+    var a = D + 6.289 * sin(N) - 2.1 * sin(M) + 1.274 * sin(2 * D - N) + 0.658 * sin(2 * D) + 0.214 * sin(2 * N);
+    return ((a / 360) % 1 + 1) % 1;
+  }
+  // the moon now: its phase, its name and the full moon of today or the next one
   function moon(d) {
-    var age = ((d.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % 29.530588;
-    if (age < 0) age += 29.530588;
-    var f = age / 29.530588;
+    var f = moonPhase(d.getTime()), at = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    at += ((1.5 - moonPhase(at)) % 1) * LUNATION;
+    for (var i = 0; i < 3; i++) at += (0.5 - moonPhase(at)) * LUNATION;
     var name = f < 0.03 || f > 0.97 ? "New moon" : f < 0.22 ? "Waxing crescent" : f < 0.28 ? "First quarter" : f < 0.47 ? "Waxing gibbous" : f < 0.53 ? "Full moon" : f < 0.72 ? "Waning gibbous" : f < 0.78 ? "Last quarter" : "Waning crescent";
-    var toFull = (14.765 - age + 29.530588) % 29.530588, full = new Date(d.getTime() + toFull * 86400000);
+    var toFull = (at - d.getTime()) / 86400000, full = new Date(at);
     return { f: f, name: name, full: toFull < 1 ? "Full moon tonight" : "Full moon " + (toFull < 6 ? DAYS[full.getDay()].slice(0, 3) : full.getDate() + " " + MONTHS[full.getMonth()].slice(0, 3)) };
   }
   // sunrise and sunset from the town's latitude and longitude (NOAA's short method), as local times
