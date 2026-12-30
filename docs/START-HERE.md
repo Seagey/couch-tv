@@ -76,6 +76,10 @@ newer.
 13. On the TV, open **Couch TV** and press **Make Home open Couch TV**. From now on, updates are one
     button too: **Home settings**, **Updates**, **Update to**.
 
+> **Updating later:** use **Home settings**, **Updates**, **Update to** to keep the Home button
+> working. Updating with Downloader code **8180170** always installs the plain app (no Home button
+> watch), so you would need to press **Make Home open Couch TV** again afterwards.
+
 Make Home open Couch TV is new in 0.13.9. If Home still opens Google TV on yours, Couch TV Setup on a
 computer does it: the computer way above.
 
