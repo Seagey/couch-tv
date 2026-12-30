@@ -78,6 +78,7 @@ class MainActivity : Activity() {
             field = value
             if (!value) wakeFrame = null
         }
+    private var pageGone = false   // the page's process went while the home was not in front: onResume starts it again
     private var pageDrawn = false   // the page is on screen, its last pictures may still be loading (pageReady waits for those)
     private var webTurn = 0         // which showWeb a slow page's timer belongs to
     private var loadFailed = false
@@ -327,6 +328,8 @@ class MainActivity : Activity() {
         super.onResume()
         resumed = true
         aerialLayer?.setResumed(true)
+        // the page was dropped while another app was in front (onRenderProcessGone): start it before the cover comes off
+        if (pageGone) { pageGone = false; connect() }
         uncoverWhenDrawn()
         WakeReturn.oursResumed(this)
         WakeMask.homeChanged()
@@ -946,12 +949,14 @@ class MainActivity : Activity() {
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                // The page crashed or was killed for memory. Drop it and start again.
+                // The page crashed or was killed for memory. Drop it, and start it again once the home is in
+                // front: started behind another app, a new page takes its 64 to 97 MB back (#292) just when
+                // Android is short of memory. onResume starts it.
                 root.removeView(view)
                 view.destroy()
                 web = null
                 pageReady = false
-                connect()
+                if (resumed) connect() else pageGone = true
                 return true
             }
         }
