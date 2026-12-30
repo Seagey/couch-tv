@@ -336,8 +336,8 @@ object Updater {
 
     /** "" when the file may go to Android's installer, else why not ("bad", "other_key", "not_newer"). */
     private fun verify(ctx: Context, file: File, digest: String, size: Long): String {
-        if (size > 0 && file.length() != size) return "bad"
-        if (digest.isNotEmpty() && sha256(file) != digest) return "bad"
+        if (size <= 0 || file.length() != size) return "bad"
+        if (digest.isEmpty() || sha256(file) != digest) return "bad"
         val pm = ctx.packageManager
         val mine = pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
         val theirs = pm.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES) ?: return "bad"
