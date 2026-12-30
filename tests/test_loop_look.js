@@ -96,7 +96,7 @@ const context = {
   renderPeople() {}, addCards() {}, kids: false, kidsOn: () => context.kids, idleAmbientActive: false, npVisible: () => false, gridKey: (a) => 'app:' + a.package,
   whoIndex: () => 0, peopleCount: () => 1, scrollShelf() {},
   API: '', HOME: {}, ST: {}, TV: null, MOCK: false, LIGHTER: false, SUN_SYNC: false, LOOP: false, NIGHT: true, KW_POSTER: false, LOCAL_SPOTIFY: false, SPOTIFY: {}, appLogo: () => null, logoMark: (pkg, cls, h, w, err) => (pkg ? '<img class="' + cls + '" src="icon:' + pkg + '" alt="" data-err="' + err + '">' : ''), OLED: false, THEME: 'night',
-  KEEP_MAX: 10, KW_ON: true, CARDS: [], SHELF_FOLLOW: false, lift: null, touched: true,
+  KEEP_MAX: 10, KW_ON: true, CARDS: [], SHELF_FOLLOW: false, lift: null, touched: true, GUEST_MODE: { enabled: false, apps: [] }, checkNewEpisodes() {}, splitRow: () => false,
   PEOPLE: [{ id: 'p1', name: 'Person 1' }], who: 'p1',
   data: { shows: [], showsBy: { p1: [] }, videosBy: { p1: [] }, apps: [], weather: null },
   zone: 'grid', s: 0, g: 0, shelfEls: [], gridItems: [], gridEls: [], expanded: false, GRID_COLS: 12,
@@ -117,6 +117,7 @@ function part(from, to) {
 vm.runInContext('function liveReach() { return false; } function artFor(u) { return u; }', context);
 vm.runInContext(part('  function lookSetting() {', '  function glassAmount()'), context);
 vm.runInContext(part('  // ---------------- the Loop look', '  // ---------------- the video background'), context);
+vm.runInContext(part('  function guestModeOn()', '  function guestModeSync()'), context);
 vm.runInContext(part('  var followPkg = null', '  // ---------------- custom cards'), context);
 vm.runInContext(part('  function nearestInRow(', '  // which app a grid tile is'), context);
 const tick = () => new Promise((r) => setImmediate(r));
@@ -471,7 +472,7 @@ const tick = () => new Promise((r) => setImmediate(r));
   assert.deepStrictEqual(offRows(), [], 'the dock: no tile hidden');
   context.gridEls = [];
   assert(/if \(LOOP\) \{ loopPanel\(\); return; \}/.test(source), 'slideDock hands the Loop look to loopPanel');
-  assert(/<div class="grid-clip" id="grid-clip"><div class="grid" id="grid"><\/div><\/div>/.test(html), 'the grid sits in its clip');
+  assert(/<div class="grid-clip" id="grid-clip"><div class="grid" id="grid"[^>]*><\/div><\/div>/.test(html), 'the grid sits in its clip');
 
   // ---------------- the cards: the subtitle carries the app ----------------
   const yt = { package: 'com.google.android.youtube.tv', name: 'YouTube' };
@@ -595,7 +596,7 @@ const tick = () => new Promise((r) => setImmediate(r));
     const count = (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length;
     assert.strictEqual(count, 18, `${k} must exist in all 18 languages (found ${count})`);
   });
-  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 16, 'Loop is the name in every language except German');
+  assert.strictEqual((i18n.match(/look_loop: "Loop"/g) || []).length, 17, 'Loop is the name in every language except German');
   assert(/look_loop: "Endlosschleife"/.test(i18n), 'German calls the Loop look Endlosschleife');
 
   // ---------------- depth: the moving cut-out over the clock (docs/LOOP.md, the depth effect) ----------------

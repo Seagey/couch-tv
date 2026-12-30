@@ -36,10 +36,11 @@ assert.strictEqual(I18N.digits("7Plus"), "7Plus");
 assert.strictEqual(I18N.digits("WPA2"), "WPA2");
 assert.strictEqual(I18N.digits("abc123"), "abc123");
 
+// a language that only names its base (en-GB) has no words of its own
 I18N.langs.forEach((l) => {
-  const S = I18N.strings;
+  const S = I18N.strings, own = S[l.id] || {};
   ["digits", "digits_latin", "digits_arab"].forEach((k) => {
-    const val = S[l.id][k] != null ? S[l.id][k] : (l.base && S[l.base][k]);
+    const val = own[k] != null ? own[k] : (l.base && S[l.base][k]);
     assert(val != null && val.length > 0, l.id + " missing " + k);
     assert(!/[–—]/.test(val), l.id + " " + k + " has a long dash");
   });

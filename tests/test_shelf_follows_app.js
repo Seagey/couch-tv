@@ -42,6 +42,7 @@ const context = {
   whoIndex: () => 0, peopleCount: () => 1,
   scrollCalls: 0, scrollShelf() { context.scrollCalls++; },
   KEEP_MAX: 10, KW_ON: true, NIGHT: false, SPOTIFY: {}, CARDS: [], SHELF_FOLLOW: true, lift: null, touched: true,
+  HOME: {}, GUEST_MODE: { enabled: false, apps: [] },
   PEOPLE: [{ id: 'p1', name: 'Person 1' }], who: 'p1',
   data: { shows: [], showsBy: { p1: [] }, videosBy: { p1: [] }, apps: [] },
   zone: 'grid', s: 0, g: 0, shelfEls: [], gridItems: [],
@@ -54,6 +55,8 @@ function part(from, to) {
 }
 // the row's code: followPkg and its helpers, followSync, rowHasCards and renderShelf; subtitle; the focus memory
 vm.runInContext(part('  var followPkg = null', '  // ---------------- custom cards'), context);
+// the row asks whether Guest Mode is on (it is off here)
+vm.runInContext(part('  function guestModeOn()', '  function guestModeSync()'), context);
 vm.runInContext(part('  function subtitle(it) {', '  function peopleCount()'), context);
 vm.runInContext(part('  var FOCUS_KEY = ', '  function goHome()'), context);
 // shelfReach (restoreFocus asks it), with designHides: no Couch TV Studio design here, so nothing is hidden

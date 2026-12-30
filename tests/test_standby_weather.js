@@ -77,8 +77,9 @@ ok(wx.is_day === true && !wx.ahead && kit.wxIcon(wx.code, wx.is_day) === "sun", 
 el = draw(bigtemp, { demo: false, data: { weather: forecast(ten, true) } });
 ok(/Clear, top of 27°|Clear/.test(text(el)) && !/Tomorrow/.test(text(el)), "StandBy at 10am: today");
 
-// with the town's place, its own sunrise and sunset decide (no forecast needed)
-D.set(new Date(2026, 10, 18, 22, 0));
+// with the town's place, its own sunrise and sunset decide (no forecast needed). 10pm there (UTC+11), as a
+// moment in UTC, so it is the same moment whatever time zone this computer is in
+D.set(new Date(Date.UTC(2026, 10, 18, 11, 0)));
 wx = kit.weather({ demo: false, data: { place: { name: "Town", lat: -28.8, lon: 153.4 }, weather: { temp: 18, code: 1, is_day: true } } });
 ok(wx.is_day === false, "10pm with the town's place: night, from its own sunset");
 // the designer's demo looks ahead too

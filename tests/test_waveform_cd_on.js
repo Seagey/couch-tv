@@ -7,6 +7,10 @@ const assert = require('assert');
 const appJs = fs.readFileSync(path.join(__dirname, '../tv-home/web/app.js'), 'utf8');
 const match = appJs.match(/var showWave = ([^;]+);/);
 assert(match, 'showWave assignment found in app.js');
+const toggle = appJs.match(/classList\.toggle\("waveform-on", ([^;]+)\);/);
+assert(toggle, 'waveform-on toggle found in app.js');
+const seen = appJs.match(/  function waveformSeen\(\) \{[\s\S]*?\n  \}/);
+assert(seen, 'waveformSeen found in app.js');
 
 function evalShowWave(on, playing, waveform, cdOn) {
   const SPOTIFY = { waveform };
@@ -17,7 +21,8 @@ function evalShowWave(on, playing, waveform, cdOn) {
       },
     },
   };
-  return eval(match[1]);
+  // what the page hands to the toggle: showWave, and waveformSeen(), which knows about the design
+  return eval('(function () {' + seen[0] + '\nvar showWave = ' + match[1] + ';\nreturn ' + toggle[1] + ';\n})()');
 }
 
 assert.strictEqual(evalShowWave(true, true, true, false), true, 'normal home with waveform=true shows waveform');
