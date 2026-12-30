@@ -216,6 +216,8 @@ def table(r, labels):
         rows.append(("Cold start", "%s ms to the first frame" % r["cold_start_ms"]))
     if r.get("watch_bound") is False:
         rows.append(("Warning", "the Home button watch is not running after the restart: run apply.sh, or switch it off and on in the TV's Accessibility settings"))
+    if f and f.get("median_ms", 0) >= 28 and str(labels.get("render_height", "0")).lower() in ("0", "none", "unknown", ""):
+        rows.append(("Tip", "moving focus is around %s fps; try \"render_height\": 720 under \"home\" in config.json (see docs/CONFIG.md)" % f["fps"]))
     width = max(len(k) for k, _ in rows)
     return "\n".join("%s  %s" % (k.ljust(width), v) for k, v in rows)
 
