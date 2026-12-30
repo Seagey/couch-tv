@@ -27,7 +27,6 @@ PRIVACY = [
     ("com.amazon.perfcollection", "reports"),
     ("com.amazon.tv.fw.metrics", "reports"),
     ("com.amazon.dp.logger", "reports"),
-    ("com.amazon.logan", "reports"),
     ("com.amazon.neo.minerva.logcat", "reports"),
     ("com.amazon.ceviche", "reports"),
     ("com.amazon.spiderpork", "reports"),
