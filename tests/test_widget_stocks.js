@@ -22,6 +22,21 @@ ok(WW.price(Q["^AXJO"]) === "8,822" && WW.price(Q["AUDUSD=X"]) === "0.6726" && W
 ok(WW.change(Q["BHP.AX"]) === "-0.07%" && WW.change({ change: 1.5 }) === "+1.50%" && WW.change({ change: 0 }) === "0.00%" && WW.change({ change: null }) === "", "the move with its sign");
 ok(Math.abs(Q["BHP.AX"].change - (54.34 - 54.38) / 54.38 * 100) < 0.01, "the move is from yesterday's close");
 ok(Object.keys(WW.parseSpark("not json").quotes).length === 0 && Object.keys(WW.parseSpark({ spark: { result: [{ symbol: "<b>", response: [{ meta: { regularMarketPrice: 1 } }] }, { symbol: "X.AX", response: [{ meta: {} }] }] } }).quotes).length === 0, "nothing from rubbish, a bad symbol or no price");
+// the names Yahoo gave on 30 December 2026: [code, short name, long name, type]. Its short names are the exchange's own line,
+// cut at 31 letters with the share's face value in it: HSBC read "Hsbc $0.50 (UK", Tesla "Tesla," and Macquarie "Macq"
+const NAMES = [
+  ["HSBA.L", "HSBC HOLDINGS PLC ORD $0.50 (UK", "HSBC Holdings plc", "EQUITY", "HSBC"], ["BP.L", "BP PLC $0.25", "BP p.l.c.", "EQUITY", "BP"],
+  ["VOD.L", "VODAFONE GROUP PLC ORD USD0.20 ", "Vodafone Group Public Limited Company", "EQUITY", "Vodafone"],
+  ["TSLA", "Tesla, Inc.", "Tesla, Inc.", "EQUITY", "Tesla"], ["T", "AT&T Inc.", "AT&T Inc.", "EQUITY", "AT&T"], ["WFC", "Wells Fargo & Company", "Wells Fargo & Company", "EQUITY", "Wells Fargo"],
+  ["HD", "Home Depot, Inc. (The)", "The Home Depot, Inc.", "EQUITY", "Home Depot"], ["CBA.AX", "CWLTH BANK FPO [CBA]", "Commonwealth Bank of Australia", "EQUITY", "Commonwealth Bank"],
+  ["MQG.AX", "MACQ GROUP FPO [MQG]", "Macquarie Group Limited", "EQUITY", "Macquarie"], ["JBH.AX", "JB HI-FI FPO [JBH]", "JB Hi-Fi Limited", "EQUITY", "JB Hi-Fi"],
+  ["GBPUSD=X", "GBP/USD", "GBP/USD", "CURRENCY", "GBP/USD"], ["VOO", "Vanguard S&P 500 ETF", "Vanguard S&P 500 ETF", "ETF", "Vanguard S&P 500 ETF"],
+  // as before
+  ["BHP.AX", "BHP GROUP FPO [BHP]", "BHP Group Limited", "EQUITY", "BHP"], ["AAPL", "Apple Inc.", "Apple Inc.", "EQUITY", "Apple"], ["JNJ", "Johnson & Johnson", "Johnson & Johnson", "EQUITY", "Johnson & Johnson"],
+  ["TLS.AX", "TELSTRA FPO [TLS]", undefined, "EQUITY", "Telstra"], ["DOGE-AUD", "Dogecoin AUD", "Dogecoin AUD", "CRYPTOCURRENCY", "Dogecoin AUD"]];
+const named = WW.parseSpark({ spark: { result: NAMES.map(([symbol, shortName, longName, instrumentType]) => ({ symbol, response: [{ meta: { symbol, shortName, longName, instrumentType, regularMarketPrice: 1 } }] })) } }).quotes;
+NAMES.forEach(([s, , , , want]) => ok(named[s].name === want, s + " is called " + want + " (" + named[s].name + ")"));
+
 ok(WW.tickersOf(["bhp.ax", "BHP.AX", "https://x", "^axjo", "a b", "CBA.AX", "WES.AX", "CSL.AX", "NAB.AX", "ANZ.AX"]).join() === "BHP.AX,^AXJO,CBA.AX,WES.AX,CSL.AX,NAB.AX", "symbols made upper case, once each, links dropped, six at most");
 ok(WW.tickersOf(undefined).join() === "^AXJO,AUDUSD=X,BTC-AUD" && WW.tickersOf(["http://x"]).join() === "^AXJO,AUDUSD=X,BTC-AUD", "no symbols: the ASX 200, the dollar and Bitcoin");
 
