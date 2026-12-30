@@ -3770,10 +3770,11 @@
   // ---- Agenda: today's events from the calendar link kept on the TV ----
   var EV_COL = ["#ff9f0a", "#30d158", "#64d2ff", "#bf5af2", "#ff453a", "#ffd60a"];
   function hhmm(ms, env) { var p = clockParts(new Date(ms), {}, env); return p.t + p.ap; }
-  function dayStart(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  // midnight of that day, or of the day k days on: by the calendar, since a day the clocks change on has 23 or 25 hours
+  function dayStart(d, k) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (k || 0)).getTime(); }
   // the calendar's events for a day (0 today, 1 tomorrow), still to come when it is today
   function evDay(evs, k, env) {
-    var t = now(), s = dayStart(t) + k * 86400000, e = s + 86400000;
+    var t = now(), s = dayStart(t, k), e = dayStart(t, k + 1);
     return (evs || []).filter(function (x) { return x.start < e && x.end > s && (k || x.allDay || x.end > t.getTime()); })
       .map(function (x, i) { return { title: x.title, when: x.allDay ? "All day" : hhmm(x.start, env), col: EV_COL[i % EV_COL.length], start: x.start, end: x.end, allDay: x.allDay }; });
   }
@@ -4200,7 +4201,7 @@
       // things typed at home (athome.js through app.js)
       // the time widgets' own settings, read again by their layers (Timers, World clocks, Calendar)
       worldOf: worldOf, tzShow: tzShow, timerOwn: timerOwn, minWordsShort: minWordsShort, weekStart: weekStart, weekHead: weekHead,
-      athome: athome, listOf: listOf, wifiOf: wifiOf, guideOf: guideOf, guidePart: guidePart, agendaEvents: agendaEvents, memoryList: memoryList, memoryWeek: memoryWeek, mixed: mixed, guideIcon: guideIcon, qrNode: qrNode, demoEvents: demoEvents, evDay: evDay, hhmm: hhmm, EV_COL: EV_COL, yearsAgo: yearsAgo }
+      athome: athome, listOf: listOf, wifiOf: wifiOf, guideOf: guideOf, guidePart: guidePart, agendaEvents: agendaEvents, memoryList: memoryList, memoryWeek: memoryWeek, mixed: mixed, guideIcon: guideIcon, qrNode: qrNode, demoEvents: demoEvents, evDay: evDay, dayStart: dayStart, hhmm: hhmm, EV_COL: EV_COL, yearsAgo: yearsAgo }
   };
   // the smart home and music widgets' readers, for their detail layers (widget-detail.js)
   window.CouchWidgets.kit.ha = { haOf: haOf, controlsOf: controlsOf, ctlIcon: ctlIcon, ctlWord: ctlWord, speakersOf: speakersOf, airplayOf: airplayOf, apSpeakers: apSpeakers, pickedOf: pickedOf, houseSafe: houseSafe, opensHouse: opensHouse, spkWord: spkWord, spkSong: spkSong, sensorPick: sensorPick, sensorText: sensorText, SENSOR_MISSING: SENSOR_MISSING, sampleSensor: sampleSensor, poolOf: poolOf, poolRoles: poolRoles, C10_MODE: C10_MODE, spark: spark, hourBars: hourBars, kwh: kwh, ringWords: ringWords, coverOk: coverOk, stillWidth: stillWidth, SENSOR_ICON: SENSOR_ICON };

@@ -274,8 +274,8 @@
   // the Agenda: today's events on a timeline (6am to midnight, overlapping ones side by side), then
   // the rest of the week. Titles and times only, from the calendar link kept on this TV.
   function agendaDay(evs, env, todayCol) {
-    var K = kit(), d = K.now(), s0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    var all = evs.filter(function (x) { return x.start < s0 + 86400000 && x.end > s0; });
+    var K = kit(), d = K.now(), s0 = K.dayStart(d), s1 = K.dayStart(d, 1);
+    var all = evs.filter(function (x) { return x.start < s1 && x.end > s0; });
     todayCol.appendChild(label("Today"));
     var allDay = all.filter(function (x) { return x.allDay; }), timed = all.filter(function (x) { return !x.allDay; });
     if (!all.length) todayCol.appendChild(E("div", "cwd-text", "", ["Nothing on today."]));
@@ -302,7 +302,7 @@
     // the next six days
     var week = E("div", "cwd-col", "", []);
     for (var k = 1; k <= 6; k++) {
-      var ds = s0 + k * 86400000, de = ds + 86400000, these = evs.filter(function (x) { return x.start < de && x.end > ds; });
+      var ds = K.dayStart(d, k), de = K.dayStart(d, k + 1), these = evs.filter(function (x) { return x.start < de && x.end > ds; });
       if (!these.length) continue;
       var dd = new Date(ds);
       week.appendChild(F(E("div", "cwd-wkrow", "", [E("b", "", "", [K.DAYS[dd.getDay()].slice(0, 3) + " " + dd.getDate()]), E("span", "cwd-ell", "", [these.slice(0, 4).map(function (x) { return x.title + (x.allDay ? "" : " " + K.hhmm(x.start, env)); }).join(", ") + (these.length > 4 ? " and " + (these.length - 4) + " more" : "")])]), null, "day " + k));
