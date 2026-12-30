@@ -212,6 +212,12 @@
     S.body.appendChild(credit());
   };
 
+  // "19 hours behind", "5 hours 30 min ahead", "30 min behind"
+  function apart(off) {
+    if (off === null) return "";
+    var a = Math.abs(off), h = Math.floor(a / 60), m = a % 60;
+    return !a ? "Same time as here" : (h ? h + (h === 1 ? " hour " : " hours ") : "") + (m ? m + " min " : "") + (off > 0 ? "ahead" : "behind");
+  }
   // world clocks: every city big
   B.world = function (o, env) {
     // the widget's own cities and 12 or 24 hour, the same as on the widget (widgets.js worldOf)
@@ -222,14 +228,12 @@
       var row = E("div", "cwd-row cwd-grow", "justify-content:space-around;align-items:center");
       cities.forEach(function (tz) {
         var t = kit().tzTime(tz) || { h: 0, m: 0, t: "" }, night = t.h >= 18 || t.h < 6, fg = night ? "#fff" : "#111", S2 = kit().S;
-        var off = Math.round(((t.h * 60 + t.m) - (here.getHours() * 60 + here.getMinutes())) / 60);
-        if (off > 12) off -= 24; if (off < -12) off += 24;
         row.appendChild(E("div", "cwd-col", "align-items:center", [kit().svg("0 0 100 100", 300, 300, [S2("circle", { cx: 50, cy: 50, r: 47, fill: night ? "#0e0e12" : "#f4f4f2", stroke: night ? "rgba(255,255,255,.28)" : "none", "stroke-width": 2 }),
           S2("line", { x1: 50, y1: 50, x2: 50, y2: 27, stroke: fg, "stroke-width": 5, "stroke-linecap": "round", transform: "rotate(" + ((t.h % 12) * 30 + t.m / 2) + " 50 50)" }),
           S2("line", { x1: 50, y1: 50, x2: 50, y2: 13, stroke: fg, "stroke-width": 3.4, "stroke-linecap": "round", transform: "rotate(" + t.m * 6 + " 50 50)" }),
           S2("circle", { cx: 50, cy: 50, r: 3.5, fill: "#ff9f0a" })]),
           E("div", "cwd-mid", "margin-top:24px", [wc.name(tz)]), E("div", "cwd-big", "", [kit().tzShow(t.t ? t : null, wc.h24)]),
-          E("div", "cwd-small", "", [off === 0 ? "Same time as here" : Math.abs(off) + (Math.abs(off) === 1 ? " hour " : " hours ") + (off > 0 ? "ahead" : "behind")])]));
+          E("div", "cwd-small", "", [apart(kit().tzAhead(tz))])]));
       });
       return row;
     };

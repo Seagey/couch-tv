@@ -1188,6 +1188,14 @@
       return m ? { h: +m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0), m: +m[2], t: m[1] + ":" + m[2] + m[3].toLowerCase() } : null;
     } catch (e) { return null; }
   }
+  // how many minutes a city's clock is ahead of this TV's (under 0: behind), its date counted too: Los Angeles is
+  // 19 hours behind Sydney, not 5 ahead
+  function tzAhead(tz) {
+    try {
+      var d = new Date(), m = /(\d+)\/(\d+)\/(\d+),? +(\d+):(\d+)/.exec(d.toLocaleString("en-US", { timeZone: tz, hour12: false, year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+      return Math.round((Date.UTC(+m[3], m[1] - 1, +m[2], +m[4] % 24, +m[5]) - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes())) / 60000);
+    } catch (e) { return null; }
+  }
   // a city's time as the world clock shows it: 12 hour ("7:05pm") or 24 hour ("19:05")
   function tzShow(t, h24) { return !t ? "" : h24 ? (t.h < 10 ? "0" : "") + t.h + ":" + (t.m < 10 ? "0" : "") + t.m : t.t; }
   // the world clock's own settings: its cities (time zones that exist, else this TV's own town first,
@@ -4206,7 +4214,7 @@
     kit: { ed: ed, tl: tl, wl: wl, dayName: dayName, E: E, S: S, svg: svg, ic: ic, add: add, empty: empty, px: px, clamp: clamp, rgba: rgba, avatar: avatar, cssImg: cssImg, now: now, dataOf: dataOf,
       weather: weather, wxIcon: wxIcon, wxWords: wxWords, shows: shows, showsFor: showsFor, music: music, photos: photos, people: people,
       appNode: appNode, appsFor: appsFor, appName: appName, appIcon: appIcon, demoImg: demoImg, bgImg: bgImg,
-      sunToday: sunToday, sunTimes: sunTimes, moon: moon, tzTime: tzTime, CITY: CITY, DAYS: DAYS, MONTHS: MONTHS, longDate: longDate, clockParts: clockParts,
+      sunToday: sunToday, sunTimes: sunTimes, moon: moon, tzTime: tzTime, tzAhead: tzAhead, CITY: CITY, DAYS: DAYS, MONTHS: MONTHS, longDate: longDate, clockParts: clockParts,
       roomsOf: roomsOf, roomOn: roomOn, roomMode: roomMode, MODE_WORD: MODE_WORD, MODE_COL: MODE_COL, acTint: acTint, acCol: acCol, tdeg: tdeg, scenesOf: scenesOf,
       airOf: airOf, aqiBand: aqiBand, airIn: airIn, surfOf: surfOf, surfUnits: surfUnits, waveIn: waveIn, windIn: windIn, moonSouth: moonSouth, wxHead: wxHead, uvLine: uvLine, surfPlace: surfPlace, pickedPlace: pickedPlace, compass: compass,
       // this widget's own settings and honest headings (WIDGET-SETTINGS-CONTRACT.md)
