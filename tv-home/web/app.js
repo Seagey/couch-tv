@@ -1762,11 +1762,20 @@
     { id: "golden", photo: "scene-golden", fg: true, glass: true },
     { id: "water", photo: "scene-water", fg: false, glass: true, water: 0.55 },   // the underside of the surface
     { id: "fog", photo: "scene-fog", fg: true, glass: true },
-    { id: "dawn", photo: "scene-dawn", fg: true, glass: true }
+    { id: "dawn", photo: "scene-dawn", fg: true, glass: true },
+    // More wallpapers, off until someone switches them on (more: true; asked for on Instagram, Dec 2026). They have
+    // no 4K copies and no rules of their own in app.css: x, y and size place the clock (shares of the screen), the
+    // same way as your own scenes. The hyphen keeps their ids apart from yours, which are letters and digits.
+    { id: "w-aurora", photo: "scene-w-aurora", fg: false, glass: true, more: true, x: "centre", y: 0.12, size: 0.37 },
+    { id: "w-dunes", photo: "scene-w-dunes", fg: true, glass: true, more: true, x: "centre", y: 0.22, size: 0.37 },
+    { id: "w-palms", photo: "scene-w-palms", fg: true, glass: true, more: true, x: "centre", y: 0.19, size: 0.37 },
+    { id: "w-pines", photo: "scene-w-pines", fg: true, glass: true, more: true, x: "centre", y: 0.16, size: 0.37 },
+    { id: "w-lavender", photo: "scene-w-lavender", fg: true, glass: true, more: true, x: "centre", y: 0.2, size: 0.37 },
+    { id: "w-coast", photo: "scene-w-coast", fg: true, glass: true, more: true, x: "centre", y: 0.13, size: 0.37 }
   ];
   var BUILT_IN = SCENE_LIB.slice();   // readConfig() adds your own scenes to SCENE_LIB
   var BING_SCENE = { id: "bing-daily", photo: "scene-night", own: true, dailyBing: true };
-  var SCENES = SCENE_LIB.slice(), SCENE_MS = 20000, SUN_SYNC = false;
+  var SCENES = SCENE_LIB.filter(function (s) { return !s.more; }), SCENE_MS = 20000, SUN_SYNC = false;
   var scene = 0, sceneEls = [], glassShown = "", lastKeyAt = 0;
 
   // Your own scenes (home.my_scenes in config.json), made with tools/make-scene.py: the photo, glass
@@ -1807,7 +1816,7 @@
     });
     return out;
   }
-  function sceneClass(s) { return s.own ? "own" : s.mine ? "mine" : s.id; }
+  function sceneClass(s) { return s.own ? "own" : s.mine || s.more ? "mine" : s.id; }
 
   // The household's own photos (Home settings, "Your photos") are scenes too, with no cut-out and
   // no glass copy: the clock's fill is the photo itself, frosted in app.css (.s-own).
@@ -1832,15 +1841,17 @@
       order = ST.scene_order.filter(uniq);
       order = order.concat(ids.filter(function (id) { return order.indexOf(id) < 0; }));
       off = (Array.isArray(ST.scenes_off) ? ST.scenes_off : []).filter(function (id) { return ids.indexOf(id) >= 0; });
+      // an order saved before the more: true scenes came does not name them: they stay off until picked
+      off = off.concat(BUILT_IN.filter(function (x) { return x.more && ST.scene_order.indexOf(x.id) < 0 && off.indexOf(x.id) < 0; }).map(function (x) { return x.id; }));
     } else if (ids.indexOf(BING_SCENE.id) >= 0) {
       order = ids;
       off = ids.filter(function (id) { return id !== BING_SCENE.id; });
     } else {
       // your own scenes (home.my_scenes) are always on: listed in home.scenes they go where they
-      // are listed, otherwise after the built-in ones
+      // are listed, otherwise after the built-in ones. The more: true scenes are off until picked.
       var lib = SCENE_LIB.map(function (x) { return x.id; }), builtIn = BUILT_IN.map(function (x) { return x.id; });
       var pick = (HOME.scenes || []).filter(function (id, i, a) { return lib.indexOf(id) >= 0 && a.indexOf(id) === i; });
-      if (!pick.length) pick = builtIn;
+      if (!pick.length) pick = BUILT_IN.filter(function (x) { return !x.more; }).map(function (x) { return x.id; });
       order = pick.concat(ids.filter(function (id) { return pick.indexOf(id) < 0; }));
       off = builtIn.filter(function (id) { return pick.indexOf(id) < 0; });
     }
@@ -1856,7 +1867,7 @@
       el.innerHTML = '<img class="sbg" alt="">' + (s.video ? '<video class="svid" muted loop playsinline preload="none"></video>' : "") +
         '<div class="shade"></div><div class="gclock"></div>' +
         (s.water ? '<div class="gclock under"></div>' : "") + (s.fg ? '<img class="fg" alt="">' : "");
-      if (s.mine) {   // your own scene: its clock from config.json (app.css, "your own scenes")
+      if (s.mine || s.more) {   // your own scene: its clock from config.json (app.css, "your own scenes"); more: from SCENE_LIB
         el.className += " x-" + s.x + (s.inter ? " f-inter" : "") + (s.dark ? " t-dark" : "");
         el.style.setProperty("--my-top", s.y * 100 + "vh");
         el.style.setProperty("--my-size", s.size * 100 + "vh");
@@ -1972,8 +1983,8 @@
         var lo = bgPath(s.photo, ".jpg", false), hi = bgPath(s.photo, ".jpg", true);
         if (hi !== lo) sbg.onerror = function () { sbg.onerror = null; sbg.src = lo; };
         sbg.src = hi;
-      } else sbg.src = bgPath(s.photo, ".jpg", true);
-      if (s.fg) el.querySelector(".fg").src = bgPath(s.photo + "-fg", ".webp", !s.mine);
+      } else sbg.src = bgPath(s.photo, ".jpg", !s.more);
+      if (s.fg) el.querySelector(".fg").src = bgPath(s.photo + "-fg", ".webp", !s.mine && !s.more);
       el.classList.add("ready");
       // decoded now, while the scene waits at opacity 0, rather than when its fade starts
       Array.prototype.forEach.call(el.querySelectorAll("img"), function (img) { if (img.decode && img.src) img.decode().catch(function () {}); });
@@ -3026,7 +3037,7 @@
     date.classList.add("swap");
     setTimeout(function () {
       var root = document.documentElement, cls = " scene-" + sceneClass(s);
-      if (s.mine) {   // the date follows your own scene's clock
+      if (s.mine || s.more) {   // the date follows your own scene's clock
         cls += " mine-" + s.x + (s.below ? " mine-below" : "") + (s.inter ? " mine-inter" : "") + (s.dark ? " mine-dark" : "") + (s.dcentre ? " mine-dcentre" : "");
         root.style.setProperty("--my-top", s.y * 100 + "vh");
         root.style.setProperty("--my-size", s.size * 100 + "vh");
@@ -9642,7 +9653,7 @@
     st.order.forEach(function (id) {
       var sc = sceneById(id);
       if (!sc) return;
-      var label = sc.dailyBing ? t("scene_bing_daily") : sc.own ? t("scene_photo", { n: sc.n }) : sc.mine ? sc.name || t("scene_mine", { n: sc.n }) : t("scene_" + id);
+      var label = sc.dailyBing ? t("scene_bing_daily") : sc.own ? t("scene_photo", { n: sc.n }) : sc.mine ? sc.name || t("scene_mine", { n: sc.n }) : t("scene_" + id.replace("w-", ""));
       rows.push({ kind: "check", key: "scene:" + id, label: label,
         thumb: sc.src || (sc.photo ? "backgrounds/" + sc.photo + ".jpg" : ""), checked: st.off.indexOf(id) < 0,
         act: function () { toggleScene(id); }, move: function (d) { moveScene(id, d); } });
@@ -14037,7 +14048,7 @@
       buildScenes();
       // ?scene=fog starts on that scene, for previews (?scene=own: the first of the household's
       // photos; ?scene=<id>: one of your own scenes)
-      var first = (Q.match(/[?&]scene=([a-z0-9]+)/) || [])[1];
+      var first = (Q.match(/[?&]scene=([a-z0-9-]+)/) || [])[1];
       if (!first && SUN_SYNC) first = sunTargetScene();
       showScene(Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first)));
       sceneTurns();

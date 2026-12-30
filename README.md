@@ -159,6 +159,9 @@ scenery: the peaks, the volcano and the misty hills overlap the digits, and on t
 floats with its reflection under the water. Or pick the Classic look, your own photos, or
 [a scene you design yourself](docs/MAKE-A-SCENE.md).
 
+Six more wallpapers (northern lights, desert dunes, a palm bay, snowy pines, a lavender field and a quiet
+cove) are built in and off until you switch them on, in Home settings, Picture and sound.
+
 <p align="center">
   <img src="docs/screens/home-night.jpg" alt="Night" width="32%">
   <img src="docs/screens/home-golden.jpg" alt="Golden hour" width="32%">
@@ -166,6 +169,7 @@ floats with its reflection under the water. Or pick the Classic look, your own p
   <img src="docs/screens/home-fog.jpg" alt="Fog" width="32%">
   <img src="docs/screens/home-dawn.jpg" alt="Dawn" width="32%">
   <img src="docs/screens/home-classic.jpg" alt="Classic" width="32%">
+  <img src="docs/screens/more-wallpapers.jpg" alt="The six more wallpapers" width="97%">
 </p>
 
 <p align="center"><sub>Night, Golden hour, Waterline, Fog, Dawn and Classic. Shown with sample shows and sample people.</sub></p>
@@ -414,7 +418,7 @@ talks to your TV on your own Wi-Fi and to GitHub to get Couch TV. The rest happe
 
 ## Credits
 
-- The five scene backgrounds (`scene-*.jpg`) were generated for this project and are free to use.
+- The scene backgrounds (`scene-*.jpg`) were generated for this project and are free to use.
   The Classic look's photos are Creative Commons from Wikimedia Commons. Both are listed in
   `tv-home/web/backgrounds/CREDITS.md`.
 - The streaming app logos in `remote/src/app-logos/` belong to their owners.

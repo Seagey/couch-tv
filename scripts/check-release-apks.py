@@ -71,7 +71,8 @@ INTEL = ["x86", "x86_64"]
 MATTER_LIBS = ["libCHIPController.so", "libc++_shared.so"]
 MB = 1_000_000
 # A little over what was measured, so a stored library or a second copy of Matter fails the release.
-LIMIT = {"couch-tv-home.apk": 40 * MB, "couch-tv-ontv.apk": 60 * MB, "couch-tv-ontv-watch.apk": 60 * MB,
+# The home app: 40 MB until the six more wallpapers (2.3 MB of pictures) came in after 0.13.45.
+LIMIT = {"couch-tv-home.apk": 43 * MB, "couch-tv-ontv.apk": 60 * MB, "couch-tv-ontv-watch.apk": 60 * MB,
          "couch-tv-sync.apk": 5 * MB}
 
 
