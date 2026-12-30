@@ -109,7 +109,10 @@ class SelfRepair : JobService() {
                 if (op == "ACCESS_RESTRICTED_SETTINGS" && Build.VERSION.SDK_INT < 33) continue
                 runCatching { Adb.shell("appops set $me $op allow", 8_000) }
             }
-            if (Build.MANUFACTURER.equals("TCL", ignoreCase = true)) runCatching { Adb.shell("appops set $me AUTO_START allow", 8_000) }
+            if (Build.MANUFACTURER.equals("TCL", ignoreCase = true)) {
+                runCatching { Adb.shell("appops set $me AUTO_START allow", 8_000) }
+                runCatching { Adb.shell("appops set $me APP_AUTO_START allow", 8_000) }
+            }
             if (App.homeEnabled(c) && !HomeRole.held(c)) {
                 Log.i(TAG, "Couch TV is not the home any more: setting it again")
                 runCatching { Adb.shell("cmd package set-home-activity $me/.HomeAlias", 8_000) }
