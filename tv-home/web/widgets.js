@@ -595,13 +595,15 @@
   }
   // sunrise and sunset from the town's latitude and longitude (NOAA's short method), as local times
   function sunTimes(d, lat, lon) {
-    var rad = Math.PI / 180, day = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 86400000);
+    // of the day it is there now (by the sun, 4 minutes a degree): far away that is not always this TV's day
+    var there = new Date(d.getTime() + lon * 240000), y = there.getUTCFullYear(), base = Date.UTC(y, there.getUTCMonth(), there.getUTCDate());
+    var rad = Math.PI / 180, day = Math.floor((base - Date.UTC(y, 0, 0)) / 86400000);
     var g = 2 * Math.PI / 365 * (day - 1);
     var eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
     var dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
     var cosH = (Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec));
     if (cosH > 1 || cosH < -1) return null;
-    var ha = Math.acos(cosH) / rad, base = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    var ha = Math.acos(cosH) / rad;
     var rise = new Date(base + (720 - 4 * (lon + ha) - eq) * 60000), set = new Date(base + (720 - 4 * (lon - ha) - eq) * 60000);
     return { rise: rise, set: set };
   }
