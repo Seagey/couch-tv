@@ -35,6 +35,14 @@ object UpdateRules {
 
     fun asset(watch: Boolean) = if (watch) WATCH_ASSET else ASSET
 
+    /** Variant label for UI and diagnostics: "watch" or "standard". */
+    fun variant(watch: Boolean) = if (watch) "watch" else "standard"
+
+    /** Clear warning shown before a Downloader/manual update could strip the Home button watch. */
+    fun downgradeWarning(watch: Boolean): String =
+        if (watch) "Warning: Downloader code $CODE installs the standard APK without the Home button watch. Use Update to instead, or re-run Make Home open Couch TV afterward."
+        else ""
+
     /**
      * May a file signed by [theirs] replace this app, signed by [mine]? The same signer, or (Android 9 and
      * newer) a file whose proof of rotation lists this app's signer: from 0.13.11 GitHub releases move from the
