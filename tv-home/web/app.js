@@ -3582,12 +3582,13 @@
     });
   }
   // Open-Meteo's free air quality and marine services for one rounded place
-  function wxNowAt(times) { var h = new Date(), iso = h.getFullYear() + "-" + ("0" + (h.getMonth() + 1)).slice(-2) + "-" + ("0" + h.getDate()).slice(-2) + "T" + ("0" + h.getHours()).slice(-2) + ":00"; return Math.max(0, (times || []).indexOf(iso)); }
+  // where "now" is in an answer's hours: by the place's own clock, which can be hours away from this TV's
+  function wxNowAt(j) { return Math.max(0, ((j.hourly || {}).time || []).indexOf(String((j.current || {}).time || "").slice(0, 13) + ":00")); }
   function wxAt(p) { return "latitude=" + p.lat + "&longitude=" + p.lon + "&timezone=" + encodeURIComponent(p.timezone || "auto"); }
   function airFor(p) {
     return fetch("https://air-quality-api.open-meteo.com/v1/air-quality?" + wxAt(p) + "&current=european_aqi,us_aqi&hourly=european_aqi,us_aqi&forecast_days=2")
       .then(function (r) { return r.json(); }).then(function (j) {
-        var H = j.hourly || {}, i = wxNowAt(H.time), keep = function (l) { return (l || []).slice(i, i + 12).filter(function (v) { return v != null; }); };
+        var H = j.hourly || {}, i = wxNowAt(j), keep = function (l) { return (l || []).slice(i, i + 12).filter(function (v) { return v != null; }); };
         // both scales: the widget's Scale setting picks one (widgets.js airIn)
         return j.current && isFinite(j.current.european_aqi) ? { aqi: j.current.european_aqi, hourly: keep(H.european_aqi),
           us: isFinite(j.current.us_aqi) ? j.current.us_aqi : NaN, usHourly: keep(H.us_aqi) } : null;
@@ -3598,7 +3599,7 @@
       fetch("https://marine-api.open-meteo.com/v1/marine?" + wxAt(p) + "&current=wave_height,wave_period,wave_direction&hourly=wave_height&forecast_days=2").then(function (r) { return r.json(); }),
       fetch("https://api.open-meteo.com/v1/forecast?" + wxAt(p) + "&current=wind_speed_10m,wind_direction_10m&forecast_days=1").then(function (r) { return r.json(); })
     ]).then(function (j) {
-      var c = j[0].current || {}, H = j[0].hourly || {}, i = wxNowAt(H.time), wc = j[1].current || {};
+      var c = j[0].current || {}, H = j[0].hourly || {}, i = wxNowAt(j[0]), wc = j[1].current || {};
       return { wave: c.wave_height == null ? NaN : c.wave_height, period: c.wave_period, dir: c.wave_direction, wind: wc.wind_speed_10m, windDir: wc.wind_direction_10m,
         hourly: (H.wave_height || []).slice(i, i + 12).filter(function (v) { return v != null; }) };
     });
