@@ -280,18 +280,21 @@
       var type = String(m.instrumentType || "").toUpperCase();
       out[sym] = { symbol: sym, name: TICKER_NAMES[sym] || company(m.shortName || m.longName || "") || sym.replace(/\.AX$/, ""),
         kind: type === "CURRENCY" ? "fx" : type === "INDEX" ? "index" : type === "CRYPTOCURRENCY" ? "crypto" : "share",
-        currency: /^[A-Z]{3}$/.test(m.currency || "") ? m.currency : "", price: price, prev: prev,
+        currency: /^([A-Z]{3}|GBp|ZAc)$/.test(m.currency || "") ? m.currency : "", price: price, prev: prev,
         change: prev ? Math.round((price - prev) / prev * 10000) / 100 : null, points: closes, at: num(m.regularMarketTime) ? m.regularMarketTime * 1000 : 0 };
     });
     return { quotes: out };
   }
   function thousands(n, dp) { var s = n.toFixed(dp), p = s.split("."); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ","); return p.join("."); }
-  // a price the way people say it: 8,412 for an index, 0.6726 for a currency, $54.34 for a share
+  // London quotes its shares in pence and Johannesburg in cents: Yahoo's own codes for them
+  var HUNDREDTHS = { GBp: "p", ZAc: "c" };
+  // a price the way people say it: 8,412 for an index, 0.6726 for a currency, $54.34 for a share, 1,215p in London
   function price(q) {
     if (!q || q.price === null || q.price === undefined) return "";
     var p = q.price;
     if (q.kind === "fx") return p.toFixed(4);
     if (q.kind === "index") return thousands(p, p >= 1000 ? 0 : 2);
+    if (HUNDREDTHS[q.currency]) return thousands(p, p >= 1000 ? 0 : 2) + HUNDREDTHS[q.currency];
     var sign = q.currency === "AUD" || !q.currency ? "$" : q.currency === "USD" ? "US$" : q.currency + " ";
     return sign + thousands(p, p >= 1000 ? 0 : 2);
   }

@@ -25,6 +25,15 @@ ok(Object.keys(WW.parseSpark("not json").quotes).length === 0 && Object.keys(WW.
 ok(WW.tickersOf(["bhp.ax", "BHP.AX", "https://x", "^axjo", "a b", "CBA.AX", "WES.AX", "CSL.AX", "NAB.AX", "ANZ.AX"]).join() === "BHP.AX,^AXJO,CBA.AX,WES.AX,CSL.AX,NAB.AX", "symbols made upper case, once each, links dropped, six at most");
 ok(WW.tickersOf(undefined).join() === "^AXJO,AUDUSD=X,BTC-AUD" && WW.tickersOf(["http://x"]).join() === "^AXJO,AUDUSD=X,BTC-AUD", "no symbols: the ASX 200, the dollar and Bitcoin");
 
+// London's shares come in pence and Johannesburg's in cents (Yahoo's answers of 30 December 2026): HSBC at
+// 1,215p (12 pounds 15) read as $1,215
+const abroad = WW.parseSpark({ spark: { result: [["HSBA.L", "GBp", 1215.4], ["VOD.L", "GBp", 125.95], ["NPN.JO", "ZAc", 71046], ["AAPL", "USD", 254.1], ["SAP.DE", "EUR", 203.5]].map(([symbol, currency, p]) =>
+  ({ symbol, response: [{ meta: { symbol, currency, instrumentType: "EQUITY", regularMarketPrice: p, chartPreviousClose: p, shortName: symbol } }] })) } });
+ok(["HSBA.L", "VOD.L", "NPN.JO"].map((s) => WW.price(abroad.quotes[s])).join(" ") === "1,215p 125.95p 71,046c", "shares quoted in pence and cents (" + ["HSBA.L", "VOD.L", "NPN.JO"].map((s) => WW.price(abroad.quotes[s])).join(" ") + ")");
+ok(WW.price(abroad.quotes.AAPL) === "US$254.10" && WW.price(abroad.quotes["SAP.DE"]) === "EUR 203.50", "dollars and euros as before");
+const uk = T.W.render({ kind: "stocks", w: 360, h: 360, opts: { tickers: ["HSBA.L"] } }, { data: { web: { stocks: { "HSBA.L": { ok: true, at: NOW, v: abroad } } } } });
+ok(/1,215p/.test(uk.textContent) && !/\$/.test(uk.textContent), "and as it is drawn: " + uk.textContent);
+
 (async () => {
   // ---------------- 2. the loader: one request for the watchlist, through the relay ----------------
   const answer = () => K.fixture("yahoo-spark.json");
