@@ -84,7 +84,7 @@ object Kids {
         if (season != null) s.optInt("episode").takeIf { it in 1..999 }?.let { out.put("episode", it) }
         for (k in listOf("poster", "backdrop")) s.optString(k).trim().takeIf { HTTPS.matches(it) }?.let { out.put(k, it) }
         out.put("id", listOf(title, out.optString("service"), season?.toString() ?: "", out.optString("episode"))
-            .filter { it.isNotEmpty() }.joinToString("-").lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40))
+            .filter { it.isNotEmpty() }.joinToString("-").lowercase().replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), "-").trim('-'))
         return out
     }
 
@@ -170,7 +170,7 @@ object Kids {
                 val show = cleanShow(b.optJSONObject("show")) ?: return 400 to "show needs a title"
                 val shows = m.optJSONArray("shows") ?: JSONArray()
                 if (shows.length() >= MAX_SHOWS) return 400 to "A shelf holds $MAX_SHOWS shows. Remove one first."
-                for (i in 0 until shows.length()) if (shows.optJSONObject(i)?.optString("id") == show.optString("id")) return null
+                for (i in 0 until shows.length()) if (cleanShow(shows.optJSONObject(i))?.optString("id") == show.optString("id")) return null   // an older version kept a shorter id
                 save(id) { it.put("shows", shows.put(show)) }
             }
             "remove" -> {

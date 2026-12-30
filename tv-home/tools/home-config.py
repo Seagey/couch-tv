@@ -172,7 +172,7 @@ async def bake_kids(people):
         for show in (p.get("kids_mode") or {}).get("shows") or []:
             try:
                 best, _ = await asyncio.wait_for(finder.find(show["title"]), 20)
-                if not best or finder._norm(best["title"]) != finder._norm(show["title"]):
+                if not best or not kids.same_title(best["title"], show["title"]):
                     print(f"home-config: kids shelf: {show['title']!r} not found, it will open its app only",
                           file=sys.stderr)
                     continue

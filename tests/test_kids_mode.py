@@ -170,6 +170,28 @@ class KidsConfigTests(KidsBase, unittest.TestCase):
         self.assertIsNone(kids.clean_show({"title": "x", "link": "intent://a b\"<script>"}).get("link"))
         self.assertEqual(len(kids.clean_shows(["Show %d" % i for i in range(40)])), kids.MAX_SHOWS)
 
+    def test_shows_in_any_script_and_long_titles_stay_apart(self):
+        # an id was the title's a-z and 0-9 only, cut at 40: the second of each pair was dropped
+        long = "Miraculous: Tales of Ladybug & Cat Noir"
+        shelf = kids.clean_shows([
+            {"title": "핑크퐁! 버스동요", "service": "netflix"}, {"title": "핑크퐁! 크리스마스 동요", "service": "netflix"},
+            "Маша и Медведь", "Фиксики", "काला", "कोला",
+            {"title": long, "service": "netflix", "season": 1}, {"title": long, "service": "netflix", "season": 2}])
+        self.assertEqual(len(shelf), 8)
+        self.assertEqual(len({s["id"] for s in shelf}), 8)
+        self.assertTrue(all(s["id"] for s in shelf))
+        # the same show twice is still one, however it is written
+        self.assertEqual(len(kids.clean_shows(["Фиксики", "фиксики!", "Pokémon", "Pokémon", "Bluey", " BLUEY "])), 3)
+        # a plain title keeps the id it had
+        self.assertEqual(kids.clean_show({"title": "Bluey", "service": "abc-iview"})["id"], "bluey-abc-iview")
+        self.assertEqual(kids.clean_show({"title": "Peppa Pig", "season": 1, "episode": 3})["id"], "peppa-pig-1-3")
+
+    def test_a_poster_only_from_the_same_show_in_any_script(self):
+        found = {"title": "Фиксики", "poster": "https://images.example/f.jpg", "providers": []}
+        asyncio.run(kids.enrich([{"title": "Маша и Медведь"}, {"title": "ФИКСИКИ"}], AsyncMock(return_value=(found, []))))
+        self.assertEqual(kids.art["маша и медведь"], {})
+        self.assertEqual(kids.art["фиксики"]["poster"], "https://images.example/f.jpg")
+
     def test_deep_links_for_a_tv_with_no_computer(self):
         best = {"providers": [
             {"service": "prime-video", "kind": "rent", "deeplink": "intent://rent"},
@@ -314,6 +336,15 @@ class KidsBridgeTests(KidsBase, AioHTTPTestCase):
         r = await self.post("/api/kids", {"who": "ruby", "pin": PIN, "action": "remove", "id": "bluey-abc-iview"})
         self.assertNotIn("Bluey", [s["title"] for s in (await r.json())["kids"][0]["shows"]])
         self.assert_no_pin(json.dumps(await r.json()))
+
+    @unittest_run_loop
+    async def test_two_shows_with_no_latin_letters_are_both_added(self):
+        for title in ("핑크퐁! 버스동요", "핑크퐁! 크리스마스 동요"):
+            r = await self.post("/api/kids", {"who": "ruby", "pin": PIN, "action": "add", "show": {"title": title, "service": "netflix"}})
+        shows = (await r.json())["kids"][0]["shows"]
+        self.assertEqual([s["title"] for s in shows][-2:], ["핑크퐁! 버스동요", "핑크퐁! 크리스마스 동요"])
+        r = await self.post("/api/kids", {"who": "ruby", "pin": PIN, "action": "remove", "id": shows[-1]["id"]})
+        self.assertEqual([s["title"] for s in (await r.json())["kids"][0]["shows"]][-1], "핑크퐁! 버스동요")
 
     @unittest_run_loop
     async def test_wrong_pins_are_limited(self):

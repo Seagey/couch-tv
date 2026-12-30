@@ -204,6 +204,18 @@ class KidsOnAppleTV(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status, 200)
         self.assertEqual(self.links(), ["https://tv.apple.com/au/show/bandit-time/umc.cmc.123"])
 
+    async def test_another_show_is_never_opened_in_any_script(self):
+        # both names have no a-z in them, and were taken for the same show
+        self.kids.set_shows("ruby", [{"title": "Маша и Медведь", "service": "netflix"}])
+        other = found("Puffin Rock")[0]
+        other["title"] = "Фиксики"
+        with patch.object(self.server.finder, "find", AsyncMock(return_value=(other, []))):
+            show = json.loads((await self.shelf())[1])["shows"][0]
+            r = await self.post("/api/appletv/kids/open?tv=lounge", {"who": "ruby", "id": show["id"]})
+        self.assertNotIn("poster", show)
+        self.assertEqual((r.status, (await r.json())["opened"]), (200, "app"))
+        self.assertEqual((self.links(), self.launches()), ([], ["com.netflix.Netflix"]))
+
     async def test_a_refused_link_falls_back_to_the_app(self):
         self.s.fail_url.add("netflix.com")
         r = await self.post("/api/appletv/kids/open?tv=lounge", {"who": "ruby", "id": "puffin-rock-netflix"})

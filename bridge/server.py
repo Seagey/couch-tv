@@ -1569,8 +1569,7 @@ async def _appletv_show_link(show):
     except Exception as e:
         log.warning("kids: could not look up %s: %s", title, e)
         return app_id, None, False
-    norm = lambda t: re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
-    if not best or norm(best.get("title")) != norm(title):
+    if not best or not kids.same_title(best.get("title"), title):
         return app_id, None, False   # a near name is another show
     for p in best.get("providers") or []:
         app = apps.BY_ID.get(p.get("service"))
