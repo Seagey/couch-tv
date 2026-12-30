@@ -114,6 +114,46 @@ class MainActivity : Activity() {
         JSONObject(cfg).optJSONObject("home")?.optInt("render_height", 0) ?: 0
     }.getOrDefault(0)
 
+    private var frameRateChecked = false
+    private var frameRateRunning = false
+    private var frameRateLastNanos = 0L
+    private val frameRateSamples = ArrayList<Double>(FrameRateAdvisor.MIN_SAMPLES)
+    private val frameRateCallback = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!frameRateRunning || !resumed) return
+            if (frameRateLastNanos != 0L) {
+                val ms = (frameTimeNanos - frameRateLastNanos) / 1_000_000.0
+                if (ms > 0.0 && ms.isFinite()) frameRateSamples.add(ms)
+            }
+            frameRateLastNanos = frameTimeNanos
+            if (frameRateSamples.size >= FrameRateAdvisor.MIN_SAMPLES) {
+                frameRateRunning = false
+                frameRateChecked = true
+                val displayHeight = resources.displayMetrics.heightPixels
+                val rec = FrameRateAdvisor.evaluate(frameRateSamples, displayHeight, renderHeight(this@MainActivity))
+                if (rec.slow && rec.message.isNotEmpty()) {
+                    android.widget.Toast.makeText(this@MainActivity, rec.message, android.widget.Toast.LENGTH_LONG).show()
+                }
+                return
+            }
+            android.view.Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun startFrameRateCheck() {
+        if (frameRateChecked || frameRateRunning) return
+        frameRateRunning = true
+        frameRateLastNanos = 0L
+        frameRateSamples.clear()
+        android.view.Choreographer.getInstance().postFrameCallback(frameRateCallback)
+    }
+
+    private fun stopFrameRateCheck() {
+        if (!frameRateRunning) return
+        frameRateRunning = false
+        android.view.Choreographer.getInstance().removeFrameCallback(frameRateCallback)
+    }
+
     override fun attachBaseContext(base: Context) {
         val h = renderHeight(base)
         val screen = base.resources.displayMetrics.heightPixels
@@ -274,6 +314,7 @@ class MainActivity : Activity() {
             channelOpened = null
             if (android.os.SystemClock.elapsedRealtime() - at < CHANNEL_RETRY_MS) start(i)
         }
+        startFrameRateCheck()
         // Whatever copy is showing was told to pause (onPause): tell it the home is back. Option B's
         // saved copy (offline, the computer away) took the connect() branch below without a resume,
         // which left the page's own pause flag set and its clock stopped for good.
@@ -329,6 +370,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        stopFrameRateCheck()
         copyLeft()
         aerialLayer?.setResumed(false)
         WakeReturn.oursPaused(this)
