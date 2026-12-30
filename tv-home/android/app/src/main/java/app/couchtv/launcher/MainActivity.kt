@@ -114,6 +114,65 @@ class MainActivity : Activity() {
         JSONObject(cfg).optJSONObject("home")?.optInt("render_height", 0) ?: 0
     }.getOrDefault(0)
 
+    private var frameRateChecked = false
+    private var frameRateRunning = false
+    private var frameRateLastNanos = 0L
+    private val frameRateSamples = ArrayList<Double>(FrameRateAdvisor.MIN_SAMPLES)
+    private val frameRateCallback = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!frameRateRunning || !resumed) return
+            if (frameRateLastNanos != 0L) {
+                val ms = (frameTimeNanos - frameRateLastNanos) / 1_000_000.0
+                if (ms > 0.0 && ms.isFinite()) frameRateSamples.add(ms)
+            }
+            frameRateLastNanos = frameTimeNanos
+            if (frameRateSamples.size >= FrameRateAdvisor.MIN_SAMPLES) {
+                frameRateRunning = false
+                frameRateChecked = true
+                val displayHeight = resources.displayMetrics.heightPixels
+                val rec = FrameRateAdvisor.evaluate(frameRateSamples, displayHeight, renderHeight(this@MainActivity))
+                if (rec.slow && rec.suggestLighterHome) {
+                    prefs.edit().putBoolean(PREF_SLOW_HOME_TIP_SHOWN, true).apply()
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.slow_home_tip),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+                return
+            }
+            android.view.Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+    private val frameRateStartRunnable = Runnable {
+        if (!resumed || frameRateChecked || frameRateRunning) return@Runnable
+        if (prefs.getBoolean(PREF_SLOW_HOME_TIP_SHOWN, false)) {
+            frameRateChecked = true
+            return@Runnable
+        }
+        frameRateRunning = true
+        frameRateLastNanos = 0L
+        frameRateSamples.clear()
+        android.view.Choreographer.getInstance().postFrameCallback(frameRateCallback)
+    }
+
+    private fun startFrameRateCheck() {
+        if (frameRateChecked || frameRateRunning) return
+        if (prefs.getBoolean(PREF_SLOW_HOME_TIP_SHOWN, false)) {
+            frameRateChecked = true
+            return
+        }
+        main.removeCallbacks(frameRateStartRunnable)
+        main.postDelayed(frameRateStartRunnable, FrameRateAdvisor.SETTLE_DELAY_MS)
+    }
+
+    private fun stopFrameRateCheck() {
+        main.removeCallbacks(frameRateStartRunnable)
+        if (!frameRateRunning) return
+        frameRateRunning = false
+        android.view.Choreographer.getInstance().removeFrameCallback(frameRateCallback)
+    }
+
     override fun attachBaseContext(base: Context) {
         val h = renderHeight(base)
         val screen = base.resources.displayMetrics.heightPixels
@@ -274,6 +333,7 @@ class MainActivity : Activity() {
             channelOpened = null
             if (android.os.SystemClock.elapsedRealtime() - at < CHANNEL_RETRY_MS) start(i)
         }
+        startFrameRateCheck()
         // Whatever copy is showing was told to pause (onPause): tell it the home is back. Option B's
         // saved copy (offline, the computer away) took the connect() branch below without a resume,
         // which left the page's own pause flag set and its clock stopped for good.
@@ -328,6 +388,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        stopFrameRateCheck()
         copyLeft()
         aerialLayer?.setResumed(false)
         WakeReturn.oursPaused(this)
@@ -3083,6 +3144,7 @@ class MainActivity : Activity() {
         const val EXTRA_ANIMATED = "couchtv.animated"
         /** The widest a Keep watching picture reaches the page (artShrunk): the widest card draws it about 520 px. */
         private const val ART_MAX_W = 640
+        private const val PREF_SLOW_HOME_TIP_SHOWN = "slow_home_tip_shown"
         @Volatile private var shown:java.lang.ref.WeakReference<MainActivity>? = null
         /** The phone's Home settings page with no computer (option A), started once for the app's life. */
         @Volatile private var phone: PhoneServer? = null
