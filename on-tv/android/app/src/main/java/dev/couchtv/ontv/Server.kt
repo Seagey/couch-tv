@@ -198,6 +198,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         return when ("$m $path") {
             "GET /api/now" -> json(200, Now.payload())
             "GET /api/events" -> events()
+            "GET /api/watch-health" -> json(200, ok(SelfRepair.health(ctx)))
             "GET /api/tvs" -> json(200, ok().put("default", Store.TV_ID).put("tvs", JSONArray().put(JSONObject().put("id", Store.TV_ID)
                 .put("name", Store.tvName()).put("paired", true).put("connected", true).put("adb", Adb.connected)
                 .put("picture", false).put("power", if (Tv.isOn) "on" else "off"))))
