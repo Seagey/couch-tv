@@ -376,6 +376,7 @@ class MainActivity : Activity() {
         spotifyPush = null
         aerialLayer?.release(); aerialLayer = null
         runCatching { unregisterReceiver(packageChanged) }
+        main.removeCallbacks(rewarm)
         runCatching { unregisterReceiver(screenOnReceiver) }
         runCatching { contentResolver.unregisterContentObserver(watchNextChanged) }
         super.onDestroy()
@@ -2111,8 +2112,15 @@ class MainActivity : Activity() {
         }
     }
     private val packageChanged = object : android.content.BroadcastReceiver() {
-        override fun onReceive(c: android.content.Context, i: Intent) { io.execute { warmApps() } }
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            // an updated app's pictures are drawn again: the copies in memory stayed until a restart
+            i.data?.schemeSpecificPart?.let { banners.remove(it); icons.remove(it) }
+            // one app update sends REMOVED, ADDED and REPLACED: the apps are read once, after the last of them
+            main.removeCallbacks(rewarm)
+            main.postDelayed(rewarm, REWARM_MS)
+        }
     }
+    private val rewarm = Runnable { io.execute { warmApps() } }
     /** Android's Watch Next rows as the page last asked for them (JSON), kept up to date off the page's thread. */
     @Volatile private var watchNextCache: String? = null
     private val watchNextChanged = object : android.database.ContentObserver(main) {
@@ -2192,15 +2200,22 @@ class MainActivity : Activity() {
         appCache = fresh
         if (tellPage) main.post { js("window.tv && tv.appsChanged && tv.appsChanged()") }
         fresh.forEach { bannerImage(it.first.activityInfo.packageName) }
+        // only each listed app's banner for its installed version stays: older versions and removed apps' banners go
+        runCatching { DrawnArt.sweep(java.io.File(filesDir, "banners"), fresh.map { bannerFile(it.first.activityInfo.packageName).name }.toSet()) }
+    }
+
+    /** Where the app's banner is kept, by the app's update time, so an update draws it again. */
+    private fun bannerFile(pkg: String): java.io.File {
+        val version = try { packageManager.getPackageInfo(pkg, 0).lastUpdateTime } catch (e: Exception) { 0L }
+        return java.io.File(java.io.File(filesDir, "banners").apply { mkdirs() }, "$pkg-$version-v4.jpg")
     }
 
     /** The app's TV banner as a JPEG: memory, then disk, then drawn fresh. */
     private fun bannerImage(pkg: String): ByteArray? {
         banners[pkg]?.let { return it }
         val ri = tvApps().firstOrNull { it.activityInfo.packageName == pkg } ?: return null
-        val version = try { packageManager.getPackageInfo(pkg, 0).lastUpdateTime } catch (e: Exception) { 0L }
-        val file = java.io.File(java.io.File(filesDir, "banners").apply { mkdirs() }, "$pkg-$version-v4.jpg")
-        val bytes = if (file.exists()) file.readBytes() else bannerBytes(ri)?.also { file.writeBytes(it) }
+        val file = bannerFile(pkg)
+        val bytes = DrawnArt.read(file) ?: bannerBytes(ri)?.also { b -> runCatching { DrawnArt.write(file, pkg, b) } }
         if (bytes != null) banners[pkg] = bytes
         return bytes
     }
@@ -3039,11 +3054,8 @@ class MainActivity : Activity() {
         // cost the first frame of a home started again tens of ms of a busy CPU
         val version = try { packageManager.getPackageInfo(pkg, 0).lastUpdateTime } catch (e: Exception) { 0L }
         val file = java.io.File(java.io.File(filesDir, "icons").apply { mkdirs() }, "$pkg-$version-v1.png")
-        if (file.length() > 0) runCatching { file.readBytes() }.getOrNull()?.let { icons[pkg] = it; return it }
-        return iconDrawn(pkg)?.also { b -> runCatching {
-            file.parentFile?.listFiles()?.filter { it.name.startsWith("$pkg-") && it.name != file.name }?.forEach { it.delete() }
-            val tmp = java.io.File(file.path + ".tmp"); tmp.writeBytes(b); if (!tmp.renameTo(file)) tmp.delete()
-        } }
+        DrawnArt.read(file)?.let { icons[pkg] = it; return it }
+        return iconDrawn(pkg)?.also { b -> runCatching { DrawnArt.write(file, pkg, b) } }
     }
 
     private fun iconDrawn(pkg: String): ByteArray? {
@@ -3249,6 +3261,7 @@ class MainActivity : Activity() {
         private const val FIRE_LIVE_TV = "com.amazon.tv.livetv"
         private const val MAX_PHOTOS = 50   // same as MAX_PHOTOS in tv-home/web/app.js and bridge/server.py
         private const val RETRY_MS = 15_000L
+        private const val REWARM_MS = 1_500L   // app changes this close together are read as one
         private const val OFFLINE_RETRY_MS = 60_000L   // looking for the bridge while the saved copy shows
         private const val OFFLINE_HOST = "home.tvos.invalid"
         private const val BUNDLED = "www/tv"   // the built-in copy, in the app's assets
