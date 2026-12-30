@@ -12,6 +12,8 @@ object FrameRateAdvisor {
     const val SLOW_MEAN_MS = 25.0
     /** Minimum number of sampled frames before recommending a fallback. */
     const val MIN_SAMPLES = 30
+    /** Wait before sampling so the initial busy frames after resume don't trigger a false warning. */
+    const val SETTLE_DELAY_MS = 3000L
     /** Display height above which 720p rendering is a meaningful fallback. */
     const val HD_1080_HEIGHT = 1080
     const val FALLBACK_HEIGHT = 720
@@ -22,13 +24,12 @@ object FrameRateAdvisor {
         val meanMs: Double,
         val suggestedRenderHeight: Int?,
         val suggestLighterHome: Boolean,
-        val message: String,
     )
 
     fun evaluate(frameDurationsMs: List<Double>, displayHeight: Int, currentRenderHeight: Int): Recommendation {
         val valid = frameDurationsMs.filter { it.isFinite() && it > 0.0 }
         if (valid.size < MIN_SAMPLES) {
-            return Recommendation(false, 0.0, 0.0, null, false, "")
+            return Recommendation(false, 0.0, 0.0, null, false)
         }
         val sorted = valid.sorted()
         val mid = sorted.size / 2
@@ -36,21 +37,15 @@ object FrameRateAdvisor {
         val mean = valid.sum() / valid.size
         val slow = median >= SLOW_MEDIAN_MS || mean >= SLOW_MEAN_MS
         if (!slow) {
-            return Recommendation(false, median, mean, null, false, "")
+            return Recommendation(false, median, mean, null, false)
         }
         val canLower = currentRenderHeight <= 0 && displayHeight >= HD_1080_HEIGHT
-        val msg = if (canLower) {
-            "Home is averaging %.1f ms/frame. Try 720p rendering (\"render_height\": 720) or Lighter home.".format(median)
-        } else {
-            "Home is averaging %.1f ms/frame. Try switching to Lighter home.".format(median)
-        }
         return Recommendation(
             slow = true,
             medianMs = median,
             meanMs = mean,
             suggestedRenderHeight = if (canLower) FALLBACK_HEIGHT else null,
             suggestLighterHome = true,
-            message = msg,
         )
     }
 }

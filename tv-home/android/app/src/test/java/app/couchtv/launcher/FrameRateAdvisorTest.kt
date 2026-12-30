@@ -10,7 +10,6 @@ class FrameRateAdvisorTest {
         assertFalse(rec.slow)
         assertNull(rec.suggestedRenderHeight)
         assertFalse(rec.suggestLighterHome)
-        assertEquals("", rec.message)
     }
 
     @Test fun fastFramesDoNotRecommend() {
@@ -25,7 +24,6 @@ class FrameRateAdvisorTest {
         assertTrue(rec.slow)
         assertEquals(FrameRateAdvisor.FALLBACK_HEIGHT, rec.suggestedRenderHeight)
         assertTrue(rec.suggestLighterHome)
-        assertTrue(rec.message.contains("render_height"))
     }
 
     @Test fun slowFramesAlreadyAt720pSuggestOnlyLighterHome() {
@@ -33,6 +31,5 @@ class FrameRateAdvisorTest {
         assertTrue(rec.slow)
         assertNull(rec.suggestedRenderHeight)
         assertTrue(rec.suggestLighterHome)
-        assertFalse(rec.message.contains("render_height"))
     }
 }
