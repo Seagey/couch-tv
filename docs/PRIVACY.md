@@ -146,9 +146,9 @@ These were looked at and are not switched off:
 - **Fire TV protected apps** (`com.amazon.device.metrics`, `crashmanager`, `ftvads.deeplinking`):
   Fire OS refuses to switch them off.
 - **Fire TV `com.amazon.logan`:** one source calls it log collection, but it is Fire TV's
-  accessibility app: on Fire OS 8 it holds `LoganAccessibilityService` and a hearing aid service,
-  and other Fire TV debloat lists keep it on as accessibility (VoiceView). Switching it off can take
-  the screen reader away. If an earlier couch-tv switched it off, switch it back on:
+  accessibility app. On Fire OS 8 it holds `LoganAccessibilityService` and a hearing aid service.
+  cleanyourtv's Fire TV lists leave it on for accessibility. A separate debloat script warns that
+  VoiceView, the screen reader, may stop working without it. If it is off, switch it back on:
   `adb shell pm enable com.amazon.logan` ([Undo](#undo)).
 - **Fire TV `com.amazon.tigris`:** one source calls it telemetry, another the Appstore's storefront.
 - **Fire TV `com.amazon.wifilocker`, `com.amazon.device_remote_config_sync_service`, `com.amazon.katoch`,
