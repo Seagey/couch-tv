@@ -53,6 +53,20 @@ ok(!/\d/.test(t), "on the day: no number (It's today!) (" + t + ")");
 t = draw(before, { rule: "date", day: 25, month: 12, unit: "days" });
 ok(/^279\b/.test(t), "the day and month as before: 279 days to Christmas (" + t + ")");
 
+// counted in weeks, the last week counts in days: three days before Christmas said "0 weeks to go"
+const lines = [];
+{
+  // the words under the number, caught where they are picked (the fake DOM leaves them out, see 4)
+  const inWeeks = (day) => {
+    const W2 = K.home(new Date(2026, 11, day, 9, 0).getTime()), said = [];
+    W2.sb.window.CouchWidgetLines = { t: (s) => { said.push(s); return s; }, word: (s) => { said.push(s); return s; } };
+    const num = (/^\d+/.exec(draw(W2, { day: 25, month: 12, unit: "weeks" })) || [""])[0];
+    return (num + " " + (said.filter((s) => / to go$|^It's today!$/.test(s))[0] || "")).trim();
+  };
+  [4, 11, 14, 18, 19, 22, 24, 25].forEach((d) => lines.push(inWeeks(d)));
+}
+assert.deepStrictEqual(lines, ["3 weeks to go", "2 weeks to go", "2 weeks to go", "1 week to go", "6 days to go", "3 days to go", "1 day to go", "It's today!"]); n++;
+
 // 5. the design keeps the rule, and only a known one; the setting is there for Couch TV Studio and the TV
 const CD = K.design();
 ok(K.kept(CD, "countdown", { rule: "easter" }).rule === "easter", "design.js keeps rule: easter");

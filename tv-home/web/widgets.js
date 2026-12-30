@@ -1324,6 +1324,7 @@
     var label = q.label || (rd ? RULES[q.rule].name : month === 12 && day === 25 ? "Christmas" : day + " " + MONTHS[month - 1]);
     // a starter name kept after the date changed: the date itself, never "Christmas" over 3 March
     if (!rd && (tvSet(o, null, "day") !== undefined || tvSet(o, null, "month") !== undefined) && tvSet(o, null, "label") === undefined && STARTER_DAYS[String(label).toLowerCase()] && STARTER_DAYS[String(label).toLowerCase()] !== month + "/" + day) label = day + " " + MONTHS[month - 1];
+    if (unit === "weeks" && n < 7) unit = "days";   // the last week counts in days, never "0 weeks to go"
     var num = unit === "weeks" ? Math.round(n / 7) : n;
     var gone = n < 0;
     if (gone) n = -n;
