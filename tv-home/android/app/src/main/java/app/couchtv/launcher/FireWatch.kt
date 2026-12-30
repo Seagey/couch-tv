@@ -397,8 +397,9 @@ class FireWatch : AccessibilityService() {
         /** NVIDIA Shield (Android TV 11): the system starts tvlauncher by name on Home, so the stock home flashed up for about a second before the watch brought couch-tv back. */
         private fun isNvidia() = Build.MANUFACTURER.equals("NVIDIA", ignoreCase = true)
         private fun catchesHomeKey() = isXiaomi() || isKtc() || isSony() || isNokiaMy() || isSkyworth() || isHisense() || isPanasonic() || isNvidia()
-        /** The TVs whose key filtering follows the window in front (see [keyFilterWanted]): Sony only. */
-        private fun filtersOnlyAtHome() = isSony()
+        /** The TVs whose key filtering follows the window in front (see [keyFilterWanted]).
+         *  Xiaomi stays always-on so its Mi-logo button (scan code 580) keeps working inside apps. */
+        private fun filtersOnlyAtHome() = isSony() || isKtc() || isNokiaMy() || isSkyworth() || isHisense() || isPanasonic() || isNvidia()
 
         /**
          * Should key filtering be on? While any accessibility service filters keys, a TV moves the volume one step for a
