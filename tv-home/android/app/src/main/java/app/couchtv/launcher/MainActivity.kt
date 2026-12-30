@@ -114,6 +114,11 @@ class MainActivity : Activity() {
         JSONObject(cfg).optJSONObject("home")?.optInt("render_height", 0) ?: 0
     }.getOrDefault(0)
 
+    private fun lighterOn(base: Context): Boolean = runCatching {
+        val cfg = base.getSharedPreferences("home", MODE_PRIVATE).getString("config", null) ?: return false
+        JSONObject(cfg).optJSONObject("home")?.optBoolean("lighter", false) ?: false
+    }.getOrDefault(false)
+
     private var frameRateChecked = false
     private var frameRateRunning = false
     private var frameRateLastNanos = 0L
@@ -150,6 +155,10 @@ class MainActivity : Activity() {
             frameRateChecked = true
             return@Runnable
         }
+        // Nothing to suggest with Lighter home on, and a 24 or 30 Hz picture would always look slow.
+        @Suppress("DEPRECATION")
+        val refresh = windowManager.defaultDisplay.refreshRate
+        if (lighterOn(this) || refresh < FrameRateAdvisor.MIN_REFRESH_HZ) return@Runnable
         frameRateRunning = true
         frameRateLastNanos = 0L
         frameRateSamples.clear()

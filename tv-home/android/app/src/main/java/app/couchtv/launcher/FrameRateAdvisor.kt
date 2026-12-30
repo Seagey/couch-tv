@@ -10,6 +10,8 @@ object FrameRateAdvisor {
     const val SLOW_MEDIAN_MS = 28.0
     /** Mean frame time threshold (~40 fps). */
     const val SLOW_MEAN_MS = 25.0
+    /** Below this refresh rate the frame times above say nothing about the TV's speed. */
+    const val MIN_REFRESH_HZ = 45f
     /** Minimum number of sampled frames before recommending a fallback. */
     const val MIN_SAMPLES = 30
     /** Wait before sampling so the initial busy frames after resume don't trigger a false warning. */
