@@ -34,6 +34,23 @@ The files that go with them are made from those same generated scenes, so the sa
   the cut-out's transparency was scaled up from the 1080 cut-out so the two line up exactly. The
   glass copy is a blur, so it has no 4K copy.
 
+## More wallpapers (Night look, off until you pick them)
+
+Made for couch-tv in December 2026 with an AI image model (Google's Nano Banana 2) from text only, with no source
+photo. They are not real places. Use them however you like, the same as the scenes above.
+
+| File | What it shows |
+|---|---|
+| `scene-w-aurora.jpg` | Northern lights over a still fjord |
+| `scene-w-dunes.jpg` | Desert dunes after sunset |
+| `scene-w-palms.jpg` | Palm trees around a bay at dusk |
+| `scene-w-pines.jpg` | Snowy pines at dusk |
+| `scene-w-lavender.jpg` | A lavender field after sunset |
+| `scene-w-coast.jpg` | A quiet cove at dawn |
+
+The `-glass.jpg` and `-fg.webp` files that go with them were made from the same pictures with
+`tv-home/tools/make-scene.py` (the cut-outs with `--depth`, no AI). They have no 4K copies, to keep the app small.
+
 ## Ambient loops (video backgrounds for designs)
 
 `loop-rain.mp4`, `loop-fire.mp4`, `loop-ocean.mp4`, `loop-clouds.mp4` and `loop-eclipse.mp4`, their still pictures

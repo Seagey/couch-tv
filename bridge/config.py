@@ -201,7 +201,9 @@ def person_name(pid):
 
 
 # ---------- the home's look ----------
-SCENE_IDS = ["night", "golden", "water", "fog", "dawn"]
+SCENE_IDS = ["night", "golden", "water", "fog", "dawn"]   # these take turns when home.scenes is left out
+# also built in, off until picked (home.scenes, or Home settings on the TV)
+MORE_SCENE_IDS = ["w-aurora", "w-dunes", "w-palms", "w-pines", "w-lavender", "w-coast"]
 DOCK_LIMIT = 10   # apps in the dock before Settings and More apps; 10 fills a 1080p screen
 
 
@@ -452,7 +454,7 @@ ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful", 
 def _home(h):
     h = h if isinstance(h, dict) else {}
     mine = _my_scenes(h.get("my_scenes"))
-    ids = SCENE_IDS + [m["id"] for m in mine]
+    ids = SCENE_IDS + MORE_SCENE_IDS + [m["id"] for m in mine]
     scenes = [s for s in dict.fromkeys(h.get("scenes") or []) if s in ids] if isinstance(h.get("scenes"), list) else []
     hide = h.get("hide_packages") if isinstance(h.get("hide_packages"), list) else []
     out = {

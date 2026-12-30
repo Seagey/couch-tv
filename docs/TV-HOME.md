@@ -22,6 +22,13 @@ scenery: the peaks, the volcano and the misty hills overlap the bottom of the di
 waterline scene the clock floats on the lake with a blurred reflection under the surface. Your apps
 and "keep watching" stay put.
 
+Six more wallpapers (northern lights, desert dunes, a palm bay, snowy pines, a lavender field and a quiet
+cove) are built in and off until you switch them on, in Home settings, Picture and sound. In `config.json` they
+are `w-aurora`, `w-dunes`, `w-palms`, `w-pines`, `w-lavender` and `w-coast` in `home.scenes`. The Roku and Apple TV
+apps have the five only.
+
+![The six more wallpapers](screens/more-wallpapers.jpg)
+
 - Start on one scene with `?scene=<name>`.
 - The **Classic** look is `?theme=classic`.
 - Swap in your own photos: see [Your own photos](#your-own-photos).

@@ -378,7 +378,8 @@ recommend C (A if they only want the home screen). Write the choice down; the re
 ### 2.3 How the home looks
 
 - Show them the pictures at the top of the README. "Do you want the five scenes taking turns, just
-  some of them, your own photos, or the Classic look?" Own photos: 1920x1080 JPEGs into
+  some of them, one of the six more wallpapers (`docs/screens/more-wallpapers.jpg`; `home.scenes`, docs/CONFIG.md),
+  your own photos, or the Classic look?" Own photos: 1920x1080 JPEGs into
   `tv-home/web/backgrounds/`.
 - "How long should each scene stay?" (20 seconds is the default.)
 - "Which language for the home: English, Spanish, Mexican Spanish, Italian, German, Turkish, French, Serbian (Latin), Polish, Dutch, Hebrew, Czech, Brazilian Portuguese, Arabic or Korean?" Leave
