@@ -249,9 +249,17 @@
     for (var k = 1; k <= days; k++) cells.push(E("span", k === today ? "today" : "", "", [k === today ? E("b", "", "", [String(k)]) : String(k)]));
     return E("div", "cwd-month", "", [E("div", "cwd-mid", "margin-bottom:14px", [kit().MONTHS[m] + " " + y]), E("div", "cwd-mgrid", "", cells)]);
   }
+  // the day's number in its year, the same from midnight to midnight
+  function dayInYear(d) { return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 0)) / 86400000); }
+  // the week's number: a week from Monday belongs to the year its Thursday is in (ISO 8601, what calendars
+  // print); a week from Sunday counts from the one with 1 January in it, as in the US
+  function weekInYear(d, ws) {
+    if (ws === 0) return Math.ceil((dayInYear(d) + new Date(d.getFullYear(), 0, 1).getDay()) / 7);
+    return Math.ceil(dayInYear(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - (d.getDay() + 6) % 7)) / 7);
+  }
   B.calendar = function (o, env) {
-    var d = kit().now(), y = d.getFullYear(), m = d.getMonth(), doy = Math.floor((d - new Date(y, 0, 0)) / 86400000);
-    var jan = new Date(y, 0, 1), week = Math.ceil(((d - jan) / 86400000 + ((jan.getDay() + 6) % 7) + 1) / 7), wsd = o && o.kind === "month" ? kit().weekStart(o, env) : 1;
+    var d = kit().now(), y = d.getFullYear(), m = d.getMonth(), doy = dayInYear(d);
+    var wsd = o && o.kind === "month" ? kit().weekStart(o, env) : 1, week = weekInYear(d, wsd);
     S.body.appendChild(head("calendar", "Calendar", kit().longDate(d), "#ff453a"));
     var todayCol = E("div", "cwd-col", "width:430px", [E("div", "cwd-label", "color:#ff453a", [kit().DAYS[d.getDay()]]), E("div", "cwd-huge", "font-size:220px;line-height:.9", [String(d.getDate())]),
       E("div", "cwd-mid", "", [kit().MONTHS[m] + " " + y]), E("div", "cwd-small", "margin-top:10px", ["Day " + doy + " of the year, week " + week])]);
