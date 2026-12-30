@@ -321,6 +321,17 @@ class Time(unittest.TestCase):
         # weeks: the last one counts in days (six days before said "0 weeks")
         self.assertEqual([[c["n"], c["word"]] for c in got[11:]], [[1, "week"], [6, "days"], [1, "day"]])
 
+    def test_the_moon_has_its_name_on_the_real_day(self):
+        # 2027 from the United States Naval Observatory (https://aa.usno.navy.mil/api/moon/phases/year?year=2027).
+        # A count of even months gave some of the quarters another name
+        phases = {"New moon": "01-07 02-06 03-08 04-06 05-06 06-04 07-04 08-02 08-31 09-30 10-29 11-28 12-27",
+                  "First quarter": "01-15 02-14 03-15 04-13 05-13 06-11 07-10 08-09 09-07 10-07 11-06 12-06",
+                  "Full moon": "01-22 02-20 03-22 04-20 05-20 06-19 07-18 08-17 09-15 10-15 11-14 12-13",
+                  "Last quarter": "01-29 02-28 03-30 04-28 05-28 06-27 07-26 08-25 09-23 10-22 11-21 12-20"}
+        want = [(day, name) for name, days in phases.items() for day in days.split()]
+        got = run_brs([("moon", [{"y": 2027, "mo": int(day[:2]), "d": int(day[3:])}]) for day, _ in want])
+        self.assertEqual([(day, m["name"]) for (day, _), m in zip(want, got)], want)
+
 
 @unittest.skipUnless(BRS.exists(), "run `npm ci --prefix roku` for the BrightScript interpreter")
 class Layout(unittest.TestCase):
