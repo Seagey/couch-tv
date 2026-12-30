@@ -1194,7 +1194,7 @@
     });
     out.push(H + " #grid .app.cd-sh-none:not(.focus) .face:not(.tool){background:none !important;box-shadow:none !important}");
     out.push(H + " #grid .app.cd-sh-none .face.clear > img:not(.glyph){display:none}");
-    out.push(H + " #grid .app .face .glyph{display:none}");
+    out.push(H + ":not(.glass-icons) #grid .app .face .glyph{display:none}");
     out.push(H + " #grid .app.cd-sh-none .face.clear .glyph{display:block;object-fit:contain;filter:drop-shadow(0 0.125rem 0.375rem rgba(0, 0, 0, 0.45))}");
     out.push(H + " #grid .app.cd-st-mono:not(.focus) .face img{filter:grayscale(1) brightness(0.92) !important}");
     out.push(H + " #grid .app.cd-st-glass:not(.focus) .face:not(.tool){background:rgba(255, 255, 255, 0.13) !important;-webkit-backdrop-filter:blur(1rem) saturate(150%);backdrop-filter:blur(1rem) saturate(150%);" +
