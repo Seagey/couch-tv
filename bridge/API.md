@@ -85,6 +85,12 @@ Open without authentication. Reports bridge and TV connectivity, and whether the
 ```
 `adb` tells you if the ADB features (screenshot, deep links that need it) are switched on.
 
+### `GET /api/watch-health` and `GET /api/diagnostics` (on-TV app only)
+Both need a paired phone. No button shows them yet: open the address in the paired phone's browser.
+`watch-health` reports the Home button watch (listed, connected, declined, last repair) and a tip for
+some brands. `diagnostics` reports the TV's model, Android level, memory, screen size, app version and
+the same on/off flags, to paste into a bug report. Neither holds a key, token, serial or address.
+
 ### `POST /api/pair`
 Pair a phone remote or client with the bridge when `pairing_key` is set in `config.json`.
 Open without authentication.
