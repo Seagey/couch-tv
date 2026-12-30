@@ -19,6 +19,13 @@ ok(Q["^AXJO"].name === "ASX 200" && Q["AUDUSD=X"].name === "AUD/USD" && Q["BTC-A
 ok(Q["^AXJO"].kind === "index" && Q["AUDUSD=X"].kind === "fx" && Q["BTC-AUD"].kind === "crypto" && Q["BHP.AX"].kind === "share", "what each one is");
 ok(Object.keys(Q).every((s) => typeof Q[s].price === "number" && typeof Q[s].change === "number" && Q[s].points.length > 10), "a price, today's move and today's line for each");
 ok(WW.price(Q["^AXJO"]) === "8,822" && WW.price(Q["AUDUSD=X"]) === "0.6726" && WW.price(Q["BHP.AX"]) === "$54.34" && WW.price(Q["BTC-AUD"]) === "$96,121", "prices the way people say them");
+// a share under $2 moves in half cents and under 10 cents in tenths of a cent (ASX), a coin in less: two decimals
+// showed BrainChip at $0.09 all day, and Shiba Inu at $0.00 (Yahoo's answers of 30 December 2026)
+const small = [["BRN.AX", 0.092, "$0.092"], ["CXO.AX", 0.252, "$0.252"], ["DRO.AX", 1.605, "$1.605"], ["DOGE-AUD", 0.07103353, "$0.071"], ["ADA-AUD", 0.18881413, "$0.189"], ["SHIB-AUD", 0.000004713, "$0.00000471"]];
+small.forEach(([s, p, want]) => { const got = WW.price({ symbol: s, kind: "share", currency: "AUD", price: p }); ok(got === want, s + " reads " + want + " (" + got + ")"); });
+const asBefore = [[1.6, "$1.60"], [1, "$1.00"], [1.9996, "$2.00"], [2, "$2.00"], [2.11, "$2.11"], [0, "$0.00"], [58.55, "$58.55"], [999.5, "$999.50"], [999.996, "$1,000.00"], [96121.4, "$96,121"], [-37.63, "$-37.63"]];
+asBefore.forEach(([p, want]) => { const got = WW.price({ kind: "share", currency: "AUD", price: p }); ok(got === want, p + " reads " + want + ", as before (" + got + ")"); });
+ok(WW.price({ kind: "share", currency: "NZD", price: 0.382 }) === "NZD 0.382", "in another currency too");
 ok(WW.change(Q["BHP.AX"]) === "-0.07%" && WW.change({ change: 1.5 }) === "+1.50%" && WW.change({ change: 0 }) === "0.00%" && WW.change({ change: null }) === "", "the move with its sign");
 ok(Math.abs(Q["BHP.AX"].change - (54.34 - 54.38) / 54.38 * 100) < 0.01, "the move is from yesterday's close");
 ok(Object.keys(WW.parseSpark("not json").quotes).length === 0 && Object.keys(WW.parseSpark({ spark: { result: [{ symbol: "<b>", response: [{ meta: { regularMarketPrice: 1 } }] }, { symbol: "X.AX", response: [{ meta: {} }] }] } }).quotes).length === 0, "nothing from rubbish, a bad symbol or no price");

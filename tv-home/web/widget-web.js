@@ -285,6 +285,11 @@
     });
     return { quotes: out };
   }
+  // a small price keeps the part that moves: $1.605 and $0.092 as the ASX quotes them, $0.00000471 for a coin
+  function small(p) {
+    var a = Math.abs(p);
+    return a > 0 && a < 2 ? p.toFixed(a >= 0.1 ? 3 : Math.min(12, Math.ceil(-Math.log(a) / Math.LN10) + 2)).replace(/(\.\d\d\d*?)0+$/, "$1") : thousands(p, 2);
+  }
   function thousands(n, dp) { var s = n.toFixed(dp), p = s.split("."); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ","); return p.join("."); }
   // London quotes its shares in pence and Johannesburg in cents: Yahoo's own codes for them
   var HUNDREDTHS = { GBp: "p", ZAc: "c" };
@@ -296,7 +301,7 @@
     if (q.kind === "index") return thousands(p, p >= 1000 ? 0 : 2);
     if (HUNDREDTHS[q.currency]) return thousands(p, p >= 1000 ? 0 : 2) + HUNDREDTHS[q.currency];
     var sign = q.currency === "AUD" || !q.currency ? "$" : q.currency === "USD" ? "US$" : q.currency + " ";
-    return sign + thousands(p, p >= 1000 ? 0 : 2);
+    return sign + (p >= 1000 ? thousands(p, 0) : small(p));
   }
   function change(q) { return q && q.change !== null && q.change !== undefined ? (q.change > 0 ? "+" : q.change < 0 ? "-" : "") + Math.abs(q.change).toFixed(Math.abs(q.change) < 10 ? 2 : 1) + "%" : ""; }
 
