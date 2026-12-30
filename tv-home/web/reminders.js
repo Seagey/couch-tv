@@ -141,7 +141,7 @@
   // a number over 12 can only be the day
   function slashDay(base, a, b) {
     var us = false;
-    try { us = /^11/.test(new Date(2026, 10, 20).toLocaleDateString(navigator.language, { day: "numeric", month: "numeric" })); } catch (e) {}
+    try { us = !!navigator.language && /^11/.test(new Date(2026, 10, 20).toLocaleDateString(navigator.language, { day: "numeric", month: "numeric" })); } catch (e) {}
     return (us && a <= 12) || b > 12 ? monthDay(base, a - 1, b) : monthDay(base, b - 1, a);
   }
   function monthDay(base, mo, dn) {
