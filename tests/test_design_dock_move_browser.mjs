@@ -45,7 +45,7 @@ page.on("pageerror", (e) => errors.push(String(e)));
 
 async function open(design) {
   await page.goto(BASE + "?mock=1" + (design ? "&design=local" : ""));
-  await page.waitForFunction((d) => document.querySelectorAll("#grid .tile").length > 1 && (!d || (window.CouchDesign && window.CouchDesign.on())), !!design);
+  await page.waitForFunction((d) => [...document.querySelectorAll("#grid .tile")].some((e) => e.getAttribute("aria-label") === "More apps") && (!d || (window.CouchDesign && window.CouchDesign.on())), !!design);
   await page.waitForTimeout(500);
 }
 async function start(design) {
