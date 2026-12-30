@@ -17,6 +17,7 @@ import re
 import secrets
 import socket
 import time
+import unicodedata
 import urllib.parse
 from collections.abc import MutableMapping
 from datetime import datetime, timezone
@@ -3581,7 +3582,9 @@ def guest_name(v):
     if not isinstance(v, str) or _GUEST_BAD.search(v):
         return ""
     v = re.sub(r"[\x00-\x1f\x7f\u2028\u2029]+", " ", v)
-    v = "".join(c if (c.isalnum() or c in " '&,.!-") else " " for c in v)
+    v = v.replace("\u2018", "'").replace("\u2019", "'")   # a phone's keyboard types a curly apostrophe
+    # an accent or a vowel sign (category M) stays with its letter
+    v = "".join(c if (c.isalnum() or c in " '&,.!-" or unicodedata.category(c)[0] == "M") else " " for c in v)
     return re.sub(r"\s+", " ", v).strip()[:38].strip()
 
 

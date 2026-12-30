@@ -15,6 +15,8 @@ class GuestNameTest {
         assertEquals("Sarah & Tom!", Store.guestName("  Sarah & Tom! "))
         assertEquals("the Nguyen family", Store.guestName("the Nguyen family"))
         assertEquals("José", Store.guestName("José"))
+        for (name in listOf("Nguyễn", "지민", "ليلى", "प्रिया")) assertEquals(name, Store.guestName(name))
+        assertEquals("the O'Briens", Store.guestName("the O’Briens"))   // a phone's curly apostrophe
     }
 
     @Test fun neverALinkOrAnAddress() {

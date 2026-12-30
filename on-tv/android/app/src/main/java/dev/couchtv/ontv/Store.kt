@@ -109,7 +109,8 @@ object Store {
     fun guestName(v: String?): String {
         val s = (v ?: "").replace(Regex("[\\u0000-\\u001f\\u007f\\u2028\\u2029]+"), " ")
         if (Regex("[:/@]|www\\.", RegexOption.IGNORE_CASE).containsMatchIn(s)) return ""
-        return s.replace(Regex("[^\\p{L}\\p{M}0-9 '&,.!-]"), " ").replace(Regex("\\s+"), " ").trim().take(38).trim()
+        // a phone's keyboard types a curly apostrophe
+        return s.replace(Regex("[\\u2018\\u2019]"), "'").replace(Regex("[^\\p{L}\\p{M}0-9 '&,.!-]"), " ").replace(Regex("\\s+"), " ").trim().take(38).trim()
     }
 
     /** Watch Next in Keep watching (#122), with the TV home app's names and limits (docs/CONFIG.md):
