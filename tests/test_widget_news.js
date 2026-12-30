@@ -29,6 +29,12 @@ ok(a.length === 2 && a[0].title === "Rates & prices - what’s next" && a[0].at 
 ok(a[1].title === "Bold alert(1) claim" && a[1].at === 0, "markup in a headline is dropped, the words kept, an unknown time is 0");
 ok(WW.parseRss("<rss><item><title>" + "word ".repeat(60) + "</title></item></rss>")[0].title.length <= 160, "a very long headline is cut short");
 ok(WW.ago(Date.UTC(2026, 10, 18, 8, 48), Date.UTC(2026, 10, 18, 9)) === "12 min ago" && WW.ago(Date.UTC(2026, 10, 18, 6), Date.UTC(2026, 10, 18, 9)) === "3 h ago" && WW.ago(0) === "", "how long ago, plain");
+// from a day on it goes by the date: on Wednesday at 9 am, Monday 3 pm (42 hours) read "Yesterday", and at 11 pm Monday 8 am (63 hours) "3 days ago"
+const since = (d, h, from) => WW.ago(new Date(2026, 10, d, h).getTime(), from || new Date(2026, 10, 18, 9).getTime());
+[[17, 10, "23 h ago"], [17, 8, "Yesterday"], [17, 0, "Yesterday"], [16, 23, "2 days ago"], [16, 15, "2 days ago"], [16, 0, "2 days ago"], [15, 18, "3 days ago"], [15, 0, "3 days ago"], [11, 9, "7 days ago"]]
+  .forEach(([d, h, want]) => ok(since(d, h) === want, "from " + d + " November, " + h + ":00, on the 18th at 9: " + want + " (" + since(d, h) + ")"));
+ok(since(16, 23, new Date(2026, 10, 17, 23, 30).getTime()) === "Yesterday" && since(16, 23, new Date(2026, 10, 18, 0, 30).getTime()) === "2 days ago", "yesterday's news is 2 days old once midnight has passed");
+ok(since(16, 8, new Date(2026, 10, 18, 23).getTime()) === "2 days ago" && since(18, 0, new Date(2026, 10, 18, 23, 45).getTime()) === "24 h ago", "late in the evening too");
 ok(WW.feedOf("bbc") === "bbc" && WW.feedOf("http://evil.example/rss") === "abc" && WW.feedOf(undefined) === "abc", "an unknown feed is ABC News");
 ok(Object.keys(WW.FEEDS).every((k) => /^https:\/\/[a-z0-9.-]+\//.test(WW.FEEDS[k].url)), "every feed is https");
 
