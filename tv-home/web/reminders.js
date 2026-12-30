@@ -81,8 +81,8 @@
         cut(m[0]);
       }
     }
-    // "11/20"
-    if (!day && (m = s.match(/ (\d{1,2})\/(\d{1,2}) /))) { day = monthDay(base, parseInt(m[1], 10) - 1, parseInt(m[2], 10)); cut(m[0]); }
+    // "20/11", or "11/20" where the month is written first
+    if (!day && (m = s.match(/ (?:on )?(\d{1,2})\/(\d{1,2}) /))) { day = slashDay(base, parseInt(m[1], 10), parseInt(m[2], 10)); if (day) cut(m[0]); }
 
     // times: "at 6:30 pm", "6 p m", "at 18:30", "at 6", noon, midnight, parts of the day
     // a bare hour from 1 to 6 almost always means the evening; not "at 05:00", and not "tonight at 1", past midnight
@@ -136,6 +136,13 @@
     what = what.split(" ").map(function (w) { return orig[w] || w; }).join(" ");
     what = what ? what.charAt(0).toUpperCase() + what.slice(1) : "Reminder";
     return { text: what.slice(0, 80), day: day, time: time };
+  }
+  // "7/12" is 7 December, or 12 July on a TV set to the United States (its own language writes 20 November as 11/20);
+  // a number over 12 can only be the day
+  function slashDay(base, a, b) {
+    var us = false;
+    try { us = /^11/.test(new Date(2026, 10, 20).toLocaleDateString(navigator.language, { day: "numeric", month: "numeric" })); } catch (e) {}
+    return (us && a <= 12) || b > 12 ? monthDay(base, a - 1, b) : monthDay(base, b - 1, a);
   }
   function monthDay(base, mo, dn) {
     if (mo < 0 || mo > 11 || !(dn >= 1 && dn <= 31)) return null;
