@@ -751,7 +751,7 @@ function dlCountdown(month as Integer, day as Integer, unit as String, now as Ob
     v = n
     word = "days"
     if unit = "sleeps" then word = "sleeps"
-    if unit = "weeks"
+    if unit = "weeks" and n >= 7   ' the last week counts in days, never "0 weeks"
         v = Int(n / 7)
         word = "weeks"
         if v = 1 then word = "week"

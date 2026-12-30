@@ -308,7 +308,8 @@ class Time(unittest.TestCase):
                        ("countdown", [12, 25, "sleeps", NOW]), ("countdown", [11, 19, "days", NOW]),
                        ("countdown", [11, 20, "days", NOW]), ("countdown", [1, 1, "weeks", NOW]),
                        ("countdown", [2, 29, "days", NOW]), ("moon", [{"y": 2026, "mo": 11, "d": 24}]),
-                       ("moon", [{"y": 2026, "mo": 12, "d": 9}])])
+                       ("moon", [{"y": 2026, "mo": 12, "d": 9}]), ("countdown", [11, 26, "weeks", NOW]),
+                       ("countdown", [11, 25, "weeks", NOW]), ("countdown", [11, 20, "weeks", NOW])])
         self.assertEqual(got[:4], ["It's five past nine", "It's half past nine", "It's twelve o'clock", "It's twelve o'clock"])
         self.assertEqual(got[4], {"days": 36, "n": 36, "word": "sleeps"})
         self.assertEqual(got[5], {"days": 0, "n": 0, "word": "days"})
@@ -317,6 +318,8 @@ class Time(unittest.TestCase):
         self.assertEqual(got[8]["days"], 101)   # 2027 has no 29 February: the 28th
         self.assertEqual(got[9]["name"], "Full moon")      # 24 November 2026 is a full moon
         self.assertEqual(got[10]["name"], "New moon")      # 9 December 2026 is a new moon
+        # weeks: the last one counts in days (six days before said "0 weeks")
+        self.assertEqual([[c["n"], c["word"]] for c in got[11:]], [[1, "week"], [6, "days"], [1, "day"]])
 
 
 @unittest.skipUnless(BRS.exists(), "run `npm ci --prefix roku` for the BrightScript interpreter")
