@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.46
+
+- Six more wallpapers, a kids bedtime and Bulgarian. Agenda, weather, market and reminder widgets show the right days,
+  times and prices in more places. Settings files are read as UTF-8 everywhere, and the bridge says less in an error.
+
 ## 0.13.45
 
 - The bridge reads the whole answer from a calendar, a feed, Home Assistant or a Hue Bridge, not only its first piece.

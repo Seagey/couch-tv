@@ -2,9 +2,15 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.45**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.46**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 30 December 2026: release 0.13.46, six more wallpapers
+
+The Night look has six more wallpapers: northern lights, desert dunes, a palm bay, snowy pines, a lavender field and a quiet cove. Switch them on in Home settings, Picture and sound. They start off, so your home looks the same until you do.
+
+Also new: Change the look, a small menu beside the home that shows each change as you make it, a kids bedtime with a screen on the phone remote (with the computer bridge), an optional music pop-up, and Bulgarian. A Fire TV switches HDMI inputs with the TV's own HDMI keys. With larger text or a very wide screen the cards stay clear of the dock. Many widgets now show the right day, time or price: Agenda, reminders, weather, moon, countdown, markets and world clocks. [Release notes](releases/RELEASE-NOTES-0.13.46.md).
 
 ### 24 December 2026: release 0.13.45, your home comes up right after a restart
 

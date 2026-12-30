@@ -54,7 +54,7 @@ Other TVs: [Will it work on my TV?](#will-it-work-on-my-tv)
 
 ## Updates
 
-The newest release is **0.13.45**, on [the Releases page](https://github.com/Seagey/couch-tv/releases): your home comes up right after a restart ([details](docs/UPDATES.md#24-december-2026-release-01345-your-home-comes-up-right-after-a-restart)).
+The newest release is **0.13.46**, on [the Releases page](https://github.com/Seagey/couch-tv/releases): six more wallpapers ([details](docs/UPDATES.md#30-december-2026-release-01346-six-more-wallpapers)).
 
 Every change, with credits: [docs/UPDATES.md](docs/UPDATES.md).
 
