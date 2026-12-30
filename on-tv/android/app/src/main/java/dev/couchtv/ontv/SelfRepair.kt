@@ -48,6 +48,36 @@ class SelfRepair : JobService() {
         private const val PREFS = "couchtv_selfrepair"
         private const val WAS_ON = "watch_was_on"
         private const val DECLINED = "watch_declined"
+        private const val LAST_REPAIR_MS = "last_repair_ms"
+
+        fun lastRepairMs(c: Context): Long =
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST_REPAIR_MS, 0L)
+
+        fun brandTip(manufacturer: String?): String = when {
+            manufacturer.equals("TCL", ignoreCase = true) ->
+                "On TCL, check AUTO_START / APP_AUTO_START if the watch stops after a power cut."
+            manufacturer.equals("Hisense", ignoreCase = true) ->
+                "On Hisense, com.vt.hisensehook can clear self-launch rules after standby; run repair after reboot."
+            manufacturer.equals("Amazon", ignoreCase = true) ->
+                "On Fire TV, re-apply accessibility grants if Amazon clears enabled_accessibility_services."
+            else -> ""
+        }
+
+        /** Pre-redacted Watch Health snapshot for Home settings and the phone remote. */
+        fun health(c: Context): org.json.JSONObject {
+            val maker = Build.MANUFACTURER ?: ""
+            return org.json.JSONObject()
+                .put("watch_listed", watchListed(c))
+                .put("watch_connected", WatchService.connected)
+                .put("watch_declined", declined(c))
+                .put("has_watch", Variant.hasWatch)
+                .put("adb_connected", Adb.connected)
+                .put("home_enabled", App.homeEnabled(c))
+                .put("home_role_held", HomeRole.held(c))
+                .put("last_repair_ms", lastRepairMs(c))
+                .put("manufacturer", maker)
+                .put("brand_tip", brandTip(maker))
+        }
 
         fun declined(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(DECLINED, false)
 
@@ -95,7 +125,7 @@ class SelfRepair : JobService() {
             val listed = watchListed(c)
             val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val choice = FireHomeWindow.watchChoice(listed, p.getBoolean(WAS_ON, false), p.getBoolean(DECLINED, false), App.homeEnabled(c))
-            p.edit().putBoolean(WAS_ON, choice.wasOn).putBoolean(DECLINED, choice.declined).apply()
+            p.edit().putBoolean(WAS_ON, choice.wasOn).putBoolean(DECLINED, choice.declined).putLong(LAST_REPAIR_MS, System.currentTimeMillis()).apply()
             if (choice.enable) FireHome.selfEnableWatchNow()
             if (Variant.hasWatch && listed && !WatchService.connected) HisenseAllow.rebindWatch(c)
             // 2. Hisense's allow list for starting at boot
