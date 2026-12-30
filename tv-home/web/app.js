@@ -1412,6 +1412,9 @@
     if (!src) return;
     img.setAttribute("data-src", src);
     img.setAttribute("data-retry", String(n + 1));
+    // not drawn until a try loads: the browser would show its broken picture icon meanwhile (app.css)
+    img.classList.add("kw-wait");
+    if (!n) img.addEventListener("load", function () { img.classList.remove("kw-wait"); });
     setTimeout(function () {
       // the row was drawn again meanwhile, with a new picture (not isConnected: Chrome 53, webOS 4, lacks it)
       if (!document.documentElement.contains(img)) return;
@@ -1427,6 +1430,7 @@
     if (ban) {
       img.setAttribute("data-banner", "1");
       img.setAttribute("data-err", "kwgone");
+      img.classList.remove("kw-wait");
       img.classList.add("kw-banner");
       img.src = ban;
       return;
