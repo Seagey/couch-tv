@@ -761,9 +761,16 @@ function dlCountdown(month as Integer, day as Integer, unit as String, now as Ob
     return { days: n, n: v, word: word }
 end function
 
-' the moon tonight: how far through its month (0 new, 0.5 full), its name and how much is lit
+' the moon at noon: how far through its month (0 new, 0.5 full), its name and how much is lit. The same sum as
+' the TV home (moonPhase in widgets.js): the moon and the sun do not keep an even pace, so a count of even months
+' was up to a day out
 function dlMoon(now as Object) as Object
-    age = (dlDays(now.y, now.mo, now.d) + 0.5 - dlDays(2000, 1, 6) - 0.76) / 29.530588853
+    c = (dlDays(now.y, now.mo, now.d) - dlDays(2000, 1, 1)) / 36525#   ' centuries since noon on 1 January 2000
+    r = 3.14159265358979# / 180
+    el = 297.85019# + 445267.1114# * c
+    su = (357.52911# + 35999.0503# * c) * r
+    mo = (134.9634# + 477198.8675# * c) * r
+    age = (el + 6.289 * Sin(mo) - 2.1 * Sin(su) + 1.274 * Sin(2 * el * r - mo) + 0.658 * Sin(2 * el * r) + 0.214 * Sin(2 * mo)) / 360
     p = age - Int(age)
     names = [[0.03, "New moon"], [0.22, "Waxing crescent"], [0.28, "First quarter"], [0.47, "Waxing gibbous"], [0.53, "Full moon"], [0.72, "Waning gibbous"], [0.78, "Last quarter"], [0.97, "Waning crescent"], [1.01, "New moon"]]
     name = "New moon"
