@@ -100,7 +100,7 @@ const status = (s) => () => Promise.resolve({ status: s, ok: s >= 200 && s < 300
   ok(/date and time/.test(C.WHY.connect), "connect mentions the clock");
 
   // the TV's clock is years out: that first (it breaks every secure connection)
-  e = await why(load(tvos(24, "0.13.24"), Date.UTC(2017, 0, 1)), refused);
+  e = await why(load(tvos(24, "0.13.24"), Date.UTC(2017, 0, 15)), refused);
   ok(e.why === "clock" && /says 2017\./.test(e.message), "clock in 2017: " + e.message);
 
   // the store answered: the HTTP status, never the online words

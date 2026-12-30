@@ -1,6 +1,6 @@
 // The TV's Settings words (the phone card, the new left list, More and the music card rows) are in every
 // language the TV speaks, never English in a German home (28 Nov 2026). es-MX only lists what Mexico says
-// differently and falls back to es.
+// differently and falls back to es; en-GB has no words of its own and falls back to en.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -11,6 +11,7 @@ const src = fs.readFileSync(path.join(__dirname, '../tv-home/web/i18n.js'), 'utf
 const sandbox = { window: {}, navigator: { language: 'en' }, document: { documentElement: {} } };
 vm.runInNewContext(src, sandbox);
 const I18N = sandbox.window.I18N, S = I18N.strings;
+const word = (l, k) => { const own = (S[l.id] || {})[k]; return own != null ? own : (l.base && S[l.base][k]); };
 
 const KEYS = ['set_title', 'set_phone', 'set_phone_sub', 'set_phone2_head', 'set_phone2_sub', 'set_phone2_sub_nocode', 'sec_phone', 'sec_picture',
   'sec_remote', 'sec_thistv', 'sec_more', 'sec_help', 'set_more_hint', 'sec_music',
@@ -21,7 +22,7 @@ I18N.langs.forEach(function (l) {
   if (l.id === 'en') return;
   I18N.set(l.id);
   KEYS.forEach(function (k) {
-    const own = S[l.id][k] != null ? S[l.id][k] : (l.base && S[l.base][k]);
+    const own = word(l, k);
     assert(own != null, l.id + ' is missing ' + k);
     assert.strictEqual(holes(own), holes(S.en[k]), l.id + ' placeholders differ for ' + k);
     assert(!/[–—]/.test(own), l.id + ' ' + k + ' has a long dash');
@@ -38,7 +39,7 @@ assert(/t\("set_more_hint"\)/.test(app), 'the More hint is translated');
   assert(/noCode\s*=\s*!phoneLinkFn\(\)/.test(m[0]), 'setupPhoneRows tests phoneLinkFn() like phoneQr');
   assert(/t\(noCode \? "set_phone2_sub_nocode" : "set_phone2_sub"\)/.test(m[0]), 'no phone link uses set_phone2_sub_nocode');
   I18N.langs.forEach(function (l) {
-    const own = S[l.id].set_phone2_sub_nocode != null ? S[l.id].set_phone2_sub_nocode : (l.base && S[l.base].set_phone2_sub_nocode);
+    const own = word(l, 'set_phone2_sub_nocode');
     assert(own, l.id + ' has set_phone2_sub_nocode');
     assert(/couchtv\.[a-z.]+\/account/.test(own), l.id + ' nocode names the account page');
     assert(!/Scan|扫描/i.test(own), l.id + ' nocode text never says scan');
