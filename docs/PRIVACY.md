@@ -72,7 +72,7 @@ The full list, with what each app does, what changes when it is off and where it
 | Sony Bravia | `tv.samba.ssm`, `com.sony.dtv.promos`, `com.sony.dtv.sonyselect`, `com.sony.dtv.notificationcenter` | Samba TV ACR; Sony promotions, promoted apps and promo notifications |
 | TCL Google TV | `tv.samba.ssm.ui` | Samba TV ACR (seen on a TCL P69K) |
 | Xiaomi Mi TV and Mi Box | `com.miui.tv.analytics`, `com.miui.analytics`, `com.miui.msa.global` | Xiaomi analytics; MSA, Xiaomi's ad service |
-| Amazon Fire TV (Fire OS 6 and 7) | `com.amazon.tv.acr`, `com.amazon.hybridadidservice`, `com.amazon.privacypassservice`, `com.amazon.hedwig`, `com.amazon.sneakpeek`, `com.amazon.kso.blackbird`, and eight metrics, analytics and log uploaders | ACR; advertising ID and ad tokens; watch time tracking; autoplaying promos and banner ad sync; telemetry |
+| Amazon Fire TV (Fire OS 6 and 7) | `com.amazon.tv.acr`, `com.amazon.hybridadidservice`, `com.amazon.privacypassservice`, `com.amazon.hedwig`, `com.amazon.sneakpeek`, `com.amazon.kso.blackbird`, and seven metrics, analytics and log uploaders | ACR; advertising ID and ad tokens; watch time tracking; autoplaying promos and banner ad sync; telemetry |
 
 Google TV's ambient mode (`dreamx`, the idle adverts) is already switched off by every `apply.sh`
 run unless you set `KEEP_AMBIENT=1`, so it is not on this list.
@@ -145,6 +145,11 @@ These were looked at and are not switched off:
   through it, so it could touch Keep watching.
 - **Fire TV protected apps** (`com.amazon.device.metrics`, `crashmanager`, `ftvads.deeplinking`):
   Fire OS refuses to switch them off.
+- **Fire TV `com.amazon.logan`:** one source calls it log collection, but it is Fire TV's
+  accessibility app: on Fire OS 8 it holds `LoganAccessibilityService` and a hearing aid service,
+  and other Fire TV debloat lists keep it on as accessibility (VoiceView). Switching it off can take
+  the screen reader away. If an earlier couch-tv switched it off, switch it back on:
+  `adb shell pm enable com.amazon.logan` ([Undo](#undo)).
 - **Fire TV `com.amazon.tigris`:** one source calls it telemetry, another the Appstore's storefront.
 - **Fire TV `com.amazon.wifilocker`, `com.amazon.device_remote_config_sync_service`, `com.amazon.katoch`,
   `com.amazon.ale`:** Wi-Fi password sync and remote configuration, not tracking or ads, and they can

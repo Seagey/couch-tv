@@ -50,7 +50,6 @@ com.amazon.wirelessmetrics.service | Fire TV | Wireless metrics | Nothing report
 com.amazon.perfcollection | Fire TV | Performance data collection | Nothing reported | dumbtv.org/blocked (Safe); cleanyourtv.site/debloat-fire-tv
 com.amazon.tv.fw.metrics | Fire TV | Fire TV framework metrics | Nothing reported | dumbtv.org/blocked (Safe)
 com.amazon.dp.logger | Fire TV | Device logger | Nothing reported | dumbtv.org/blocked (Safe); noted.lol/i-debloated-my-fire-tv
-com.amazon.logan | Fire TV | Log collection | Nothing reported | dumbtv.org/blocked (Safe)
 com.amazon.neo.minerva.logcat | Fire TV | Log uploader | Nothing reported | dumbtv.org/blocked (Safe)
 com.amazon.ceviche | Fire TV | Analytics | Nothing reported | dumbtv.org/blocked (Safe)
 com.amazon.spiderpork | Fire TV | Metrics transport | Nothing reported | dumbtv.org/blocked (Safe)
