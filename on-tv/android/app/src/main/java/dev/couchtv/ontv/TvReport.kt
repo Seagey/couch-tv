@@ -95,4 +95,16 @@ object TvReport {
         }.getOrNull()
         JSONObject(profile(p, sdk(Build.VERSION.SDK_INT), memoryMb(context), size, model(Build.MODEL))).toString()
     }.getOrDefault("{}")
+
+    /** Pre-redacted diagnostics bundle for GitHub bug reports (no keys, tokens, serials, or IP addresses). */
+    fun diagnostics(context: Context): JSONObject = runCatching {
+        val out = JSONObject(profileJson(context))
+        out.put("app_version", BuildConfig.VERSION_NAME)
+        out.put("watch_listed", SelfRepair.watchListed(context))
+        out.put("watch_connected", WatchService.connected)
+        out.put("adb_connected", Adb.connected)
+        out.put("home_enabled", App.homeEnabled(context))
+        out.put("home_role_held", HomeRole.held(context))
+        out
+    }.getOrDefault(JSONObject())
 }
