@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.47
+
+- With a Studio design that picks its own apps, Move changes the dock you see. Keep watching shows no broken picture
+  icon while a picture is being loaded again.
+
 ## 0.13.46
 
 - Six more wallpapers, a kids bedtime and Bulgarian. Agenda, weather, market and reminder widgets show the right days,

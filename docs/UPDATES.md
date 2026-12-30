@@ -2,9 +2,15 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.46**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.47**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 31 December 2026: release 0.13.47, move apps on a Studio design's dock
+
+With a Couch TV Studio design that picks its own apps, Hold OK then Move said the app was on your home, but the dock did not change. Now the dock you see changes, on this TV only. "Use this design with its own apps" puts the design's apps back. With a design that hides the dock, More apps no longer offers Move.
+
+Also: Keep watching shows no broken picture icon while a picture is being loaded again, a tip points to Lighter home once when the home runs slowly, self repair allows the second auto start setting on TCL, and the TV home refuses an update file with no size or checksum. Thanks to wit3 and ekagra-codes. [Release notes](releases/RELEASE-NOTES-0.13.47.md).
 
 ### 30 December 2026: release 0.13.46, six more wallpapers
 
