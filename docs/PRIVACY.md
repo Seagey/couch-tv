@@ -149,7 +149,9 @@ These were looked at and are not switched off:
   accessibility app. On Fire OS 8 it holds `LoganAccessibilityService` and a hearing aid service.
   cleanyourtv's Fire TV lists leave it on for accessibility. A separate debloat script warns that
   VoiceView, the screen reader, may stop working without it. If it is off, switch it back on:
-  `adb shell pm enable com.amazon.logan` ([Undo](#undo)).
+  `adb shell pm enable com.amazon.logan` ([Undo](#undo)). If you run the bridge and an earlier
+  `PRIVACY=1` switched it off, also delete it from that TV's `bridge/data/keep-disabled` file, or
+  the bridge's daily check switches it off again.
 - **Fire TV `com.amazon.tigris`:** one source calls it telemetry, another the Appstore's storefront.
 - **Fire TV `com.amazon.wifilocker`, `com.amazon.device_remote_config_sync_service`, `com.amazon.katoch`,
   `com.amazon.ale`:** Wi-Fi password sync and remote configuration, not tracking or ads, and they can

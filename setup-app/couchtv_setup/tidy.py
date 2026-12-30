@@ -43,6 +43,8 @@ SECURE = {"secure.screensaver_enabled": "0"}      # Settings.Secure, used only w
 ALLOWED = set(SETTINGS) | set(SECURE)
 COMP_RE = re.compile(r"^[A-Za-z0-9_.$/,{}:-]{1,300}$")
 ADS_PKGS = [p for p, _ in PRIVACY]
+# Once on the list, not now. An earlier run may have switched one off, so Undo must still switch it back on.
+RETIRED_ADS = ["com.amazon.logan"]       # Fire TV's accessibility app
 KIND_WORDS = {"ads": "ad", "viewing": "viewing", "reports": "report"}
 LOCK = threading.RLock()
 _LAST_SPEED = {}                  # serial -> the last speed check this run, for "earlier"
@@ -410,7 +412,7 @@ def _off(tv, rec, which):
     if which == "anim":
         back, left, refused = _restore_settings(tv, rec, list(SETTINGS))
     elif which == "ads":
-        back, refused = _restore_pkgs(tv, rec, ADS_PKGS)
+        back, refused = _restore_pkgs(tv, rec, ADS_PKGS + RETIRED_ADS)
     elif which == "idle":
         back, refused = _restore_pkgs(tv, rec, list(IDLE_PKGS))
         b2, l2, r2 = _restore_settings(tv, rec, list(SECURE))

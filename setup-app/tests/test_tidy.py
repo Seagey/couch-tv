@@ -427,6 +427,15 @@ class UndoAndRemoval(unittest.TestCase):
         for r in out["results"].values():
             words_ok(self, r["words"])
 
+    def test_undo_all_switches_on_an_app_that_has_since_left_the_list(self):
+        tv = tv_with("com.amazon.logan")
+        tv.disabled.add("com.amazon.logan")
+        rec = tidy.load(tv)
+        rec["pkgs"].append("com.amazon.logan")       # switched off by an earlier version
+        tidy.save(tv, rec)
+        tidy.restore_all(tv)
+        self.assertNotIn("com.amazon.logan", tv.disabled)
+
     def test_removal_restores_the_tidy_changes_too(self):
         tv = sony()
         tv.settings = {"window_animation_scale": "1.25", "transition_animation_scale": "1.0"}
