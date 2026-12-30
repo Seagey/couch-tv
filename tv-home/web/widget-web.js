@@ -71,15 +71,16 @@
     out.sort(function (a, b) { return (b.at || 0) - (a.at || 0) || a.i - b.i; });
     return out.slice(0, max).map(function (x) { return { title: x.title, at: x.at }; });
   }
-  // "12 min", "3 h", "Yesterday": how long ago, plain
+  // "12 min ago", "3 h ago", "Yesterday", "2 days ago": how long ago, plain; after a day it goes by the date
   function ago(at, now) {
     if (!at) return "";
-    var m = Math.round(((now || Date.now()) - at) / MIN);
+    now = now || Date.now();
+    var m = Math.round((now - at) / MIN);
     if (m < 1) return "Just now";
     if (m < 60) return m + " min ago";
     var h = Math.round(m / 60);
-    if (h < 24) return h + " h ago";
-    return h < 48 ? "Yesterday" : Math.round(h / 24) + " days ago";
+    var days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400000);
+    return h < 24 || days < 1 ? h + " h ago" : days === 1 ? "Yesterday" : days + " days ago";
   }
 
   // ---------------- scores: ESPN's public scoreboards (free, no key, open to web pages) ----------------
