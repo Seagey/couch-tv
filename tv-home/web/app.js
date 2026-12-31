@@ -1256,6 +1256,7 @@
     if (!SCENES.length) SCENES = [SCENE_LIB[0]];
     SCENE_MS = Math.max(5, parseInt(ST.scene_seconds || HOME.scene_seconds, 10) || 20) * 1000;
     SUN_SYNC = typeof ST.sun_sync === "boolean" ? ST.sun_sync : !!HOME.sun_sync;
+    SHUFFLE = typeof ST.scene_shuffle === "boolean" ? ST.scene_shuffle : HOME.scene_shuffle === true;
     var people = CFG.people || [{ id: "person1", name: "Person 1" }, { id: "person2", name: "Person 2" }];
     // people added, renamed or removed in Home settings with no bridge to keep them
     var lst = kept("tvhome.people.list");
@@ -1582,6 +1583,27 @@
   }
   function bgPath(name, ext, builtIn) { var h = hiResSetting(); return "backgrounds/" + name + ((h === "always" || (HI_RES && h !== "off")) && builtIn !== false ? "@2x" : "") + ext; }
   var KEEP_PHOTO = false;   // Home settings, Look, Keep one photo (Classic): no rotation, same picture after a reload
+  // Home settings, Look, Shuffle (home.scene_shuffle): the Night scenes and the Classic photos take turns in a random
+  // order. Off unless chosen. A deck holds what is still to come this round, by id: after(id) only looks (the next
+  // scene is readied before its turn), shown(id) takes it out. An empty deck is dealt again without the one on screen,
+  // so each one shows before any comes round again, and never the same one twice in a row.
+  var SHUFFLE = false;
+  function shuffleDeck() {
+    var deck = [];
+    return {
+      after: function (id, ids) {
+        var left = function (x) { return x !== id && ids.indexOf(x) >= 0; };
+        if (!deck.some(left)) {
+          deck = ids.filter(left);
+          for (var i = deck.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = deck[i]; deck[i] = deck[j]; deck[j] = x; }
+        }
+        var from = deck.indexOf(id) + 1;   // still in the deck: its picture did not load, so on to the one after it
+        return deck.slice(from).concat(deck.slice(0, from)).filter(left)[0];
+      },
+      shown: function (id) { deck = deck.filter(function (x) { return x !== id; }); }
+    };
+  }
+  var sceneDeck = shuffleDeck(), photoDeck = shuffleDeck();
   var photo = 0, photoTimer = null, bgShown = null, bgLayer = 0, bgTicket = 0;
 
   function photoForHour(h) {   // sunrise in the morning, green by day, sunsets in the evening
@@ -1637,7 +1659,10 @@
 
   function nextPhoto() {
     if (KEEP_PHOTO || TUNE) return;
-    photo = (photo + 1) % classicPhotos().length;
+    var list = classicPhotos(), keys = list.map(photoKey), now = keys[photo % list.length];
+    if (SHUFFLE) photoDeck.shown(now);
+    var to = SHUFFLE ? keys.indexOf(photoDeck.after(now, keys)) : -1;
+    photo = to >= 0 ? to : (photo + 1) % list.length;
     if (zone !== "shelf") showPhoto();
   }
 
@@ -1958,6 +1983,11 @@
     // a lost scene a fade is waiting for: that fade moves on by itself (showScene)
   }
   function nextFrom(i) {
+    if (SHUFFLE) {
+      var ids = SCENES.map(function (x) { return x.id; });
+      var to = ids.indexOf(sceneDeck.after(ids[i], ids.filter(function (id, k) { return !SCENES[k].lost; })));
+      return to >= 0 ? to : i;
+    }
     for (var k = 1; k <= SCENES.length; k++) if (!SCENES[(i + k) % SCENES.length].lost) return (i + k) % SCENES.length;
     return i;
   }
@@ -3038,6 +3068,7 @@
     if (TUNE) window.CouchTune.photo();   // its glass fades with the scene
     var date = $("date");
     var s = SCENES[i];   // read now: the list may be another one by then (tuneScenes)
+    sceneDeck.shown(s.id);
     date.classList.add("swap");
     setTimeout(function () {
       var root = document.documentElement, cls = " scene-" + sceneClass(s);
@@ -8750,7 +8781,7 @@
     return secsNow().map(function (sc) { return sc[0]; }).indexOf(id);
   }
   // the row keys each rule hides (a heading goes when nothing under it is left)
-  var ROW_RULE = { "christmas-look": "lookPick", "keep-photo": "scenes", "keep-photo-pick": "scenes", "photos-count-look": "scenes", "sun-sync": "scenes", "scene-secs": "scenes",
+  var ROW_RULE = { "christmas-look": "lookPick", "keep-photo": "scenes", "keep-photo-pick": "scenes", "photos-count-look": "scenes", "sun-sync": "scenes", "scene-shuffle": "scenes", "scene-secs": "scenes",
     clock: "clock", "clock-seconds": "clock", "clock-style": "clockStyle", glass: "glass", "glass-amount": "glass", "glass-note": "glass",
     "moving-tiles": "dockLook", "dock-mac": "dockLook", "glass-icons": "dockLook", "glass-focus": "dockLook",
     "keep-watching": "keepWatching", "shelf-follows-app": "shelfFollow", "start-focus": "startFocus", "idle-photo-seconds": "startFocus", "input-tile": "inputTile",
@@ -9681,6 +9712,10 @@
     });
     rows.push({ kind: "toggle", key: "sun-sync", label: t("sun_sync"), sub: t("sun_sync_sub"), value: SUN_SYNC ? t("on") : t("off"), act: function () {
       SUN_SYNC = !SUN_SYNC; ST.sun_sync = SUN_SYNC; saveSettings(); if (SUN_SYNC) applySunSync();
+    } });
+    // Follow the sun picks the scene itself, and Keep one photo keeps one: there is nothing to shuffle then
+    if (look === "classic" ? !KEEP_PHOTO : !SUN_SYNC) rows.push({ kind: "toggle", key: "scene-shuffle", label: t("scene_shuffle"), sub: t("scene_shuffle_sub"), value: SHUFFLE ? t("on") : t("off"), act: function () {
+      SHUFFLE = !SHUFFLE; ST.scene_shuffle = SHUFFLE; saveSettings();
     } });
     var secs = Math.round(SCENE_MS / 1000);
     rows.push({ kind: "cycle", key: "scene-secs", label: t("scene_secs"), value: t("n_secs", { n: secs }), act: function (d) {
@@ -14112,7 +14147,7 @@
       // photos; ?scene=<id>: one of your own scenes)
       var first = (Q.match(/[?&]scene=([a-z0-9-]+)/) || [])[1];
       if (!first && SUN_SYNC) first = sunTargetScene();
-      showScene(Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first)));
+      showScene(!first && SHUFFLE ? Math.floor(Math.random() * SCENES.length) : Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first)));
       sceneTurns();
       // the clock font must be in before the glass is measured
       if (document.fonts) document.fonts.load("300 10px Antonio").then(function () { glassShown = ""; clock(); mood(true); });
@@ -14125,7 +14160,7 @@
       refreshWeather();
       setInterval(refreshWeather, WX_EVERY * 60000);
     }
-    photo = photoForHour(new Date().getHours());
+    photo = SHUFFLE ? Math.floor(Math.random() * classicPhotos().length) : photoForHour(new Date().getHours());
     showPhoto();
     startVideo();
     setTimeout(warmUp, 4000);   // the first move after a start as smooth as the rest (see warmUp)

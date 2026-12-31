@@ -255,6 +255,7 @@ Since 0.13:
 
 - An **OLED Cinema** look (the Classic grid on pure black).
 - **Follow the sun** (the scene follows dawn, day, sunset and night where you are).
+- **Shuffle**: off by default. The scenes and your photos take turns in a random order, each one once before any comes round again (`home.scene_shuffle`). Not there while Follow the sun or Keep one photo is on.
 - **Lighter home** for a slow box that stutters.
 - **Moving tiles** (switch it off if the slowly swaying focused tile flickers on an older TV). The sway and the light that slides across the focused tile now hold still 6 s after the focus last moves, and start again with the next press.
 - **Lighter home turns itself on on a low end TV** (it measures itself once a week) unless you have chosen in Home settings or with `home.lighter` ([CONFIG.md](CONFIG.md)).
