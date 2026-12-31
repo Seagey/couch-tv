@@ -226,14 +226,12 @@ def unseal(b64, key, hmac_key, iv):
     return plain[16:].split(b"\0", 1)[0].decode("utf-8", "replace")
 
 
-class PanasonicError(RuntimeError):
+class PanasonicError(TVUnavailable, RuntimeError):
     """The TV did not do what was asked, or answered with something unusable."""
 
     def __init__(self, message, code=None, key=None, vars=None):
-        super().__init__(message)
+        super().__init__(message, key=key, vars=vars)
         self.code = code
-        self.key = key
-        self.vars = vars
 
 
 class PanasonicTV:

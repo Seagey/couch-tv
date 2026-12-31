@@ -507,6 +507,7 @@ class Endpoints(Base):
         app = web.Application(middlewares=[server.middleware])
         app.router.add_post("/api/panasonic/pair", server.h_panasonic_pair)
         app.router.add_post("/api/vidaa/claim", server.h_vidaa_claim)
+        app.router.add_post("/api/key", server.h_key)
         app.router.add_post("/api/volume", server.h_volume)
         app.router.add_get("/api/tvs", server.h_tvs)
         self.client = TestClient(TestServer(app, host="127.0.0.1"))
@@ -567,6 +568,20 @@ class Endpoints(Base):
         self.assertEqual(row["kind"], "panasonic")
         self.assertEqual(set(row["panasonic"]), {"port", "model", "encrypted", "paired", "session", "volume",
                                                  "apps", "error"})
+
+    async def test_refused_home_launch_returns_503_with_refusal_detail(self):
+        self.s.encrypted = False
+        self.tv.encrypted = False
+        self.s.refuse["X_LaunchApp"] = 412
+        r = await self.post("/api/key", {"key": "home"})
+        body = await r.json()
+        self.assertEqual(r.status, 503)
+        self.assertFalse(body["ok"])
+        self.assertIn("X_LaunchApp", body["error"])
+        self.assertIn("412", body["error"])
+        self.assertEqual(body["error_key"], "err_panasonic_refused_detail")
+        self.assertEqual(body["error_vars"]["action"], "X_LaunchApp")
+        self.assertIn("412", body["error_vars"]["detail"])
 
     async def test_make_tv_builds_a_panasonic(self):
         self.assertIsInstance(server.make_tv({"id": "x", "name": "X", "kind": "panasonic", "ip": "192.0.2.9"}),
