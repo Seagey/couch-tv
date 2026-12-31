@@ -13453,7 +13453,7 @@
     if (s.sets === "anchor") {
       var an = wsOf(w.key).anchor !== undefined ? +wsOf(w.key).anchor : +(w.opts || {}).anchor;
       if (isFinite(an) && (wsOf(w.key).anchor !== undefined || (w.opts || {}).anchor !== undefined)) {
-        var wk = Math.floor((binNight(w).getTime() / 86400000 - an) / 7);
+        var bn = binNight(w), wk = Math.floor((Date.UTC(bn.getFullYear(), bn.getMonth(), bn.getDate()) / 86400000 - an) / 7);
         return ((wk % 2) + 2) % 2 === 0 ? "a" : "b";
       }
     }
