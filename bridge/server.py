@@ -6494,11 +6494,19 @@ def make_app():
 
 if __name__ == "__main__":
     bind_host = os.environ.get("BIND_HOST", "0.0.0.0")
-    if not config.PAIRING_KEY and bind_host not in ("127.0.0.1", "localhost", "::1"):
-        log.warning(
-            "binding to %s without bridge.pairing_key set; "
-            "any device on the local network can call the bridge API",
-            bind_host,
-        )
+    if not config.PAIRING_KEY:
+        if bind_host not in ("127.0.0.1", "localhost", "::1"):
+            log.warning(
+                "binding to %s without bridge.pairing_key set; "
+                "any device on the local network (or any website via Origin: null) can call the bridge API",
+                bind_host,
+            )
+        else:
+            log.warning(
+                "running without bridge.pairing_key set; "
+                "Origin: null is allowed for TV WebViews, so any website open in your browser "
+                "may be able to call the bridge API on %s",
+                bind_host,
+            )
     web.run_app(make_app(), host=bind_host, port=PORT,
                 access_log=None, print=lambda *_: log.info("listening on %s", PORT))
