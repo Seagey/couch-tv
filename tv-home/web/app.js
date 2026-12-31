@@ -1359,9 +1359,15 @@
     var off = !SHOW_CLOCK && !(typeof CouchDesign !== "undefined" && CouchDesign.on());
     if (document.documentElement.classList.contains("no-clock") !== off) document.documentElement.classList.toggle("no-clock", off);
   }
+  // Card alignment places the Keep watching row. A design that has moved or resized the row places it
+  // itself: aligning it too threw it off the screen (#627).
+  function cardAlign() {
+    if (typeof CouchDesign !== "undefined" && CouchDesign.placesRow && CouchDesign.placesRow()) return "classic";
+    return SPOTIFY.align || "classic";
+  }
   function applySpotifyAlign() {
     var isMini = (SPOTIFY.card_style || "compact") === "mini";
-    var al = SPOTIFY.align || "classic";
+    var al = cardAlign();
     var isCenter = !isMini && al === "center";
     var isDockCenter = !isMini && al === "dock_center";
     var isMiniRight = isMini && (SPOTIFY.mini_align || "classic") === "right";
@@ -7205,7 +7211,7 @@
       if (NIGHT) {
         var gEl = $("grid"), sEl = $("shelf-section");
         if (gEl && sEl) {
-          if ((SPOTIFY.card_style || "compact") !== "mini" && (SPOTIFY.align || "classic") === "center") {
+          if ((SPOTIFY.card_style || "compact") !== "mini" && cardAlign() === "center") {
             var gw = gEl.offsetWidth;
             if (gw > 0) sEl.style.width = gw * dockFit + "px";
           } else {
@@ -14012,6 +14018,7 @@
       videoEnv: function () { var ps = false; try { ps = !!(TV && TV.powerSave && TV.powerSave()); } catch (e) {} return { lighter: LIGHTER, powerSave: ps }; },
       clock: function () { glassShown = ""; clock(); musicPopNewPhoto(); },
       apps: function () { renderGrid(); },
+      row: function () { applySpotifyAlign(); },
       clock24: function () { return CLOCK24; },
       night: NIGHT,
       // Hold OK on a widget, Edit on your phone: the phone's Home settings page with a pairing code,

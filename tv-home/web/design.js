@@ -2218,6 +2218,7 @@
     var ak = JSON.stringify([obj(D.apps).order || null, obj(D.apps).hidden || null, dk.layout, dk.columns, dk.icon_size, dk.icon_gap, dk.scale, dk.max_apps, freeCount()]);
     if (ak !== appsKey && hooks.apps) { appsKey = ak; hooks.apps(); }
     tiles();
+    if (hooks.row) hooks.row();
     tell("couchtv:applied");
     setupSoon();
   }
@@ -2254,6 +2255,7 @@
     if (layers.back) layers.back.textContent = "";
     if (layers.front) layers.front.textContent = "";
     if (was) { clockKey = ""; appsKey = ""; if (hooks.clock) hooks.clock(); if (hooks.apps) hooks.apps(); }
+    if (was && hooks.row) hooks.row();
     tell("couchtv:applied");
   }
 
@@ -3413,6 +3415,12 @@
     // the key "Use this design?" keeps a yes under (app.js: a design the account sent to its own linked TV, with Undo)
     hashOf: hashOf,
     on: function () { return ON; },
+    // the design has its own place or size for the Keep watching row, so Card alignment leaves it alone
+    placesRow: function () {
+      if (!ON) return false;
+      var e = obj(obj(D.elements).keep_watching), m = place(e);
+      return !!e.compact || moved(m) || !!e.auto_y;
+    },
     // the design now on the home (read only use: app.js asks whether it has its own background)
     unit: function () { return D; },
     // the video background: app.js holds it while the home is not on screen (name: "away", "idle",
