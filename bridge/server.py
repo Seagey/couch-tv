@@ -308,8 +308,8 @@ def is_allowed_origin(request, origin):
                 allowed_ports.add(request.url.port)
             if parsed_host in hosts and parsed_port in allowed_ports:
                 return True
-    except Exception:
-        pass
+    except ValueError as e:
+        log.debug("rejected malformed Origin %r: %s", origin, e)
 
     return False
 
