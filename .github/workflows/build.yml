@@ -108,10 +108,14 @@ jobs:
       - name: On-TV app unit tests
         run: tv-home/android/gradlew -p on-tv/android --no-daemon testDebugUnitTest
 
+      - name: TV home unit tests
+        # the home's own tests (tv-home/android/app/src/test), which no other step runs
+        run: tv-home/android/gradlew -p tv-home/android --no-daemon testDebugUnitTest
+
       - name: Unit test failures (only when the tests fail)
         if: failure()
         run: |
-          for f in on-tv/android/app/build/test-results/testGithubDebugUnitTest/*.xml; do
+          for f in on-tv/android/app/build/test-results/testGithubDebugUnitTest/*.xml tv-home/android/app/build/test-results/testDebugUnitTest/*.xml; do
             [ -f "$f" ] && grep -q "<failure" "$f" && { echo "== $f"; grep -A12 "<failure" "$f" | head -60; }
           done
           true
