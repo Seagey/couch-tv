@@ -93,7 +93,7 @@ const context = {
   $: (id) => els[id],
   t: (k) => ({ video_card: 'Video', live_card: 'Live' }[k] || k),
   esc: (v) => String(v == null ? '' : v), slim: (u) => u, iconUrl: (pkg) => (pkg ? 'icon:' + pkg : null),
-  renderPeople() {}, addCards() {}, kids: false, kidsOn: () => context.kids, idleAmbientActive: false, npVisible: () => false, gridKey: (a) => 'app:' + a.package,
+  renderPeople() {}, addCards() {}, kids: false, kidsOn: () => context.kids, idleAmbientActive: false, npVisible: () => false, npLiftFit() {}, gridKey: (a) => 'app:' + a.package,
   whoIndex: () => 0, peopleCount: () => 1, scrollShelf() {},
   API: '', HOME: {}, ST: {}, TV: null, MOCK: false, LIGHTER: false, SUN_SYNC: false, LOOP: false, NIGHT: true, KW_POSTER: false, LOCAL_SPOTIFY: false, SPOTIFY: {}, appLogo: () => null, logoMark: (pkg, cls, h, w, err) => (pkg ? '<img class="' + cls + '" src="icon:' + pkg + '" alt="" data-err="' + err + '">' : ''), OLED: false, THEME: 'night',
   KEEP_MAX: 10, KW_ON: true, CARDS: [], SHELF_FOLLOW: false, lift: null, touched: true, GUEST_MODE: { enabled: false, apps: [] }, checkNewEpisodes() {}, splitRow: () => false,
