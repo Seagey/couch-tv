@@ -1361,8 +1361,9 @@
   }
   // Card alignment places the Keep watching row. A design that has moved or resized the row places it
   // itself: aligning it too threw it off the screen (#627).
+  function designPlacesRow() { return !!(typeof CouchDesign !== "undefined" && CouchDesign.placesRow && CouchDesign.placesRow()); }
   function cardAlign() {
-    if (typeof CouchDesign !== "undefined" && CouchDesign.placesRow && CouchDesign.placesRow()) return "classic";
+    if (designPlacesRow()) return "classic";
     return SPOTIFY.align || "classic";
   }
   function applySpotifyAlign() {
@@ -4180,6 +4181,17 @@
       lift = Math.max(0, Math.ceil(bottom - (gr.top - 2.375 * rem))) || 0;
       // and never past the top of the screen's safe area
       lift = Math.min(lift, Math.max(0, Math.floor(sec.getBoundingClientRect().top + (npLift || 0) - 3.75 * rem)));
+    } else if (NIGHT && !LOOP && np && grid && !np.classList.contains("on") && designPlacesRow()) {
+      // A design's row is placed in Couch TV Studio with a song on, so with the lift above. With no card the
+      // row dropped to its bare place, behind the dock (#627): where the two meet, lift it just the same.
+      if (root.classList.contains("expanded")) return;
+      var em = parseFloat(getComputedStyle(root).fontSize) || 16, dock = grid.getBoundingClientRect();
+      var row = sec.querySelector(".shelf-row").getBoundingClientRect(), was = npLift || 0;
+      if (row.height > 0 && dock.height > 0 && dock.top >= innerHeight * 0.45 && row.left < dock.right && row.right > dock.left &&
+          row.top + was < dock.bottom && row.bottom + was > dock.top) {
+        lift = Math.ceil(row.bottom + was - (dock.top - 2.375 * em));
+        lift = Math.min(lift, Math.max(0, Math.floor(sec.getBoundingClientRect().top + was - 3.75 * em)));
+      }
     }
     if (lift === npLift) return;
     npLift = lift;
@@ -6030,7 +6042,7 @@
     if (o.zone === "shelf") { n = -1; for (i = 0; i < data.shows.length; i++) if (data.shows[i].id === o.id) { n = i; break; } if (n >= 0 && n !== s && n < shelfEls.length) { s = n; scrollShelf(); paintFocus(); } }
     else if (o.zone === "live") { n = -1; for (i = 0; i < LIVE.length; i++) if (LIVE[i].login === o.login) { n = i; break; } if (n >= 0 && n !== li) { li = n; paintFocus(); } }
   }
-  function renderShelf() { renderShelfCards(); followOpened(); }
+  function renderShelf() { renderShelfCards(); if (!npVisible()) npLiftFit(); followOpened(); }
   function renderShelfCards() {
     var track = $("shelf");
     if (document.documentElement.classList.contains("aerial-mode")) frostNudge(true);   // new cards: the frost finds them again
@@ -14018,7 +14030,7 @@
       videoEnv: function () { var ps = false; try { ps = !!(TV && TV.powerSave && TV.powerSave()); } catch (e) {} return { lighter: LIGHTER, powerSave: ps }; },
       clock: function () { glassShown = ""; clock(); musicPopNewPhoto(); },
       apps: function () { renderGrid(); },
-      row: function () { applySpotifyAlign(); },
+      row: function () { applySpotifyAlign(); npLiftFit(); },
       clock24: function () { return CLOCK24; },
       night: NIGHT,
       // Hold OK on a widget, Edit on your phone: the phone's Home settings page with a pairing code,
