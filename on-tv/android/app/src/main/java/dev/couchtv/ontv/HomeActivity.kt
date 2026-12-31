@@ -347,13 +347,18 @@ class HomeActivity : Activity() {
     inner class Native {
         @JavascriptInterface fun apps(): String {
             val out = JSONArray()
-            for ((ri, label) in tvApps()) {
+            val apps = tvApps()
+            val others = Tv.otherApps(apps.map { it.first.activityInfo.packageName })
+            for ((ri, label) in apps) {
                 val ai = ri.activityInfo
                 out.put(JSONObject().put("package", ai.packageName).put("label", label)
-                    .put("hasBanner", ai.banner != 0 || ai.applicationInfo.banner != 0))
+                    .put("hasBanner", ai.banner != 0 || ai.applicationInfo.banner != 0)
+                    .apply { if (ai.packageName in others) put("other", true) })
             }
             return out.toString()
         }
+        /** This app can list apps not made for TV: the page shows the switch only then. */
+        @JavascriptInterface fun otherApps(): Boolean = true
         @JavascriptInterface fun launch(pkg: String): Boolean {
             val i = Tv.launchIntent(pkg) ?: return false
             main.post { runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }

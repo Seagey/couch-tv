@@ -10,6 +10,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -105,6 +106,33 @@ class AppListCostTest {
         assertEquals("zebra", listed().last())
         assertNotNull(picture("bannerImage", "com.example.phoneonly"))
         assertNotNull(picture("bannerImage", "com.amazon.venezia"))
+    }
+
+    private fun otherApps(on: Boolean) = app.getSharedPreferences("page", android.content.Context.MODE_PRIVATE).edit()
+        .putString("tvhome.settings", if (on) "{\"s\":{\"other_apps\":true},\"pending\":true}" else "{\"s\":{}}").commit()
+    private fun others() = JSONArray(home.Native().apps()).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optBoolean("other") }.map { it.getString("package") } }
+
+    /** Home settings, Apps, Show apps not made for TV: off by default, and off again gives the same list back. */
+    @Test fun appsNotMadeForTvShowOnlyWhenAsked() {
+        order(tv)
+        val before = listed()
+        assertTrue("zebra" !in before)
+        otherApps(true)
+        assertEquals(before + "zebra", listed())
+        assertEquals("only the app with no TV entry is marked, never the Appstore", listOf("com.example.phoneonly"), others())
+        assertNotNull(picture("bannerImage", "com.example.phoneonly"))
+        otherApps(false)
+        assertEquals(before, listed())
+        assertEquals(emptyList<String>(), others())
+    }
+
+    /** A screen private to its app, or behind a permission we do not hold, would not open: no tile. */
+    @Test fun appsWeCannotOpenAreNotListed() {
+        val ai = android.content.pm.ActivityInfo().apply { packageName = "com.example.x"; name = "X"; exported = true }
+        assertTrue(OtherApps.opens(app, ai))
+        assertTrue(!OtherApps.opens(app, android.content.pm.ActivityInfo(ai).apply { exported = false }))
+        assertTrue(!OtherApps.opens(app, android.content.pm.ActivityInfo(ai).apply { permission = "com.example.NOT_OURS" }))
+        assertTrue(!OtherApps.on(null)); assertTrue(!OtherApps.on("junk other_apps")); assertTrue(!OtherApps.on("{\"s\":{\"other_apps\":\"yes\"}}"))
     }
 
     @Test fun theHomeNeverListsItself() {

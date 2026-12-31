@@ -3448,7 +3448,7 @@ def clean_settings(s):
     if isinstance(s.get("smart_idle"), dict):
         out["smart_idle"] = config._smart_idle(s["smart_idle"])
     # the Inputs tile (#154) and the row that follows the app: the TV writes both, so the copy keeps them
-    for k in ("input_tile", "shelf_follows_app"):
+    for k in ("input_tile", "shelf_follows_app", "other_apps"):
         if isinstance(s.get(k), bool):
             out[k] = s[k]
     if isinstance(s.get("widgets_design"), str) and re.fullmatch(r"-?[0-9]{1,12}", s["widgets_design"]):   # which design the widget settings were set on

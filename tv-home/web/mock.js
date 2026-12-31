@@ -85,7 +85,7 @@
   var BRIDGE_KEYS = ["lang", "place", "wx_show", "wx_unit", "wx_every", "look", "idle_photo_seconds", "keep_photo", "keep_photo_pick", "glass", "glass_icons",
     "moving_tiles", "dock", "dock_glass", "lighter", "glass_amount", "clock_style", "digits", "now_playing", "keep_watching", "keep_watching_style", "spotify", "ambient_music", "sun_sync", "ambient_weather",
     "ambient_sun_grade", "christmas_look", "nav_sound", "start_focus", "focus_return", "glass_focus", "video", "video_url", "scene_order", "scenes_off", "scene_seconds", "clock", "photos",
-    "hidden_apps", "app_tiles", "quick", "soundscape", "smart_idle", "input_tile", "shelf_follows_app", "widgets", "widgets_design", "widgets_base", "show_clock", "hi_res", "icon_set", "gear_menu"];
+    "hidden_apps", "other_apps", "app_tiles", "quick", "soundscape", "smart_idle", "input_tile", "shelf_follows_app", "widgets", "widgets_design", "widgets_base", "show_clock", "hi_res", "icon_set", "gear_menu"];
   if (arg("reset")) {
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("mock:") === 0) localStorage.removeItem(k); }); } catch (e) {}
   }
@@ -324,6 +324,9 @@
     return LOGOS.indexOf(pkg) >= 0 ? "../../remote/src/app-logos/" + pkg + ".png" : null;
   };
   window.MOCK_APPS = apps.map(function (a) { return { kind: "app", name: a[1], package: a[0], colour: a[2] }; });
+  // Home settings, Apps, Show apps not made for TV: what an Android TV would add
+  window.MOCK_OTHER_APPS = [["com.example.installer", "App installer", "#2a2a30"], ["com.example.updater", "System update", "#2a2a30"]]
+    .map(function (a) { return { kind: "app", name: a[1], package: a[0], colour: a[2], other: true }; });
 
   // ---------- a pretend Home Assistant (smart home, smarthome.js) ----------
   // Stands in for the launcher's window.TVHA. Made up rooms and scenes, nothing real is switched.

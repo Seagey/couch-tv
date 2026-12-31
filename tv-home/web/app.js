@@ -6372,7 +6372,7 @@
 
   // ---------------- apps ----------------
   function tucked(a) {
-    return TUCKED.indexOf(a.package) >= 0 || TUCKED_NAMES.test(a.appName || a.name || "");   // by the app's own name, not one you gave it
+    return a.other === true || TUCKED.indexOf(a.package) >= 0 || TUCKED_NAMES.test(a.appName || a.name || "");   // by the app's own name, not one you gave it
   }
   // Your own name and icon for an app tile (#320), from the hold-OK menu: Home settings keeps them by package,
   // ST.app_tiles = { "<package>": { name: "PS5", icon: "ps5" } }, so the bridge and the phone keep them with the
@@ -6927,7 +6927,7 @@
   function detectNew() {
     if (!data.apps.length) return;
     // The stores were never counted here before #169: leave them out so an update adds no New dot.
-    var pk = data.apps.filter(function (a) { return a.package !== SETTINGS_PKG && a.package !== "com.android.vending" && a.package !== "com.amazon.venezia"; })
+    var pk = data.apps.filter(function (a) { return !a.other && a.package !== SETTINGS_PKG && a.package !== "com.android.vending" && a.package !== "com.amazon.venezia"; })
       .map(function (a) { return a.package; });
     var seen = kept("tvhome.apps.seen");
     if (!seen) { keep("tvhome.apps.seen", pk); return; }
@@ -10351,12 +10351,15 @@
   function appsRows() {
     var arr = arrangeItems(true), rows = [];
     var hidden = data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) >= 0; });
-    if (!arr.items.length && !hidden.length) return [info("apps-none", t("apps_none"))];
+    var other = otherAppsCan() ? [{ kind: "toggle", key: "other-apps", label: t("other_apps"), sub: t("other_apps_sub"),
+      value: ST.other_apps === true ? t("on") : t("off"), act: function () { setOtherApps(ST.other_apps !== true); } }] : [];
+    if (!arr.items.length && !hidden.length) return other.concat(info("apps-none", t("apps_none")));
     var row = function (it, where) {
       return { kind: "item", key: "app:" + it.package, label: it.name, value: t(where), icon: it.package, glyph: it.tileIcon,
         act: function () { cycleApp(it.package); },
         move: where === "app_hidden" ? null : function (d) { moveAppRow(it.package, d); } };
     };
+    rows = rows.concat(other);   // above the list, so the outline stays put when the list grows
     rows.push(head(t("apps_home", { n: arr.line, max: arr.max })));
     arr.items.slice(0, arr.line).forEach(function (it) { rows.push(row(it, "app_on_home")); });
     rows.push(head(t("apps_more")));
@@ -10368,6 +10371,40 @@
     rows.push(info("apps-note", t("apps_note")));
     if (!NIGHT) rows.push(info("apps-classic", t("apps_classic")));
     return rows;
+  }
+  // Show apps not made for TV (ST.other_apps, off unless switched on): apps with an ordinary launcher entry and
+  // no TV one, such as a package installer. Only the Android homes can list them (TVOS.otherApps). They start
+  // behind More apps, with no New dot. What was listed before is kept, so off gives exactly that list back.
+  var OTHER_BEFORE = "tvhome.apps.before_other";
+  function otherAppsCan() { return !!(TV ? TV.otherApps : window.MOCK_OTHER_APPS); }
+  function setOtherApps(on) {
+    if (on) keep(OTHER_BEFORE, data.apps.map(function (a) { return a.package; }));
+    else {
+      // the saved order lists them too, and an app in the order is always shown: take them out of it
+      var gone = data.apps.filter(function (a) { return a.other; }).map(function (a) { return a.package; }), o = data.order;
+      if (o && o.saved && o.packages.some(function (p) { return gone.indexOf(p) >= 0; })) {
+        var stays = function (p) { return gone.indexOf(p) < 0; };
+        data.order = { saved: true, line: o.packages.slice(0, o.line).filter(stays).length, packages: o.packages.filter(stays) };
+        persistOrder();
+      }
+    }
+    if (on) ST.other_apps = true; else delete ST.other_apps;
+    saveSettings();
+    reloadApps();   // the TV home app reads its list again on the side and calls tv.appsChanged
+  }
+  // The TV's app list again, also under Home settings (refresh waits there)
+  function reloadApps() {
+    if (lift || SET.lift) return;   // never under something being moved: the next refresh has it
+    var apps = TV ? nativeApps() : mockApps();
+    if (!apps) return;
+    data.apps = sortApps(apps);
+    reportApps();
+    SET.dirty = true;
+    renderGrid();
+    if (zone === "settings" && !SET.typing) renderSettings();
+  }
+  function mockApps() {
+    return window.MOCK_APPS ? window.MOCK_APPS.concat(ST.other_apps === true ? window.MOCK_OTHER_APPS || [] : []) : null;
   }
   function setHidden(list) { HIDDEN_TV = list; ST.hidden_apps = list.slice(); saveSettings(); }
   // OK on an app: home, then More apps, then hidden, then back on home (a screen skips hidden).
@@ -11174,6 +11211,7 @@
     var apps = {};   // the apps' own settings stay: which are hidden, and their names and icons
     if (Array.isArray(ST.hidden_apps)) apps.hidden_apps = ST.hidden_apps;
     if (ST.app_tiles && typeof ST.app_tiles === "object") apps.app_tiles = ST.app_tiles;
+    if (ST.other_apps === true) apps.other_apps = true;
     ST = apps;
     keep("tvhome.look", null);
     if (window.I18N) window.I18N.set(HOME.language || window.I18N.device());
@@ -11881,8 +11919,9 @@
   function nativeApps() {
     var list;
     try { list = JSON.parse(TV.apps()); } catch (e) { return null; }
+    var before = ST.other_apps === true ? kept(OTHER_BEFORE) || [] : [];
     return list.map(function (a) {
-      return { kind: "app", name: RENAME[a.package] ? t(RENAME[a.package]) : a.label, package: a.package,
+      return { kind: "app", other: a.other === true && before.indexOf(a.package) < 0, name: RENAME[a.package] ? t(RENAME[a.package]) : a.label, package: a.package,
         banner: TV.bannerUrl ? TV.bannerUrl(a.package) : "http://tvos.invalid/banner/" + a.package };   // the launcher makes one when the app has none
     });
   }
@@ -12051,7 +12090,7 @@
     if (OFFLINE) {
       // only the TV's own apps, in the order last saved; no shows, no Screens
       if (TV) data.apps = sortApps(nativeApps() || []);
-      else if (window.MOCK_APPS) data.apps = sortApps(window.MOCK_APPS.slice());
+      else if (window.MOCK_APPS) data.apps = sortApps(mockApps());
       data.bridge = false;
       // Keep watching with no computer: Android's own Watch Next list, the same for everyone in the house
       if (TV && TV.watchNext && KW_ON) {
@@ -12147,7 +12186,7 @@
       .then(function (ok) {
         if (lift || zone === "pmenu" || zone === "settings" || zone === "gear" || zone === "smart" || zone === "remind" || zone === "updask") return;
         data.bridge = ok[0] || ok[2];
-        var apps = TV ? nativeApps() : (window.MOCK_APPS ? window.MOCK_APPS.slice() : null);
+        var apps = TV ? nativeApps() : mockApps();
         if (!apps) apps = (data.bridgeApps || []).filter(function (a) { return a.installed !== false && a.id !== "home"; })
           .map(function (a) { return { kind: "app", id: a.id, name: a.name, package: a.package, colour: a.colour }; });
         data.apps = sortApps(apps);
@@ -12994,7 +13033,8 @@
   }
   // the native side calls these
   // Home on the remote also re-reads the lists, so an order arranged on the phone shows straight away
-  window.tv = { aerialFrameLeft: function (name, at) { aerialFrameLeft(name, at); },
+  window.tv = { appsChanged: reloadApps,   // the TV home app read its app list again (Show apps not made for TV)
+    aerialFrameLeft: function (name, at) { aerialFrameLeft(name, at); },
     // the native clip (AerialLayer.kt) is fading in
     aerialShown: function (name, title) {
       AER.nativeTitle = title;

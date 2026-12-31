@@ -274,6 +274,12 @@ Look also holds **Now playing**, **Show Keep watching** and **Sound**: see [Now 
 Every app on the TV. OK moves it between home, More apps and hidden; hold OK to change the order. The
 same order as holding OK on the dock and the phone's Arrange apps.
 
+**Show apps not made for TV** (Android TV, Google TV and Fire TV, off unless you switch it on) also lists
+apps with no TV version, such as an app installer, a system updater or a phone app. They start in More
+apps, and OK moves them home like any other app. Some expect a touch screen or a mouse. Parts of the
+system with nothing to open are never listed. Switch it off and your list is as it was before. To show
+only one such app, name it in `home.show_packages` ([CONFIG.md](CONFIG.md)).
+
 ### People
 
 Who is watching is no longer changed in Home settings on the TV (since 0.13.16). Change the names:
