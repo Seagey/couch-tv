@@ -80,10 +80,19 @@ object Tv {
                 if (pkg.isNotEmpty()) launcherPkgs.add(pkg)
             }
         }
-        val extra = ask(Intent.CATEGORY_LAUNCHER).filter { it.activityInfo.packageName in launcherPkgs }
+        val others = otherAppsOn()   // Home settings, Apps, Show apps not made for TV
+        val extra = ask(Intent.CATEGORY_LAUNCHER)
+            .filter { it.activityInfo.packageName in launcherPkgs || (others && OtherApps.opens(ctx, it.activityInfo)) }
         return (ask(Intent.CATEGORY_LEANBACK_LAUNCHER) + extra)
             .distinctBy { it.activityInfo.packageName }
     }
+
+    fun otherAppsOn(): Boolean = OtherApps.on(ctx.getSharedPreferences("page", Context.MODE_PRIVATE).getString(OtherApps.SETTINGS_KEY, null))
+
+    /** The apps of [listed] that are there only because of that switch: no TV entry, and not always shown. One ask of Android. */
+    fun otherApps(listed: List<String>): Set<String> = if (!otherAppsOn()) emptySet() else OtherApps.added(
+        ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
+            .map { it.activityInfo.packageName }, listed, LAUNCHER_ONLY.toSet())
 
     /** The same launch target for the TV tile and the phone remote. */
     fun launchIntent(pkg: String): Intent? {

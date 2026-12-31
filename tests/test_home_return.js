@@ -10,7 +10,7 @@ console.log('Running home return tests...');
 const app = fs.readFileSync(path.join(__dirname, '../tv-home/web/app.js'), 'utf8').replace(/\r\n/g, '\n');
 const kt = fs.readFileSync(path.join(__dirname, '../tv-home/android/app/src/main/java/app/couchtv/launcher/MainActivity.kt'), 'utf8');
 
-const warm = kt.slice(kt.indexOf('private fun warmApps()'), kt.indexOf('private fun bannerImage'));
+const warm = kt.slice(kt.indexOf('private fun warmApps('), kt.indexOf('private fun bannerImage'));
 assert(!/appCache = null/.test(warm), 'the app list is never emptied before a rescan');
 assert(/val fresh = buildAppList\(\)\n\s+appCache = fresh/.test(warm), 'the fresh list replaces the old one in one step');
 const resume = kt.slice(kt.indexOf('override fun onResume()'), kt.indexOf('override fun onDestroy()'));

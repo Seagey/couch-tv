@@ -45,6 +45,11 @@ class AppTilesSettingsTests(unittest.TestCase):
         js = open(os.path.join(ROOT, "tv-home", "web", "mock.js"), encoding="utf8").read()
         self.assertIn('"app_tiles"', re.search(r"var BRIDGE_KEYS = \[([^\]]*)\]", js).group(1))
 
+    def test_show_apps_not_made_for_tv_is_kept(self):
+        self.assertIs(server.clean_settings({"other_apps": True})["other_apps"], True)
+        for junk in ("yes", 1, None):
+            self.assertNotIn("other_apps", server.clean_settings({"other_apps": junk}))
+
 
 if __name__ == "__main__":
     unittest.main()

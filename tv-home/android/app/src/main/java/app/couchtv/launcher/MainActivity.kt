@@ -1174,10 +1174,15 @@ class MainActivity : Activity() {
                     put("package", ai.packageName)
                     put("label", label)
                     put("hasBanner", ai.banner != 0 || ai.applicationInfo.banner != 0)
+                    if (ai.packageName in otherPkgs) put("other", true)
                 })
             }
             return out.toString()
         }
+
+        /** This app can list apps not made for TV: the page shows the switch only then. */
+        @JavascriptInterface
+        fun otherApps(): Boolean = true
 
         @JavascriptInterface
         fun launch(pkg: String): Boolean = launchPackage(pkg)
@@ -1581,7 +1586,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun keep(key: String, value: String) {
             getSharedPreferences("page", MODE_PRIVATE).edit().putString(key, value).apply()
-            if (key == "tvhome.order.tv") choicesSaved()
+            if (key == "tvhome.order.tv" || key == OtherApps.SETTINGS_KEY) choicesSaved()
         }
 
         @JavascriptInterface
@@ -2119,39 +2124,59 @@ class MainActivity : Activity() {
 
     private fun appList(): List<Pair<ResolveInfo, String>> = appCache ?: synchronized(this) { appCache ?: buildAppList().also { appCache = it } }
 
+    /** The Fire TV defaults and home.show_packages: listed with only a LAUNCHER entry, whatever the switch and the order say. */
+    private fun alwaysShown(): Set<String> {
+            val pkgs = mutableSetOf("com.amazon.venezia", "com.audible.application.firetv")
+            val shown = runCatching {
+                prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optJSONArray("show_packages") }
+            }.getOrNull()
+            if (shown != null) for (i in 0 until shown.length()) shown.optString(i).takeIf { it.isNotEmpty() }?.let(pkgs::add)
+            return pkgs
+    }
+
     /** Some apps declare only LAUNCHER: add the Fire TV defaults and the user's explicit choices. */
     private fun launcherOnlyApps(): Set<String> {
-            val launcherPkgs = mutableSetOf("com.amazon.venezia", "com.audible.application.firetv")
+            val launcherPkgs = alwaysShown().toMutableSet()
             val savedOrder = runCatching {
                 val raw = getSharedPreferences("page", MODE_PRIVATE).getString("tvhome.order.tv", null)
                 raw?.let { org.json.JSONObject(it).optJSONArray("packages") }
             }.getOrNull()
-            val shown = runCatching {
-                prefs.getString("config", null)?.let { JSONObject(it).optJSONObject("home")?.optJSONArray("show_packages") }
-            }.getOrNull()
-            listOfNotNull(savedOrder, shown).forEach { packages ->
-                for (i in 0 until packages.length()) packages.optString(i).takeIf { it.isNotEmpty() }?.let(launcherPkgs::add)
-            }
+            if (savedOrder != null) for (i in 0 until savedOrder.length()) savedOrder.optString(i).takeIf { it.isNotEmpty() }?.let(launcherPkgs::add)
             return launcherPkgs
     }
 
+    /** Home settings, Apps, Show apps not made for TV (ST.other_apps, off unless switched on): the page's own copy of its settings. */
+    private fun otherAppsOn(): Boolean = OtherApps.on(getSharedPreferences("page", MODE_PRIVATE).getString(OtherApps.SETTINGS_KEY, null))
+
     /** The choices the app list was read with. */
     @Volatile private var listedChoices: Set<String>? = null
+    @Volatile private var listedOthers = false
+    /** The packages in the list only because of that switch: the page keeps them out of the dock and off the New dots. */
+    @Volatile private var otherPkgs: Set<String> = emptySet()
 
     /** The app order or the settings were saved: read the apps again if an app was picked that the list was not read with. */
     private fun choicesSaved() {
-        io.execute { if (appCache != null && launcherOnlyApps() != listedChoices) warmApps() }
+        io.execute {
+            if (appCache == null) return@execute
+            val switched = otherAppsOn() != listedOthers
+            if (switched || launcherOnlyApps() != listedChoices) warmApps(tellPage = switched)
+        }
     }
 
     /** Reads the installed apps and their labels: slow (30 apps on a Fire TV take a while), so never on the page's thread while a copy exists. */
     private fun buildAppList(): List<Pair<ResolveInfo, String>> = run {
             val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
             val launcherPkgs = launcherOnlyApps()
+            val others = otherAppsOn()
             listedChoices = launcherPkgs
-            val extra = launcherPkgs.flatMap {
-                packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(it), 0)
-            }
-            (packageManager.queryIntentActivities(q, 0) + extra)
+            listedOthers = others
+            val tv = packageManager.queryIntentActivities(q, 0)
+            val phone = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val extra = if (others) packageManager.queryIntentActivities(phone, 0)
+                .filter { it.activityInfo.packageName in launcherPkgs || OtherApps.opens(this, it.activityInfo) }
+            else launcherPkgs.flatMap { packageManager.queryIntentActivities(Intent(phone).setPackage(it), 0) }
+            otherPkgs = if (others) OtherApps.added(tv.map { it.activityInfo.packageName }, extra.map { it.activityInfo.packageName }, alwaysShown()) else emptySet()
+            (tv + extra)
                 .filter { it.activityInfo.packageName != packageName }
                 .distinctBy { it.activityInfo.packageName }
                 .map { it to it.loadLabel(packageManager).toString() }
@@ -2159,12 +2184,13 @@ class MainActivity : Activity() {
     }
 
     /** Builds the app list and every banner ahead of time, so the page never waits for them. */
-    private fun warmApps() {
+    private fun warmApps(tellPage: Boolean = false) {
         // The fresh list replaces the old one in a single step: emptying the cache first made the page's
         // synchronous TV.apps() wait for the whole rescan, and on a Fire TV Cube that held the page for
         // seconds right after every return to the home (a Chromium trace showed 6 s key latency).
         val fresh = buildAppList()
         appCache = fresh
+        if (tellPage) main.post { js("window.tv && tv.appsChanged && tv.appsChanged()") }
         fresh.forEach { bannerImage(it.first.activityInfo.packageName) }
     }
 
