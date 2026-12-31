@@ -739,6 +739,7 @@ def make_home(tv, apk_path, ambient_off=True, people=None, weather=None, progres
             link, link_error = False, e.payload()
     if facts_tcl(tv):
         tv.shell(f"appops set {HOME_PKG} AUTO_START allow")
+        tv.shell(f"appops set {HOME_PKG} APP_AUTO_START allow")
         done.append("TCL: AUTO_START allowed")
 
     progress(0.86, "Letting Couch TV open itself when the TV switches on")

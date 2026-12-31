@@ -289,6 +289,13 @@ class SleepWake(unittest.TestCase):
         self.assertIn("appops set " + HOME + " AUTO_START allow", tv.log)
         self.assertIn("cmd package set-home-activity " + steps.HOME_ACT, tv.log)
 
+    def test_tcl_repair_allows_app_auto_start_too(self):
+        tv = AutoTv("google", maker="TCL", wake_ok=False, fix_by="APP_AUTO_START")
+        self.front_home(tv)
+        r = autostart.test_and_repair(tv)
+        self.assertEqual(r["status"], "repaired")
+        self.assertIn("appops set " + HOME + " APP_AUTO_START allow", tv.log)
+
     def test_a_failure_that_stays_points_to_the_computer_choice(self):
         tv = AutoTv("google", wake_ok=False)
         self.front_home(tv)

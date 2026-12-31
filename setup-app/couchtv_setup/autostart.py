@@ -412,6 +412,7 @@ def repair(tv):
     tv.shell(f"cmd package set-home-activity {steps.HOME_ACT}")
     if steps.facts_tcl(tv):
         tv.shell(f"appops set {HOME} AUTO_START allow")
+        tv.shell(f"appops set {HOME} APP_AUTO_START allow")
     grant(tv, present)
     if HOME not in present:
         return True                    # no home app of ours here: no watch to hold
