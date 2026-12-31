@@ -2553,15 +2553,30 @@ async def pair_with_code(request, pin):
     return ok(paired=True, token=config.PAIRING_KEY or "open")
 
 
+_pair_start_by_ip = {}
+PAIR_START_IP_COOLDOWN = 15.0
+PAIR_START_MAX_IPS = 1000
+
+
 async def h_pair_start(request):
     """"Show a code on the TV" on the phone's pairing screen: the TV's live code (the one in its QR), or a new
     one when it has 90 s or less left, shown as a line on that TV's home. Never swaps a live code."""
     _same_site_only(request)
     check_pair_lock()
     now = time.time()
+    ip = client_ip(request)
+    if ip:
+        last_ip = _pair_start_by_ip.get(ip, 0.0)
+        if now - last_ip < PAIR_START_IP_COOLDOWN:
+            raise ApiError(429, "A code is on the TV already. Wait a moment, then ask again.", key="err_code_on_tv")
     if now - _pair_start_at[0] < 5:
         raise ApiError(429, "A code is on the TV already. Wait a moment, then ask again.", key="err_code_on_tv")
     _pair_start_at[0] = now
+    if ip:
+        _pair_start_by_ip.pop(ip, None)
+        _pair_start_by_ip[ip] = now
+        while len(_pair_start_by_ip) > PAIR_START_MAX_IPS:
+            _pair_start_by_ip.pop(next(iter(_pair_start_by_ip)))
     phonepage.show_pin(_current.get())
     return ok(digits=6, expires_in=phonepage.pin_seconds_left(), note="The code is on the TV now.", **messages.note_fields("note_code_on_tv"))
 
