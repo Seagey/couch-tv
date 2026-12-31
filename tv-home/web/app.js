@@ -414,6 +414,8 @@
     return !grid || /[?&]old-engine\b/.test(Q);
   })();
   document.documentElement.classList.toggle("old-engine", OLD_ENGINE);
+  // no blur (WebViews before Chrome 76): app.css gives even the Glass panels a near solid ground there
+  var NO_BLUR = !(window.CSS && window.CSS.supports && (window.CSS.supports("backdrop-filter", "blur(1px)") || window.CSS.supports("-webkit-backdrop-filter", "blur(1px)")));
 
   // What this TV keeps for itself (app order, people order, new apps, the look). Written to the
   // page's storage and to the launcher (TVOS.keep), so the live page and the saved copy share it.
@@ -11458,6 +11460,9 @@
   }
   function renderSettings() {
     if (TUNE) return;   // a row used from the live settings menu: the screen behind these rows is not there
+    // only Glass without Lighter shows the home through this page; asked on every draw, as its rows change the look
+    var look = document.documentElement.classList;
+    look.toggle("set-solid", !look.contains("glass") || look.contains("lighter") || look.contains("theme-oled") || look.contains("old-engine") || NO_BLUR);
     var rows = rowsNow();
     if (SET.sub && !rows.length) { SET.sub = null; rows = rowsNow(); }
     if (SET.col === "rows") {

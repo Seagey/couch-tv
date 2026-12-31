@@ -2585,7 +2585,8 @@
   // what a widget hides itself counts. Reading the page's own hiding put a corner button next to a Settings tile
   // and over widgets, and it stayed there after the home faded in (0.13.39 and 0.13.40).
   function drawn(n) {
-    if (!ROOT.classList.contains("home-wait")) return getComputedStyle(n).visibility !== "hidden";
+    // (Home settings may hide the home the same way, html.set-solid)
+    if (!ROOT.classList.contains("home-wait") && !ROOT.classList.contains("setting")) return getComputedStyle(n).visibility !== "hidden";
     for (; n && n !== document.body; n = n.parentNode) if (n.style && n.style.visibility === "hidden") return false;
     return true;
   }

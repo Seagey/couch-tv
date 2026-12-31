@@ -315,8 +315,9 @@
       setTimeout(function () { fading = false; soon(0); }, ms);
     }).observe(scenes, { subtree: true, attributes: true, attributeFilter: ["class"] });
     // the look, Lighter home, the night dim (on <body>) and the rest: only these classes count (the focus
-    // settling, the scene names and this file's own class come and go all the time)
-    var KEYS = /^(theme-\w+|lighter|glass|old-engine|depth-zoom|has-video|np-sync-colors|amb-fx|night|cd)$/, sig = "";
+    // settling, the scene names and this file's own class come and go all the time). Home settings counts
+    // too: it hides the panels, a drawing meanwhile drops their pictures, so draw again once it closes
+    var KEYS = /^(theme-\w+|lighter|glass|old-engine|depth-zoom|has-video|np-sync-colors|amb-fx|night|cd|setting)$/, sig = "";
     var mine = function () { return (root.className + " " + document.body.className).split(/\s+/).filter(function (k) { return KEYS.test(k); }).sort().join(" "); };
     sig = mine();
     var classes = new MutationObserver(function () { var n = mine(); if (n !== sig) { sig = n; off(); soon(); } });
