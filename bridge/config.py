@@ -562,6 +562,8 @@ def _home(h):
         out["ambient_music"] = h["ambient_music"]
     if isinstance(h.get("sun_sync"), bool):
         out["sun_sync"] = h["sun_sync"]
+    if isinstance(h.get("scene_shuffle"), bool):
+        out["scene_shuffle"] = h["scene_shuffle"]
     # the built-in scenes' slow depth zoom (off unless true)
     if isinstance(h.get("scene_zoom"), bool):
         out["scene_zoom"] = h["scene_zoom"]

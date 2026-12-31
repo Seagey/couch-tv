@@ -84,7 +84,7 @@
   // the Home settings keys the bridge keeps (bridge/server.py clean_settings); keep the two lists alike
   var BRIDGE_KEYS = ["lang", "place", "wx_show", "wx_unit", "wx_every", "look", "idle_photo_seconds", "keep_photo", "keep_photo_pick", "glass", "glass_icons",
     "moving_tiles", "dock", "dock_glass", "lighter", "glass_amount", "clock_style", "digits", "now_playing", "keep_watching", "keep_watching_style", "spotify", "ambient_music", "sun_sync", "ambient_weather",
-    "ambient_sun_grade", "christmas_look", "nav_sound", "start_focus", "focus_return", "glass_focus", "video", "video_url", "scene_order", "scenes_off", "scene_seconds", "clock", "photos",
+    "ambient_sun_grade", "christmas_look", "nav_sound", "start_focus", "focus_return", "glass_focus", "video", "video_url", "scene_order", "scenes_off", "scene_seconds", "scene_shuffle", "clock", "photos",
     "hidden_apps", "other_apps", "app_tiles", "quick", "soundscape", "smart_idle", "input_tile", "shelf_follows_app", "widgets", "widgets_design", "widgets_base", "show_clock", "hi_res", "icon_set", "gear_menu"];
   if (arg("reset")) {
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("mock:") === 0) localStorage.removeItem(k); }); } catch (e) {}
@@ -138,6 +138,8 @@
   if (arg("scenes")) cfg.home.scenes = arg("scenes").split(",");
   if (arg("secs")) cfg.home.scene_seconds = parseInt(arg("secs"), 10);
   if (arg("sunsync")) cfg.home.sun_sync = arg("sunsync") === "1" || arg("sunsync") === "true";
+  // shuffle=1   home.scene_shuffle
+  if (arg("shuffle")) cfg.home.scene_shuffle = arg("shuffle") === "1" || arg("shuffle") === "true";
   // zoom=1   home.scene_zoom
   if (arg("zoom")) cfg.home.scene_zoom = arg("zoom") === "1" || arg("zoom") === "true";
   if (arg("sunrotate")) cfg.home.sun_rotate_minutes = parseInt(arg("sunrotate"), 10);   // home.sun_rotate_minutes
