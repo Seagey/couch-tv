@@ -256,6 +256,7 @@ object Updater {
                 changed(app)
                 commit(app, file)
             } catch (x: Exception) {
+                UpdateReturn.forget(app)
                 finish(app, "failed")
             }
         }
@@ -399,6 +400,7 @@ object Updater {
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             val back = Intent(ctx, Result::class.java).setAction(RESULT)
+            UpdateReturn.expect(ctx)   // Android stops this app to replace it: the new version opens the home again
             session.commit(PendingIntent.getBroadcast(ctx, id, back, flags).intentSender)
         }
     }
@@ -411,7 +413,10 @@ object Updater {
     class Result : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action != RESULT) return
-            when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            val status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+            // refused or cancelled: nothing to come back from (a success is UpdateReturn.replaced's)
+            if (status != PackageInstaller.STATUS_PENDING_USER_ACTION && status != PackageInstaller.STATUS_SUCCESS) UpdateReturn.forget(c)
+            when (status) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     val confirm = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                         else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_INTENT)

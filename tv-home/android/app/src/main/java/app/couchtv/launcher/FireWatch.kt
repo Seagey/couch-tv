@@ -257,6 +257,10 @@ class FireWatch : AccessibilityService() {
             if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) CrashGuard.reset(c)   // a new version gets a fresh try
             if (i.action == Intent.ACTION_BOOT_COMPLETED) WakeReturn.onWake(c, true)   // restart: couch-tv comes back if it was in front (a window start needs the watch or Display over other apps)
             runCatching { ensure(c) }
+            if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) {   // updated from Home settings: the home comes back by itself
+                val pending = goAsync()
+                runCatching { UpdateReturn.replaced(c) { pending.finish() } }.onFailure { pending.finish() }
+            }
         }
     }
 
