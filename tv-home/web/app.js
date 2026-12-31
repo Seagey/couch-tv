@@ -13453,7 +13453,8 @@
     if (s.sets === "anchor") {
       var an = wsOf(w.key).anchor !== undefined ? +wsOf(w.key).anchor : +(w.opts || {}).anchor;
       if (isFinite(an) && (wsOf(w.key).anchor !== undefined || (w.opts || {}).anchor !== undefined)) {
-        var bn = binNight(w), wk = Math.floor((Date.UTC(bn.getFullYear(), bn.getMonth(), bn.getDate()) / 86400000 - an) / 7);
+        var bn = binNight(w), y = bn.getFullYear(), std = Math.max(new Date(y, 0, 1).getTimezoneOffset(), new Date(y, 6, 1).getTimezoneOffset());
+        var wk = Math.floor((Date.UTC(y, bn.getMonth(), bn.getDate()) / 86400000 + std / 1440 - an) / 7);
         return ((wk % 2) + 2) % 2 === 0 ? "a" : "b";
       }
     }

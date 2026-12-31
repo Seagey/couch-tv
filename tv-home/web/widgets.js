@@ -2878,13 +2878,19 @@
 
   // lists and the family
   // the bin night: 0 (Sunday) to 6, or null when not set yet (nothing, or "none")
+  // Whole calendar days, so clock changes cannot repeat a bin. The standard time offset keeps
+  // the same bin as before in zones ahead of UTC (Australia, Europe).
+  function binWeek(n, an) {
+    var y = n.getFullYear(), std = Math.max(new Date(y, 0, 1).getTimezoneOffset(), new Date(y, 6, 1).getTimezoneOffset());
+    return Math.floor((Date.UTC(y, n.getMonth(), n.getDate()) / 86400000 + std / 1440 - an) / 7);
+  }
   function binDay(q) { var v = q.weekday; if (v === undefined || v === null || v === "" || v === "none") return null; v = +v; return isFinite(v) && v >= 0 && v <= 6 ? Math.round(v) : null; }
   R.bins = function (root, o, b, env) {
     var q = op(o), d = now();
     if (q.weekday === "none") return empty(root, b, "calendar", "No bin night", "Nothing to put out");
     var wd = binDay(q) === null ? 3 : binDay(q), ahead = (wd - d.getDay() + 7) % 7;
     var when = ahead === 0 ? "Tonight" : ahead === 1 ? "Tomorrow night" : DAYS[wd] + " night";
-    var week = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + ahead) / 86400000 - (q.anchor || 0)) / 7);
+    var week = binWeek(new Date(d.getFullYear(), d.getMonth(), d.getDate() + ahead), q.anchor || 0);
     var lid = function (k, dflt) { var v = setting(o, env, k, dflt); return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : dflt; };
     var a = [lid("lid_a", "#ffd60a"), q.bin_a || "Recycling"], c = [lid("lid_b", "#30d158"), q.bin_b || "Garden"];
     var bins = q.alt ? [["#ff453a", "Rubbish"], week % 2 === 0 ? a : c] : [a, c];
@@ -3695,7 +3701,7 @@
     var wd = binDay(q) === null ? 3 : binDay(q), ahead = (wd - d.getDay() + 7) % 7;
     if (!env.demo && binDay(q) === null) return empty(root, b, "calendar", "Set your bin night in this widget's settings", "");
     var when = ahead === 0 ? "Tonight" : ahead === 1 ? "Tomorrow" : DAYS[wd].slice(0, 3) + " night";
-    var week = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + ahead) / 86400000 - (q.anchor || 0)) / 7);
+    var week = binWeek(new Date(d.getFullYear(), d.getMonth(), d.getDate() + ahead), q.anchor || 0);
     var lid = function (k, dflt) { var v = setting(o, env, k, dflt); return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : dflt; };
     var A = lid("lid_a", "#ffd60a"), B = lid("lid_b", "#30d158"), lids = q.alt ? ["#ff453a", week % 2 === 0 ? A : B] : [A, B];
     var bin = function (c) { return svg("0 0 62 72", 40, 46, [S("rect", { x: 6, y: 14, width: 50, height: 56, rx: 8, fill: "#3a3a40" }), S("rect", { x: 2, y: 6, width: 58, height: 12, rx: 5, fill: c })], "margin-left:8px"); };

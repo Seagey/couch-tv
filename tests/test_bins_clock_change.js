@@ -97,4 +97,11 @@ for (const tz of ["Europe/London", "America/New_York", "Australia/Sydney"]) {
   same(drawnBin(2026, 3, 26, { weekday: 4, alt: true, anchor: dayNum - 8 }, [360, 360]), "b", tz + " saved anchor b");
 }
 
+// 4. No saved anchor, Thursday bins, ahead of UTC: same bin as before this change
+process.env.TZ = "Australia/Sydney";
+for (const d of [1, 8]) {
+  const old = Math.floor(new Date(2026, 0, d).getTime() / 86400000 / 7) % 2 === 0 ? "a" : "b";
+  same(drawnBin(2026, 1, d, thuOpts, [360, 360]), old, "Sydney keeps its bin on " + d + "/01/2026");
+}
+
 console.log("ok: " + n + " checks");
