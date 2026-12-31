@@ -309,14 +309,18 @@ def is_allowed_origin(request, origin):
                 allowed_ports.add(request.url.port)
             if parsed_host in hosts and parsed_port in allowed_ports:
                 return True
-    except Exception:
-        pass
+    except ValueError as e:
+        log.debug("rejected malformed Origin %r: %s", origin, e)
 
     return False
 
 
+_warned_photos_query_key = False
+
+
 def extract_auth_key(request):
     """Extract pairing/API key from Authorization header, X-API-Key, or ?key= / ?token=."""
+    global _warned_photos_query_key
     auth = request.headers.get("Authorization") or ""
     if auth.startswith("Bearer "):
         token = auth[7:].strip()
@@ -330,6 +334,9 @@ def extract_auth_key(request):
     if request.method in ("GET", "HEAD") or (request.method == "POST" and request.path == "/api/photos"):
         q_key = (request.query.get("key") or request.query.get("token") or "").strip()
         if q_key:
+            if request.method == "POST" and not _warned_photos_query_key:
+                _warned_photos_query_key = True
+                log.warning("deprecated: POST /api/photos authenticated via query string key; send Authorization or X-API-Key header instead")
             return q_key
     # (no cookie: the phone's Home settings page fetches its photos with the header, so the key is never in
     # a cookie, which every other web service on this computer would be sent too)
@@ -2553,15 +2560,30 @@ async def pair_with_code(request, pin):
     return ok(paired=True, token=config.PAIRING_KEY or "open")
 
 
+_pair_start_by_ip = {}
+PAIR_START_IP_COOLDOWN = 15.0
+PAIR_START_MAX_IPS = 1000
+
+
 async def h_pair_start(request):
     """"Show a code on the TV" on the phone's pairing screen: the TV's live code (the one in its QR), or a new
     one when it has 90 s or less left, shown as a line on that TV's home. Never swaps a live code."""
     _same_site_only(request)
     check_pair_lock()
     now = time.time()
+    ip = client_ip(request)
+    if ip:
+        last_ip = _pair_start_by_ip.get(ip, 0.0)
+        if now - last_ip < PAIR_START_IP_COOLDOWN:
+            raise ApiError(429, "A code is on the TV already. Wait a moment, then ask again.", key="err_code_on_tv")
     if now - _pair_start_at[0] < 5:
         raise ApiError(429, "A code is on the TV already. Wait a moment, then ask again.", key="err_code_on_tv")
     _pair_start_at[0] = now
+    if ip:
+        _pair_start_by_ip.pop(ip, None)
+        _pair_start_by_ip[ip] = now
+        while len(_pair_start_by_ip) > PAIR_START_MAX_IPS:
+            _pair_start_by_ip.pop(next(iter(_pair_start_by_ip)))
     phonepage.show_pin(_current.get())
     return ok(digits=6, expires_in=phonepage.pin_seconds_left(), note="The code is on the TV now.", **messages.note_fields("note_code_on_tv"))
 
@@ -2711,9 +2733,9 @@ async def h_photos_add(request):
         resp.force_close()
         return resp
     length = request.content_length
-    if not length:
+    if length == 0:
         return refuse(400, "No photo came through. Try again.")
-    if length > phonepage.PHOTO_MAX_UPLOAD:
+    if length is not None and length > phonepage.PHOTO_MAX_UPLOAD:
         return refuse(413, "That photo is too big. Pick one under 25 MB.")
     if _photo_count(home_settings()["settings"]) >= MAX_PHOTOS:
         return refuse(409, f"The TV holds {MAX_PHOTOS} photos. Remove one first.")
@@ -2722,6 +2744,8 @@ async def h_photos_add(request):
         raw.extend(chunk)
         if len(raw) > phonepage.PHOTO_MAX_UPLOAD:
             return refuse(413, "That photo is too big. Pick one under 25 MB.")
+    if not raw:
+        return refuse(400, "No photo came through. Try again.")
     loop = asyncio.get_running_loop()
     if _photo_one[0] is None or _photo_one[0][0] is not loop:
         _photo_one[0] = (loop, asyncio.Semaphore(1))
@@ -2735,7 +2759,8 @@ async def h_photos_add(request):
     s = dict(home_settings()["settings"])
     photos = list(s.get("photos") or [])
     if len(photos) >= MAX_PHOTOS:
-        os.remove(os.path.join(phonepage.photo_dir(store.DATA), name))
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(phonepage.photo_dir(store.DATA), name))
         return refuse(409, f"The TV holds {MAX_PHOTOS} photos. Remove one first.")
     pid = format(int(time.time() * 1000), "x")[-8:] + secrets.token_hex(2)
     photo = {"id": pid, "file": name}
@@ -6497,11 +6522,19 @@ def make_app():
 
 if __name__ == "__main__":
     bind_host = os.environ.get("BIND_HOST", "0.0.0.0")
-    if not config.PAIRING_KEY and bind_host not in ("127.0.0.1", "localhost", "::1"):
-        log.warning(
-            "binding to %s without bridge.pairing_key set; "
-            "any device on the local network can call the bridge API",
-            bind_host,
-        )
+    if not config.PAIRING_KEY:
+        if bind_host not in ("127.0.0.1", "localhost", "::1"):
+            log.warning(
+                "binding to %s without bridge.pairing_key set; "
+                "any device on the local network (or any website via Origin: null) can call the bridge API",
+                bind_host,
+            )
+        else:
+            log.warning(
+                "running without bridge.pairing_key set; "
+                "Origin: null is allowed for TV WebViews, so any website open in your browser "
+                "may be able to call the bridge API on %s",
+                bind_host,
+            )
     web.run_app(make_app(), host=bind_host, port=PORT,
                 access_log=None, print=lambda *_: log.info("listening on %s", PORT))
