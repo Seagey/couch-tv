@@ -2733,9 +2733,9 @@ async def h_photos_add(request):
         resp.force_close()
         return resp
     length = request.content_length
-    if not length:
+    if length == 0:
         return refuse(400, "No photo came through. Try again.")
-    if length > phonepage.PHOTO_MAX_UPLOAD:
+    if length is not None and length > phonepage.PHOTO_MAX_UPLOAD:
         return refuse(413, "That photo is too big. Pick one under 25 MB.")
     if _photo_count(home_settings()["settings"]) >= MAX_PHOTOS:
         return refuse(409, f"The TV holds {MAX_PHOTOS} photos. Remove one first.")
@@ -2744,6 +2744,8 @@ async def h_photos_add(request):
         raw.extend(chunk)
         if len(raw) > phonepage.PHOTO_MAX_UPLOAD:
             return refuse(413, "That photo is too big. Pick one under 25 MB.")
+    if not raw:
+        return refuse(400, "No photo came through. Try again.")
     loop = asyncio.get_running_loop()
     if _photo_one[0] is None or _photo_one[0][0] is not loop:
         _photo_one[0] = (loop, asyncio.Semaphore(1))
