@@ -314,8 +314,12 @@ def is_allowed_origin(request, origin):
     return False
 
 
+_warned_photos_query_key = False
+
+
 def extract_auth_key(request):
     """Extract pairing/API key from Authorization header, X-API-Key, or ?key= / ?token=."""
+    global _warned_photos_query_key
     auth = request.headers.get("Authorization") or ""
     if auth.startswith("Bearer "):
         token = auth[7:].strip()
@@ -329,6 +333,9 @@ def extract_auth_key(request):
     if request.method in ("GET", "HEAD") or (request.method == "POST" and request.path == "/api/photos"):
         q_key = (request.query.get("key") or request.query.get("token") or "").strip()
         if q_key:
+            if request.method == "POST" and not _warned_photos_query_key:
+                _warned_photos_query_key = True
+                log.warning("deprecated: POST /api/photos authenticated via query string key; send Authorization or X-API-Key header instead")
             return q_key
     # (no cookie: the phone's Home settings page fetches its photos with the header, so the key is never in
     # a cookie, which every other web service on this computer would be sent too)
