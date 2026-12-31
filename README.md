@@ -54,7 +54,7 @@ Other TVs: [Will it work on my TV?](#will-it-work-on-my-tv)
 
 ## Updates
 
-The newest release is **0.13.47**, on [the Releases page](https://github.com/Seagey/couch-tv/releases): move apps on a Studio design's dock ([details](docs/UPDATES.md#31-december-2026-release-01347-move-apps-on-a-studio-designs-dock)).
+The newest release is **0.13.48**, on [the Releases page](https://github.com/Seagey/couch-tv/releases): show apps not made for TV ([details](docs/UPDATES.md#31-december-2026-release-01348-show-apps-not-made-for-tv)).
 
 Every change, with credits: [docs/UPDATES.md](docs/UPDATES.md).
 

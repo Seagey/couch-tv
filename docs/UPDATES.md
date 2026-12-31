@@ -2,9 +2,15 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.47**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.48**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 31 December 2026: release 0.13.48, show apps not made for TV
+
+Couch TV lists the apps made for TVs, so an app installer, a system updater or a phone app could seem to vanish. Home settings, Remote and buttons, now has Show apps not made for TV. It is off until you switch it on. The apps start in More apps, and OK moves them home. Switch it off and your list is as it was. Android TV, Google TV and Fire TV only.
+
+Also: a selected glass icon keeps its picture on a Studio design, Italian is complete, Setup allows the second auto start setting on TCL, the privacy step leaves Fire TV's accessibility helper on, Panasonic shows a clear message when the TV refuses a request, and the bridge's photo uploads are more reliable. Thanks to AFudle, wit3, kritinvij and ekagra-codes. [Release notes](releases/RELEASE-NOTES-0.13.48.md).
 
 ### 31 December 2026: release 0.13.47, move apps on a Studio design's dock
 
