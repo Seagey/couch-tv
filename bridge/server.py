@@ -3409,6 +3409,10 @@ def clean_settings(s):
         out["nav_sound"] = s["nav_sound"]
     if s.get("start_focus") in ("people", "apps", "keep_watching"):
         out["start_focus"] = s["start_focus"]
+    if config.private_dns_choice(s.get("private_dns")):   # Private DNS (PrivateDns.kt)
+        out["private_dns"] = config.private_dns_choice(s["private_dns"])
+    if config.private_dns_host(s.get("private_dns_host")):   # the last server typed for Private DNS
+        out["private_dns_host"] = config.private_dns_host(s["private_dns_host"])
     if s.get("focus_return") in ("nearest", "smart", "row"):
         out["focus_return"] = s["focus_return"]
     if s.get("glass_focus") in ("colour", "glass"):   # glass app icons: the focused app (#32)

@@ -56,7 +56,8 @@ const NOT_DRAWN = {
   "Coppa Italia": "a football competition's own name on the scores card (origin/main #299), kept like an app's name",
   "Copa del Rey": "a football competition's own name on the scores card (origin/main #299), kept like an app's name",
   "FA Cup": "a football competition's own name on the scores card (origin/main #299), kept like an app's name",
-  "Cormorant Garamond": "a font family name in a CSS font stack (Phase 3 looks, P3c), never words"
+  "Cormorant Garamond": "a font family name in a CSS font stack (Phase 3 looks, P3c), never words",
+  "Control D": "a DNS provider's own name on the Private DNS row (PrivateDns.kt), kept like an app's name"
 };
 const files = ["tv-home/web/app.js", "tv-home/web/design.js", "tv-home/web/design-code.js"];
 // The greeting and short line under the clock (origin/main, home.greeting): shown only while the home

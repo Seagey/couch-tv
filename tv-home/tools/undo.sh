@@ -63,6 +63,13 @@ done
 # other accessibility service alone.
 # The grant goes first, so the app cannot put the watch back.
 "$PY" "$T" shell "pm revoke app.couchtv.launcher android.permission.WRITE_SECURE_SETTINGS" > /dev/null 2>&1 || true
+# Private DNS (Home settings, This TV) is Android's own setting and stays after the app goes. It is left as it is,
+# since it may have been set some other way; this only says so.
+DNS=$("$PY" "$T" shell "settings get global private_dns_mode; settings get global private_dns_specifier" 2> /dev/null | tr -d '\r' | paste -sd' ' - || true)
+case "$DNS" in
+  hostname\ *) echo "Private DNS stays on: ${DNS#hostname }. To go back to the network's own DNS:"
+                echo "  adb shell settings put global private_dns_mode opportunistic" ;;
+esac
 CUR=$("$PY" "$T" shell "settings get secure enabled_accessibility_services" 2> /dev/null | tr -d '\r' || true)
 case "$CUR" in
   *app.couchtv.launcher/*)

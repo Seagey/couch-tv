@@ -91,7 +91,9 @@ with the package name and a source.
 - **Protected apps.** Some apps cannot be switched off without rooting the TV, for example Fire TV's
   `com.amazon.device.metrics`, `com.amazon.device.crashmanager` and `com.amazon.ftvads.deeplinking`.
   couch-tv never roots a TV. Blocking their servers on your router or with a DNS blocker is the only
-  way.
+  way. On Android TVs where `apply.sh` gave couch-tv the settings permission, Home settings, This TV,
+  **Private DNS** sets a blocking DNS server for the whole TV (`private_dns` in
+  [CONFIG.md](CONFIG.md)).
 - **Tracking inside the system.** ACR built into the TV's own firmware or its home screen, and
   sponsored banners the stock home fetches itself, stay. couch-tv's home replaces the stock home on
   screen, but the stock home stays installed (switching it off is what made TVs loop).

@@ -451,6 +451,29 @@ def loop_version(folder, variants):
 ICON_SETS = ("builtin", "line", "solid", "duotone", "tile", "glass", "playful", "mac")   # builtin and mac are drawn by app.js
 
 
+# Private DNS (Home settings, This TV; tv-home PrivateDns.kt): "off", one of the two known blocking servers, or the
+# hostname of a DNS-over-TLS server. Cleaned like the app cleans it, since people paste "tls://" and ":853".
+_DNS_LABEL = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def private_dns_host(v):
+    """A DNS-over-TLS hostname, cleaned, or None."""
+    if not isinstance(v, str):
+        return None
+    h = v.strip().lower().removeprefix("tls://").removesuffix("/").removesuffix(":853").removesuffix(".")
+    labels = h.split(".")
+    if not h or len(h) > 253 or len(labels) < 2 or labels[-1].isdigit():
+        return None
+    return h if all(_DNS_LABEL.match(x) for x in labels) else None
+
+
+def private_dns_choice(v):
+    """"off", "adguard", "controld" or a hostname, or None."""
+    if isinstance(v, str) and v.strip().lower() in ("off", "adguard", "controld"):
+        return v.strip().lower()
+    return private_dns_host(v)
+
+
 def _home(h):
     h = h if isinstance(h, dict) else {}
     mine = _my_scenes(h.get("my_scenes"))
@@ -605,6 +628,9 @@ def _home(h):
     # where the remote starts on Home: people (default, as before), keep_watching or apps (#211)
     if h.get("start_focus") in ("people", "apps", "keep_watching"):
         out["start_focus"] = h["start_focus"]
+    # Private DNS on the TV (PrivateDns.kt): left alone unless chosen
+    if private_dns_choice(h.get("private_dns")):
+        out["private_dns"] = private_dns_choice(h["private_dns"])
     # where Up and Down land between the dock and the cards above it: nearest (default, as before), smart or row
     if h.get("focus_return") in ("nearest", "smart", "row"):
         out["focus_return"] = h["focus_return"]

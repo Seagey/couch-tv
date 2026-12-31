@@ -103,6 +103,14 @@ $null = Invoke-TvAdb @("shell", "cmd notification disallow_listener app.couchtv.
 $null = Invoke-TvAdb @("shell", "appops set app.couchtv.launcher GET_USAGE_STATS default") -IgnoreExit
 
 $null = Invoke-TvAdb @("shell", "pm revoke app.couchtv.launcher android.permission.WRITE_SECURE_SETTINGS") -IgnoreExit
+# Private DNS (Home settings, This TV) is Android's own setting and stays after the app goes: only say so (undo.sh)
+$dnsMode = (Invoke-TvAdb @("shell", "settings get global private_dns_mode") -IgnoreExit).Output
+$dnsHost = (Invoke-TvAdb @("shell", "settings get global private_dns_specifier") -IgnoreExit).Output
+if ($dnsMode.Count -gt 0 -and $dnsMode[0].Trim() -eq "hostname") {
+    $h = if ($dnsHost.Count -gt 0) { $dnsHost[0].Trim() } else { "" }
+    Write-Host "Private DNS stays on: $h. To go back to the network's own DNS:"
+    Write-Host "  adb shell settings put global private_dns_mode opportunistic"
+}
 $curRaw = (Invoke-TvAdb @("shell", "settings get secure enabled_accessibility_services") -IgnoreExit).Output
 $cur = if ($curRaw.Count -gt 0) { $curRaw[0].Trim() } else { "" }
 if ($cur -like '*app.couchtv.launcher/*') {

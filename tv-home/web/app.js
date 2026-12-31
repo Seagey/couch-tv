@@ -146,7 +146,7 @@
   function wxAmbientOk(v) { return v === true || v === false || v === "snow" || v === "rain"; }
   function wxFixed() { return WX_AMBIENT === "snow" || WX_AMBIENT === "rain"; }   // an effect that shows whatever the weather is
   // Now playing (#31), on unless switched off; the navigation sound: system, soft or off (#32)
-  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "keep_watching",
+  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "keep_watching", PRIVATE_DNS = "",
     SPOTIFY = {
       enabled: false, show_card: true, controls: true, seek_seconds: 10, hide_idle: false,
       title_mode: "pingpong", show_app: true, align: "classic", mini_align: "classic", mini_art: "wide",
@@ -1219,6 +1219,10 @@
     document.documentElement.classList.toggle("high-contrast", HIGH_CONTRAST);
     START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "keep_watching";   // main content first (emu-send 1128 finding 5); people stays a choice in Home settings
     FOCUS_RETURN = ["smart", "row"].indexOf(ST.focus_return || HOME.focus_return) >= 0 ? (ST.focus_return || HOME.focus_return) : "nearest";
+    // Private DNS (PrivateDns.kt): Home settings, else home.private_dns in config.json. Nothing chosen leaves the TV's own
+    // setting alone; the app only writes when the choice changes, so this at every start costs nothing
+    PRIVATE_DNS = typeof ST.private_dns === "string" ? ST.private_dns : typeof HOME.private_dns === "string" ? HOME.private_dns : "";
+    privateDnsAsk(PRIVATE_DNS, 0);
     glassClasses();
     // a link set in Home settings wins over home.video_url; one from config.json alone means on
     VIDEO_URL = typeof ST.video_url === "string" ? ST.video_url : typeof HOME.video_url === "string" ? HOME.video_url : "";
@@ -8904,6 +8908,7 @@
     if (thisTvName()) rows.push(info("tv-name", "Name", thisTvName()));
     // Open Couch TV when the TV comes on: here at the top of This TV, not under More, Help and reset (emulator round 3, bug 6)
     rows = rows.concat(wakeRows());
+    rows = rows.concat(privateDnsRows());
     rows.push(info("ver", t("about_version"), ver || t("about_web")));
     rows.push(info("run", t("about_running"), t(run)));
     // what the account sent (names, photos, town, guest Wi-Fi) is changed in the account; this takes it off the TV
@@ -10026,6 +10031,96 @@
     saveSettings();
     SET.msg = n === 1 ? t("photos_added") : t("photos_added_n", { n: n });
     if (zone === "settings") renderSettings();
+  }
+  // ---- Private DNS (PrivateDns.kt) ----
+  // "off", "adguard", "controld" or a typed hostname. The app checks that the server answers before it switches, and
+  // puts the old setting back if Android does not take it, so a choice here does not cut the TV off the internet.
+  // dnsPending: the choice on its way to the app, shown on the row until the check ends
+  var dnsTimer = null, dnsPoll = null, dnsPending = "";
+  var DNS_HOSTS = { adguard: "dns.adguard-dns.com", controld: "p2.freedns.controld.com" };
+  function privateDnsState() {
+    var s = "";
+    try { s = TV && TV.privateDns ? String(TV.privateDns()) : ""; } catch (e) {}
+    if (!s) return null;
+    try { return JSON.parse(s); } catch (e) { return null; }
+  }
+  // a choice or a hostname as the row shows it: the two known servers by name
+  function privateDnsName(v) {
+    if (!v || v === "off") return t("off");
+    if (v === "adguard" || v === DNS_HOSTS.adguard) return "AdGuard";
+    if (v === "controld" || v === DNS_HOSTS.controld) return "Control D";
+    return v;
+  }
+  // the TV's setting now, as a choice: the known servers by their short name, else the hostname
+  function privateDnsNow(st) {
+    var h = (st && st.host) || "";
+    for (var k in DNS_HOSTS) if (DNS_HOSTS[k] === h) return k;
+    return h || "off";
+  }
+  // asks the app after a short wait, so going through the choices with the remote checks only the last one
+  function privateDnsAsk(v, wait) {
+    clearTimeout(dnsTimer);
+    if (!v || !TV || !TV.setPrivateDns) return;
+    dnsTimer = setTimeout(function () {
+      var r = "";
+      try { r = String(TV.setPrivateDns(v)); } catch (e) {}
+      if (r === "checking" && zone === "settings") privateDnsWatch(v);
+      else if (r !== "checking") dnsPending = "";
+    }, wait);
+  }
+  // the check takes up to half a minute: its outcome shows as the settings message
+  function privateDnsWatch(v) {
+    clearInterval(dnsPoll);
+    var tries = 0;
+    SET.msg = t("private_dns_checking", { host: privateDnsName(v) });
+    if (!SET.typing) renderSettings();
+    dnsPoll = setInterval(function () {
+      var st = privateDnsState(), s = st && st.state;
+      if ((s && s !== "checking") || ++tries > 40) {
+        clearInterval(dnsPoll);
+        dnsPending = "";
+        var host = privateDnsName((st && st.state_host) || v);
+        SET.msg = s === "on" ? t("private_dns_on", { host: host }) : s === "off" ? t("private_dns_offed") :
+          s === "back" ? t("private_dns_back", { host: host }) : t("private_dns_failed", { host: host });
+        if (zone === "settings" && !SET.typing) renderSettings();
+      }
+    }, 1000);
+  }
+  // only where a computer granted the app the switch (apply.sh), like Keep debugging on
+  function privateDnsRows() {
+    var st = privateDnsState();
+    if (!st) return [];
+    // what the TV uses now (a server set with adb shows too), or the choice still being checked
+    var now = dnsPending || privateDnsNow(st);
+    var own = typeof ST.private_dns_host === "string" ? ST.private_dns_host : (DNS_HOSTS[now] || now === "off" ? "" : now);
+    var rows = [];
+    rows.push({ kind: "cycle", key: "private-dns", label: t("private_dns"), sub: t("private_dns_sub"), value: privateDnsName(now), act: function () {
+      var steps = ["off", "adguard", "controld"];
+      if (own) steps.push(own);
+      PRIVATE_DNS = dnsPending = steps[(steps.indexOf(now) + 1) % steps.length];
+      ST.private_dns = PRIVATE_DNS;
+      saveSettings();
+      privateDnsAsk(PRIVATE_DNS, 1500);
+    } });
+    rows.push({ kind: "input", key: "private-dns-host", label: t("private_dns_host"), sub: own || t("private_dns_none"), act: function () {
+      startTyping({ label: t("private_dns_host_type"), value: own, url: true, submit: setPrivateDnsHost });
+    } });
+    return rows;
+  }
+  // a typed server: the app says straight away whether it is a hostname at all, then checks it like the others
+  function setPrivateDnsHost(v) {
+    v = String(v || "").trim();
+    if (!v) return;
+    clearTimeout(dnsTimer);
+    var r = "";
+    try { r = String(TV.setPrivateDns(v)); } catch (e) {}
+    if (r === "bad") { SET.msg = t("private_dns_bad"); return; }
+    if (!r) return;
+    var h = v.toLowerCase().replace(/^tls:\/\//, "").replace(/\/$/, "").replace(/:853$/, "").replace(/\.$/, "");
+    ST.private_dns_host = h; ST.private_dns = h; PRIVATE_DNS = h;
+    saveSettings();
+    if (r === "checking") privateDnsWatch(h);
+    else SET.msg = t("private_dns_on", { host: privateDnsName(h) });
   }
   // The video background's link: checked by loading it once (muted), like a photo's address.
   function setVideoUrl(u) {

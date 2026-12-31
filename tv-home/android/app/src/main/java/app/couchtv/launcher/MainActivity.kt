@@ -1309,6 +1309,14 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setDebugKeep(on: Boolean): Boolean { KeepDebugging.setWanted(this@MainActivity, on); return on }
 
+        /** Home settings, Private DNS (PrivateDns): the row's state as JSON, or "" where a computer never granted it. */
+        @JavascriptInterface
+        fun privateDns(): String = runCatching { PrivateDns.status(this@MainActivity) }.getOrDefault("")
+
+        /** "off", "adguard", "controld" or a hostname. Answers "", "bad", "same" or "checking" (PrivateDns.request). */
+        @JavascriptInterface
+        fun setPrivateDns(value: String?): String = runCatching { PrivateDns.request(this@MainActivity, value) }.getOrDefault("")
+
         /** Asks Android to make couch-tv the home (its own chooser). False when this TV has none. */
         @JavascriptInterface
         fun requestHome(): Boolean {
