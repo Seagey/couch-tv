@@ -1722,6 +1722,9 @@ html.idle-photo.waveform-on .amb-wave { opacity: 0.85; height: 6rem; }
 @media (prefers-reduced-motion: reduce) {
   .amb-wave span, .np-eq.playing i { animation: none !important; height: 55%; transform: none; }
 }
+/* Lighter home: the equaliser and the waveform hold still, as with Reduce Motion. Moving for as long as a song
+   played, they had a slow TV drawing every frame with nobody at the remote (thanks anthonyg72) */
+html.lighter .amb-wave span, html.lighter .np-eq.playing i { animation: none !important; height: 55%; transform: none; }
 
 /* Extra Footer Row inside Now Playing: Up Next, Shuffle/Repeat/Sleep/Output/Open */
 .np-extra {
