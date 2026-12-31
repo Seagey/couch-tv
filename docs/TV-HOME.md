@@ -336,6 +336,9 @@ version is out?" (setup can answer it for you, `home.updates`).
   **Version** and **Latest release**.
 - **Update to ...** downloads it, checks it, and hands it to Android, which asks "Do you want to
   update this app?" first. Your settings, people, photos and apps stay.
+  When it is in, the home opens again by itself, even with another app still open behind it. On
+  Android 10 and newer that needs **Display over other apps** (Couch TV Setup allows it) or the
+  Home button watch. Without either, press Home. This works for updates from 0.13.49 on.
 
 The first time, Android asks you to let Home install apps (Settings, Security and restrictions,
 Unknown sources).

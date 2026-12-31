@@ -2956,6 +2956,7 @@ class MainActivity : Activity() {
 
     private fun start(i: Intent): Boolean = try {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        UpdateReturn.forget(this)   // an app opened while an update goes in stays in front
         postLaunch { startActivity(i, openAnim()) }
         true
     } catch (e: Exception) {
