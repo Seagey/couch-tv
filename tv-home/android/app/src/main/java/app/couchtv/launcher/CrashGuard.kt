@@ -1,7 +1,10 @@
 package app.couchtv.launcher
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 
 /**
@@ -12,6 +15,9 @@ import android.util.Log
  *   kind of crash at start, including native ones and the WebView's own crash handler, which ends
  *   the process before a Java handler further down the chain runs;
  * - every uncaught Java exception, at any time.
+ *
+ * On Android 11 and later, a start is struck off again when Android says it ended the process itself
+ * (forgetKills): a TV short of memory can end the home behind an app within SETTLE_MS of its start.
  *
  * Two of either within a few minutes and couch-tv stands aside: the home opens the TV's own home
  * screen instead of itself, and the Home button watch stops bringing couch-tv back, until the
@@ -64,6 +70,7 @@ object CrashGuard {
 
     /** True while couch-tv has crashed too often lately, so the TV's own home should be on screen. */
     fun standingAside(c: Context): Boolean = runCatching {
+        runCatching { forgetKills(c) }   // a failure here leaves the guard as it was
         val now = System.currentTimeMillis()
         listOf("crashes", "starts").any { key ->
             val recent = times(prefs(c).getString(key, "")).filter { it <= now && now - it < WINDOW_MS + ASIDE_MS }
@@ -95,6 +102,33 @@ object CrashGuard {
             Log.w("couchtv.guard", "couch-tv crashed twice lately: the TV's own home (${pick.packageName}) is on screen for a few minutes")
             true
         }.getOrDefault(false)
+    }
+
+    // Android ended the process, couch-tv did not fail: the memory killer, a force-stop, the user stopping it, other
+    // kills by the system (such as "empty #5"), an app update. A signal, an exit of its own and an unknown end
+    // still count, because a crash can end the process those ways too.
+    private val KILLS = setOf(ApplicationExitInfo.REASON_LOW_MEMORY, ApplicationExitInfo.REASON_USER_REQUESTED,
+        ApplicationExitInfo.REASON_USER_STOPPED, ApplicationExitInfo.REASON_OTHER, ApplicationExitInfo.REASON_PACKAGE_UPDATED)
+
+    /**
+     * Strikes off the starts of each home process that Android ended itself: every start after the end before it.
+     * Each end is read once ("exits_seen"), and only while a start waits to settle, so a Home press costs nothing.
+     */
+    private fun forgetKills(c: Context) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val p = prefs(c)
+        var starts = times(p.getString("starts", ""))
+        if (starts.isEmpty()) return
+        val seen = p.getLong("exits_seen", 0L)
+        val ends = c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(c.packageName, 0, 8)
+            .filter { it.processName == c.packageName && it.timestamp > seen }.sortedBy { it.timestamp }
+        if (ends.isEmpty()) return
+        var from = seen
+        for (e in ends) {
+            if (e.reason in KILLS) starts = starts.filter { it <= from || it > e.timestamp }
+            from = e.timestamp
+        }
+        p.edit().putString("starts", starts.joinToString(",")).putLong("exits_seen", from).commit()
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
