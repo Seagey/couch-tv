@@ -355,6 +355,7 @@ def key_matches(given):
 # The address is the TCP peer (aiohttp's request.remote); X-Forwarded-For is never read.
 _failed_attempts = {}
 RATE_LIMIT_MAX = 5
+LOOPBACK_RATE_LIMIT_MAX = 20   # higher cap for loopback (local reverse proxy / scripts) so it still blocks brute-force
 RATE_LIMIT_WINDOW = 60.0
 RATE_LIMIT_ADDRESSES = 1000   # memory bound: at most this many addresses are remembered
 
@@ -478,28 +479,27 @@ def _recent(ip, now):
 
 
 def is_rate_limited(ip, now=None):
-    if not ip:
-        return False
+    key = ip if ip else "__loopback__"
+    limit = RATE_LIMIT_MAX if ip else LOOPBACK_RATE_LIMIT_MAX
     now = time.time() if now is None else now
-    recent = _recent(ip, now)
+    recent = _recent(key, now)
     if recent:
-        _failed_attempts[ip] = recent
+        _failed_attempts[key] = recent
     else:
-        _failed_attempts.pop(ip, None)
-    return len(recent) >= RATE_LIMIT_MAX
+        _failed_attempts.pop(key, None)
+    return len(recent) >= limit
 
 
 def record_failed_attempt(ip, key, now=None):
-    if not ip:
-        return
+    bucket = ip if ip else "__loopback__"
     now = time.time() if now is None else now
     fp = hashlib.sha256(str(key).encode("utf-8", "replace")).hexdigest()[:16]
-    recent = _recent(ip, now)
+    recent = _recent(bucket, now)
     if any(a[1] == fp for a in recent):
         return                      # the same wrong key again: an old key, not a guess
     recent.append((now, fp))
-    _failed_attempts.pop(ip, None)
-    _failed_attempts[ip] = recent   # newest last, so the oldest go first below
+    _failed_attempts.pop(bucket, None)
+    _failed_attempts[bucket] = recent   # newest last, so the oldest go first below
     if len(_failed_attempts) > RATE_LIMIT_ADDRESSES:
         for k in list(_failed_attempts):
             if not _recent(k, now):
