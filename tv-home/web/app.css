@@ -889,6 +889,19 @@ html.dock-wide.theme-loop.theme-night.expanded .apps { left: 50%; right: auto; w
 }
 /* the home underneath stays still while the list is open */
 .setting .tile.focus .face, .setting .tile.focus .face::after { animation: none; }
+/* Where the page is solid (app.js, html.set-solid: every look but Glass without Lighter), the home behind it is
+   not drawn (thanks semophoto). visibility, not display: none, because code measures these elements. */
+html.setting.set-solid .bg, html.setting.set-solid .bgvid, html.setting.set-solid .scenes, html.setting.set-solid .scrim,
+html.setting.set-solid .ambient-lighting, html.setting.set-solid .weather-canvas, html.setting.set-solid .shabbat-glow,
+html.setting.set-solid .christmas-glow, html.setting.set-solid .aerial-poster, html.setting.set-solid .aerial-scrim,
+html.setting.set-solid .aerial-frost, html.setting.set-solid .aerial-cap, html.setting.set-solid .aerial-saver-tag,
+html.setting.set-solid header.top, html.setting.set-solid main.home, html.setting.set-solid .mood,
+html.setting.set-solid .rem-chips, html.setting.set-solid #football-scores,
+html.setting.set-solid .loop-video, html.setting.set-solid .loop-glass, html.setting.set-solid .loop-fg,
+html.setting.set-solid #cd-bg, html.setting.set-solid #cd-depth, html.setting.set-solid #cd-weather,
+html.setting.set-solid #cd-texts, html.setting.set-solid .cd-layer { visibility: hidden; }
+/* fully opaque, so the hidden home leaves no black showing through (OLED's own near-black already is) */
+html.setting.set-solid:not(.theme-oled) .settings { background: #0a080c; }
 .set-side { display: flex; flex-direction: column; min-height: 0; }
 .set-title { margin: 2.25rem 0 2.5rem 1.25rem; font-size: 2.875rem; line-height: 3.75rem; font-weight: 700; letter-spacing: -0.022em; white-space: nowrap; }
 .set-secs { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 0.25rem; overflow-y: auto; scrollbar-width: none; padding: 0.25rem 0.25rem 0.5rem; margin: -0.25rem -0.25rem 0; }
