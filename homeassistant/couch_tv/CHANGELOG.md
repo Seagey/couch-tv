@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.49
+
+- The bridge keeps the new Shuffle choice for the wallpapers. Lighter home keeps the music bars still, and Home settings
+  draws less on slow TVs.
+
 ## 0.13.48
 
 - The bridge keeps the TV's new Show apps not made for TV choice, takes photo uploads more reliably, limits repeated

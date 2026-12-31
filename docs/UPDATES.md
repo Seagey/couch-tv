@@ -2,9 +2,15 @@
 
 Everything that changed in couch-tv, newest first.
 
-The newest release is **0.13.48**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
+The newest release is **0.13.49**. The TV apps come from [the Releases page](https://github.com/Seagey/couch-tv/releases). The bridge, and with option B the home's own screen, run from your copy of this repo, so `git pull` brings their changes.
 
 ## December 2026
+
+### 31 December 2026: release 0.13.49, the home comes back after an update
+
+After an update from Home settings, Updates, the TV could show the app that was open behind Couch TV, such as YouTube, until you pressed Home. Android closes an app to replace it, and nothing opened the home again. Now the TV home app opens by itself when the update is in. It works for updates from 0.13.49 on, so you see it with the next one. On Android 10 and newer it needs Display over other apps, which Couch TV Setup allows, or the Home button watch.
+
+Also: Shuffle for the wallpapers (off until you switch it on), a home that Android closed for memory no longer counts as a crash, the page waits to load again until the home is back in front, Lighter home keeps the music bars still, and Home settings draws less on slow TVs. Thanks to wit3 and kritinvij. [Release notes](releases/RELEASE-NOTES-0.13.49.md).
 
 ### 31 December 2026: release 0.13.48, show apps not made for TV
 
