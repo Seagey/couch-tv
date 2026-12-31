@@ -230,6 +230,7 @@ class Setup(unittest.TestCase):
         tv = FakeTv("google", maker="TCL")
         steps.make_home(tv, APK)
         self.assertIn("appops set app.couchtv.launcher AUTO_START allow", tv.log)
+        self.assertIn("appops set app.couchtv.launcher APP_AUTO_START allow", tv.log)
         other = FakeTv("google")
         steps.make_home(other, APK)
         self.assertFalse(any("AUTO_START" in c for c in other.log))
