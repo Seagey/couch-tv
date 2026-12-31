@@ -2759,7 +2759,8 @@ async def h_photos_add(request):
     s = dict(home_settings()["settings"])
     photos = list(s.get("photos") or [])
     if len(photos) >= MAX_PHOTOS:
-        os.remove(os.path.join(phonepage.photo_dir(store.DATA), name))
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(phonepage.photo_dir(store.DATA), name))
         return refuse(409, f"The TV holds {MAX_PHOTOS} photos. Remove one first.")
     pid = format(int(time.time() * 1000), "x")[-8:] + secrets.token_hex(2)
     photo = {"id": pid, "file": name}
