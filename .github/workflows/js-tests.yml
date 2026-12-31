@@ -1,0 +1,47 @@
+# Runs the plain Node tests (tests/test_*.js) on every push and pull request, so a change that breaks
+# one is seen before it is merged. They need nothing installed and no browser. The browser tests
+# (tests/test_*.mjs) and the Python ones stay in the compatibility lab (test-lab.yml), run by hand.
+# Every test runs even after one fails; the failed ones are listed at the end.
+name: JS tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: All tests/test_*.js
+        env:
+          TZ: UTC   # as scripts/test-lab.py runs them
+        run: |
+          total=0; failed=""
+          for f in tests/test_*.js; do
+            total=$((total + 1))
+            if timeout 120 node "$f" > "$RUNNER_TEMP/out.txt" 2>&1; then
+              echo "ok    $f"
+            else
+              code=$?
+              failed="$failed $f"
+              echo "FAIL  $f (exit $code)"
+              tail -n 60 "$RUNNER_TEMP/out.txt"
+              echo "::error file=$f::$f failed (exit $code)"
+            fi
+          done
+          echo "$total tests, $(echo $failed | wc -w) failed"
+          for f in $failed; do echo "  $f"; done
+          [ -z "$failed" ]

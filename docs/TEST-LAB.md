@@ -192,7 +192,8 @@ changed scope and the full repository inventory:
 
 The local lane does not build APKs, package the desktop app, compile Roku or tvOS,
 or run physical-device checks. Existing build/packaging workflows remain required.
-The existing Build and Setup app workflows remain the automatic PR checks. The
+The existing Build and Setup app workflows remain automatic PR checks, and the JS
+tests workflow runs every `tests/test_*.js` on each PR. The
 new compatibility lab workflow is manual-only while its full-suite baseline is
 not green; it does not turn unrelated pull requests red. Its FAIL/BLOCKED results
 remain visible when an operator runs it and must not be presented as coverage
