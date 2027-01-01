@@ -27,7 +27,7 @@ object WebData {
         "bbc" to "https://feeds.bbci.co.uk/news/world/rss.xml",
         "rnz" to "https://www.rnz.co.nz/rss/national.xml"
     )
-    private val SYMBOL = Regex("\\^?[A-Z0-9]{1,8}([.=-][A-Z0-9]{1,4})?")
+    private val SYMBOL = Regex("\\^?[A-Z0-9]{1,8}([.=-][A-Z0-9]{1,4}){0,2}")
     private const val MAX_SYMBOLS = 8
     private const val MAX_BYTES = 300 * 1024
     private const val UA = "couch-tv (+https://github.com/Seagey/couch-tv)"

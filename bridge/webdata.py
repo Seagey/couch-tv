@@ -30,8 +30,8 @@ FEEDS = {
     "bbc": "https://feeds.bbci.co.uk/news/world/rss.xml",
     "rnz": "https://www.rnz.co.nz/rss/national.xml",
 }
-# a symbol as Yahoo writes it: BHP.AX, ^AXJO, AUDUSD=X, BTC-AUD (letters, digits, one joiner)
-SYMBOL = re.compile(r"\^?[A-Z0-9]{1,8}([.=-][A-Z0-9]{1,4})?")
+# a symbol as Yahoo writes it: BHP.AX, BT-A.L, ^AXJO, AUDUSD=X, BTC-AUD (letters, digits, up to two joiners)
+SYMBOL = re.compile(r"\^?[A-Z0-9]{1,8}([.=-][A-Z0-9]{1,4}){0,2}")
 MAX_SYMBOLS = 8
 KEEP = {"news": 10 * 60, "stocks": 2 * 60}      # seconds an answer is kept
 MAX_BYTES = 300 * 1024                           # the first part of a long feed is plenty

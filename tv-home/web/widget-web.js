@@ -247,9 +247,9 @@
   // ---------------- markets: Yahoo Finance's public chart data, through the relay ----------------
   // Free, no key, but unofficial (Yahoo publishes no terms for it, and asks for personal use): the
   // TV or the household's own computer asks for its own watchlist, one request for every symbol on
-  // a widget, prices about 20 minutes late on the ASX. Symbols as Yahoo writes them: BHP.AX, ^AXJO,
-  // AUDUSD=X, BTC-AUD.
-  var SYMBOL = /^\^?[A-Z0-9]{1,8}([.=-][A-Z0-9]{1,4})?$/;
+  // a widget, prices about 20 minutes late on the ASX. Symbols as Yahoo writes them: BHP.AX, BT-A.L,
+  // ^AXJO, AUDUSD=X, BTC-AUD.
+  var SYMBOL = /^\^?[A-Z0-9]{1,8}([.=-][A-Z0-9]{1,4}){0,2}$/;
   var TICKERS_DEFAULT = ["^AXJO", "AUDUSD=X", "BTC-AUD"];
   var TICKER_NAMES = { "^AXJO": "ASX 200", "^AORD": "All Ords", "AUDUSD=X": "AUD/USD", "AUDNZD=X": "AUD/NZD", "AUDEUR=X": "AUD/EUR", "AUDGBP=X": "AUD/GBP", "AUDJPY=X": "AUD/JPY",
     "BTC-AUD": "Bitcoin", "ETH-AUD": "Ether", "^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^DJI": "Dow Jones", "^FTSE": "FTSE 100", "^NZ50": "NZX 50", "^N225": "Nikkei", "GC=F": "Gold", "CL=F": "Oil" };
