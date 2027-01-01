@@ -40,29 +40,35 @@ class PrivateDnsTest {
     }
 
     @Test fun notHostnamesAreRefused() {
-        for (bad in listOf("localhost", "192.168.1.1", "https://dns.example.com/dns-query", "dns example.com",
+        for (bad in listOf("localhost", "192.0.2.1", "https://dns.example.com/dns-query", "dns example.com",
                 "-dns.example.com", "dns-.example.com", "dns..example.com", "dns_x.example.com", "a".repeat(64) + ".com")) {
             assertNull(bad, Rules.cleanHost(bad))
         }
     }
 
     @Test fun nothingToDoWhenTheTvAlreadyHasIt() {
-        assertEquals(Do.NOTHING, Rules.decide(PrivateDns.ADGUARD, "hostname", "DNS.adguard-dns.com", null))
-        assertEquals(Do.NOTHING, Rules.decide(Rules.OFF, null, null, null))
-        assertEquals(Do.NOTHING, Rules.decide(Rules.OFF, "opportunistic", PrivateDns.ADGUARD, null))
-        assertEquals(Do.NOTHING, Rules.decide(Rules.OFF, "off", null, null))
+        assertEquals(Do.NOTHING, Rules.decide(PrivateDns.ADGUARD, "hostname", "DNS.adguard-dns.com"))
+        assertEquals(Do.NOTHING, Rules.decide(Rules.OFF, null, null))
+        assertEquals(Do.NOTHING, Rules.decide(Rules.OFF, "opportunistic", PrivateDns.ADGUARD))
+        assertEquals(Do.NOTHING, Rules.decide(Rules.OFF, "off", null))
     }
 
-    @Test fun aChangeMadeElsewhereIsLeftAlone() {
-        // Couch TV switched it off before; someone set a server with adb since: the same choice at the next start leaves it
-        assertEquals(Do.LEAVE, Rules.decide(Rules.OFF, "hostname", "dns.example.com", Rules.OFF))
-        assertEquals(Do.LEAVE, Rules.decide(PrivateDns.CONTROLD, null, null, PrivateDns.CONTROLD))
+    @Test fun aPickIsCarriedOutWhateverWasPickedBefore() {
+        // Off picked before, a server set with adb since: picking Off again switches it off
+        assertEquals(Do.SWITCH, Rules.decide(Rules.OFF, "hostname", "dns.example.com"))
+        assertEquals(Do.SWITCH, Rules.decide(PrivateDns.CONTROLD, "hostname", PrivateDns.ADGUARD))
+        assertEquals(Do.SWITCH, Rules.decide(PrivateDns.ADGUARD, null, null))
     }
 
-    @Test fun aNewChoiceSwitches() {
-        assertEquals(Do.SWITCH, Rules.decide(PrivateDns.CONTROLD, "hostname", PrivateDns.ADGUARD, PrivateDns.ADGUARD))
-        assertEquals(Do.SWITCH, Rules.decide(Rules.OFF, "hostname", PrivateDns.ADGUARD, PrivateDns.ADGUARD))
-        assertEquals(Do.SWITCH, Rules.decide(PrivateDns.ADGUARD, null, null, null))
+    @Test fun onlyATypedServerIsOwn() {
+        assertTrue(Rules.isOwn("abc123.dns.nextdns.io"))
+        for (v in listOf(Rules.OFF, PrivateDns.ADGUARD, PrivateDns.CONTROLD)) assertFalse(v, Rules.isOwn(v))
+    }
+
+    @Test fun anUnfinishedCheckIsUndoneOnlyWhileTheTvStillHasThatServer() {
+        assertTrue(Rules.undoNeeded("dns.example.com", "hostname", "DNS.example.com"))
+        assertFalse(Rules.undoNeeded("dns.example.com", "hostname", PrivateDns.ADGUARD))   // changed since (adb)
+        assertFalse(Rules.undoNeeded("dns.example.com", "opportunistic", "dns.example.com"))
     }
 
     @Test fun theQuestionIsAPlainDnsQuery() {
@@ -98,5 +104,55 @@ class PrivateDnsTest {
         assertEquals("bad", PrivateDns.request(ctx, "not a host"))
         Settings.Global.putString(ctx.contentResolver, "private_dns_mode", "opportunistic")
         assertEquals("", JSONObject(PrivateDns.status(ctx)).getString("host"))
+    }
+
+    @Test fun offWorksAfterAServerWasSetWithAdb() {
+        shadowOf(ctx as Application).grantPermissions("android.permission.WRITE_SECURE_SETTINGS")
+        Settings.Global.putString(ctx.contentResolver, "private_dns_mode", "opportunistic")
+        assertEquals("same", PrivateDns.request(ctx, "off"))   // Off, the TV already has it
+        Settings.Global.putString(ctx.contentResolver, "private_dns_mode", "hostname")   // then adb sets a server
+        Settings.Global.putString(ctx.contentResolver, "private_dns_specifier", "dns.example.com")
+        assertEquals("checking", PrivateDns.request(ctx, "off"))
+        val until = System.currentTimeMillis() + 5_000L
+        while (JSONObject(PrivateDns.status(ctx)).getString("state") != "off" && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertEquals("opportunistic", Settings.Global.getString(ctx.contentResolver, "private_dns_mode"))
+    }
+
+    @Test fun aTypedServerIsKeptOnTheTv() {
+        shadowOf(ctx as Application).grantPermissions("android.permission.WRITE_SECURE_SETTINGS")
+        Settings.Global.putString(ctx.contentResolver, "private_dns_mode", "hostname")
+        Settings.Global.putString(ctx.contentResolver, "private_dns_specifier", "abc123.dns.nextdns.io")
+        assertEquals("same", PrivateDns.request(ctx, " TLS://ABC123.dns.nextdns.io:853/ "))
+        assertEquals("abc123.dns.nextdns.io", JSONObject(PrivateDns.status(ctx)).getString("own"))
+        Settings.Global.putString(ctx.contentResolver, "private_dns_specifier", PrivateDns.CONTROLD)
+        assertEquals("same", PrivateDns.request(ctx, "controld"))
+        assertEquals("abc123.dns.nextdns.io", JSONObject(PrivateDns.status(ctx)).getString("own"))   // a known server does not replace it
+    }
+
+    @Test fun recoverPutsBackTheSettingACheckCutShortLeft() {
+        shadowOf(ctx as Application).grantPermissions("android.permission.WRITE_SECURE_SETTINGS")
+        // the app stopped while dns.example.com was being checked, with Control D set before it
+        Settings.Global.putString(ctx.contentResolver, "private_dns_mode", "hostname")
+        Settings.Global.putString(ctx.contentResolver, "private_dns_specifier", "dns.example.com")
+        val p = ctx.getSharedPreferences("private_dns", Context.MODE_PRIVATE)
+        p.edit().putString("undo", "dns.example.com").putString("undo_mode", "hostname").putString("undo_spec", PrivateDns.CONTROLD).commit()
+        PrivateDns.recover(ctx)
+        assertEquals(PrivateDns.CONTROLD, Settings.Global.getString(ctx.contentResolver, "private_dns_specifier"))
+        assertNull(p.getString("undo", null))
+        // nothing saved: nothing changes
+        PrivateDns.recover(ctx)
+        assertEquals(PrivateDns.CONTROLD, Settings.Global.getString(ctx.contentResolver, "private_dns_specifier"))
+    }
+
+    @Test fun recoverLeavesAChangeMadeSince() {
+        shadowOf(ctx as Application).grantPermissions("android.permission.WRITE_SECURE_SETTINGS")
+        Settings.Global.putString(ctx.contentResolver, "private_dns_mode", "hostname")
+        Settings.Global.putString(ctx.contentResolver, "private_dns_specifier", PrivateDns.ADGUARD)   // set with adb since
+        val p = ctx.getSharedPreferences("private_dns", Context.MODE_PRIVATE)
+        p.edit().putString("undo", "dns.example.com").putString("undo_mode", "opportunistic").commit()
+        PrivateDns.recover(ctx)
+        assertEquals("hostname", Settings.Global.getString(ctx.contentResolver, "private_dns_mode"))
+        assertEquals(PrivateDns.ADGUARD, Settings.Global.getString(ctx.contentResolver, "private_dns_specifier"))
+        assertNull(p.getString("undo", null))
     }
 }

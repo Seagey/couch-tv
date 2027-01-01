@@ -24,8 +24,11 @@ import javax.net.ssl.SSLSocketFactory
  * TLS on port 853; after switching, Android must name it and still call the network working, or the old setting comes
  * back. Off never needs the server, so it always works, even when a server stopped answering later.
  *
- * Couch TV writes the setting only when the choice changes (Home settings, or config.json home.private_dns). A Private
- * DNS set some other way (adb) stays as it is until someone picks something here.
+ * Couch TV writes the setting only when someone picks a choice on the TV, and the choice lives only on the TV: never in
+ * the page's settings, the bridge or config.json. Most homes run the bridge with no pairing key, so any device on the
+ * network could otherwise point every lookup at a server of its own. A Private DNS set some other way (adb) stays as
+ * it is until someone picks something here. A switch still being checked when the app stops is undone at the next
+ * start (recover).
  */
 object PrivateDns {
     private const val TAG = "couchtv.privatedns"
@@ -40,6 +43,8 @@ object PrivateDns {
     @Volatile private var stateHost = ""
     /** The newest choice: a check still waiting for an older one stops when it sees a newer one. */
     @Volatile private var newest = ""
+    /** Checks running in this process: recover leaves their saved old setting alone. */
+    private val busy = java.util.concurrent.atomic.AtomicInteger()
 
     fun available(c: Context) = Build.VERSION.SDK_INT >= 28 && KeepDebugging.granted(c)
 
@@ -51,36 +56,54 @@ object PrivateDns {
         val spec = Settings.Global.getString(cr, SPEC)
         return JSONObject()
             .put("host", if (Rules.isStrict(mode)) spec.orEmpty() else "")
+            .put("own", c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("own", "").orEmpty())
             .put("state", state)
             .put("state_host", stateHost)
             .toString()
     }
 
     /**
-     * A choice from the page: "off", "adguard", "controld" or a hostname. Answers "" (not allowed here), "bad" (not a
-     * hostname), "same" (nothing to do) or "checking" (a check and the switch run now, off the main thread).
+     * A choice someone made on the TV: "off", "adguard", "controld" or a hostname. Answers "" (not allowed here), "bad"
+     * (not a hostname), "same" (the TV already has it) or "checking" (a check and the switch run now, off the main
+     * thread). Carried out whatever was picked before, so Off works after a server was set with adb.
      */
     fun request(c: Context, value: String?): String {
         if (!available(c)) return ""
         val target = Rules.target(value) ?: return "bad"
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (Rules.isOwn(target)) p.edit().putString("own", target).apply()   // the typed server stays one of the choices
         val cr = c.contentResolver
-        val mode = Settings.Global.getString(cr, MODE)
-        val spec = Settings.Global.getString(cr, SPEC)
-        when (Rules.decide(target, mode, spec, p.getString("last", null))) {
-            Rules.Do.NOTHING -> {
-                p.edit().putString("last", target).apply()
-                return "same"
-            }
-            Rules.Do.LEAVE -> return "same"
-            Rules.Do.SWITCH -> {}
+        if (Rules.decide(target, Settings.Global.getString(cr, MODE), Settings.Global.getString(cr, SPEC)) == Rules.Do.NOTHING) {
+            newest = target   // a check of an older choice still running stops
+            return "same"
         }
         state = "checking"
         stateHost = target
         newest = target
         val app = c.applicationContext
-        Thread { runCatching { switchTo(app, target) }.onFailure { Log.w(TAG, "switch failed: ${it.message}"); state = "failed" } }.start()
+        busy.incrementAndGet()
+        Thread {
+            runCatching { switchTo(app, target) }.onFailure { Log.w(TAG, "switch failed: ${it.message}"); state = "failed" }
+            busy.decrementAndGet()
+        }.start()
         return "checking"
+    }
+
+    /**
+     * At start: a switch whose check never ended (the app stopped or was killed in those 20 s) would leave a server
+     * nobody saw working. The old setting saved just before it comes back, unless the TV has moved on since (adb).
+     */
+    fun recover(c: Context) {
+        if (busy.get() > 0 || !available(c)) return
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val host = p.getString("undo", null) ?: return
+        val cr = c.contentResolver
+        if (Rules.undoNeeded(host, Settings.Global.getString(cr, MODE), Settings.Global.getString(cr, SPEC))) {
+            Settings.Global.putString(cr, MODE, p.getString("undo_mode", null))
+            Settings.Global.putString(cr, SPEC, p.getString("undo_spec", null))
+            Log.i(TAG, "the check of $host never ended: the old setting is back")
+        }
+        p.edit().remove("undo").remove("undo_mode").remove("undo_spec").apply()
     }
 
     @Synchronized private fun switchTo(c: Context, target: String) {
@@ -89,7 +112,6 @@ object PrivateDns {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (target == Rules.OFF) {
             Settings.Global.putString(cr, MODE, "opportunistic")   // Android's default: the network's own DNS
-            p.edit().putString("last", target).apply()
             state = "off"
             Log.i(TAG, "Private DNS off: the network's own DNS again")
             return
@@ -105,6 +127,8 @@ object PrivateDns {
         val cm = c.getSystemService(ConnectivityManager::class.java)
         val wasWorking = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        // kept on disk before the switch, so a check cut short by the app stopping is undone at the next start (recover)
+        p.edit().putString("undo", target).putString("undo_mode", oldMode).putString("undo_spec", oldSpec).commit()
         Settings.Global.putString(cr, SPEC, target)
         Settings.Global.putString(cr, MODE, "hostname")
         var ok = false
@@ -118,9 +142,9 @@ object PrivateDns {
                 state = "back"
                 Log.i(TAG, "Android did not accept $target: the old setting is back ($oldMode $oldSpec)")
             }
+            p.edit().remove("undo").remove("undo_mode").remove("undo_spec").commit()
         }
         if (!ok) return
-        p.edit().putString("last", target).apply()
         state = "on"
         Log.i(TAG, "Private DNS is now $target")
     }
@@ -177,7 +201,7 @@ object PrivateDns {
     /** Plain rules, tested without a TV (PrivateDnsTest). */
     object Rules {
         const val OFF = "off"
-        enum class Do { NOTHING, LEAVE, SWITCH }
+        enum class Do { NOTHING, SWITCH }
 
         fun isStrict(mode: String?) = mode == "hostname"
 
@@ -204,21 +228,26 @@ object PrivateDns {
             if (labels.size < 2) return null
             val label = Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
             if (!labels.all { label.matches(it) }) return null
-            if (labels.last().all { it.isDigit() }) return null   // 192.168.1.1 is a number, not a name
+            if (labels.last().all { it.isDigit() }) return null   // 192.0.2.1 is a number, not a name
             return h
         }
 
+        /** A typed server, not Off or one of the two known ones. */
+        fun isOwn(target: String) = target != OFF && target != ADGUARD && target != CONTROLD
+
         /**
-         * [target] against the TV's setting now and the last choice Couch TV carried out. NOTHING: the TV already has
-         * it. LEAVE: carried out before, so a change made since (adb, Android) is left alone. SWITCH: do it.
+         * A pick on the TV against the TV's setting now, never against an earlier pick: NOTHING when the TV already
+         * has it, else SWITCH.
          */
-        fun decide(target: String, mode: String?, spec: String?, last: String?): Do {
+        fun decide(target: String, mode: String?, spec: String?): Do {
             val strict = isStrict(mode)
             if (target == OFF && !strict) return Do.NOTHING
             if (target != OFF && strict && target.equals(spec, ignoreCase = true)) return Do.NOTHING
-            if (target == last) return Do.LEAVE
             return Do.SWITCH
         }
+
+        /** A saved old setting for the switch to [host] goes back only while the TV still has [host] (recover). */
+        fun undoNeeded(host: String, mode: String?, spec: String?) = isStrict(mode) && host.equals(spec, ignoreCase = true)
 
         /** A DNS question for [name], type A, class IN, recursion wanted. */
         fun query(id: Int, name: String): ByteArray {

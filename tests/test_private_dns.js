@@ -8,10 +8,10 @@ const web = path.join(__dirname, '../tv-home/web');
 const appJs = fs.readFileSync(path.join(web, 'app.js'), 'utf8');
 const i18n = fs.readFileSync(path.join(web, 'i18n.js'), 'utf8');
 
-// 1. Read from Home settings, else home.private_dns, and handed to the app at every start
-assert(appJs.includes('PRIVATE_DNS = typeof ST.private_dns === "string" ? ST.private_dns : typeof HOME.private_dns === "string" ? HOME.private_dns : "";'),
-  'Home settings win over config.json, and nothing chosen is ""');
-assert(appJs.includes('privateDnsAsk(PRIVATE_DNS, 0);'), 'the choice goes to the app when the home starts');
+// 1. The choice stays on the TV: never in the settings the bridge keeps (ST), never from config.json, never sent at start.
+// Most bridges have no pairing key, so any device on the network could otherwise set the TV's DNS.
+for (const bad of ['ST.private_dns', 'HOME.private_dns', 'PRIVATE_DNS']) assert(!appJs.includes(bad), bad + ' is not in app.js');
+assert.strictEqual((appJs.match(/setPrivateDns\(/g) || []).length, 2, 'the app is asked only from the row and the typed server');
 assert(appJs.includes('rows = rows.concat(privateDnsRows());'), 'the rows sit under This TV');
 
 // 2. Every language has every word
@@ -56,18 +56,24 @@ assert.strictEqual(rows[0].key, 'private-dns');
 assert.strictEqual(rows[0].value, 'Control D', 'a known server shows by name');
 assert.strictEqual(rows[1].sub, 'private_dns_none', 'no typed server yet');
 
-// OK on the row: the next choice, saved, then sent to the app
+// OK on the row: the next choice goes to the app, and nothing of it to the settings the bridge keeps
 rows[0].act();
-assert.strictEqual(p.ST.private_dns, 'off', 'after Control D comes Off');
-assert.deepStrictEqual(Array.from(p.calls), ['off']);
-assert.strictEqual(p.saved, 1);
+assert.deepStrictEqual(Array.from(p.calls), ['off'], 'after Control D comes Off');
 p.rows()[0].act();
-assert.strictEqual(p.ST.private_dns, 'adguard', 'while the check runs the row goes on from the choice being checked');
+assert.deepStrictEqual(Array.from(p.calls), ['off', 'adguard'], 'while the check runs the row goes on from the choice being checked');
+assert.deepStrictEqual(Object.keys(p.ST), [], 'nothing in ST');
+assert.strictEqual(p.saved, 0, 'no settings saved');
 
-// the row shows what the TV uses, not only what was picked: a server set with adb since shows too
+// the row shows what the TV uses: a server set with adb shows too
 p = page({ host: 'dns.example.com', state: 'idle' });
-p.ST.private_dns = 'adguard';
 assert.strictEqual(p.rows()[0].value, 'dns.example.com');
+
+// the last server typed on this TV (kept by the app) stays one of the choices after Control D
+p = page({ host: 'p2.freedns.controld.com', own: 'abc123.dns.nextdns.io', state: 'idle' });
+rows = p.rows();
+assert.strictEqual(rows[1].sub, 'abc123.dns.nextdns.io');
+rows[0].act(); p.rows()[0].act(); p.rows()[0].act();
+assert.deepStrictEqual(Array.from(p.calls), ['abc123.dns.nextdns.io', 'off', 'adguard'], 'Control D, then the typed server, then Off');
 
 // a server set some other way (adb) shows as its hostname and stays one of the choices
 p = page({ host: 'abc123.dns.nextdns.io', state: 'idle' });
@@ -75,7 +81,7 @@ rows = p.rows();
 assert.strictEqual(rows[0].value, 'abc123.dns.nextdns.io');
 assert.strictEqual(rows[1].sub, 'abc123.dns.nextdns.io');
 rows[0].act();
-assert.strictEqual(p.ST.private_dns, 'off', 'after the typed server comes Off again');
+assert.deepStrictEqual(Array.from(p.calls), ['off'], 'after the typed server comes Off again');
 
 // typing a server: the app says whether it is a hostname
 p = page({ host: '', state: 'idle' });
@@ -83,10 +89,10 @@ p.rows()[1].act();
 assert(p.typing && p.typing.url, 'the hostname box types like a link (no capitals)');
 p.typed('not a host');
 assert.strictEqual(p.SET.msg, 'private_dns_bad');
-assert.strictEqual(p.ST.private_dns, undefined, 'a bad name is not saved');
 p.typed(' TLS://ABC123.dns.nextdns.io:853/ ');
-assert.strictEqual(p.ST.private_dns, 'abc123.dns.nextdns.io', 'saved cleaned');
-assert.strictEqual(p.ST.private_dns_host, 'abc123.dns.nextdns.io');
+assert.strictEqual(p.calls[p.calls.length - 1], ' TLS://ABC123.dns.nextdns.io:853/ '.trim(), 'the app gets the typed name (it cleans it)');
+assert.strictEqual(p.rows()[0].value, 'abc123.dns.nextdns.io', 'the row shows the cleaned name while it is checked');
+assert.deepStrictEqual(Object.keys(p.ST), [], 'a typed server is not put in ST either');
 
 // nothing chosen anywhere: nothing goes to the app
 p = page({ host: '', state: 'idle' });

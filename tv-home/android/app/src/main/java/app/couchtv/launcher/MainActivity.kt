@@ -242,6 +242,7 @@ class MainActivity : Activity() {
         else if (start?.second == StartRules.Do.ASK) main.post { ask(start.first) }
         startPhonePage()   // option A only: the phone's Home settings page, from this TV (PhoneServer.kt)
         io.execute { warmApps() }
+        io.execute { runCatching { PrivateDns.recover(this) } }   // a Private DNS switch whose check the app never finished
         // The aerial stills were kept in filesDir before they moved to cacheDir (made again whenever missing)
         io.execute { java.io.File(filesDir, "aerial-posters").deleteRecursively(); java.io.File(filesDir, "aerial-frames").deleteRecursively() }
         // An app installed, removed or renamed (or the TV's language changed): the list is read again,
@@ -1313,7 +1314,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun privateDns(): String = runCatching { PrivateDns.status(this@MainActivity) }.getOrDefault("")
 
-        /** "off", "adguard", "controld" or a hostname. Answers "", "bad", "same" or "checking" (PrivateDns.request). */
+        /** Someone's pick on the TV: "off", "adguard", "controld" or a hostname. Answers "", "bad", "same" or "checking" (PrivateDns.request). */
         @JavascriptInterface
         fun setPrivateDns(value: String?): String = runCatching { PrivateDns.request(this@MainActivity, value) }.getOrDefault("")
 

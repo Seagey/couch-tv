@@ -146,7 +146,7 @@
   function wxAmbientOk(v) { return v === true || v === false || v === "snow" || v === "rain"; }
   function wxFixed() { return WX_AMBIENT === "snow" || WX_AMBIENT === "rain"; }   // an effect that shows whatever the weather is
   // Now playing (#31), on unless switched off; the navigation sound: system, soft or off (#32)
-  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "keep_watching", PRIVATE_DNS = "",
+  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "keep_watching",
     SPOTIFY = {
       enabled: false, show_card: true, controls: true, seek_seconds: 10, hide_idle: false,
       title_mode: "pingpong", show_app: true, align: "classic", mini_align: "classic", mini_art: "wide",
@@ -1219,10 +1219,6 @@
     document.documentElement.classList.toggle("high-contrast", HIGH_CONTRAST);
     START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "keep_watching";   // main content first (emu-send 1128 finding 5); people stays a choice in Home settings
     FOCUS_RETURN = ["smart", "row"].indexOf(ST.focus_return || HOME.focus_return) >= 0 ? (ST.focus_return || HOME.focus_return) : "nearest";
-    // Private DNS (PrivateDns.kt): Home settings, else home.private_dns in config.json. Nothing chosen leaves the TV's own
-    // setting alone; the app only writes when the choice changes, so this at every start costs nothing
-    PRIVATE_DNS = typeof ST.private_dns === "string" ? ST.private_dns : typeof HOME.private_dns === "string" ? HOME.private_dns : "";
-    privateDnsAsk(PRIVATE_DNS, 0);
     glassClasses();
     // a link set in Home settings wins over home.video_url; one from config.json alone means on
     VIDEO_URL = typeof ST.video_url === "string" ? ST.video_url : typeof HOME.video_url === "string" ? HOME.video_url : "";
@@ -10035,6 +10031,8 @@
   // ---- Private DNS (PrivateDns.kt) ----
   // "off", "adguard", "controld" or a typed hostname. The app checks that the server answers before it switches, and
   // puts the old setting back if Android does not take it, so a choice here does not cut the TV off the internet.
+  // The choice stays on the TV: nothing of it goes in ST, so the bridge (often without a pairing key, open to any
+  // device on the network) never sends or receives it, and the app is asked only when someone picks on the TV.
   // dnsPending: the choice on its way to the app, shown on the row until the check ends
   var dnsTimer = null, dnsPoll = null, dnsPending = "";
   var DNS_HOSTS = { adguard: "dns.adguard-dns.com", controld: "p2.freedns.controld.com" };
@@ -10092,15 +10090,13 @@
     if (!st) return [];
     // what the TV uses now (a server set with adb shows too), or the choice still being checked
     var now = dnsPending || privateDnsNow(st);
-    var own = typeof ST.private_dns_host === "string" ? ST.private_dns_host : (DNS_HOSTS[now] || now === "off" ? "" : now);
+    var own = st.own || (DNS_HOSTS[now] || now === "off" ? "" : now);   // the last server typed here (the app keeps it)
     var rows = [];
     rows.push({ kind: "cycle", key: "private-dns", label: t("private_dns"), sub: t("private_dns_sub"), value: privateDnsName(now), act: function () {
       var steps = ["off", "adguard", "controld"];
       if (own) steps.push(own);
-      PRIVATE_DNS = dnsPending = steps[(steps.indexOf(now) + 1) % steps.length];
-      ST.private_dns = PRIVATE_DNS;
-      saveSettings();
-      privateDnsAsk(PRIVATE_DNS, 1500);
+      dnsPending = steps[(steps.indexOf(now) + 1) % steps.length];
+      privateDnsAsk(dnsPending, 1500);
     } });
     rows.push({ kind: "input", key: "private-dns-host", label: t("private_dns_host"), sub: own || t("private_dns_none"), act: function () {
       startTyping({ label: t("private_dns_host_type"), value: own, url: true, submit: setPrivateDnsHost });
@@ -10117,9 +10113,7 @@
     if (r === "bad") { SET.msg = t("private_dns_bad"); return; }
     if (!r) return;
     var h = v.toLowerCase().replace(/^tls:\/\//, "").replace(/\/$/, "").replace(/:853$/, "").replace(/\.$/, "");
-    ST.private_dns_host = h; ST.private_dns = h; PRIVATE_DNS = h;
-    saveSettings();
-    if (r === "checking") privateDnsWatch(h);
+    if (r === "checking") { dnsPending = h; privateDnsWatch(h); }
     else SET.msg = t("private_dns_on", { host: privateDnsName(h) });
   }
   // The video background's link: checked by loading it once (muted), like a photo's address.
