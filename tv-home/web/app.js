@@ -3588,6 +3588,23 @@
   // or when Home settings chose another place. Hidden when Home settings switched the weather off.
   function wxPlaceSet() { return !!(WXCFG && WXCFG.lat != null && WXCFG.lon != null && isFinite(WXCFG.lat) && isFinite(WXCFG.lon)); }
   function wantsForecast() { return typeof CouchDesign !== "undefined" && CouchDesign.wantsForecast && CouchDesign.wantsForecast(); }
+  // A failed reading (the TV woke before its Wi-Fi, a server hiccup) is asked for again after 15 s, 1 min, then every
+  // 5 min, and as soon as the network is back: it used to wait for the 30 minute timer, with no weather on the date line.
+  // A return to the home asks only when the last reading is 10 minutes old or was for another place.
+  var WX_OK_AT = 0, WX_OK_FOR = "", WX_FAILS = 0, wxRetry = 0;
+  function wxFor() { return [WXCFG && WXCFG.lat, WXCFG && WXCFG.lon, WXCFG && WXCFG.timezone, wantsForecast()].join("|"); }
+  function wxGot() { WX_OK_AT = Date.now(); WX_OK_FOR = wxFor(); WX_FAILS = 0; clearTimeout(wxRetry); wxRetry = 0; }
+  function wxFailed() {
+    WX_FAILS++;
+    clearTimeout(wxRetry);
+    wxRetry = setTimeout(function () { wxRetry = 0; if (!PAGE_PAUSED) refreshWeather(); }, WX_FAILS === 1 ? 15000 : WX_FAILS === 2 ? 60000 : 300000);
+  }
+  function refreshWeatherIfOld() {
+    if (WX_FAILS || !WX_OK_AT || Date.now() - WX_OK_AT > 10 * 60000 || WX_OK_FOR !== wxFor()) return refreshWeather();
+    updateAmbientWeather();   // the sun has moved on: what a fresh reading would have set again
+    return Promise.resolve();
+  }
+  if (window.addEventListener) window.addEventListener("online", function () { if (WX_FAILS) refreshWeather(); });
   function refreshWeather() {
     var fc = wantsForecast();
     if ((!NIGHT && !fc) || !WX_SHOW) {
@@ -3608,11 +3625,12 @@
       }, function () {});
     }
     return (direct ? weatherDirect(fc) : api("GET", "/api/weather")).then(function (j) {
+      wxGot();
       data.weather = j;
       if (typeof CouchDesign !== "undefined" && CouchDesign.dataChanged) CouchDesign.dataChanged("weather", [j && j.temp, j && j.code, j && j.daily && j.daily.length, j && j.marine && j.marine.wave, j && j.air && j.air.aqi, j && j.at]);
       clock();
       updateAmbientWeather();
-    }, function () {});
+    }, wxFailed);
   }
 
   // Open-Meteo (free, no key), the same call the bridge makes. The words come from i18n.js.
@@ -13244,7 +13262,7 @@
     // Couch TV Setup, over ADB: a design was sent from the website and waits in the account's inbox. Look now (never earlier than a
     // 429's wait says, which inboxAsk keeps), then the usual take: it goes on at once with Undo, no question.
     checkInboxNow: function () { try { ACCT_INBOX.manual = false; inboxAsk("setup"); } catch (e) {} },
-    resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); },
+    resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeatherIfOld(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); },
     // an app is in front: the video background stops until the home is back
     // (and a design's video background lets go of the TV's decoder, which the app may need)
     pause: function () { if (zone === "makeit") makeitClose(); tuneStop(); tuneClose(); saveFocusNow(); PAGE_PAUSED = true; musicPopClose(); pauseVideo(); designVideo("away", true); inboxAway(); },
