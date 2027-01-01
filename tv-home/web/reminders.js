@@ -75,8 +75,8 @@
     if (!day && (m = s.match(/ (?:on )?the (\d{1,2})(?:st|nd|rd|th) /))) {
       var dn = ordinal(m[1]);
       if (dn >= 1 && dn <= 31) {
-        var c = new Date(base.getFullYear(), base.getMonth(), dn);
-        if (c.getDate() !== dn || day0(c) < day0(base)) c = new Date(base.getFullYear(), base.getMonth() + 1, dn);
+        var mo = base.getMonth(), c = new Date(base.getFullYear(), mo, dn);
+        while (c.getDate() !== dn || day0(c) < day0(base)) c = new Date(base.getFullYear(), ++mo, dn);
         day = day0(c);
         cut(m[0]);
       }
