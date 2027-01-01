@@ -1103,6 +1103,9 @@ html.setting.set-solid:not(.theme-oled) .settings { background: #0a080c; }
 }
 .has-video .bgvid { opacity: 1; }
 .night .bgvid { filter: brightness(0.72); }
+/* no clip, no layer: the empty player (no video background, most homes) still took a full screen layer of its own,
+   about 8 MB at 1080p. startVideo gives it its src before it plays, so the fade in is unchanged. */
+#bgvid:not([src]) { display: none; }
 .has-video .scene .sbg, .has-video .scene .fg { display: none; }
 /* the clock's fill was the scene's own photo: over a video it is frosted white with a soft shadow,
    so it reads from the couch over a bright sky and a dark night alike */

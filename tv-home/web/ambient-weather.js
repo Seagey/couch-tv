@@ -102,16 +102,25 @@
     p.splash = 0;
   }
 
+  // The canvas holds a screen of pixels (1920x1080, about 8 MB) only while rain or snow is drawn. Sized from the start,
+  // it kept them with the effect off, in Lighter and on every clear day, and clearing it made the browser allocate them.
+  function size(on) {
+    var w = on ? W : 0, h = on ? H : 0;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+  }
+
   // Draws (or clears) the current weather: called when the weather, or a setting that gates it, changes.
   function applyType() {
     stopLoop();
-    if (ctx) ctx.clearRect(0, 0, W, H);
+    if (ctx && canvas.width) ctx.clearRect(0, 0, W, H);
     if (lightingEl) lightingEl.classList.remove("has-weather-tint", "wx-rain-tint", "wx-snow-tint", "wx-fog-tint", "wx-storm-tint");
     var wantType = enabled ? (forced || weatherType) : (christmasEnabled ? "snow" : "clear");
     if (enabled && !forced && weatherType === "clear" && christmasEnabled) wantType = "snow";
     currentType = wantType;
     christmasSnow = (currentType === "snow" && christmasEnabled && (!enabled || (!forced && weatherType === "clear")));
-    if (!canvas || !ctx || currentType === "clear" || (!enabled && !christmasEnabled) || lighterMode) return;
+    if (!canvas || !ctx || currentType === "clear" || (!enabled && !christmasEnabled) || lighterMode) { if (canvas) size(false); return; }
+    size(true);
 
     // Re-initialize particles for the type
     var count = currentType === "snow" ? (christmasSnow ? MAX_CHRISTMAS_SNOW : MAX_SNOW) : MAX_RAIN;
@@ -307,8 +316,7 @@
       canvas = canvasElement;
       lightingEl = lightingElement;
       if (canvas && canvas.getContext) {
-        canvas.width = W;
-        canvas.height = H;
+        size(false);   // applyType gives it its size when there is something to draw
         ctx = canvas.getContext("2d");
         initParticlePool();
       }
