@@ -24,9 +24,9 @@ function dock(n, focus, screen) {
   }
   const grid = { style: {}, querySelector: () => tiles[focus] };
   const root = { dir: 'ltr', classList: { contains: () => false } };
-  const run = new Function('$', 'gridEls', 'DOCK_MAC', 'NIGHT', 'MAG', 'document', 'window', 'getComputedStyle',
+  const run = new Function('$', 'gridEls', 'DOCK_MAC', 'NIGHT', 'MAG', 'document', 'window', 'remPx',
     fn[0] + '; magnify();');
-  run(() => grid, tiles, true, true, MAG, { documentElement: root }, { innerWidth: screen }, () => ({ fontSize: REM + 'px' }));
+  run(() => grid, tiles, true, true, MAG, { documentElement: root }, { innerWidth: screen }, () => REM);
   // where each icon ends up on screen, relative to the tray's left edge without any growth
   const boxes = tiles.map((t) => {
     const m = t.style.transform.match(/translateX\((-?[\d.]+)px\) scale\(([\d.]+)\)/);

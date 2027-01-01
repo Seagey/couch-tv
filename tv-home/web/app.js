@@ -3133,8 +3133,16 @@
   // gets the class; a pixel or two of rounding (1366x768) does not count.
   // Under 50 rem (larger text on an ultra-wide screen) that share is too little for the date, the people and the
   // clock: html.tiny puts the date on the top line, and the clock (--tiny) in what is left above the row's heading.
+  // rem in CSS pixels, worked out as app.css sets it (html: 100vw / 120 * --text-scale). The root's computed font
+  // size can be bigger than the rem the page is laid out with: Android's WebView reports at least its minimum font
+  // size, 8 px. A Fire TV with home.render_height 720 laid the page out 640 px wide (a 5.3 px rem) after a cold
+  // start, and the 8 px put the Night look in html.tiny: a small clock, the date on the top line, a shrunk dock.
+  function remPx() {
+    var s = parseFloat(document.documentElement.style.getPropertyValue("--text-scale"));
+    return innerWidth / 120 * (s > 0 ? s : 1);
+  }
   function fitShort() {
-    var root = document.documentElement, rem = parseFloat(getComputedStyle(root).fontSize) || innerWidth / 120;
+    var root = document.documentElement, rem = remPx();
     var miss = 67.5 * rem - innerHeight, on = miss > 0.1 * rem;
     var fit = Math.max(0.4, 1 - miss / (40 * rem)), tiny = on && innerHeight < 50 * rem;
     root.classList.toggle("short", on);
@@ -3162,7 +3170,7 @@
   function fitDock() {
     var root = document.documentElement, fit = 1;
     if (NIGHT && (expanded || !(typeof CouchDesign !== "undefined" && CouchDesign.on()))) {
-      var rem = parseFloat(getComputedStyle(root).fontSize) || innerWidth / 120;
+      var rem = remPx();
       var wide = LOOP && expanded ? 111 : GRID_COLS * dockTileRem() + (GRID_COLS - 1) * (LOOP ? 1.5 : 1.625) + (LOOP ? 6 : 3.5);
       fit = Math.min(1, innerWidth * 0.97 / (wide * rem));
     }
@@ -4172,7 +4180,7 @@
     if (NIGHT && !LOOP && np && grid && np.classList.contains("on") && !root.classList.contains("np-mini-mode") &&
         !root.classList.contains("spotify-row")) {
       if (root.classList.contains("expanded")) return;   // the dock is open as a grid: measure it again later
-      var rem = parseFloat(getComputedStyle(root).fontSize) || 16, gr = grid.getBoundingClientRect();
+      var rem = remPx(), gr = grid.getBoundingClientRect();
       // the dock not in its place yet (a design still being drawn, Couch TV Studio's picture): measure again
       // shortly, never lift against it (it once lifted the row 800 px, off the top of the screen)
       if (gr.height < 1 || gr.top < innerHeight * 0.45) { clearTimeout(npLiftFit.t); npLiftFit.t = setTimeout(npLiftFit, 500); return; }
@@ -4185,7 +4193,7 @@
       // A design's row is placed in Couch TV Studio with a song on, so with the lift above. With no card the
       // row dropped to its bare place, behind the dock (#627): where the two meet, lift it just the same.
       if (root.classList.contains("expanded")) return;
-      var em = parseFloat(getComputedStyle(root).fontSize) || 16, dock = grid.getBoundingClientRect();
+      var em = remPx(), dock = grid.getBoundingClientRect();
       var row = sec.querySelector(".shelf-row").getBoundingClientRect(), was = npLift || 0;
       if (row.height > 0 && dock.height > 0 && dock.top >= innerHeight * 0.45 && row.left < dock.right && row.right > dock.left &&
           row.top + was < dock.bottom && row.bottom + was > dock.top) {
@@ -7345,7 +7353,7 @@
     var shift = (before - after) / 2;   // the whole row slides so the dock stays centred
     // measured from the icons, not the tray: the tray's own padding may still be on its way
     var first = row[0], last = row[row.length - 1];
-    var pad = 1.75 * (parseFloat(getComputedStyle(root).fontSize) || 16);
+    var pad = 1.75 * remPx();
     var lo = Math.min(first.offsetLeft, last.offsetLeft), hi = Math.max(first.offsetLeft + first.offsetWidth, last.offsetLeft + last.offsetWidth);   // right to left, the first is the one on the right
     var W = hi - lo + 2 * pad;
     var f = Math.min(1, window.innerWidth * 0.97 / (W + before + after) / (root.classList.contains("dock-wide") ? fitDock() : 1));
