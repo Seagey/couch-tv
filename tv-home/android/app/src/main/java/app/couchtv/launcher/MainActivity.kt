@@ -85,6 +85,8 @@ class MainActivity : Activity() {
     private var probing = false
     private var offline = false   // showing the saved copy because the computer is off
     private var resumed = false
+    // The page renews this every five seconds. Release it even if the renderer stalls.
+    private val releaseMusicScreen = Runnable { web?.keepScreenOn = false }
     private class WakeFrame(val token: Any, val web: WebView) {
         var drawn = false
     }
@@ -401,6 +403,8 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        main.removeCallbacks(releaseMusicScreen)
+        releaseMusicScreen.run()
         stopFrameRateCheck()
         copyLeft()
         aerialLayer?.setResumed(false)
@@ -1711,6 +1715,16 @@ class MainActivity : Activity() {
         }
 
         // ---------------- Spotify local media session ----------------
+        @JavascriptInterface
+        fun musicPlaying(playing: Boolean) {
+            main.post {
+                main.removeCallbacks(releaseMusicScreen)
+                val keep = resumed && playing
+                web?.keepScreenOn = keep
+                if (keep) main.postDelayed(releaseMusicScreen, 20_000L)
+            }
+        }
+
         @JavascriptInterface
         fun spotifyState(): String {
             val listener = SpotifyMediaListener.instance
