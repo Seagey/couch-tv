@@ -67,22 +67,29 @@ assert(AmbientWeather, "AmbientWeather should be exported");
 const canvas = createMockCanvas();
 const lighting = createMockLighting();
 AmbientWeather.init(canvas, lighting);
-assert.strictEqual(canvas.width, 1920, "Canvas width should be initialized to 1920");
-assert.strictEqual(canvas.height, 1080, "Canvas height should be initialized to 1080");
+// the canvas holds no pixels until rain or snow is drawn (a 1920x1080 canvas is about 8 MB of picture memory)
+assert.strictEqual(canvas.width, 0, "Canvas has no width before anything is drawn");
+assert.strictEqual(canvas.height, 0, "Canvas has no height before anything is drawn");
 
 // Test 1b: off until the home switches it on (Home settings, Weather)
 AmbientWeather.setWeather({ code: 63, temp: 18 }, { alt: 30, hourAngle: 0 });
 assert(!lighting._classes.has("has-weather-tint"), "No weather tint while the effects are off");
 assert.strictEqual(lighting.style.backgroundImage, "", "No sun grade while it is off");
 // switching it on afterwards draws the weather already known, not only the next change
+assert.strictEqual(canvas.width, 0, "No canvas pixels while the effects are off");
 AmbientWeather.setEnabled(true);
 assert(lighting._classes.has("wx-rain-tint"), "Switching the effects on applies the rain already reported");
+assert.strictEqual(canvas.width, 1920, "Rain being drawn gives the canvas its 1920 width");
+assert.strictEqual(canvas.height, 1080, "Rain being drawn gives the canvas its 1080 height");
 AmbientWeather.setLighter(true);
 assert(!lighting._classes.has("has-weather-tint"), "Lighter home removes the tint");
+assert.strictEqual(canvas.width, 0, "Lighter home lets the canvas pixels go");
 AmbientWeather.setLighter(false);
 assert(lighting._classes.has("wx-rain-tint"), "Leaving Lighter home brings it back");
+assert.strictEqual(canvas.width, 1920, "Leaving Lighter home sizes the canvas again");
 AmbientWeather.setEnabled(false);
 assert(!lighting._classes.has("has-weather-tint"), "Switching off removes the tint");
+assert.strictEqual(canvas.width, 0, "Switching off lets the canvas pixels go");
 AmbientWeather.setEnabled(true);
 AmbientWeather.setSunGradeEnabled(true);
 AmbientWeather.setWeather({ code: 0, temp: 18 }, null);
@@ -112,6 +119,7 @@ assert(lighting._classes.has("wx-storm-tint"), "Storm tint class should be set")
 AmbientWeather.setWeather({ code: 0, temp: 24 }, null);
 assert.strictEqual(AmbientWeather.getType(), "clear", "WMO 0 should map to clear");
 assert(!lighting._classes.has("has-weather-tint"), "Weather tint should be removed on clear");
+assert.strictEqual(canvas.width, 0, "A clear sky lets the canvas pixels go");
 
 // Test 3: Solar Color Grading
 // Midnight (alt < -12)

@@ -7154,11 +7154,15 @@
   // Tiles taken out of the grid (More apps folded away) wait here, out of the page, for the next time
   // they are wanted, so opening More apps again does not make and draw their icons again.
   var tileCache = {}, tileCached = 0;
+  // A tile's key is its HTML without the SVG ids that icon-sets.js numbers afresh on every call (tvi12,
+  // tva3): with an icon set (glass, tile, ...) the gear and More apps tiles never matched their old
+  // selves, so every return to the home made them again and parked the old ones here, up to 300.
+  function tileKey(html) { return html.replace(/\btv[ia]\d+/g, "tv"); }
   function makeTile(html) {
     var tmp = document.createElement("div");
     tmp.innerHTML = html;
     var made = tmp.firstChild;
-    made._html = html; made._cls = made.className;
+    made._html = tileKey(html); made._cls = made.className;
     return made;
   }
   function cachePut(el) {
@@ -7184,7 +7188,7 @@
       if (el._html !== undefined) (pool[el._html] = pool[el._html] || []).push(el);
     }
     var els = htmls.map(function (html) {
-      var old = (pool[html] && pool[html].shift()) || cacheTake(html);
+      var key = tileKey(html), old = (pool[key] && pool[key].shift()) || cacheTake(key);
       if (old) { old.className = old._cls; old.style.transform = ""; return old; }
       return makeTile(html);
     });
@@ -7209,8 +7213,9 @@
       var have = {}, kids = $("grid").children, i;
       for (i = 0; i < kids.length; i++) have[kids[i]._html] = (have[kids[i]._html] || 0) + 1;
       htmls.forEach(function (html) {
-        if (have[html]) { have[html]--; return; }
-        if (tileCache[html] && tileCache[html].length) return;
+        var key = tileKey(html);
+        if (have[key]) { have[key]--; return; }
+        if (tileCache[key] && tileCache[key].length) return;
         var el = makeTile(html), im = el.querySelector("img");
         cachePut(el);
         if (im && im.decode) im.decode().then(null, function () {});
