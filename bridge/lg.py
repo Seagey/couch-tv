@@ -56,6 +56,9 @@ HELPER_APP = "app.couchtv.helper"   # lg/helper: makes the Magic Remote's Home o
 FG_SUB = "fg-sub"   # the id of the subscription to the app in front
 # How often the Developer Mode countdown is read from LG (it needs the TV on).
 LEFT_EVERY_HOURS = 6
+# A connection lost for less than this, with the same input on screen after it, is not a switch-on.
+# On an OLED55A26LA (webOS 9.2.2), 157 of 163 lost connections were back within it on the same screen.
+DROP_SECONDS = 60
 
 
 def _ts(iso):
@@ -187,6 +190,7 @@ class LGTV:
         self.power = None           # the TV's power state, "?" on a webOS too old to say, None unknown
         self.visible = None         # the LG id of the app on screen ("" for none), None when unknown
         self._left_app = (None, 0.0)   # (LG id, when) the last app that went to an empty screen
+        self._dropped = (None, 0.0)    # (LG id, when) on screen as the connection was lost
         self.ids = {}               # LG id -> android-style package, for what is installed
         self.launch_points = []     # every app the TV lists: {"id", "title", "icon"}
         self._icons = {}            # app id -> (bytes, content type), from icon()
@@ -595,7 +599,7 @@ class LGTV:
 
     async def _watch(self):
         await self._resolve()
-        was_on, ticks = None, 0
+        was_on, ticks, seen = None, 0, None
         while True:
             try:
                 before = (self.connected, self.power, self.visible, self._vol.get("level"), self._vol.get("muted"))
@@ -643,12 +647,18 @@ class LGTV:
                 if on and ticks % 300 == 45 and not self._extending:
                     # the countdown, read at most every LEFT_EVERY_HOURS (it needs the TV on)
                     asyncio.create_task(self.check_devmode_left())
+                if on and self.visible is not None:
+                    seen = self.visible
                 if on is not None:
                     was_on = on
-                elif not self.connected:
-                    was_on = False   # gone from the network counts as off
-                elif not self.registered and self._key():
-                    was_on = False   # webOS 26 standby: on the network but drops SSAP until switched on
+                    if not on:
+                        self._dropped = (None, 0.0)   # the TV said it is off, so it was no drop
+                elif not self.connected or (not self.registered and self._key()):
+                    # gone from the network counts as off, and so does webOS 26 standby: on the
+                    # network but drops SSAP until switched on
+                    if was_on:
+                        self._dropped = (seen, time.monotonic())
+                    was_on = False
                 after = (self.connected, self.power, self.visible, self._vol.get("level"), self._vol.get("muted"))
                 if after != before:
                     self._changed()
@@ -731,6 +741,7 @@ class LGTV:
             # switched on from the phone: the home, even if a command (a Home press, an app opened
             # just before it went off) still holds the quiet time
             self.home_on_wake_until = 0.0
+            self._dropped = (None, 0.0)
         elif time.monotonic() < self.quiet_until:
             self._note("TV came on, left alone (a command is running)")
             return
@@ -749,6 +760,11 @@ class LGTV:
             return
         if not NOTHING.match(front):
             self._note(f"TV came on in {self._package_of(front)}, left alone")
+            return
+        dropped, when = self._dropped
+        # LG's home is not left alone: a real switch-on often lands there
+        if front and front == dropped and not LG_HOME.match(front) and time.monotonic() - when < DROP_SECONDS:
+            self._note(f"connection came back with {front} still on screen, left alone")
             return
         if self._devmode_due():
             if await self.extend_devmode_now():
