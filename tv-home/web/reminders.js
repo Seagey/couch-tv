@@ -30,9 +30,21 @@
   function monthIndex(w) { return MON3.indexOf(w.slice(0, 3)); }
   function ordinal(n) { return parseInt(n, 10); }
 
+  // "half past seven" and "quarter to 8" as 7:30 and 7:45, "in 1.5 hours" and "in an hour and a half" as 90 minutes
+  function halves(s) {
+    var words = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
+    return s.replace(new RegExp("\\b(?:a )?(half|quarter) (past|after|to) (\\d{1,2}|" + words + ")(?![\\d:.]*\\d)\\b", "g"), function (all, part, side, w) {
+      var h = NUM[w] || parseInt(w, 10);
+      if (h > 23 || (side === "to" && part === "half")) return all;
+      if (side === "to") return (h === 0 ? 23 : h === 1 ? 12 : h - 1) + ":45";
+      return h + (part === "half" ? ":30" : ":15");
+    }).replace(/\bin (\d+)\.5 (?:hours?|hrs?)\b/g, function (all, h) { return "in " + (h * 60 + 30) + " minutes"; })
+      .replace(new RegExp("\\bin (an?|\\d+|" + words + ") (?:hours? and a half|and a half hours?)\\b", "g"), function (all, w) { return "in " + ((NUM[w] || +w) * 60 + 30) + " minutes"; });
+  }
+
   function parse(text, base) {
     base = base || new Date();
-    var s = " " + String(text || "").toLowerCase().replace(/[,!?]/g, " ").replace(/(\d)\.(\d)/g, "$1:$2").replace(/\./g, " ").replace(/\s+/g, " ") + " ";
+    var s = " " + halves(String(text || "").toLowerCase().replace(/[,!?]/g, " ")).replace(/(\d)\.(\d)/g, "$1:$2").replace(/\./g, " ").replace(/\s+/g, " ") + " ";
     var day = null, time = null, night = false, m;   // night: "tonight", "tomorrow night", "Friday night"
     var cut = function (re) { s = s.replace(re, " "); };
 
