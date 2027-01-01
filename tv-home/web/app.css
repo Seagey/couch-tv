@@ -1657,7 +1657,9 @@ html.lighter.theme-night .np.np-one.focus-card { box-shadow: 0 0 0 0.1875rem #ff
 .np.adaptive-tint .np-fill { background: var(--np-glow, #fff); }
 
 /* Interactive Progress Bar Scrubbing */
-.np-prog-wrap { position: relative; cursor: pointer; }
+/* no cursor: pointer here: Android's web view takes that for a link, moves its own focus onto the bar and draws its yellow
+   ring round it. With a mouse the bar gets its hand further down (html.has-pointer). */
+.np-prog-wrap { position: relative; }
 .np-bar { transition: height 150ms var(--ease), background 150ms var(--ease), box-shadow 150ms var(--ease); }
 .np-prog-wrap.focus .np-bar {
   height: 0.5rem;
@@ -1869,7 +1871,7 @@ html.lighter.theme-night .app:not(.focus) .face img { filter: none; opacity: 0.8
 
 /* webOS: LG's pointer is shown over the home (elsewhere the home is arrows only) */
 html.has-pointer body { cursor: default; }
-html.has-pointer .grid > *, html.has-pointer .quick > *, html.has-pointer .people > *, html.has-pointer .app-pop > *, html.has-pointer #sleep-menu > *, html.has-pointer #set-secs > *, html.has-pointer #set-rows > .srow { cursor: pointer; }
+html.has-pointer .grid > *, html.has-pointer .quick > *, html.has-pointer .people > *, html.has-pointer .app-pop > *, html.has-pointer #sleep-menu > *, html.has-pointer #set-secs > *, html.has-pointer #set-rows > .srow, html.has-pointer .np-prog-wrap { cursor: pointer; }
 /* webOS pointer: the settings sections light up under the pointer like the focused one (a click opens it) */
 html.has-pointer .ssec:hover { background: #fff; color: #111; transform: scale(1.04); box-shadow: 0 1rem 2.25rem rgba(0, 0, 0, 0.45); }
 html.has-pointer .ssec:hover i { background: rgba(0, 0, 0, 0.07); }
