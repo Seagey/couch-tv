@@ -45,16 +45,20 @@ const named = WW.parseSpark({ spark: { result: NAMES.map(([symbol, shortName, lo
 NAMES.forEach(([s, , , , want]) => ok(named[s].name === want, s + " is called " + want + " (" + named[s].name + ")"));
 
 ok(WW.tickersOf(["bhp.ax", "BHP.AX", "https://x", "^axjo", "a b", "CBA.AX", "WES.AX", "CSL.AX", "NAB.AX", "ANZ.AX"]).join() === "BHP.AX,^AXJO,CBA.AX,WES.AX,CSL.AX,NAB.AX", "symbols made upper case, once each, links dropped, six at most");
+// dual-class shares and exchange-suffixed codes on Yahoo Finance (31 December 2026): BT-A.L (BT Group),
+// NOVO-B.CO (Novo Nordisk), VOLV-B.ST (Volvo), TECK-B.TO (Teck Resources), BIP-UN.TO, DX-Y.NYB
+ok(WW.tickersOf(["bt-a.l", "NOVO-B.CO", "VOLV-B.ST", "TECK-B.TO", "BIP-UN.TO", "DX-Y.NYB"]).join() === "BT-A.L,NOVO-B.CO,VOLV-B.ST,TECK-B.TO,BIP-UN.TO,DX-Y.NYB", "share codes with class and exchange suffix are accepted");
+ok(["BT-A.", "BT-.L", "A-B-C-D", "A..B", "https://evil.example"].every((s) => !WW.SYMBOL.test(s)), "malformed codes and links stay refused");
 ok(WW.tickersOf(undefined).join() === "^AXJO,AUDUSD=X,BTC-AUD" && WW.tickersOf(["http://x"]).join() === "^AXJO,AUDUSD=X,BTC-AUD", "no symbols: the ASX 200, the dollar and Bitcoin");
 
 // London's shares come in pence and Johannesburg's in cents (Yahoo's answers of 30 December 2026): HSBC at
 // 1,215p (12 pounds 15) read as $1,215
-const abroad = WW.parseSpark({ spark: { result: [["HSBA.L", "GBp", 1215.4], ["VOD.L", "GBp", 125.95], ["NPN.JO", "ZAc", 71046], ["AAPL", "USD", 254.1], ["SAP.DE", "EUR", 203.5]].map(([symbol, currency, p]) =>
-  ({ symbol, response: [{ meta: { symbol, currency, instrumentType: "EQUITY", regularMarketPrice: p, chartPreviousClose: p, shortName: symbol } }] })) } });
-ok(["HSBA.L", "VOD.L", "NPN.JO"].map((s) => WW.price(abroad.quotes[s])).join(" ") === "1,215p 125.95p 71,046c", "shares quoted in pence and cents (" + ["HSBA.L", "VOD.L", "NPN.JO"].map((s) => WW.price(abroad.quotes[s])).join(" ") + ")");
+const abroad = WW.parseSpark({ spark: { result: [["HSBA.L", "GBp", 1215.4], ["BT-A.L", "GBp", 220.3], ["VOD.L", "GBp", 125.95], ["NPN.JO", "ZAc", 71046], ["AAPL", "USD", 254.1], ["SAP.DE", "EUR", 203.5]].map(([symbol, currency, p]) =>
+  ({ symbol, response: [{ meta: { symbol, currency, instrumentType: "EQUITY", regularMarketPrice: p, chartPreviousClose: p, shortName: symbol, longName: symbol === "BT-A.L" ? "BT Group plc" : symbol } }] })) } });
+ok(["HSBA.L", "BT-A.L", "VOD.L", "NPN.JO"].map((s) => WW.price(abroad.quotes[s])).join(" ") === "1,215p 220.30p 125.95p 71,046c", "shares quoted in pence and cents (" + ["HSBA.L", "BT-A.L", "VOD.L", "NPN.JO"].map((s) => WW.price(abroad.quotes[s])).join(" ") + ")");
 ok(WW.price(abroad.quotes.AAPL) === "US$254.10" && WW.price(abroad.quotes["SAP.DE"]) === "EUR 203.50", "dollars and euros as before");
-const uk = T.W.render({ kind: "stocks", w: 360, h: 360, opts: { tickers: ["HSBA.L"] } }, { data: { web: { stocks: { "HSBA.L": { ok: true, at: NOW, v: abroad } } } } });
-ok(/1,215p/.test(uk.textContent) && !/\$/.test(uk.textContent), "and as it is drawn: " + uk.textContent);
+const uk = T.W.render({ kind: "stocks", w: 360, h: 360, opts: { tickers: ["HSBA.L", "BT-A.L"] } }, { data: { web: { stocks: { "HSBA.L,BT-A.L": { ok: true, at: NOW, v: abroad } } } } });
+ok(/1,215p/.test(uk.textContent) && /220\.30p/.test(uk.textContent) && !/\$|Not a share code/.test(uk.textContent), "and as it is drawn: " + uk.textContent);
 
 (async () => {
   // ---------------- 2. the loader: one request for the watchlist, through the relay ----------------
@@ -97,7 +101,7 @@ ok(/1,215p/.test(uk.textContent) && !/\$/.test(uk.textContent), "and as it is dr
 
   // ---------------- 4. the design and the setup record ----------------
   const CD = K.design();
-  ok(JSON.stringify(K.kept(CD, "stocks", { tickers: ["bhp.ax", "^AXJO", "https://evil.example", "<b>", "AUDUSD=X"], label: "Shares" }).tickers) === '["BHP.AX","^AXJO","AUDUSD=X"]', "a design keeps symbols only, upper case");
+  ok(JSON.stringify(K.kept(CD, "stocks", { tickers: ["bhp.ax", "bt-a.l", "NOVO-B.CO", "^AXJO", "<b>", "AUDUSD=X"], label: "Shares" }).tickers) === '["BHP.AX","BT-A.L","NOVO-B.CO","^AXJO","AUDUSD=X"]', "a design keeps symbols only, upper case, including class and exchange codes");
   ok(K.kept(CD, "stocks", { tickers: "BHP.AX", url: "x" }).tickers === undefined, "a symbol list must be a list; other options are dropped");
   ok(T.C.get("stocks").status === "works" && T.C.need("stocks", "Google TV") === "works" && T.C.need("stocks", "Tizen") === "computer" && T.C.need("stocks", "VIDAA") === "computer" && T.C.need("stocks", "Roku OS") === "no", "widget-caps: works, honest platforms");
   done();

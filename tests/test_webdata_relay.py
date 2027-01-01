@@ -22,15 +22,16 @@ class UrlTests(unittest.TestCase):
     def test_unknown_ids_and_links_are_refused(self):
         for src, ident in (("news", "https://evil.example/rss"), ("news", ""), ("news", "abc/../x"), ("weather", "abc"),
                            ("stocks", ""), ("stocks", "bhp.ax"), ("stocks", "BHP.AX&x=1"), ("stocks", "A,B,C,D,E,F,G,H,I"),
-                           ("stocks", "http://x"), ("stocks", "BHP.AX,,../x"), ("", "")):
+                           ("stocks", "http://x"), ("stocks", "BHP.AX,,../x"), ("stocks", "BT-A."), ("stocks", "BT-.L"),
+                           ("stocks", "A-B-C-D"), ("", "")):
             with self.subTest(src=src, ident=ident):
                 with self.assertRaises(webdata.BadSource):
                     webdata.url_for(src, ident)
 
     def test_symbols_make_one_yahoo_link(self):
-        u = webdata.url_for("stocks", "^AXJO,BHP.AX,AUDUSD=X,BTC-AUD")
+        u = webdata.url_for("stocks", "^AXJO,BHP.AX,BT-A.L,NOVO-B.CO,AUDUSD=X,BTC-AUD")
         self.assertTrue(u.startswith("https://query2.finance.yahoo.com/v7/finance/spark?symbols="))
-        self.assertIn("%5EAXJO,BHP.AX,AUDUSD%3DX,BTC-AUD", u)
+        self.assertIn("%5EAXJO,BHP.AX,BT-A.L,NOVO-B.CO,AUDUSD%3DX,BTC-AUD", u)
         self.assertTrue(u.endswith("&range=1d&interval=15m"))
 
 

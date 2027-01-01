@@ -449,8 +449,8 @@
     // answer and From your AI's last message show, and whether the message names its sender
     mood: function (v) { return SAN.pick(v, ["all", "calm", "go", "home"]); }, lang: function (v) { return SAN.pick(v, ["en", "es", "fr", "it", "de", "ja"]); }, meaning: SAN.b,
     keep: function (v) { return SAN.pick(v, ["always", "hour", "day", "never"]); }, who: SAN.b,
-    // share symbols as Yahoo writes them (BHP.AX, ^AXJO, AUDUSD=X, BTC-AUD): never a link or a word
-    tickers: function (v) { return SAN.list(v, 6, function (s) { s = typeof s === "string" ? s.trim().toUpperCase() : ""; return /^\^?[A-Z0-9]{1,8}([.=-][A-Z0-9]{1,4})?$/.test(s) ? s : undefined; }); },
+    // share symbols as Yahoo writes them (BHP.AX, BT-A.L, ^AXJO, AUDUSD=X, BTC-AUD): never a link or a word
+    tickers: function (v) { return SAN.list(v, 6, function (s) { s = typeof s === "string" ? s.trim().toUpperCase() : ""; return /^\^?[A-Z0-9]{1,8}([.=-][A-Z0-9]{1,4}){0,2}$/.test(s) ? s : undefined; }); },
     // the commute: when to arrive and the minutes to spare; the places stay on the TV, never here
     arrive_h: function (v) { return SAN.n(v, 0, 23, true); }, arrive_m: function (v) { return SAN.n(v, 0, 59, true); },
     buffer: function (v) { return SAN.n(v, 0, 60, true); }, weekdays: SAN.b
