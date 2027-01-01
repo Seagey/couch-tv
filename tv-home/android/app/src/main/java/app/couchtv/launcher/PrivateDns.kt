@@ -38,11 +38,8 @@ object PrivateDns {
     private const val MODE = "private_dns_mode"
     private const val SPEC = "private_dns_specifier"
 
-    /** What the last request is doing, for the row under Home settings: idle, checking, on, off, failed, back. */
-    @Volatile private var state = "idle"
-    @Volatile private var stateHost = ""
-    /** The newest choice: a check still waiting for an older one stops when it sees a newer one. */
-    @Volatile private var newest = ""
+    /** The newest pick and what the row shows for it. */
+    private val picks = Picks()
     /** Checks running in this process: recover leaves their saved old setting alone. */
     private val busy = java.util.concurrent.atomic.AtomicInteger()
 
@@ -54,6 +51,7 @@ object PrivateDns {
         val cr = c.contentResolver
         val mode = Settings.Global.getString(cr, MODE)
         val spec = Settings.Global.getString(cr, SPEC)
+        val (state, stateHost) = picks.now()
         return JSONObject()
             .put("host", if (Rules.isStrict(mode)) spec.orEmpty() else "")
             .put("own", c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("own", "").orEmpty())
@@ -74,16 +72,14 @@ object PrivateDns {
         if (Rules.isOwn(target)) p.edit().putString("own", target).apply()   // the typed server stays one of the choices
         val cr = c.contentResolver
         if (Rules.decide(target, Settings.Global.getString(cr, MODE), Settings.Global.getString(cr, SPEC)) == Rules.Do.NOTHING) {
-            newest = target   // a check of an older choice still running stops
+            picks.same(target)   // a check of an older choice still running stops
             return "same"
         }
-        state = "checking"
-        stateHost = target
-        newest = target
+        picks.checking(target)
         val app = c.applicationContext
         busy.incrementAndGet()
         Thread {
-            runCatching { switchTo(app, target) }.onFailure { Log.w(TAG, "switch failed: ${it.message}"); state = "failed" }
+            runCatching { switchTo(app, target) }.onFailure { Log.w(TAG, "switch failed: ${it.message}"); picks.report(target, "failed") }
             busy.decrementAndGet()
         }.start()
         return "checking"
@@ -107,21 +103,21 @@ object PrivateDns {
     }
 
     @Synchronized private fun switchTo(c: Context, target: String) {
-        if (target != newest) return   // picked something else while an older check ran
+        if (!picks.isNewest(target)) return picks.report(target, "idle")   // picked something else while an older check ran
         val cr = c.contentResolver
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (target == Rules.OFF) {
             Settings.Global.putString(cr, MODE, "opportunistic")   // Android's default: the network's own DNS
-            state = "off"
+            picks.report(target, "off")
             Log.i(TAG, "Private DNS off: the network's own DNS again")
             return
         }
         if (!probe(target)) {
-            state = "failed"
+            picks.report(target, "failed")
             Log.i(TAG, "$target did not answer over TLS on port 853: nothing changed")
             return
         }
-        if (target != newest) return
+        if (!picks.isNewest(target)) return picks.report(target, "idle")
         val oldMode = Settings.Global.getString(cr, MODE)
         val oldSpec = Settings.Global.getString(cr, SPEC)
         val cm = c.getSystemService(ConnectivityManager::class.java)
@@ -139,13 +135,13 @@ object PrivateDns {
             if (!ok) {
                 Settings.Global.putString(cr, MODE, oldMode)
                 Settings.Global.putString(cr, SPEC, oldSpec)
-                state = "back"
+                picks.report(target, "back")
                 Log.i(TAG, "Android did not accept $target: the old setting is back ($oldMode $oldSpec)")
             }
             p.edit().remove("undo").remove("undo_mode").remove("undo_spec").commit()
         }
         if (!ok) return
-        state = "on"
+        picks.report(target, "on")
         Log.i(TAG, "Private DNS is now $target")
     }
 
@@ -195,6 +191,26 @@ object PrivateDns {
             false
         } finally {
             runCatching { plain.close() }
+        }
+    }
+
+    /**
+     * The newest pick on the TV and the state the row shows: idle, checking, on, off, failed or back. Only the newest
+     * pick's check reports, so an older one finishing while a newer one waits can't show as the newer one's outcome.
+     * A check dropped for a pick the TV already had ("same") ends the row's wait with idle, since nothing else will.
+     */
+    class Picks {
+        private var newest = ""
+        private var newestChecks = false
+        private var state = "idle"
+        private var host = ""
+
+        @Synchronized fun now() = state to host
+        @Synchronized fun isNewest(target: String) = target == newest
+        @Synchronized fun same(target: String) { newest = target; newestChecks = false }
+        @Synchronized fun checking(target: String) { newest = target; newestChecks = true; state = "checking"; host = target }
+        @Synchronized fun report(target: String, outcome: String) {
+            if (target == newest) state = outcome else if (!newestChecks) state = "idle"
         }
     }
 

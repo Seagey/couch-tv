@@ -38,7 +38,7 @@ function page(appState) {
     t: (k, o) => k + (o && o.host ? ':' + o.host : ''),
     saveSettings() { ctx.saved++; }, renderSettings() {},
     startTyping(spec) { ctx.typing = spec; },
-    setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
+    setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, setInterval: (f) => { ctx.tick = f; return 1; }, clearInterval() {},
     calls,
   };
   vm.createContext(ctx);
@@ -98,5 +98,42 @@ assert.deepStrictEqual(Object.keys(p.ST), [], 'a typed server is not put in ST e
 p = page({ host: '', state: 'idle' });
 p.ask('', 0);
 assert.strictEqual(p.calls.length, 0);
+
+// 4. The wait for a check's outcome (one tick a second)
+// a pick waits for the check before it, so two in a row take about a minute: no "did not answer" at 40 s
+let live = { host: '', state: 'idle' };
+p = page(live);
+p.ask('adguard', 0);
+live.state = 'checking';
+for (let i = 0; i < 60; i++) p.tick();
+assert.strictEqual(p.SET.msg, 'private_dns_checking:AdGuard', 'still checking after 60 s');
+live.state = 'on'; live.state_host = 'dns.adguard-dns.com';
+p.tick();
+assert.strictEqual(p.SET.msg, 'private_dns_on:AdGuard', 'the outcome shows when the app has it');
+
+// a check dropped for a pick the TV already had: the app says idle, and the message goes with no "did not answer"
+live = { host: '', state: 'idle' };
+p = page(live);
+p.ask('adguard', 0);
+live.state = 'checking';
+p.tick();
+live.state = 'idle';
+p.tick();
+assert.strictEqual(p.SET.msg, '', 'a dropped check ends quietly');
+
+// an app that never answers still ends the wait
+live = { host: '', state: 'idle' };
+p = page(live);
+p.ask('adguard', 0);
+live.state = 'checking';
+for (let i = 0; i < 91; i++) p.tick();
+assert.strictEqual(p.SET.msg, 'private_dns_failed:AdGuard', 'no answer in 90 s shows as failed');
+
+// 5. The typed server (a profile name can name its account) and the saved old setting stay out of backups
+const xml = path.join(__dirname, '../tv-home/android/app/src/main/res/xml');
+const extraction = fs.readFileSync(path.join(xml, 'data_extraction_rules.xml'), 'utf8');
+const backup = fs.readFileSync(path.join(xml, 'backup_rules.xml'), 'utf8');
+assert.strictEqual((extraction.match(/<exclude domain="sharedpref" path="private_dns\.xml" \/>/g) || []).length, 2, 'not in a cloud backup or a device transfer');
+assert.strictEqual((backup.match(/<exclude domain="sharedpref" path="private_dns\.xml" \/>/g) || []).length, 1, 'not in an Android 11 backup');
 
 console.log('Private DNS tests passed.');

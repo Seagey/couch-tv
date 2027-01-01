@@ -155,4 +155,39 @@ class PrivateDnsTest {
         assertEquals(PrivateDns.ADGUARD, Settings.Global.getString(ctx.contentResolver, "private_dns_specifier"))
         assertNull(p.getString("undo", null))
     }
+
+    @Test fun anOlderCheckFinishingDoesNotReportForTheNewerPick() {
+        val p = PrivateDns.Picks()
+        p.checking(PrivateDns.ADGUARD)
+        p.checking(PrivateDns.CONTROLD)
+        p.report(PrivateDns.ADGUARD, "on")
+        assertEquals("checking" to PrivateDns.CONTROLD, p.now())
+        p.report(PrivateDns.CONTROLD, "failed")
+        assertEquals("failed" to PrivateDns.CONTROLD, p.now())
+    }
+
+    @Test fun aCheckDroppedForAPickTheTvHadEndsIdle() {
+        val p = PrivateDns.Picks()
+        p.checking(PrivateDns.ADGUARD)
+        p.same(Rules.OFF)
+        assertFalse(p.isNewest(PrivateDns.ADGUARD))
+        p.report(PrivateDns.ADGUARD, "idle")
+        assertEquals("idle", p.now().first)
+    }
+
+    @Test fun aCheckDroppedForANewerCheckLeavesItsWait() {
+        val p = PrivateDns.Picks()
+        p.checking(PrivateDns.ADGUARD)
+        p.checking(PrivateDns.CONTROLD)
+        p.report(PrivateDns.ADGUARD, "idle")
+        assertEquals("checking" to PrivateDns.CONTROLD, p.now())
+    }
+
+    @Test fun pickingTheServerBeingCheckedAgainStillShowsItsOutcome() {
+        val p = PrivateDns.Picks()
+        p.checking(PrivateDns.ADGUARD)
+        p.same(PrivateDns.ADGUARD)   // Android already has it while the check watches it
+        p.report(PrivateDns.ADGUARD, "back")
+        assertEquals("back" to PrivateDns.ADGUARD, p.now())
+    }
 }

@@ -10074,7 +10074,8 @@
       else dnsPending = "";
     }, wait);
   }
-  // the check takes up to half a minute: its outcome shows as the settings message
+  // the check takes up to half a minute: its outcome shows as the settings message. A pick waits for the check
+  // before it to end, so two in a row take about a minute. "idle": the check was dropped for a pick the TV already had.
   function privateDnsWatch(v) {
     clearInterval(dnsPoll);
     var tries = 0;
@@ -10082,9 +10083,14 @@
     if (zone === "settings" && !SET.typing) renderSettings();
     dnsPoll =setInterval(function () {
       var st = privateDnsState(), s = st && st.state;
-      if ((s && s !== "checking") || ++tries > 40) {
+      if ((s && s !== "checking") || ++tries > 90) {
         clearInterval(dnsPoll);
         dnsPending = "";
+        if (s === "idle") {
+          SET.msg = "";
+          if (zone === "settings" && !SET.typing) renderSettings();
+          return;
+        }
         var host = privateDnsName((st && st.state_host) || v);
         SET.msg = s === "on" ? t("private_dns_on", { host: host }) : s === "off" ? t("private_dns_offed") :
           s === "back" ? t("private_dns_back", { host: host }) : t("private_dns_failed", { host: host });
