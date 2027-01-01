@@ -499,6 +499,10 @@ Android's Notification access can show and control Spotify's active TV session. 
 Look, Now playing switches the card off. The bridge gets covers from Apple's free music search.
 Thanks alonmustafa (#31).
 
+With Music session integration on, the Android TV home keeps the screen on while a song plays on
+the TV itself and the home is in front, so the TV does not fall asleep mid song. Pause or stop lets
+it sleep again (thanks francissalvamante, #631).
+
 Since 0.13: a full screen Now playing view with the album art, off to start (#84).
 
 **Show Keep watching** (Home settings, Look, or `home.keep_watching`, since 0.13):

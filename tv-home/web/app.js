@@ -4543,7 +4543,14 @@
   // from Spotify, and the card sends nothing to Spotify. The computer at home's cover comes from its own lookup.
   function localArt(a) { return typeof a === "string" && a.indexOf("data:image/") === 0 ? a : null; }
 
+  function musicScreenPower(s) {
+    if (TV && TV.musicPlaying) {
+      TV.musicPlaying(!!(SPOTIFY.enabled && s && s.available && s.state === "playing" && !covered()));
+    }
+  }
+
   function handleSpotifyState(s, local) {
+    if (local) musicScreenPower(s);
     if (s && local) s.art = localArt(s.art);
     if (!s || !s.available || !s.title) {
       if (music && music.isSpotify && !music.sample) {
@@ -4603,12 +4610,12 @@
   }
 
   function refreshSpotify() {
-    if (!SPOTIFY.enabled || !spotifyWorks()) return;
+    if (!SPOTIFY.enabled || !spotifyWorks()) { musicScreenPower(null); return; }
     if (TV && TV.spotifyState) {
       try {
         var raw = TV.spotifyState();
-        if (raw) handleSpotifyState(JSON.parse(raw), true);
-      } catch (e) {}
+        handleSpotifyState(raw ? JSON.parse(raw) : null, true);
+      } catch (e) { musicScreenPower(null); }
       return;
     }
     if (!OFFLINE && !ON_TV) {
