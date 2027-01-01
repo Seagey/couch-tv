@@ -66,10 +66,10 @@
     // "November 20", "Nov 20th", "20th of November", "20 November"
     if (!day && (m = s.match(new RegExp(" (?:on )?" + MONTH_RE + " (?:the )?(\\d{1,2})(?:st|nd|rd|th)? ")))) {
       day = monthDay(base, monthIndex(m[1]), ordinal(m[2]));
-      cut(m[0]);
+      if (day) cut(m[0]);
     } else if (!day && (m = s.match(new RegExp(" (?:on )?(?:the )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?" + MONTH_RE + " ")))) {
       day = monthDay(base, monthIndex(m[2]), ordinal(m[1]));
-      cut(m[0]);
+      if (day) cut(m[0]);
     }
     // "on the 20th"
     if (!day && (m = s.match(/ (?:on )?the (\d{1,2})(?:st|nd|rd|th) /))) {
@@ -146,10 +146,12 @@
   }
   function monthDay(base, mo, dn) {
     if (mo < 0 || mo > 11 || !(dn >= 1 && dn <= 31)) return null;
-    var c = new Date(base.getFullYear(), mo, dn);
-    if (c.getMonth() !== mo) return null;
-    if (day0(c) < day0(base)) c = new Date(base.getFullYear() + 1, mo, dn);
-    return day0(c);
+    // 29 February is up to eight years away; a day no year has (31 April) is no date
+    for (var y = base.getFullYear(), end = y + 8; y <= end; y++) {
+      var c = new Date(y, mo, dn);
+      if (c.getMonth() === mo && day0(c) >= day0(base)) return day0(c);
+    }
+    return null;
   }
 
   // ---------------- keeping them ----------------
