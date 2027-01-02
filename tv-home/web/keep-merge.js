@@ -8,7 +8,10 @@
 // dismissed on this TV.
 // addPicks below adds the apps' notification picks after the cards, for a Fire TV.
 (function (root) {
-  var LEFT_OUT = ["com.google.android.youtube.tv", "com.spotify.tv.android", "tv.twitch.android.app", "com.limelight"];
+  // Spotify puts a podcast nobody played on this TV in Watch Next (the same row, with the same time, on every TV
+  // signed in to the account). It is never a show to keep watching, with a bridge or without one.
+  var MUSIC = ["com.spotify.tv.android", "com.spotify.music"];
+  var LEFT_OUT = ["com.google.android.youtube.tv", "tv.twitch.android.app", "com.limelight"].concat(MUSIC);
 
   // the bridge's "The Office" and an app's "The Office (US)" are one show, as in server.py's continue_items
   function norm(s) {
@@ -31,6 +34,10 @@
       });
     });
     return out;
+  }
+
+  function notMusic(rows) {
+    return (rows || []).filter(function (r) { return MUSIC.indexOf(pkgOf(r)) === -1; });
   }
 
   function usable(rows, skip, dismissed) {
@@ -103,5 +110,5 @@
     };
   }
 
-  root.KeepMerge = { merge: merge, addPicks: addPicks, owners: owners, skipped: skipped, LEFT_OUT: LEFT_OUT };
+  root.KeepMerge = { merge: merge, addPicks: addPicks, owners: owners, skipped: skipped, notMusic: notMusic, LEFT_OUT: LEFT_OUT };
 })(window);

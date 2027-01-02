@@ -2320,7 +2320,8 @@ class MainActivity : Activity() {
                     val rawTitle = c.getString(2) ?: ""
                     val effectiveTitle = if (rawTitle.isNotBlank()) rawTitle else label
                     if (rowId in hiddenIds || "$pkg|$effectiveTitle" in hiddenIds || (rawTitle.isNotBlank() && "$pkg|$rawTitle" in hiddenIds)) continue
-                    if (pkg == packageName || pkg in skipSet) continue
+                    // Spotify lists a podcast nobody played on this TV: never a show to keep watching
+                    if (pkg == packageName || pkg in skipSet || pkg in SpotifyMediaListener.SPOTIFY_PACKAGES) continue
                     val n = (perApp[pkg] ?: 0) + 1
                     if (n > perAppLimit) continue
                     perApp[pkg] = n

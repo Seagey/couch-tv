@@ -62,4 +62,9 @@ class KeepMergeTest {
         val history = listOf(mine("c", "a", 30), mine("b", "a", 20), mine("a", "a", 10))
         assertEquals(history, KeepMerge.merge(history, emptyList<KeepMerge.Card<String>>(), 10))
     }
+
+    @Test fun spotifyIsNeverAShow() {
+        val rows = listOf(wn("a podcast", "com.spotify.tv.android", 300), wn("a song", "com.spotify.music", 250), wn("ozark", "com.netflix.ninja", 200))
+        assertEquals(listOf("com.netflix.ninja"), KeepMerge.watchNext(rows, self, emptySet(), 5).map { it.pkg })
+    }
 }

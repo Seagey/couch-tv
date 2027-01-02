@@ -93,7 +93,8 @@ object WatchNext {
             }
         }.onFailure { android.util.Log.i("couchtv.keep", "watch next unreadable: ${it.message}") }
         // merged with history on a TV whose ADB works (#392): the apps history leaves out (YouTube,
-        // Spotify, ...) stay out here too; where ADB never connects these rows are all there is, so they stay
+        // Twitch, ...) stay out here too; where ADB never connects these rows are all there is, so they stay.
+        // Spotify's never do (KeepMerge.MUSIC)
         val skipAll = if (Adb.everAllowed) skip + Now.notKeptPackages() else skip
         return KeepMerge.watchNext(rows, BuildConfig.APPLICATION_ID, skipAll, perApp)
     }

@@ -105,4 +105,16 @@ eq(ids(addPicks([], [pick("", 1 * H), { id: "z", title: "No app" }], 10)), [], "
   eq(/skip_watch_next\)? \|\| \[\]/.test(app), false, "no place reads skip_watch_next on its own any more");
 }
 
+// Spotify's podcast row is never a show, on a TV with no bridge too; every other app's row stays there
+{
+  const { notMusic } = ctx.window.KeepMerge;
+  eq(ids(notMusic([row("A podcast", 0, "com.spotify.tv.android"), row("A song", 0, "com.spotify.music"),
+    row("Ozark", 1 * H, "com.netflix.ninja"), row("A video", 1 * H, "com.google.android.youtube.tv")])), ["wn-Ozark", "wn-A video"],
+    "Spotify stays out with no bridge, the rest stays in");
+  eq(ids(notMusic(null)), [], "no rows is fine");
+  const app = fs.readFileSync(path.join(ROOT, "tv-home/web/app.js"), "utf8");
+  const offline = app.slice(app.indexOf("function refreshNow()"), app.indexOf('api("GET", "/api/people")', app.indexOf("function refreshNow()")));
+  eq(/wn = window\.KeepMerge\.notMusic\(wn\)/.test(offline), true, "the home with no bridge uses it");
+}
+
 console.log("ok " + n + " checks");
