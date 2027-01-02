@@ -516,17 +516,20 @@ def record_failed_attempt(ip, key, now=None):
             _failed_attempts.pop(next(iter(_failed_attempts)))
 
 
+PARSED_JSON_KEY = web.RequestKey("parsed_json", object)
+
+
 async def body(request):
     if not request.body_exists:
         return {}
-    if "_parsed_json" in request:
-        data = request["_parsed_json"]  # read once by the middleware, "null" included
+    if PARSED_JSON_KEY in request:
+        data = request[PARSED_JSON_KEY]  # read once by the middleware, "null" included
     else:
         try:
             data = await request.json()
         except Exception:
             raise ApiError(400, "body must be JSON", key="err_body_must_be_json")
-        request["_parsed_json"] = data
+        request[PARSED_JSON_KEY] = data
     if not isinstance(data, dict):
         raise ApiError(400, "body must be a JSON object", key="err_body_must_be_json_object")
     return data
@@ -598,7 +601,7 @@ async def middleware(request, handler):
             if not tv_id and request.method == "POST" and request.body_exists and request.path not in RAW_POSTS:
                 try:
                     data = await request.json()
-                    request["_parsed_json"] = data
+                    request[PARSED_JSON_KEY] = data
                     tv_id = data.get("tv") if isinstance(data, dict) else None
                 # LookupError: a made up charset. RecursionError: very deep nesting. body() then
                 # reads it again and answers 400, so neither turns into a 500 here
