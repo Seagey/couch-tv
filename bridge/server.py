@@ -287,7 +287,11 @@ def is_allowed_origin(request, origin):
     # protects against malicious websites sending Origin: null.
     # "file://" is sent literally by some embedded Chromium / WebViews.
     # "http(s)://home.tvos.invalid" is used by couch-tv's Android TV offline launcher.
-    if clean == "null" or clean.startswith("file:") or clean in ("http://home.tvos.invalid", "https://home.tvos.invalid"):
+    if clean == "null":
+        # Only allow Origin: null when the pairing key protects the endpoint or on OPEN_PATHS
+        req_path = getattr(request, "path", None) if request is not None else None
+        return bool(config.PAIRING_KEY) or (req_path in OPEN_PATHS)
+    if clean.startswith("file:") or clean in ("http://home.tvos.invalid", "https://home.tvos.invalid"):
         return True
     if clean.startswith(("widget:", "wgt:", "tizen:")):
         return True
@@ -6493,11 +6497,15 @@ def make_app():
 
 
 if __name__ == "__main__":
-    bind_host = os.environ.get("BIND_HOST", "0.0.0.0")
+    if "--bind-local" in sys.argv[1:]:
+        bind_host = "127.0.0.1"
+    else:
+        bind_host = os.environ.get("BIND_HOST", "0.0.0.0")
     if not config.PAIRING_KEY and bind_host not in ("127.0.0.1", "localhost", "::1"):
         log.warning(
             "binding to %s without bridge.pairing_key set; "
-            "any device on the local network can call the bridge API",
+            "any device on the local network can call the bridge API "
+            "(set bridge.pairing_key or pass --bind-local)",
             bind_host,
         )
     web.run_app(make_app(), host=bind_host, port=PORT,
