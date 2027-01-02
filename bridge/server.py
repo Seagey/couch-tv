@@ -830,12 +830,17 @@ def push_now():
                 events_clients.discard(entry)
 
 
-async def h_events(request):
+def sse_headers(request):
+    """Build headers for SSE StreamResponse before the middleware runs (#73)."""
     headers = {"Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
     origin = request.headers.get("Origin")
-    if origin and is_allowed_origin(request, origin):   # sent before the middleware sees it (#73)
+    if origin and is_allowed_origin(request, origin):
         headers.update({"Access-Control-Allow-Origin": origin, "Vary": "Origin"})
-    resp = web.StreamResponse(headers=headers)
+    return headers
+
+
+async def h_events(request):
+    resp = web.StreamResponse(headers=sse_headers(request))
     await resp.prepare(request)
     q = asyncio.Queue()
     q._request = request
@@ -3967,11 +3972,7 @@ async def h_matter_devices(request):
 
 @tv_or_paired
 async def h_matter_events(request):
-    headers = {"Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
-    origin = request.headers.get("Origin")
-    if origin and is_allowed_origin(request, origin):
-        headers.update({"Access-Control-Allow-Origin": origin, "Vary": "Origin"})
-    resp = web.StreamResponse(headers=headers)
+    resp = web.StreamResponse(headers=sse_headers(request))
     await resp.prepare(request)
     q = asyncio.Queue()
     matter_clients.add(q)
