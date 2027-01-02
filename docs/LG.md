@@ -716,6 +716,48 @@ keeping next to the Input Hook.
 with `home.hi_res: false`. webOS closed couch-tv after about a minute in another app, so most Home
 presses are a cold start.
 
+### Hue lights that follow the picture
+
+Two other apps can make Philips Hue lights follow what an app on the TV is playing.
+[PicCap](https://github.com/TBSniller/piccap) reads the picture (with
+[hyperion-webos](https://github.com/webosbrew/hyperion-webos)), and
+[HyperHDR](https://github.com/awawa-dev/HyperHDR), through its
+[webOS loader](https://github.com/webosbrew/hyperhdr-webos-loader), turns it into colours and sends them
+to the Hue bridge. couch-tv takes no part in it and needs no setting for it. To switch lights on and off
+from the home instead, see "Philips Hue" in [CONFIG.md](CONFIG.md).
+
+Tried on an LG OLED55A26LA (OLED A2, 2022) on webOS 9.2.2 with PicCap 0.5.4, HyperHDR loader 22.0.1 and
+the PlxNative app; the lights followed the picture. Netflix, Prime Video and the HDMI inputs were not
+tried. PicCap's own page says newer TVs cannot read protected video from apps such as Netflix.
+
+Before you start, make an entertainment area with your lights in the Hue app.
+
+1. Install **PicCap** and **HyperHDR** from the Homebrew Channel. Open both once, and wait until each
+   says its service is elevated (running as root). Then press Start in HyperHDR.
+2. In PicCap set the address to `127.0.0.1`, the port to `19400`, the size to 192 x 108 and the frame
+   rate to 25. Leave the backends on automatic. Save, then stop and start it again; here it read 0
+   frames a second after a save until it was restarted.
+3. On a computer open `http://<tv>:8090`, then LED Hardware. Choose `philipshue`, tick both Hue
+   Entertainment API boxes, and open the Philips Hue Entertainment Wizard.
+4. Press the round button on the Hue bridge when the wizard asks (it waits 30 seconds), pick your
+   entertainment area, check where it put each light, and save.
+5. Switch **LED device** on under Remote Control. It was off after the wizard.
+6. To start both with the TV, switch on Autostart in each app. Each one adds a link in
+   `/var/lib/webosbrew/init.d/`. This was checked by stopping both apps and running those links, not
+   with a full restart of the TV.
+
+**Change HyperHDR's password.** Its page on port 8090 can be reached from the whole network and starts
+with a default password. The Change Password link is on that page.
+
+**With a Hue Sync Box.** Only one of them can use an entertainment area at a time. HyperHDR's log says
+the group "is in use and owned by other user" while the box is syncing. Stop the box in the Hue Sync app,
+then switch LED device on again.
+
+**Speed.** On that TV PicCap used about 16% of one processor core and HyperHDR 2 to 6%, at about 24
+frames a second.
+
+To undo it, switch Autostart off in both apps, then uninstall them from the Homebrew Channel.
+
 ## The bridge on Windows
 
 From the tenth real LG ([#136](https://github.com/Seagey/couch-tv/issues/136), a Windows 10 PC):
