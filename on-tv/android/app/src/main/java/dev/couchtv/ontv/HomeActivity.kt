@@ -124,14 +124,13 @@ class HomeActivity : Activity() {
 
     private fun showPage(w: WebView) = root.addView(w, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
-    /** The home as it is on screen now, small: 1280 wide, or 960 in 16 bit (1 MB) on a TV with little memory. */
+    /** The home as it is on screen now ([copySize]). */
     private fun takeCopy() {
         copy = null
         val turn = ++leaving
         val v = window.decorView
         if (android.os.Build.VERSION.SDK_INT < 26 || !ready || cover != null || v.width <= 0 || v.height <= 0) return
-        val low = (getSystemService(android.app.ActivityManager::class.java))?.isLowRamDevice == true || TvReport.memoryMb(this) in 1..2100
-        val wide = minOf(if (low) 960 else 1280, v.width)
+        val (wide, low) = copySize(TvReport.memoryMb(this), v.width)
         runCatching {
             val b = Bitmap.createBitmap(wide, wide * v.height / v.width, if (low) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888)
             android.view.PixelCopy.request(window, b, { res ->
@@ -159,10 +158,15 @@ class HomeActivity : Activity() {
         v.animate().alpha(0f).setDuration(120).withEndAction { root.removeView(v) }.start()
     }
 
-    /** Back in front: the picture goes once the live page has drawn, and in any case after [COVER_MAX_MS]. */
+    private var coverPressed = false   // the remote was used with the picture up
+    /**
+     * Back in front: the picture goes once the live page has drawn, and in any case after [COVER_MAX_MS]. The page answers
+     * the remote before that, unseen, so the home seemed frozen: a press takes the picture away as soon as there is a page.
+     */
     private fun uncoverWhenDrawn() {
         if (cover == null) return
         val gen = ++coverGen
+        coverPressed = false
         val until = android.os.SystemClock.elapsedRealtime() + COVER_MAX_MS
         main.postDelayed({ if (gen == coverGen && front) uncover() }, COVER_MAX_MS)
         fun look() {
@@ -172,7 +176,7 @@ class HomeActivity : Activity() {
             if (w == null || !ready) { again(); return }
             // a page that loaded afresh is black until it has its photo and its apps (home-in.js): wait for that, and
             // skip its fade in from black, which the picture stands in for
-            w.evaluateJavascript(pageShown(gen)) { r ->
+            w.evaluateJavascript(pageShown(gen, coverPressed)) { r ->
                 if (gen != coverGen || !front || web !== w) return@evaluateJavascript
                 if (r != "1") { again(); return@evaluateJavascript }
                 w.postVisualStateCallback(gen.toLong(), object : WebView.VisualStateCallback() {
@@ -300,6 +304,7 @@ class HomeActivity : Activity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         // The mic/search button: the TV's own assistant opens, the page never sees it (VoiceKeys)
         VoiceKeys.handle(this, e)?.let { return it }
+        if (cover != null && front && e.action == KeyEvent.ACTION_DOWN && (!e.isSystem || e.keyCode == KeyEvent.KEYCODE_BACK)) coverPressed = true   // see uncoverWhenDrawn
         if (e.keyCode == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP && ready) js("window.tv && tv.back()"); return true }
         // Long press MENU opens setup, so the home screen can always reach it. Android marks a long
         // press on the repeated key down while the button is held (repeat 1, FLAG_LONG_PRESS), never
@@ -676,13 +681,23 @@ class HomeActivity : Activity() {
         /**
          * 1 once the page can be looked at: its start cover gone, the scene showing done with its own fade in, and that
          * scene's photos decoded again and drawn. Chromium lets decoded photos go while the home is out of sight, and on
-         * a TV with 2 GB (living room, 24 Dec 2026) the page was plain dark for 1.7 s until they were back.
+         * a TV with 2 GB (living room, 24 Dec 2026) the page was plain dark for 1.7 s until they were back. The Keep watching
+         * pictures in view are waited for the same way, or they blinked as the picture went; one not loaded yet is not.
+         * [pressed]: the remote was used, so a page that is there will do, its photos in or not.
          */
-        private fun pageShown(turn: Int) = "(function(){var d=document,w=window,c=d.documentElement.classList;if(c.contains('home-wait'))return 0;c.remove('home-in');" +
+        private fun pageShown(turn: Int, pressed: Boolean) = "(function(){var d=document,w=window,c=d.documentElement.classList;if(c.contains('home-wait'))return 0;c.remove('home-in');if($pressed)return 1;" +
             "var s=d.querySelector('#scenes .scene.on');if(s&&+getComputedStyle(s).opacity<0.98)return 0;" +
             "var k=w.__cover;if(!k||k.t!==$turn){k=w.__cover={t:$turn,ok:0};var a=s?[].slice.call(s.querySelectorAll('img')):[];" +
+            "a=a.concat([].filter.call(d.querySelectorAll('#shelf img'),function(i){var r=i.getBoundingClientRect();return i.complete&&i.naturalWidth&&r.left<w.innerWidth&&r.right>0}));" +
             "Promise.all(a.map(function(i){return i.getAttribute('src')&&i.decode?i.decode().then(null,function(){}):0}))" +
             ".then(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){k.ok=1})})})}return k.ok})()"
+        /**
+         * The picture of the home that stands in for the page on the way back: how wide, and whether in 16 bit. It can stay up
+         * for a second or more while the page gets ready, so it is as sharp as the screen (1920 at most): at 960 wide, as it
+         * was on a 2 GB TV, the home looked blurred until it went. 8 MB, 4 MB on a 2 GB TV, 2 MB on a 1 GB one.
+         */
+        internal fun copySize(memoryMb: Int, screenWide: Int): Pair<Int, Boolean> =
+            minOf(if (memoryMb in 1..1300) 1280 else 1920, screenWide) to (memoryMb in 1..2100)
         private const val COVER_MAX_MS = 9_000L   // past the page's own 6 s start limit (home-in.js)
         private val GROUND = Color.BLACK
         private val FLAP = Color.parseColor("#131614")

@@ -20,7 +20,11 @@ function el() {
       add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
       toggle: (c, on) => { if (on === undefined) on = !classes.has(c); if (on) classes.add(c); else classes.delete(c); return on; },
     },
+    querySelector: () => null,
+    removeChild: (c) => { e.children = e.children.filter((x) => x !== c); return c; },
+    insertBefore: (c, ref) => { e.removeChild(c); const i = e.children.indexOf(ref); e.children.splice(i < 0 ? e.children.length : i, 0, c); return c; },
   };
+  Object.defineProperty(e, 'firstChild', { get: () => e.children[0] || null });
   // the cards drawn: one child per card, as the page's own children would be
   Object.defineProperty(e, 'innerHTML', {
     get: () => e._html,
@@ -58,6 +62,7 @@ vm.runInContext(part('  var followPkg = null', '  // ---------------- custom car
 // the row asks whether Guest Mode is on (it is off here)
 vm.runInContext(part('  function guestModeOn()', '  function guestModeSync()'), context);
 vm.runInContext(part('  function subtitle(it) {', '  function peopleCount()'), context);
+vm.runInContext(part('  function tileKey(html)', '  function cachePut('), context);   // placeCards keeps the cards that did not change
 vm.runInContext(part('  var FOCUS_KEY = ', '  function goHome()'), context);
 // shelfReach (restoreFocus asks it), with designHides: no Couch TV Studio design here, so nothing is hidden
 vm.runInContext(part('  function designHides(part)', '  function picLabel()'), context);

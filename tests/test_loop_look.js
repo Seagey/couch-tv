@@ -119,6 +119,7 @@ vm.runInContext(part('  function lookSetting() {', '  function glassAmount()'), 
 vm.runInContext(part('  // ---------------- the Loop look', '  // ---------------- the video background'), context);
 vm.runInContext(part('  function guestModeOn()', '  function guestModeSync()'), context);
 vm.runInContext(part('  var followPkg = null', '  // ---------------- custom cards'), context);
+vm.runInContext(part('  function tileKey(html)', '  function cachePut('), context);
 vm.runInContext(part('  function nearestInRow(', '  // which app a grid tile is'), context);
 const tick = () => new Promise((r) => setImmediate(r));
 
