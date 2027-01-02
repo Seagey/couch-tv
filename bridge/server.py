@@ -615,7 +615,11 @@ async def middleware(request, handler):
         except TVUnavailable as e:
             resp = web.json_response({"ok": False, "error": str(e), **messages.err_fields(e)}, status=503)
         except ValueError as e:
-            resp = web.json_response({"ok": False, "error": str(e), **messages.err_fields(e)}, status=400)
+            msg = str(e)
+            if "\n" in msg or "/" in msg or "\\" in msg:
+                log.warning("sanitized ValueError response for %s: %s", request.path, msg)
+                msg = "invalid request"
+            resp = web.json_response({"ok": False, "error": msg, **messages.err_fields(e)}, status=400)
         except web.HTTPException:
             raise
         except Exception:
