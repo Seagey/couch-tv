@@ -698,7 +698,7 @@ def _twitch_live(t):
 def _inputs(raw_list):
     if not isinstance(raw_list, list):
         return []
-    valid_icons = {"ps5", "xbox", "switch", "hdmi", "cable", "pc"}
+    valid_icons = {"ps5", "xbox", "switch", "hdmi", "cable", "pc", "livetv"}
     out = []
     for item in raw_list:
         if not isinstance(item, dict):

@@ -31,6 +31,10 @@ class TestProductionFeatures(unittest.TestCase):
         self.assertEqual(parsed[4]["icon"], "hdmi")
         self.assertEqual(parsed[4]["label"], "Generic")
 
+    def test_live_tv_tile_keeps_its_icon(self):
+        tile = {"id": "com.webos.app.livetv", "label": "Live TV", "icon": "livetv"}
+        self.assertEqual(config._inputs([tile]), [tile])
+
     def test_home_integration_inputs(self):
         """Verify _home includes sanitized inputs."""
         h = {

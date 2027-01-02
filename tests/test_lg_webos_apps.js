@@ -66,3 +66,18 @@ console.log('LG webOS icon through the bridge tests passed.');
     url: 'http://127.0.0.1:5400/api/launch', body: { app: 'com.netflix.ninja', tv: 'example' }
   });
 }
+
+{
+  const launched = [];
+  const w = { ...window, TVOS: undefined };
+  vm.runInNewContext(src, {
+    ...ctx, window: w,
+    PalmServiceBridge: function () { this.call = (uri, params) => launched.push([uri, JSON.parse(params)]); }
+  });
+  assert.strictEqual(w.TVOS.openInput('com.webos.app.livetv'), true);
+  assert.deepStrictEqual(launched, [
+    ['luna://com.webos.applicationManager/launch', { id: 'com.webos.app.livetv' }]
+  ]);
+  assert.strictEqual(w.TVOS.openInput('com.webos.app.livetvsettings'), false);
+  console.log('LG Live TV tile tests passed.');
+}
