@@ -3529,6 +3529,8 @@
   function covered() { return PAGE_PAUSED || document.hidden; }
   function active() { return !covered() && !screenOffActive; }
   var sceneTurnT = 0;
+  // (tv.resume starts the turn again: the timer stands still behind an app and is overdue on the way back, and a scene
+  // fading in just then kept the launcher's picture of the home up until the fade was over, MainActivity.pageShown)
   function sceneTurns() { clearInterval(sceneTurnT); sceneTurnT = sceneEls.length > 1 ? setInterval(nextScene, SCENE_MS) : 0; }
   function nextScene() {
     if (designBackground()) return;
@@ -13322,7 +13324,7 @@
     // Couch TV Setup, over ADB: a design was sent from the website and waits in the account's inbox. Look now (never earlier than a
     // 429's wait says, which inboxAsk keeps), then the usual take: it goes on at once with Undo, no question.
     checkInboxNow: function () { try { ACCT_INBOX.manual = false; inboxAsk("setup"); } catch (e) {} },
-    resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeatherIfOld(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); },
+    resume: function () { var front = PAGE_PAUSED; PAGE_PAUSED = false; clock(); if (front) sceneTurns(); designVideo("away", false); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeatherIfOld(); startVideo(); clipWake(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); kwArtAgain(); if (front) { updFront(); makeitSchedule(MAKEIT_CALM); } setupDesign(); if (front) inboxAsk("front"); },
     // an app is in front: the video background stops until the home is back
     // (and a design's video background lets go of the TV's decoder, which the app may need)
     pause: function () { if (zone === "makeit") makeitClose(); tuneStop(); tuneClose(); saveFocusNow(); PAGE_PAUSED = true; musicPopClose(); pauseVideo(); designVideo("away", true); inboxAway(); },

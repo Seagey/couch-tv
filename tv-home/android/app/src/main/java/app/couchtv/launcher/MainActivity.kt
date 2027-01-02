@@ -499,6 +499,7 @@ class MainActivity : Activity() {
             return dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, same, event.repeatCount,
                 event.metaState, event.deviceId, event.scanCode, event.flags, event.source))
         }
+        if (coverLeft && resumed && event.action == KeyEvent.ACTION_DOWN && (!event.isSystem || event.keyCode == KeyEvent.KEYCODE_BACK)) coverPressed = true   // see uncoverWhenShown
         // The remote's Settings/gear key: couch-tv's own gear menu (Home settings or TV settings).
         // The WebView does not pass KEYCODE_SETTINGS on to the page, so it is caught here.
         if (event.keyCode == KeyEvent.KEYCODE_SETTINGS) {
@@ -2882,10 +2883,7 @@ class MainActivity : Activity() {
         val turn = ++leaving
         val v = window.decorView
         if (Build.VERSION.SDK_INT < 26 || aerialFolder() != null || !pageReady || cover != null || v.width <= 0 || v.height <= 0) return
-        val mi = android.app.ActivityManager.MemoryInfo()
-        runCatching { getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mi) }
-        val low = mi.totalMem in 1..2_200_000_000L   // a 1 or 2 GB TV: 960 wide in 16 bit, 1 MB
-        val wide = minOf(if (low) 960 else 1280, v.width)
+        val (wide, low) = copySize(TvReport.memoryMb(this), v.width)
         runCatching {
             val b = Bitmap.createBitmap(wide, wide * v.height / v.width, if (low) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888)
             android.view.PixelCopy.request(window, b, { res ->
@@ -2902,9 +2900,14 @@ class MainActivity : Activity() {
     }
     private var coverLeft = false   // the cover is that picture, not the aerial clips' copy
     private var shownTurn = 0
-    /** Back in front with that picture up: it goes once the page has its photos and has drawn, at most [COVER_MAX_MS]. */
+    private var coverPressed = false   // the remote was used with that picture up
+    /**
+     * Back in front with that picture up: it goes once the page has its photos and has drawn, at most [COVER_MAX_MS]. The page
+     * answers the remote before that, unseen, so the home seemed frozen: a press takes the picture away as soon as there is a page.
+     */
     private fun uncoverWhenShown(v: View) {
         val turn = ++shownTurn
+        coverPressed = false
         val until = android.os.SystemClock.elapsedRealtime() + COVER_MAX_MS
         main.postDelayed({ if (turn == shownTurn && resumed && cover === v) uncover() }, COVER_MAX_MS)
         fun look() {
@@ -2912,7 +2915,7 @@ class MainActivity : Activity() {
             val again = { if (android.os.SystemClock.elapsedRealtime() < until) main.postDelayed({ look() }, 60) }
             val w = web
             if (w == null || !pageReady) { again(); return }
-            w.evaluateJavascript(pageShown(turn)) { r ->
+            w.evaluateJavascript(pageShown(turn, coverPressed)) { r ->
                 if (turn != shownTurn || !resumed || web !== w) return@evaluateJavascript
                 if (r != "1") { again(); return@evaluateJavascript }
                 w.postVisualStateCallback(turn.toLong(), object : WebView.VisualStateCallback() {
@@ -3312,13 +3315,23 @@ class MainActivity : Activity() {
         /**
          * 1 once the page can be looked at: its start cover gone, the scene showing done with its own fade in, and that
          * scene's photos decoded again and drawn. Chromium lets decoded photos go while the home is out of sight, and on
-         * a TV with 2 GB (living room, 24 Dec 2026) the page was plain dark for 1.7 s until they were back.
+         * a TV with 2 GB (living room, 24 Dec 2026) the page was plain dark for 1.7 s until they were back. The Keep watching
+         * pictures in view are waited for the same way, or they blinked as the picture went; one not loaded yet is not.
+         * [pressed]: the remote was used, so a page that is there will do, its photos in or not.
          */
-        private fun pageShown(turn: Int) = "(function(){var d=document,w=window,c=d.documentElement.classList;if(c.contains('home-wait'))return 0;c.remove('home-in');" +
+        private fun pageShown(turn: Int, pressed: Boolean) = "(function(){var d=document,w=window,c=d.documentElement.classList;if(c.contains('home-wait'))return 0;c.remove('home-in');if($pressed)return 1;" +
             "var s=d.querySelector('#scenes .scene.on');if(s&&+getComputedStyle(s).opacity<0.98)return 0;" +
             "var k=w.__cover;if(!k||k.t!==$turn){k=w.__cover={t:$turn,ok:0};var a=s?[].slice.call(s.querySelectorAll('img')):[];" +
+            "a=a.concat([].filter.call(d.querySelectorAll('#shelf img'),function(i){var r=i.getBoundingClientRect();return i.complete&&i.naturalWidth&&r.left<w.innerWidth&&r.right>0}));" +
             "Promise.all(a.map(function(i){return i.getAttribute('src')&&i.decode?i.decode().then(null,function(){}):0}))" +
             ".then(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){k.ok=1})})})}return k.ok})()"
+        /**
+         * The picture of the home that stands in for the page on the way back: how wide, and whether in 16 bit. It can stay up
+         * for a second or more while the page gets ready, so it is as sharp as the screen (1920 at most): at 960 wide, as it
+         * was on a 2 GB TV, the home looked blurred until it went. 8 MB, 4 MB on a 2 GB TV, 2 MB on a 1 GB one.
+         */
+        internal fun copySize(memoryMb: Int, screenWide: Int): Pair<Int, Boolean> =
+            minOf(if (memoryMb in 1..1300) 1280 else 1920, screenWide) to (memoryMb in 1..2100)
         private const val START_BAR_MAX_MS = 20_000L
         private const val COVER_MAX_MS = 9_000L   // past the page's own 6 s start limit (home-in.js)
         private val GROUND = Color.parseColor("#000000")
