@@ -118,6 +118,7 @@ assert(/function whenShown\(ms, fn\) \{\n    setTimeout\(function go\(\) \{ if \
 assert(!/frost-lite|low_end/.test(js) && !/frost-lite/.test(css), 'no separate low end switch or style');
 // the settled focus holds still
 assert(/html\.settled \.tile\.focus \.face, html\.settled \.tile\.focus \.face::after \{ animation-play-state: paused; \}/.test(css), 'settled pauses the sway and the glint');
+assert(/html\.settled \.bg img\.on \{ animation-play-state: paused; \}/.test(css), 'settled pauses the photo drift too');
 // the page settles after the focus last moved, and any key or pointer move starts it again
 assert(/var SETTLE_MS = 6000/.test(js), 'it settles after 6 s');
 assert(/var PTR = window\.PointerEvent \? "pointer" : "mouse";/.test(js), 'mouse events where there are no pointer events (Chrome 53, webOS 4)');

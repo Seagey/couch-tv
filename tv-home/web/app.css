@@ -76,6 +76,9 @@ body {
 .bg img.on { opacity: 1; animation: drift 70s ease-in-out infinite alternate; }
 .bg img.show { animation: none; }
 @keyframes drift { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.1) translate(-1.5%, -1%); } }
+/* the drift holds still with the focused tile's sway once the remote rests (app.js, unsettle): drifting, it had
+   the TV draw the photo and the blur over it every frame with nobody at the remote (#618) */
+html.settled .bg img.on { animation-play-state: paused; }
 .night .bg img { filter: brightness(0.72); }
 /* darker at the top for the clock, much darker at the bottom for the apps */
 .scrim {
