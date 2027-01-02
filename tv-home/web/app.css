@@ -265,7 +265,7 @@ html:not(.old-engine) .tile.focus .face::after { animation-name: glint-slide; }
    are: while anything moves the TV draws the whole screen every frame, and on a 2 GB TV with frosted
    panels that is 22 frames a second instead of 60. Any key or pointer move starts them again, about
    a second after the last one: while the remote is moving along a row they hold still too. */
-html.settled .tile.focus .face, html.settled .tile.focus .face::after { animation-play-state: paused; }
+html.settled .tile.focus .face, html.settled .tile.focus .face::after, html.settled .bg img.on { animation-play-state: paused; }
 
 /* Keep watching tile */
 .show { width: var(--shelf-w); height: var(--shelf-h); }
