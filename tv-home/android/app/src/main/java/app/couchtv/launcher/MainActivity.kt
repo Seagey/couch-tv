@@ -2732,9 +2732,12 @@ class MainActivity : Activity() {
         }
         val store = Intent("com.amazon.venezia.ade.FEATURED_LAUNCH").setPackage(pkg)
             .takeIf { pkg == "com.amazon.venezia" && packageManager.resolveActivity(it, 0) != null }
-        val i = store ?: packageManager.getLeanbackLaunchIntentForPackage(pkg)
+        val launch = store ?: packageManager.getLeanbackLaunchIntentForPackage(pkg)
             ?: packageManager.getLaunchIntentForPackage(pkg)
-            ?: return false
+        // The Appstore with no storefront link (Fire OS 8.1.8.6): its own start fails there, so Amazon's Appstore page by
+        // its id (#300). A TV with the storefront link keeps it, and a page start that fails falls back to the store's own start.
+        if (pkg == "com.amazon.venezia" && store == null) FireWatch.amazonAppstore(packageManager)?.let { return startStore(it, launch) }
+        val i = launch ?: return false
         // Bell's Fibe app is the home on a Bell Streamer and also its live TV: opened on purpose, it stays (#168).
         if (pkg == FireWatch.BELL_FIBE_HOME) FireWatch.fibeOpenedNow()
         if (pkg == "com.android.tv.settings") return startSettings(i)
@@ -2750,6 +2753,24 @@ class MainActivity : Activity() {
     private fun startSettings(i: Intent): Boolean {
         FireWatch.allowSettingsNow()
         return start(i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    }
+
+    /** Amazon's Appstore page, or the Appstore's own start if Fire OS refuses the page. The watch leaves the page alone until the next Home press. */
+    private fun startStore(page: Intent, fallback: Intent?): Boolean = try {
+        UpdateReturn.forget(this)   // as in [start]: an app opened while an update goes in stays in front
+        FireWatch.storeOpenedNow()
+        postLaunch {
+            try { startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), openAnim()) }
+            catch (e: Exception) {
+                android.util.Log.w("couchtv", "Amazon's Appstore page did not open (${e.javaClass.simpleName}): using the Appstore's own start")
+                FireWatch.storeDone()
+                fallback?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), openAnim()) }
+            }
+        }
+        true
+    } catch (e: Exception) {
+        FireWatch.storeDone()
+        false
     }
 
     /** How long the next app start waits (TV.holdLaunch): the aerial clip lets go just before an app opens,
