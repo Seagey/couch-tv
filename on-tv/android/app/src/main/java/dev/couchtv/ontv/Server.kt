@@ -966,7 +966,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
     companion object {
         private const val TAG = "couchtv.server"
         /** The dock tile pictures the home has for an input (docs/CONFIG.md, home.inputs). */
-        private val INPUT_ICONS = setOf("hdmi", "cable", "pc", "ps5", "xbox", "switch")
+        private val INPUT_ICONS = setOf("hdmi", "cable", "pc", "ps5", "xbox", "switch", "livetv")
         /** Home settings keys the phone's Home settings page may change (settings_patch). Photos have their own calls. */
         private val PATCH_KEYS = setOf("place")
     }
