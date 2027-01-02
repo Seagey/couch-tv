@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -55,6 +56,12 @@ class FireWatch : AccessibilityService() {
         recheckPending = false
         if (shouldRecheckBringBack(stockInFront, stockAt, ownAt, otherAt) && !CrashGuard.standingAside(this)) bringBack()
     }
+    // Amazon's launcher sends this on every Home press, with no permission (tested on an AFTNE4E43F, Fire OS 8.1.8.6).
+    // A Home press over its Appstore page sends no window event, so only this ends the page's stay (see [storeOpenedNow]).
+    private val homePressed = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { onAmazonHomePressed() }
+    }
+    private var homePressedOn = false
 
     override fun onInterrupt() {}
 
@@ -119,6 +126,11 @@ class FireWatch : AccessibilityService() {
         }
         wakeMask?.close()
         wakeMask = WakeMask.start(this, handler)
+        if (!homePressedOn && runCatching { packageManager.getPackageInfo(AMAZON_HOME, 0) }.isSuccess) runCatching {
+            val f = IntentFilter(AMAZON_HOME_PRESSED)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(homePressed, f, Context.RECEIVER_EXPORTED) else registerReceiver(homePressed, f)
+            homePressedOn = true
+        }
         // Every Android TV: come back when the TV is switched on, if couch-tv or the TV's own home was in front when it went off (WakeReturn)
         runCatching {
             WakeReturn.ensureReceiver(this)   // one receiver for the process (also started by App), so a wake is known with the watch off
@@ -141,12 +153,29 @@ class FireWatch : AccessibilityService() {
         recheckPending = false
         wakeMask?.close()
         wakeMask = null
+        stopHomePressed()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         wakeMask?.close()
+        stopHomePressed()
         super.onDestroy()
+    }
+
+    private fun stopHomePressed() {
+        if (homePressedOn) runCatching { unregisterReceiver(homePressed) }
+        homePressedOn = false
+    }
+
+    /** Amazon's home got a Home intent: the Appstore page's stay ends, and a press over that page brings couch-tv back. */
+    private fun onAmazonHomePressed() {
+        val wasOpen = storeOpenedOnPurpose
+        storeOpenedOnPurpose = false
+        if (!homePressedBringsBack(wasOpen, lastWindowPkg) || CrashGuard.standingAside(this)) return
+        Log.i("couchtv.firewatch", "Home pressed over Amazon's Appstore page: bringing couch-tv back")
+        amazonInFront = true
+        bringBack()
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
@@ -156,6 +185,8 @@ class FireWatch : AccessibilityService() {
         // Fibe opened from couch-tv's own tile stays open (see [fibeOpenedNow]). Once any other window
         // comes forward, after the launch has settled, Fibe is only ever replaced again by a new open.
         if (pkg != BELL_FIBE_HOME && pkg != null && fibeOpenedOnPurpose && !fibeInGrace()) fibeOpenedOnPurpose = false
+        // The Appstore page's stay ends when couch-tv is back in front. Apps opened from the page keep it, so Back returns there.
+        if (pkg == packageName && storeOpenedOnPurpose && !storeInGrace()) storeOpenedOnPurpose = false
         val cls = e.className?.toString()
         // Sony: the Home key is caught only while couch-tv or the TV's own home is in front, so a held volume key works in apps.
         // Set before the bring back below, so a quick second Home press is caught. couch-tv still resumed counts as home: a
@@ -167,6 +198,7 @@ class FireWatch : AccessibilityService() {
         wakeMask?.windowChanged(pkg, cls)
         stockInFront = isStockHome(pkg, cls) &&
             !(pkg == AMAZON_HOME && settingsAllowed()) &&
+            !storeStays(pkg, storeOpenedOnPurpose) &&
             !(pkg == BELL_FIBE_HOME && fibeOpenedOnPurpose)
         // Kept for the re-check (#175): a window event from an app that is closing arrives after the
         // TV's home has come forward, and must not hide that the home is what is in front.
@@ -458,6 +490,46 @@ class FireWatch : AccessibilityService() {
          */
         fun fibeOpenedNow() { fibeSince = SystemClock.elapsedRealtime(); fibeOpenedOnPurpose = true }
         private fun fibeInGrace(): Boolean = SystemClock.elapsedRealtime() - fibeSince < FIBE_GRACE_MS
+
+        /** Sent by Amazon's launcher, with no permission, whenever its home gets a Home intent: a Home press, or Fire OS's own home about 30 s into sleep. */
+        const val AMAZON_HOME_PRESSED = "com.amazon.tv.launcher.HOME_PRESSED"
+        /** Opens one page of Amazon's home by its navigation id, read from the extra [AMAZON_NODE_EXTRA]. */
+        const val AMAZON_NAVIGATE_NODE = "amazon.intent.action.NAVIGATE_NODE"
+        const val AMAZON_NODE_EXTRA = "locationID"
+        /** The Appstore page of Amazon's home ("For You" and "Categories"). */
+        const val AMAZON_APPS_NODE = "apps_destination"
+        private const val STORE_GRACE_MS = 5_000L
+        @Volatile private var storeOpenedOnPurpose = false
+        @Volatile private var storeSince = 0L
+
+        /**
+         * Fire OS 8's Appstore page, opened by its navigation id. The Appstore's own start asks Amazon's home for a
+         * page called "apps", which Fire OS 8.1.8.6 does not have ("unable to perform action"). And the page is drawn
+         * inside `HomeActivity_vNext`, so the watch took it for a Home press (#300). Null where Amazon's home does not
+         * declare the intent (older Fire OS): the caller keeps the Appstore's own start there.
+         */
+        fun amazonAppstore(pm: PackageManager): Intent? = runCatching {
+            val cls = "$AMAZON_HOME.ui.HomeActivity_vNext"
+            // Asked by action, not by name: a start by name would resolve on any build that has the screen, intent or not.
+            val declared = pm.queryIntentActivities(Intent(AMAZON_NAVIGATE_NODE).setPackage(AMAZON_HOME), 0).any { it.activityInfo?.name == cls }
+            if (!declared) null
+            else Intent(AMAZON_NAVIGATE_NODE).setComponent(ComponentName(AMAZON_HOME, cls)).putExtra(AMAZON_NODE_EXTRA, AMAZON_APPS_NODE)
+        }.getOrNull()
+
+        /**
+         * couch-tv just opened Amazon's Appstore page itself: Amazon's home stays in front until the next Home press
+         * ([AMAZON_HOME_PRESSED]) or until couch-tv is back in front. The limit: the same page opened from anywhere else
+         * still looks like a Home press and is replaced by couch-tv, as before.
+         */
+        fun storeOpenedNow() { storeSince = SystemClock.elapsedRealtime(); storeOpenedOnPurpose = true }
+        /** The Appstore page did not open after all (the start failed): Amazon's home is a Home press again. */
+        fun storeDone() { storeOpenedOnPurpose = false }
+        private fun storeInGrace(): Boolean = SystemClock.elapsedRealtime() - storeSince < STORE_GRACE_MS
+        /** A window of Amazon's home is the Appstore page, not a Home press, while that page is open on purpose. */
+        fun storeStays(pkg: String?, storeOpen: Boolean): Boolean = storeOpen && pkg == AMAZON_HOME
+        /** A Home press ([AMAZON_HOME_PRESSED]) brings couch-tv back itself only when it ends the page's stay with Amazon's home the last window. */
+        fun homePressedBringsBack(storeWasOpen: Boolean, lastPkg: String?): Boolean = storeWasOpen && lastPkg == AMAZON_HOME
+
         private val STOCK_HOMES = listOf(AMAZON_HOME, GOOGLE_TV_HOME, ANDROID_TV_HOME, LEANBACK_HOME, BELL_FIBE_HOME, NETTV_HOME)
 
         /** Stock activities that the TV itself lists as a HOME screen (read when the service binds). */

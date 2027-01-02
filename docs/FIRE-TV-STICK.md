@@ -32,6 +32,7 @@ have no APKs or ADB: they use a different path ([FIRE-VEGA.md](FIRE-VEGA.md)).
 | Network button | Yes |
 | Phone remote | Opening apps works without ADB. Keys, typing and "what's playing" need the TV's own ADB (Connect ADB in the app), which current Fire OS blocks: `scripts/check-tv.py <tv address> --adb` says whether yours does, and points to option B (the computer bridge) for the full remote |
 | Keep watching | Only fills from shows started from the phone remote |
+| Appstore tile | Fire OS 8: opens Amazon's Appstore page, which stays until you press Home ([#300](https://github.com/Seagey/couch-tv/issues/300)). Older Fire OS opens the Appstore as before |
 | Amazon's YouTube app | Yes, shown and sorted as YouTube |
 
 **Keep watching with no computer (option A)** is Android's own Watch Next list, which couch-tv reads
