@@ -11,7 +11,9 @@
   var svg = null, parts = {}, timers = [];
   if (!window.CSS || !CSS.supports || !(CSS.supports("backdrop-filter", "url(#a)") || CSS.supports("-webkit-backdrop-filter", "url(#a)"))) return;
 
-  function rem() { return parseFloat(getComputedStyle(root).fontSize) || 16; }
+  // rem as app.css sets it (100vw / 120 * --text-scale), as app.js remPx works it out: Android's WebView
+  // reports the root's font size as at least its 8 px minimum, above a small screen's rem (#636).
+  function rem() { var s = parseFloat(root.style.getPropertyValue("--text-scale")); return innerWidth / 120 * (s > 0 ? s : 1); }
   function on() {
     var c = root.classList;
     return c.contains("dock-liquid") && c.contains("dock-mac") && c.contains("theme-night") && !c.contains("lighter");

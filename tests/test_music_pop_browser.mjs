@@ -104,7 +104,10 @@ try {
   for (const [width, height, rem] of [[1920, 1080, 0], [1280, 720, 0], [1920, 1080, 22], [960, 540, 0]]) {
     await page.setViewportSize({ width, height });
     const bad = await page.evaluate(([W, H, rem]) => {
-      document.documentElement.style.fontSize = rem ? rem + "px" : "";
+      // a bigger rem is a bigger --text-scale, as app.js sets it (music-pop.js works rem out from it, #636)
+      const root = document.documentElement;
+      root.style.fontSize = rem ? rem + "px" : "";
+      if (rem) root.style.setProperty("--text-scale", String(rem / (W / 120))); else root.style.removeProperty("--text-scale");
       const out = [];
       MusicPop.setup({}); MusicPop.song(song({ title: LONG }));
       const all = { buttons: ["previous", "rewind", "play_pause", "fast_forward", "next"], small_buttons: ["shuffle", "repeat", "music_sleep", "audio_output", "open_app"] };
@@ -119,7 +122,7 @@ try {
     }, [width, height, rem]);
     ok(bad.length === 0, "every style, layout, size and position fits " + width + "x" + height + (rem ? " with 1rem = " + rem + " px" : "") + ": " + bad.slice(0, 3).join(" / "));
   }
-  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; document.documentElement.style.removeProperty("--text-scale"); });
   await page.setViewportSize({ width: 1920, height: 1080 });
 
   // ---- opening costs a class ----
