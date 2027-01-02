@@ -18,6 +18,11 @@ CHECKED_FILES = [
     "samsung_frame.py",
 ]
 
+# Scripts outside bridge/ that read or write config.json or .env.
+CHECKED_SCRIPTS = [
+    os.path.join("scripts", "twitch-follows.py"),
+]
+
 
 def _bare_text_opens(path):
     """Return list of (lineno, call_name) for open()/os.fdopen() calls missing encoding= in text mode."""
@@ -52,6 +57,11 @@ class TestUtf8FileIO(unittest.TestCase):
             path = os.path.join(BRIDGE_DIR, name)
             with self.subTest(module=name):
                 self.assertEqual(_bare_text_opens(path), [], f"{name} has open()/os.fdopen() without encoding=")
+
+    def test_checked_scripts_specify_encoding(self):
+        for name in CHECKED_SCRIPTS:
+            with self.subTest(script=name):
+                self.assertEqual(_bare_text_opens(os.path.join(HERE, name)), [], f"{name} has open()/os.fdopen() without encoding=")
 
 
 if __name__ == "__main__":
