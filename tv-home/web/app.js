@@ -5368,10 +5368,22 @@
   // reload when nothing in the address changes.
   function restart() {
     if (TUNE) tuneSave();
+    flushSettings();
+    // the page starting again would ask the bridge who is watching and what plays seconds after the last time:
+    // it skips those first asks when it starts within 10 s of this
+    try { sessionStorage.setItem("tvhome.restarted", String(Date.now())); } catch (e) {}
     var to = location.href.replace(/([?&])theme=[a-z]+&?/, "$1").replace(/[?&]$/, "");
     if (to === location.href) location.reload();
     else location.replace(to);
   }
+  // True once, on a page that restart() started within the last 10 s.
+  var JUST_RESTARTED = (function () {
+    try {
+      var at = parseInt(sessionStorage.getItem("tvhome.restarted") || "0", 10);
+      sessionStorage.removeItem("tvhome.restarted");
+      return at > 0 && Date.now() - at < 10000;
+    } catch (e) { return false; }
+  })();
   // Screen off / Audio-only mode: turns off the display (pitch black canvas for OLEDs and hardware backlight floor)
   // while sleep soundscapes, Spotify, and sleep timers continue playing in the dark.
   var screenOffActive = false;
@@ -8681,6 +8693,25 @@
     if (zone !== "settings") restart();
     else { SET.dirty = true; if (!SET.typing && !SET.lift) renderSettings(); }
   }
+  // The push still waiting its 400 ms, sent now for a page about to start again (restart): a reload drops the timer,
+  // and the settings then went over on the next load, inside its first refresh. A keepalive request outlives the
+  // reload and never holds the page (a blocking request has no time limit and would freeze the home while the
+  // computer is away). The record stays pending, and the next page clears it without a second push when the bridge
+  // already has it (syncSettings). Not sendBeacon: the bridge wants the pairing key in a header.
+  function flushSettings() {
+    clearTimeout(pushTimer); pushTimer = null;
+    var rec = kept(ST_KEY);
+    if (!rec || !rec.pending || OFFLINE || data.bridge === false || MOCK || PREVIEW || typeof fetch !== "function") return;
+    var body = { settings: rec.s };
+    if (SEEN !== null) body.seen = SEEN || "none";   // as pushSettings: the server keeps a newer phone change
+    if (TV_ID) body.tv = TV_ID;
+    try {
+      var headers = { "Content-Type": "application/json" };
+      if (KEY) headers.Authorization = "Bearer " + KEY;
+      rec.flushed = Date.now(); keep(ST_KEY, rec);
+      fetch(API + "/api/settings", { method: "POST", keepalive: true, headers: headers, body: JSON.stringify(body) }).catch(function () {});
+    } catch (e) {}
+  }
   // Kept on this TV straight away; handed to the bridge a moment later (pending until it has it).
   function saveSettings() {
     if (TUNE) { TUNE.unsaved = true; clearTimeout(TUNE.saveT); TUNE.saveT = setTimeout(tuneSave, 700); return; }   // the live settings menu: once, when the changing stops
@@ -8688,7 +8719,7 @@
     SET.dirty = true;
     if (OFFLINE || data.bridge === false) return;
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(function () { pushSettings(rec); }, 400);
+    pushTimer = setTimeout(function () { pushTimer = null; pushSettings(rec); }, 400);
   }
   // Same content, whatever order the keys came back in.
   function canon(v) {
@@ -8704,6 +8735,11 @@
       if (TUNE) tuneSave();   // what was just changed in the live settings menu goes with this, as a pending copy
       var rec = kept(ST_KEY), remote = j.settings && typeof j.settings === "object" && !Array.isArray(j.settings) ? j.settings : null;
       if (SEEN === null || !rec || !rec.pending) SEEN = j.updated || "";   // a pending copy keeps the older SEEN it was made from
+      // the push flushSettings sent just before the restart landed: nothing to send again
+      if (rec && rec.pending && rec.flushed && Date.now() - rec.flushed < 10000 && remote && canon(remote) === canon(rec.s)) {
+        rec.pending = false; keep(ST_KEY, rec); SEEN = j.updated || "";
+        return null;
+      }
       if (rec && rec.pending) clearTimeout(pushTimer);   // once: a second time, with the new SEEN, it would undo what the phone changed
       if (rec && rec.pending) return pushSettings(rec);   // SEEN is still the older one: the server keeps any newer phone change
       if (!remote || (!j.updated && !Object.keys(remote).length)) {   // the bridge has none yet: it gets ours
@@ -10861,6 +10897,7 @@
   // About, Restart home: the launcher starts a new page and looks for the bridge again, as a
   // force-stop would. Anywhere else (a browser, the on-TV app, an older launcher) the page reloads.
   function restartHome() {
+    flushSettings();
     try { if (TV && TV.restartHome) { TV.restartHome(); return; } } catch (e) {}
     restart();
   }
@@ -14411,8 +14448,9 @@
     if (LOOP) document.querySelector(".top-left").appendChild($("np"));   // Loop: one line at the top left, under the people
     else if (NIGHT) $("np-slot").appendChild($("np"));   // Now playing: the first card of the row
     renderQuick();
-    if (!OFFLINE) refreshQuick();
-    refreshMusic();
+    // a page that restart() started asked these seconds ago: ask again a moment later, off the way to the first picture
+    if (!OFFLINE) { if (JUST_RESTARTED) setTimeout(refreshQuick, 3000); else refreshQuick(); }
+    if (JUST_RESTARTED && !STANDALONE) setTimeout(refreshMusic, 1500); else refreshMusic();
     setTimeout(musicPopStart, 2500);   // the music pop-up (spotify.pop_up) ready before it is asked for, with no music yet
     setInterval(function () { if (!covered()) refreshMusic(); }, 5000);
     updateOledShift();
@@ -14431,7 +14469,7 @@
     if (!OFFLINE) setTimeout(followWhoTick, 3000);
     // The bridge's choice wins (a phone that just turned the TV on set it); this TV's own memory is
     // only handed over when the bridge has nobody yet.
-    var hello = OFFLINE ? Promise.resolve() : api("GET", "/api/who").then(function (j) {
+    var hello = OFFLINE || JUST_RESTARTED ? Promise.resolve() : api("GET", "/api/who").then(function (j) {
       var w = j && j.who;
       if (w && PEOPLE.some(function (p) { return p.id === w; })) {
         bridgeWho = w;
