@@ -17,13 +17,17 @@ object KeepMerge {
     /** A card in the making. show is the normalised title (Finder.norm), whenMs when it was last watched. */
     data class Card<T>(val show: String, val pkg: String, val whenMs: Long, val fromWatchNext: Boolean, val item: T)
 
+    /** Spotify lists a podcast nobody played on this TV (the same row on every TV signed in to the account).
+     *  It is never a show to keep watching, whether this TV's ADB works or not. */
+    val MUSIC = setOf("com.spotify.tv.android", "com.spotify.music")
+
     fun <T> watchNext(rows: List<Card<T>>, self: String, skip: Set<String>, perApp: Int): List<Card<T>> {
         val limit = perApp.coerceIn(1, 20)
         val perPkg = HashMap<String, Int>()
         val seen = HashSet<String>()
         val out = ArrayList<Card<T>>()
         for (r in rows.sortedByDescending { it.whenMs }) {
-            if (r.pkg.isEmpty() || r.pkg == self || r.pkg in skip || r.show.isEmpty()) continue
+            if (r.pkg.isEmpty() || r.pkg == self || r.pkg in skip || r.pkg in MUSIC || r.show.isEmpty()) continue
             if (!seen.add(r.pkg + "|" + r.show)) continue          // an app can keep two rows for one show
             val n = (perPkg[r.pkg] ?: 0) + 1
             if (n > limit) continue

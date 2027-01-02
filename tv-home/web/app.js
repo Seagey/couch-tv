@@ -12349,6 +12349,7 @@
       if (TV && TV.watchNext && KW_ON) {
         var wn = [];
         try { wn = JSON.parse(TV.watchNext()) || []; } catch (e) {}
+        if (window.KeepMerge) wn = window.KeepMerge.notMusic(wn);   // Spotify's podcast row is not a show
         var skipPkgs = keepSkip(window.COUCH_CONFIG && window.COUCH_CONFIG.home && window.COUCH_CONFIG.home.skip_watch_next);
         var dismissed = kept("tvhome.dismissed_shows") || [];
         wn = wn.filter(function (it) {

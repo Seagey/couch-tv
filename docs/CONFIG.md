@@ -165,7 +165,7 @@ out the same way. The phone's People sheet keeps these marks when it renames or 
   sign in. A channel card has no time of its own, so couch-tv notes when it first sees each card as
   it is now (its episode and how far in): what you just watched comes first. OK opens the app's own
   link for it (Stremio picks up the episode). `skip_watch_next` and `watch_next_per_app` apply to
-  them too.
+  them too. Spotify's rows are always left out: it lists podcasts nobody played on that TV.
 - **Apps' picks (Fire TV, off until you grant notification access).** Netflix and some other apps keep
   nothing in Watch Next and post their recommendations as notifications instead, which Fire TV's own home
   reads ([#122](https://github.com/Seagey/couch-tv/issues/122), [#183](https://github.com/Seagey/couch-tv/issues/183)).
