@@ -37,7 +37,7 @@ def creds():
     # ~/.couchtv-twitch is where an older version kept them; .env (the one apply.sh reads) wins
     for path in (os.path.expanduser("~/.couchtv-twitch"), os.path.join(ROOT, ".env")):
         if os.path.isfile(path):
-            for line in open(path):
+            for line in open(path, encoding="utf-8"):
                 line = line.strip()
                 if "=" in line and not line.startswith("#"):
                     k, v = line.split("=", 1)
@@ -62,6 +62,24 @@ def write_follows(cfg, logins, favs, app=None):
     tl.setdefault("max", 12)
     home["twitch_live"] = tl
     return cfg
+
+
+def read_config(path=CONFIG):
+    """config.json as a dict ({} when there is none). It is UTF-8 whatever the computer's own
+    encoding: on Windows a bare open() reads it as cp1252, and the "é" of a weather place came
+    back as "Ã©" and was written back that way."""
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_config(cfg, path=CONFIG):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
 
 
 def post(url, data):
@@ -125,13 +143,9 @@ def main():
         if f not in logins:
             logins.insert(0, f)
 
-    cfg = json.load(open(CONFIG)) if os.path.isfile(CONFIG) else {}
+    cfg = read_config()
     write_follows(cfg, logins, favs, a.app)
-    tmp = CONFIG + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(cfg, f, indent=2)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, CONFIG)
+    save_config(cfg)
     print("OK: %s follows %d channels; favourites %s. Written to config.json." % (me["login"], len(logins), ", ".join(favs) or "none"))
 
 

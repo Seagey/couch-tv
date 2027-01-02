@@ -96,6 +96,24 @@ class TwitchLiveKey(unittest.TestCase):
         cfg = tf.write_follows({}, ["a_b"], [])
         self.assertEqual(cfg["home"]["twitch_live"], {"channels": ["a_b"], "favourites": [], "app": "com.s0und.s0undtv", "max": 12})
 
+    def test_twitch_follows_keeps_accents_in_config(self):
+        # config.json is UTF-8. On Windows a bare open() read it as cp1252 and wrote "Montr\u00c3\u00a9al" back
+        spec = importlib.util.spec_from_file_location("twitch_follows", os.path.join(ROOT, "scripts", "twitch-follows.py"))
+        tf = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tf)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.json")
+            with open(path, "wb") as f:
+                f.write('{"weather": {"place": "Montr\u00e9al"}}'.encode("utf-8"))
+            cfg = tf.read_config(path)
+            self.assertEqual(cfg["weather"]["place"], "Montr\u00e9al")
+            tf.save_config(tf.write_follows(cfg, ["somebody"], []), path)
+            with open(path, "rb") as f:
+                saved = json.loads(f.read().decode("utf-8"))
+            self.assertEqual(saved["weather"]["place"], "Montr\u00e9al")
+            self.assertEqual(saved["home"]["twitch_live"]["channels"], ["somebody"])
+            self.assertEqual(tf.read_config(os.path.join(d, "missing.json")), {})
+
 
 if __name__ == "__main__":
     unittest.main()
