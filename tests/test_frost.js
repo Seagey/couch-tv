@@ -76,6 +76,65 @@ assert.strictEqual(F.edgeMode("Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/53
 assert.strictEqual(F.edgeMode("Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15"), null);
 assert.strictEqual(load(["theme-night"], "Mozilla/5.0 Safari/605.1.15").F.allowed(), false, "no Chrome version: the live blur");
 
+// Back from an app: nothing is drawn again when nothing moved, and a card that came, went or moved takes the picture
+// of the place it stands in. The whole file runs on a stand-in page: a dock, a row of cards and a scene
+{
+  const observers = [], timers = [], listeners = {};
+  let urls = 0, shelf, tall = 127;
+  const classes = (...names) => { const l = new Set(names); return { contains: (k) => l.has(k), add: (k) => l.add(k), remove: (k) => l.delete(k) }; };
+  const box = (cls, at) => {
+    const props = {}, e = { classList: classes(...cls.split(' ')), className: cls, isConnected: true, parentNode: null, kids: [], offsetWidth: 520, offsetHeight: 127, style: { transform: '', setProperty: (k, v) => { props[k] = v; } }, prop: (k) => props[k],
+      getBoundingClientRect: () => Object.assign({ right: 0 }, at(e)), setAttribute() {}, querySelectorAll: () => [], querySelector: () => null,
+      appendChild: (c) => { c.parentNode = e; e.kids.push(c); return c; }, removeChild: (c) => { e.kids = e.kids.filter((x) => x !== c); c.parentNode = null; } };
+    Object.defineProperty(e, 'firstChild', { get: () => e.kids[0] });
+    return e;
+  };
+  const card = (name) => Object.assign(box('ncard', (e) => ({ left: 80 + shelf.cards.indexOf(e) * 542, top: 700, width: 520, height: tall })), { name });
+  const grid = box('grid', () => ({ left: 120, top: 880, width: 1680, height: 150 })), scene = Object.assign(box('scene on', () => ({})), { children: [] });
+  const scenes = { querySelector: () => scene };
+  shelf = { style: { transform: '' }, cards: [], getAnimations: () => [] };
+  shelf.cards = ['a', 'b', 'c'].map(card);
+  const picture = () => ({ getContext: () => new Proxy({ filter: 'none' }, { get: (t, k) => (k === 'filter' ? t.filter : () => ({ addColorStop() {} })), set: () => true, has: () => true }), toBlob: (f) => f({}) });
+  const root = { classList: classes('theme-night'), className: 'theme-night' };
+  const doc = { readyState: 'complete', documentElement: root, body: { className: '' }, hidden: false, addEventListener: (k, f) => { listeners[k] = f; },
+    createElement: (t) => (t === 'canvas' ? picture() : box('', () => ({}))), getElementById: (id) => ({ scenes, shelf }[id] || null),
+    querySelector: (q) => (q === '#scenes .scene.on' ? scene : null), querySelectorAll: (q) => (q.startsWith('#grid') ? [grid].concat(shelf.cards) : []) };
+  const win = { document: doc, innerWidth: 1920, innerHeight: 1080, addEventListener() {}, navigator: { userAgent: 'Chrome/140.0.0.0' }, clearTimeout: (i) => { timers[i - 1] = null; },
+    setTimeout: (f) => timers.push(f), URL: { createObjectURL: () => 'blob:' + ++urls, revokeObjectURL() {} }, MutationObserver: function (f) { this.observe = (on) => observers.push({ on, f }); },
+    getComputedStyle: () => ({ backdropFilter: 'blur(28px) saturate(1.7)', backgroundColor: 'rgba(30, 20, 28, 0.32)', transform: 'none', opacity: '1' }) };
+  win.window = win;
+  vm.runInNewContext(src, win);
+  const run = () => { while (timers.some(Boolean)) { const i = timers.findIndex(Boolean), f = timers[i]; timers[i] = null; f(); } };
+  const frosted = () => root.classList.contains('frost'), pictures = () => shelf.cards.map((c) => c.prop('--fz')), draws = () => win.CouchFrost.draws();
+  const changed = () => observers.filter((o) => o.on === shelf).forEach((o) => o.f([{ type: 'childList', target: shelf, addedNodes: [card('x')], removedNodes: [] }]));
+  const back = () => { listeners.visibilitychange(); run(); };
+  run();
+  assert.ok(frosted() && draws() === 1 && new Set(pictures()).size === 3, 'drawn once, a picture for each place');
+  const places = pictures();
+
+  back();
+  assert.ok(frosted() && draws() === 1, 'back in view with nothing moved: nothing drawn again');
+
+  const d = card('d');
+  shelf.cards = [shelf.cards[2], shelf.cards[0], d];   // the last one goes first, one went, one came
+  changed();
+  assert.ok(frosted(), 'other cards in the same places: the drawn glass stays up');
+  assert.deepStrictEqual(pictures(), places, 'each has the picture of the place it stands in now');
+  assert.ok(d.classList.contains('fz') && d.prop('--ft') === 'rgba(30, 20, 28, 0.32)', 'the new one too, under the same tint');
+  run(); back();
+  assert.strictEqual(draws(), 1, 'and nothing was drawn again');
+
+  tall = 143;   // a first progress bar makes the cards taller
+  changed();
+  assert.ok(!frosted(), 'cards of another size: the live blur');
+  run();
+  assert.ok(frosted() && draws() === 2, 'until their own pictures are drawn');
+
+  tall = 127;   // moved while the home was out of sight, with nothing to tell of it
+  back();
+  assert.strictEqual(draws(), 3, 'back in view with a card that moved: drawn again');
+}
+
 // wiring: loaded after app.js, and the rule that shows the picture under the tint
 const html = fs.readFileSync(path.join(__dirname, '../tv-home/web/index.html'), 'utf8');
 assert.ok(html.indexOf('<script src="frost.js"></script>') > html.indexOf('<script src="app.js"></script>'), 'frost.js is loaded after app.js');

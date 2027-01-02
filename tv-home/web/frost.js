@@ -131,7 +131,7 @@
   // does, and nothing is blurred or drawn again. Before, every slide brought the live blur back for the dock and all
   // the cards: on a TCL 65C745 (Mali-G52, Android 12, WebView 158, 1920x1080) 59.9 frames a second along the first
   // three cards, 37.6 with the row sliding on every press.
-  var row = null, next = null, goTimer = 0;   // { left, step, top, width, height, urls: { place: url }, band: url }
+  var row = null, next = null, goTimer = 0;   // { left, step, top, width, height, tint, urls: { place: url }, band: url }
   function shiftOf(tf) {   // the row's own sideways move in px, as app.js writes it or as computed; null for anything else
     if (!tf || tf === "none") return 0;
     var m = /^translateX\((-?[\d.]+)px\)$/.exec(tf) || /^matrix\(1, 0, 0, 1, (-?[\d.]+), 0\)$/.exec(tf);
@@ -156,7 +156,7 @@
       var r = cards[i].r;
       if (!near(r.width, a.width) || !near(r.height, a.height) || !near(r.top, a.top) || !near(r.left, a.left + i * step) || cards[i].tint !== cards[0].tint) return null;
     }
-    return { left: a.left, step: step, top: a.top, width: a.width, height: a.height, urls: {}, band: "" };
+    return { left: a.left, step: step, top: a.top, width: a.width, height: a.height, tint: cards[0].tint, urls: {}, band: "" };
   }
   function placeAt(p, left) { var k = Math.round((left - p.left) / p.step); return near(left, p.left + k * p.step) ? k : null; }
   function letGo(url) { if (url) setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 3000); }
@@ -198,6 +198,27 @@
     root.classList.add("fz-go");
     clearTimeout(goTimer);
     goTimer = setTimeout(rest, 400);
+    return true;
+  }
+  // other cards in the row (a show came, went, moved on or went first): a picture belongs to a place, not to a show, so
+  // where the cards stand in the same places each gets its place's picture at once. Back from a show this is the usual
+  // change, and the live blur and a whole new drawing came with it. False (both again) if anything stands elsewhere
+  function refit() {
+    var go = row && !fading && root.classList.contains("frost") && allowed() ? toGo() : null, to = [];
+    if (go === null) return false;
+    var els = [].slice.call(document.querySelectorAll(PANELS));
+    for (var i = 0; i < els.length; i++) {
+      if (!els[i].classList.contains("ncard")) continue;
+      var r = boxOf(els[i]), k = r && placeAt(row, r.left + go);
+      if (r === null || k === null || !near(r.top, row.top) || !near(r.width, row.width) || !near(r.height, row.height) ||
+          (!row.urls[k] && r.left + go < innerWidth && r.left + go + row.width > 0)) return false;
+      to.push({ el: els[i], r: r, card: true, k: k });
+    }
+    panels = els.length;
+    drawn = drawn.filter(function (d) { return !d.card; }).concat(to);
+    to.forEach(function (d) { d.el.style.setProperty("--ft", row.tint); d.el.classList.add("fz"); });
+    if (go) return slide();
+    to.forEach(function (d) { place(d.el, d.k); });
     return true;
   }
   function rest() {   // the row is there: each card's own picture again. A slow box may still be sliding: then a little later
@@ -273,7 +294,7 @@
           letRowGo(row); row = now; next = null;
           if (row) cards.forEach(function (c) {
             if (!Object.keys(row.urls).length) { clear(c.el); return; }
-            c.el.style.setProperty("--ft", c.tint);
+            c.el.style.setProperty("--ft", row.tint);
             place(c.el, placeAt(row, c.r.left));
             c.el.classList.add("fz");
             drawn.push({ el: c.el, r: c.r, card: true });
@@ -323,7 +344,7 @@
     var classes = new MutationObserver(function () { var n = mine(); if (n !== sig) { sig = n; off(); soon(); } });
     classes.observe(root, { attributes: true, attributeFilter: ["class"] });
     classes.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-    // Keep watching sliding along (slide() above); if it cannot, or the cards changed: the live blur, and new pictures
+    // Keep watching sliding along (slide() above) or with other cards (refit()); if they cannot: the live blur, and new pictures
     var shelf = document.getElementById("shelf");
     // (this file's own --fz and --ft on a card, and the strip inside it, are changes too: those do not count)
     var strip = function (n) { return n.className === "fzw"; };
@@ -333,15 +354,16 @@
     };
     if (shelf) new MutationObserver(function (list) {
       list = list.filter(function (m) { return !own(m); });
-      if (!list.length || (list.every(function (m) { return m.type === "attributes" && m.target === shelf; }) && slide())) return;
+      if (!list.length || (list.every(function (m) { return m.type === "attributes" && m.target === shelf; }) ? slide() : refit())) return;
       if (root.classList.contains("frost")) off(); else gen++;   // (a drawing under way has the cards where they were: dropped)
       soon(450);
     })
       .observe(shelf, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
     if (window.ResizeObserver) {
-      var ro = new ResizeObserver(function () { soon(); }), seen = [];
+      // (it also tells of every panel it starts to watch: a new card that refit() has dealt with needs no drawing)
+      var ro = new ResizeObserver(function () { if (!root.classList.contains("frost") || moved()) soon(); }), seen = [];
       var watch = function () {
-        // cards that left the page (the row is drawn again on every return to the home) are let go, their pictures too
+        // cards that left the page are let go, their pictures too
         seen = seen.filter(function (el) { if (el.isConnected) return true; ro.unobserve(el); clear(el); return false; });
         [].forEach.call(document.querySelectorAll(PANELS), function (el) { if (seen.indexOf(el) < 0) { seen.push(el); ro.observe(el); } });
       };
@@ -351,7 +373,9 @@
     // anything else that moved a panel: checked a moment after the remote stops
     window.addEventListener("keyup", function () { setTimeout(function () { if (moved()) { off(); soon(0); } }, 400); }, true);
     window.addEventListener("resize", function () { off(); soon(); });
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) soon(); });
+    // back in view: the pictures are still right unless the scene or a panel changed meanwhile (a drawing asked for while
+    // hidden drops them, see draw). Drawing them all again on every return held up a slow TV just as the home came back
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && (!root.classList.contains("frost") || moved())) soon(); });
     soon(1000);
   }
 

@@ -63,6 +63,8 @@
   document.addEventListener("error", function (e) {
     var n = e.target, k = n && n.getAttribute && n.getAttribute("data-err"), p = n && n.parentNode;
     if (!k) return;
+    var card = k === "remove" || k === "parent" ? cardOf(p) : null;
+    if (card) card._kw = "again";   // a Keep watching card whose app icon did not come is made again next time
     if (k === "remove") { if (p) p.removeChild(n); }
     else if (k === "parent") { if (p && p.parentNode) p.parentNode.removeChild(p); }
     else if (k === "np") n.className = "np-art gone";
@@ -1405,7 +1407,7 @@
   // path segment, so a query makes it a fresh request; any other address is set again as it was.
   var ART_RETRY_MS = [1500, 3000, 6000, 12000, 20000, 30000];
   window.kwArtRetry = function (img) {
-    var n = +(img.getAttribute("data-retry") || 0);
+    var n = +(img.getAttribute("data-retry") || 0), src = img.getAttribute("data-src") || img.getAttribute("src") || "";
     if (n >= ART_RETRY_MS.length) {
       img.onerror = null;
       // given up on a Loop look card's picture: the plate with the app's icon, like a card that had none
@@ -1415,10 +1417,11 @@
         box.removeChild(img);
         box.classList.add("plate");
       } else kwArtGone(img);
+      var card = cardOf(box);
+      if (card) card._kwGone = src;
       KW_GAVE_UP = true;   // asked for again when the home comes back into view or the network returns (g03)
       return;
     }
-    var src = img.getAttribute("data-src") || img.getAttribute("src") || "";
     if (!src) return;
     img.setAttribute("data-src", src);
     img.setAttribute("data-retry", String(n + 1));
@@ -1432,6 +1435,8 @@
       else { img.removeAttribute("src"); img.src = src; }
     }, ART_RETRY_MS[n]);
   };
+  // the Keep watching card (placeCards) something is in, or null
+  function cardOf(n) { while (n && !n._kw) n = n.parentNode; return n || null; }
   // g03 (a Sony KD43X75WL, #274): a Night or Classic card whose picture never came was left as an
   // empty tile. It shows the app's own banner instead, and if that is missing too, the show's title.
   var KW_GAVE_UP = false;
@@ -1451,13 +1456,25 @@
     else { s.className = "no-art"; s.textContent = img.getAttribute("data-title") || ""; }
     p.replaceChild(s, img);
   }
-  // the home is back in view, or the network is: a row with given up pictures is drawn again, so each
-  // picture gets its tries again (the first ones ran out while the TV was still starting)
+  // the home is back in view, or the network is: each picture given up on is asked for once more (the
+  // first tries ran out while the TV was still starting). Its card keeps the banner or the title until
+  // the picture is in, and only that card is made again: one that never comes does not blink on every return
   function kwArtAgain() {
     if (!KW_GAVE_UP || zone === "shelfmenu") return;
     KW_GAVE_UP = false;
-    renderShelf();
-    if (zone === "shelf") paintFocus();
+    shelfEls.forEach(function (card) {
+      if (!card._kwGone) return;
+      var im = new Image();
+      im.onerror = function () { KW_GAVE_UP = true; };
+      im.onload = function () {
+        if (shelfEls.indexOf(card) < 0) return;
+        if (zone === "shelfmenu") { KW_GAVE_UP = true; return; }   // its menu is open: the next time
+        card._kw = card._kwShow = null;   // not kept: made again with its picture
+        renderShelf();
+        if (zone === "shelf") paintFocus();
+      };
+      im.src = card._kwGone;
+    });
   }
   window.kwArtGone = kwArtGone;
   if (window.addEventListener) window.addEventListener("online", kwArtAgain);
@@ -6075,6 +6092,41 @@
     if (o.zone === "shelf") { n = -1; for (i = 0; i < data.shows.length; i++) if (data.shows[i].id === o.id) { n = i; break; } if (n >= 0 && n !== s && n < shelfEls.length) { s = n; scrollShelf(); paintFocus(); } }
     else if (o.zone === "live") { n = -1; for (i = 0; i < LIVE.length; i++) if (LIVE[i].login === o.login) { n = i; break; } if (n >= 0 && n !== li) { li = n; paintFocus(); } }
   }
+  // Puts one card per show in the row (cardHTML writes it, look is its class) and hands the cards back, in order.
+  // A card already there with the same HTML is left alone, as placeTiles does for the dock. The whole row used to be
+  // made again on every return from an app: each picture went blank until it was decoded again, and the cards' drawn
+  // glass was dropped (frost.js). A show that only moved on (its progress, its episode) keeps its loaded picture.
+  function placeCards(track, look, cardHTML) {
+    var pool = Array.prototype.filter.call(track.children, function (el) { return el._kw && !el.classList.contains("collapsing"); });
+    var take = function (prop, value) {
+      for (var j = 0; j < pool.length; j++) if (pool[j][prop] === value) return pool.splice(j, 1)[0];
+      return null;
+    };
+    var want = data.shows.map(function (it) {
+      var html = cardHTML(it);
+      return { html: html, key: tileKey(html), show: look + "|" + (it.id || it.title) };
+    });
+    want.forEach(function (w) { w.el = take("_kw", w.key); });
+    want.forEach(function (w) { if (!w.el) w.old = take("_kwShow", w.show); });
+    if (want.some(function (w) { return w.el || w.old; })) {
+      want.forEach(function (w) {
+        if (w.el) return;
+        w.el = makeTile(w.html);
+        if (w.old) keepPicture(w.old, w.el);
+      });
+      var els = want.map(function (w) { return w.el; });
+      // what the row no longer shows goes first, so the cards that stay are not moved (the custom cards are addCards')
+      Array.prototype.slice.call(track.children).forEach(function (el) { if (els.indexOf(el) < 0 && !el._card) track.removeChild(el); });
+      els.forEach(function (el, at) { if (track.children[at] !== el) track.insertBefore(el, track.children[at] || null); });
+    } else track.innerHTML = want.map(function (w) { return w.html; }).join("");   // nothing to keep
+    return want.map(function (w, at) { var el = track.children[at]; el._kw = w.key; el._kwShow = w.show; return el; });
+  }
+  // the show's new card takes the picture (and the outline) its old one had, when that picture is in and still the right one
+  function keepPicture(old, card) {
+    if (old.classList.contains("focus")) card.classList.add("focus");
+    var a = old.querySelector('img[data-err="kwretry"]'), b = card.querySelector('img[data-err="kwretry"]');
+    if (a && b && a.complete && a.naturalWidth && a.getAttribute("src") === b.getAttribute("src")) b.parentNode.replaceChild(a, b);
+  }
   function renderShelf() { renderShelfCards(); if (!npVisible()) npLiftFit(); followOpened(); }
   function renderShelfCards() {
     var track = $("shelf");
@@ -6121,8 +6173,8 @@
     }
     if (NIGHT && LOOP) {
       // bare 320x180 thumbnails, the title and the app under each; no thumbnail: a plate with the app's icon
-      track.innerHTML = data.shows.map(function (it) {
-        var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package, ic = pkg ? iconUrl(pkg) : null;
+      shelfEls = placeCards(track, "lcard", function (it) {
+        var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package;
         // a picture that fails is asked for again (#274), through data-err as in the other looks, never inline onerror
         var inner = art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry">' +
             logoMark(pkg, "lbadge", 0.85, 1.05, "remove")
@@ -6130,14 +6182,13 @@
         return '<div class="tile lcard"><div class="lthumb' + (art ? "" : " plate") + '">' + inner +
           (it.progress ? '<span class="lbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "") +
           "</div><b>" + esc(it.title) + "</b><i>" + esc(loopSub(it)) + "</i></div>";
-      }).join("");
-      shelfEls = Array.prototype.slice.call(track.children);
+      });
       addCards(track);
       return;
     }
     if (NIGHT && !nightPosters()) {
       // lock screen notifications: glass cards, three in view, the row slides past the third
-      track.innerHTML = data.shows.map(function (it) {
+      shelfEls = placeCards(track, "ncard", function (it) {
         var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package, lg = appLogo(pkg);
         var ep = it.kind === "video" ? t("video_card") : it._newEp ? (t("new_episode") + " S" + it._newEp.season + " E" + it._newEp.episode) : it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
         if (it.upnext) ep += " · Up next";
@@ -6146,14 +6197,13 @@
           '<div class="t"><div class="nap' + (lg ? " hasl" : "") + '">' + (lg ? lg.html : pkg && iconUrl(pkg) ? '<img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="remove">' : "") +
           (lg && lg.word ? "" : esc(it.app ? it.app.name : "")) + "</div><b>" + esc(it.title) + "</b>" + (ep ? "<i>" + esc(ep) + "</i>" : "") +
           (it.progress ? '<span class="nbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "") + "</div></div>";
-      }).join("");
-      shelfEls = Array.prototype.slice.call(track.children);
+      });
       addCards(track);
       return;
     }
     // Classic, and the Night look's poster style: plain 16:9 tiles (on Night two dock columns wide, the
     // focused one with its title under it, as the photo there stays put under the clock)
-    track.innerHTML = data.shows.map(function (it) {
+    shelfEls = placeCards(track, "show", function (it) {
       var art = slim(it.backdrop || it.poster);
       var pkg = it.app && it.app.package;
       var vlogo = logoMark(pkg, "badge", 1.6, 2.3, "parent"), badge = vlogo.indexOf("<span") === 0 ? vlogo : pkg && iconUrl(pkg) ? '<span class="badge"><img src="' + esc(iconUrl(pkg)) + '" alt="" data-err="parent"></span>' : "";
@@ -6161,8 +6211,7 @@
       return '<div class="tile show' + (it._newEp ? " has-new" : "") + '"><div class="face">' +
         (art ? '<img src="' + esc(art) + '" alt="" decoding="async" data-err="kwretry" data-pkg="' + esc(pkg || "") + '" data-title="' + esc(it.title) + '">' : '<span class="no-art">' + esc(it.title) + "</span>") +
         badge + bar + '</div><div class="caption"><b>' + esc(it.title) + "</b><span>" + esc(subtitle(it)) + "</span></div></div>";
-    }).join("");
-    shelfEls = Array.prototype.slice.call(track.children);
+    });
     addCards(track);
   }
 
@@ -6323,14 +6372,20 @@
     document.documentElement.classList.toggle("shabbat-mode", on);
   }
   function cardAt(i) { return i >= data.shows.length ? CARDS[i - data.shows.length] || null : null; }
+  var cardEls = [];
+  // after the shows' cards. One that did not change is put back as it was, not made again (see placeCards)
   function addCards(track) {
-    CARDS.forEach(function (c) {
+    var look = NIGHT && !nightPosters() ? "n" : "s", old = cardEls;
+    cardEls = CARDS.map(function (c) {
+      var key = look + JSON.stringify(c), i;
+      for (i = 0; i < old.length; i++) if (old[i]._card === key) return old.splice(i, 1)[0];
       var el = document.createElement("div");
+      el._card = key;
       var img = null;
       if (c.image) {
         img = document.createElement("img");
         img.alt = ""; img.decoding = "async";
-        img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
+        img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); el._card = "again"; };   // made again next time
         img.src = c.image;
       }
       var add = function (parent, tag, cls, text) {
@@ -6361,7 +6416,12 @@
         face.appendChild(words);
         el.appendChild(face);
       }
-      track.appendChild(el);
+      return el;
+    });
+    old.forEach(function (el) { if (el.parentNode === track) track.removeChild(el); });
+    cardEls.forEach(function (el) {
+      var at = track.children[shelfEls.length] || null;
+      if (at !== el) track.insertBefore(el, at);
       shelfEls.push(el);
     });
   }
