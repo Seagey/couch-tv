@@ -627,7 +627,9 @@ async def middleware(request, handler):
             resp = web.json_response({"ok": False, "error": str(e), **messages.err_fields(e)}, status=503)
         except ValueError as e:
             msg = str(e)
-            if "\n" in msg or "/" in msg or "\\" in msg:
+            # only text that looks like it came from Python or this computer's disk: our own messages
+            # name docs and API paths ("docs/APPLE-TV.md", "/api/spotify/login") and must stay readable
+            if "\n" in msg or re.search(r"(?<![\w.:/])/(Users|home|root|var|private|tmp|opt|usr|etc|data|app|config|srv|mnt|media|share|Volumes)/|[A-Za-z]:\\", msg):
                 log.warning("sanitized ValueError response for %s: %s", request.path, msg)
                 msg = "invalid request"
             resp = web.json_response({"ok": False, "error": msg, **messages.err_fields(e)}, status=400)
