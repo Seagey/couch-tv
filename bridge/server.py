@@ -329,6 +329,12 @@ def extract_auth_key(request):
     if request.method in ("GET", "HEAD") or (request.method == "POST" and request.path == "/api/photos"):
         q_key = (request.query.get("key") or request.query.get("token") or "").strip()
         if q_key:
+            if request.method == "POST" and request.path == "/api/photos":
+                log.warning(
+                    "deprecated: pairing key supplied via query string on POST /api/photos from %s; "
+                    "send Authorization or X-API-Key header instead",
+                    client_ip(request) or "unknown",
+                )
             return q_key
     # (no cookie: the phone's Home settings page fetches its photos with the header, so the key is never in
     # a cookie, which every other web service on this computer would be sent too)
