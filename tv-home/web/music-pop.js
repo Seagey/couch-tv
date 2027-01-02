@@ -152,7 +152,9 @@
 
   // Where it goes and how big, worked out while it is hidden (or when a song brings a part that was not there).
   function place() {
-    var W = window.innerWidth, H = window.innerHeight, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    // rem as app.js remPx works it out: the WebView reports the root font size as at least 8 px (#636)
+    var W = window.innerWidth, H = window.innerHeight, ts = parseFloat(document.documentElement.style.getPropertyValue("--text-scale"));
+    var rem = W / 120 * (ts > 0 ? ts : 1);
     var fs = 1.25 * rem * SIZE[P.size], w = 0, h = 0;
     for (var i = 0; i < 5; i++) {   // never taller or wider than the screen (twice is enough, unless a row of buttons wraps)
       pop.style.fontSize = fs.toFixed(2) + "px";

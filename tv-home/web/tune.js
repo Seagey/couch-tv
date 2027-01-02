@@ -33,7 +33,9 @@
 
   function t(k, v) { return H.t(k, v); }
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-  function rem() { return parseFloat(getComputedStyle(html).fontSize) || 16; }
+  // rem as app.css sets it (100vw / 120 * --text-scale), as app.js remPx works it out: Android's WebView
+  // reports the root's font size as at least its 8 px minimum, above a small screen's rem (#636).
+  function rem() { var s = parseFloat(html.style.getPropertyValue("--text-scale")); return innerWidth / 120 * (s > 0 ? s : 1); }
   function rtl() { return html.dir === "rtl"; }
   function each(l, f) { Array.prototype.forEach.call(l, f); }
   function drop(e) { if (e && e.parentNode) e.parentNode.removeChild(e); }

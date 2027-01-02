@@ -44,10 +44,10 @@ function clock() {
 function runEdge(start) {
   const c = classes(start), t = clock();
   const el = () => ({ setAttribute() {}, appendChild() {}, style: {}, offsetWidth: 0 });
-  const box = { document: { documentElement: { classList: c }, readyState: "complete", addEventListener() {}, createElementNS: el, createElement: el,
+  const box = { document: { documentElement: { classList: c, style: { getPropertyValue: () => "" } }, readyState: "complete", addEventListener() {}, createElementNS: el, createElement: el,
       getElementById: () => null, querySelector: () => null, body: { appendChild() {} } },
     CSS: { supports: () => true }, getComputedStyle: () => ({ fontSize: "16px" }), setTimeout: t.setTimeout, clearTimeout: t.clearTimeout,
-    MutationObserver: function (f) { this.observe = () => c.hear(f); }, addEventListener() {}, parseFloat, Math, String };
+    MutationObserver: function (f) { this.observe = () => c.hear(f); }, addEventListener() {}, parseFloat, Math, String, innerWidth: 1920 };
   box.window = box;
   vm.runInNewContext(edge, box);
   return { rest: t.run(5000), writes: c.writes(), c };
