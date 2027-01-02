@@ -442,7 +442,8 @@ keeps, per TV, which of the two ports answered and tries that one first after a 
 
 When the TV goes from off (gone from the network, or in Quick Start+ standby) to on, the bridge
 waits a moment, and if no app is in front (live TV, an HDMI input or LG's home) it opens couch-tv.
-If the TV came back straight into an app, it is left alone. Anything the phone remote or Claude
+If the TV came back straight into an app, it is left alone. So is an input still on screen after the
+connection was lost for less than a minute, as some TVs drop it while a console is in use. Anything the phone remote or Claude
 just asked for also wins: the hook stays quiet for 20 seconds after any command, except a power
 press, so turning the TV on from the phone also lands on couch-tv. `"open_on_power_on": false` in
 `config.json` turns the hook off.

@@ -278,5 +278,81 @@ class StandbyPowerOn(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(hook_called, [True])
 
 
+class ConnectionDrop(unittest.TestCase):
+    """Each script lists what the TV answers on each look: the app on screen, STANDBY when it says
+    it is off, or GONE when it does not answer at all."""
+    HDMI, HOME, STANDBY, GONE = "com.webos.app.hdmi1", "com.webos.app.home", "standby", "gone"
+
+    def run_watch(self, tv, script):
+        answers, now, launched = iter(script), {"answer": None}, []
+
+        async def port_open():
+            now["answer"] = next(answers, None)
+            if now["answer"] is None:
+                raise asyncio.CancelledError
+            return now["answer"] != self.GONE
+
+        async def remote(pairing_wait=30):
+            tv._ws = type("FakeWS", (), {"closed": False, "close": lambda ws: real_sleep(0)})()
+
+        async def read_power():
+            tv.power = "Active Standby" if now["answer"] == self.STANDBY else "Active"
+
+        async def read_visible():
+            return now["answer"] or script[-1]
+
+        async def launch(app_id, content_id=None, params=None, quiet=True):
+            launched.append(app_id)
+
+        async def watch_then_finish_the_hook():
+            with self.assertRaises(asyncio.CancelledError):
+                await tv._watch()
+            await asyncio.gather(*(asyncio.all_tasks() - {asyncio.current_task()}))
+
+        real_sleep = asyncio.sleep
+        tv.port_open, tv._remote, tv._key = port_open, remote, lambda: "client-key"
+        tv._read_power, tv._read_visible, tv._launch = read_power, read_visible, launch
+        tv._resolve = tv.refresh_installed = tv._read_volume = lambda: real_sleep(0)
+        tv._wait_app_change = lambda *a, **k: real_sleep(0)
+        with patch("asyncio.sleep", new=lambda *_: real_sleep(0)):
+            asyncio.run(watch_then_finish_the_hook())
+        return launched
+
+    def test_short_drop_on_an_input_leaves_the_input_alone(self):
+        launched = self.run_watch(make_tv(), [self.HDMI, self.GONE, self.HDMI])
+        self.assertEqual(launched, [])
+
+    def test_long_drop_on_an_input_opens_couch_tv(self):
+        with patch.object(lg, "DROP_SECONDS", 0):
+            launched = self.run_watch(make_tv(), [self.HDMI, self.GONE, self.HDMI])
+        self.assertEqual(launched, ["app.couchtv.home"])
+
+    def test_standby_on_an_input_opens_couch_tv(self):
+        launched = self.run_watch(make_tv(), [self.HDMI, self.STANDBY, self.HDMI])
+        self.assertEqual(launched, ["app.couchtv.home"])
+
+    def test_short_drop_that_comes_back_in_lg_home_opens_couch_tv(self):
+        launched = self.run_watch(make_tv(), [self.HDMI, self.GONE, self.HOME])
+        self.assertEqual(launched, ["app.couchtv.home"])
+
+    def test_short_drop_that_comes_back_on_another_input_opens_couch_tv(self):
+        launched = self.run_watch(make_tv(), [self.HDMI, self.GONE, "com.webos.app.hdmi2"])
+        self.assertEqual(launched, ["app.couchtv.home"])
+
+    def test_short_drop_in_lg_home_opens_couch_tv(self):
+        launched = self.run_watch(make_tv(), [self.HOME, self.GONE, self.HOME])
+        self.assertEqual(launched, ["app.couchtv.home"])
+
+    def test_standby_soon_after_a_short_drop_opens_couch_tv(self):
+        script = [self.HDMI, self.GONE, self.STANDBY, self.HDMI]
+        self.assertEqual(self.run_watch(make_tv(), script), ["app.couchtv.home"])
+
+    def test_power_on_from_the_phone_after_a_short_drop_opens_couch_tv(self):
+        tv = make_tv()
+        tv.home_on_wake_until = time.monotonic() + 90
+        launched = self.run_watch(tv, [self.HDMI, self.GONE, self.HDMI])
+        self.assertEqual(launched, ["app.couchtv.home"])
+
+
 if __name__ == "__main__":
     unittest.main()
